@@ -1,0 +1,137 @@
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { base44 } from "@/api/base44Client";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { School, ArrowRight, AlertCircle } from "lucide-react";
+import { motion } from "framer-motion";
+
+export default function SchoolRegister() {
+  const navigate = useNavigate();
+  const [form, setForm] = useState({ schoolName: "", username: "" });
+  const [errors, setErrors] = useState({});
+  const [loading, setLoading] = useState(false);
+  const [globalError, setGlobalError] = useState("");
+
+  const validateUsername = (val) => {
+    if (!val) return "Username is required";
+    if (/[A-Z]/.test(val)) return "Must be lowercase only";
+    if (/\s/.test(val)) return "No spaces allowed";
+    if (!/^[a-z0-9]+$/.test(val)) return "Only letters and numbers allowed";
+    if (val.length < 3) return "At least 3 characters";
+    return "";
+  };
+
+  const handleUsernameChange = (val) => {
+    // Auto-lowercase and strip spaces as they type
+    const cleaned = val.toLowerCase().replace(/\s/g, "");
+    setForm((f) => ({ ...f, username: cleaned }));
+    setErrors((e) => ({ ...e, username: validateUsername(cleaned) }));
+  };
+
+  const handleSubmit = async () => {
+    const usernameError = validateUsername(form.username);
+    const nameError = !form.schoolName ? "School name is required" : "";
+    if (usernameError || nameError) {
+      setErrors({ username: usernameError, schoolName: nameError });
+      return;
+    }
+
+    setLoading(true);
+    setGlobalError("");
+
+    // Check username uniqueness
+    const existing = await base44.entities.School.filter({ username: form.username });
+    if (existing.length > 0) {
+      setErrors({ username: "This username is already taken" });
+      setLoading(false);
+      return;
+    }
+
+    // Get current user
+    const user = await base44.auth.me();
+
+    // Create school record
+    await base44.entities.School.create({
+      name: form.schoolName,
+      username: form.username,
+      admin_email: user.email,
+      admin_user_id: user.id,
+    });
+
+    // Set role to admin
+    await base44.auth.updateMe({ role: "admin" });
+
+    navigate("/admin");
+  };
+
+  return (
+    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
+        <div className="text-center mb-8">
+          <div className="inline-flex h-12 w-12 rounded-xl bg-primary items-center justify-center mb-4">
+            <School className="h-6 w-6 text-primary-foreground" />
+          </div>
+          <h1 className="text-2xl font-bold">Register Your School</h1>
+          <p className="text-muted-foreground mt-2">Create a Skool Pilot account for your school</p>
+        </div>
+
+        <Card className="p-6 border-0 shadow-lg space-y-5">
+          {globalError && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              {globalError}
+            </div>
+          )}
+
+          <div>
+            <Label>School Name</Label>
+            <Input
+              value={form.schoolName}
+              onChange={(e) => {
+                setForm((f) => ({ ...f, schoolName: e.target.value }));
+                setErrors((er) => ({ ...er, schoolName: "" }));
+              }}
+              placeholder="e.g. Springfield Academy"
+              className="mt-1.5 h-10 rounded-xl"
+            />
+            {errors.schoolName && <p className="text-destructive text-xs mt-1">{errors.schoolName}</p>}
+          </div>
+
+          <div>
+            <Label>School Username</Label>
+            <p className="text-xs text-muted-foreground mb-1.5">Unique ID — lowercase letters and numbers only, no spaces</p>
+            <Input
+              value={form.username}
+              onChange={(e) => handleUsernameChange(e.target.value)}
+              placeholder="e.g. springfieldacademy"
+              className="mt-0 h-10 rounded-xl font-mono"
+            />
+            {errors.username && <p className="text-destructive text-xs mt-1">{errors.username}</p>}
+            {form.username && !errors.username && (
+              <p className="text-emerald-600 text-xs mt-1">✓ Username looks good</p>
+            )}
+          </div>
+
+          <Button
+            onClick={handleSubmit}
+            disabled={loading || !!errors.username || !form.schoolName || !form.username}
+            className="w-full h-11 rounded-xl font-semibold"
+          >
+            {loading ? "Creating school..." : "Register School"}
+            <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
+
+          <p className="text-center text-sm text-muted-foreground">
+            Are you a teacher?{" "}
+            <Link to="/teacher-register" className="text-primary font-medium hover:underline">
+              Register with invite code
+            </Link>
+          </p>
+        </Card>
+      </motion.div>
+    </div>
+  );
+}

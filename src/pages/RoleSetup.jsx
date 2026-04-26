@@ -17,7 +17,6 @@ const roles = [
 export default function RoleSetup() {
   const navigate = useNavigate();
   const [selectedRole, setSelectedRole] = useState("admin");
-  const [schoolName, setSchoolName] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
 
@@ -35,12 +34,18 @@ export default function RoleSetup() {
 
   const handleSubmit = async () => {
     setSaving(true);
-    const updateData = { role: selectedRole };
-    if (selectedRole === "admin" && schoolName) {
-      updateData.school_name = schoolName;
+    if (selectedRole === "admin") {
+      // Redirect to full school registration flow
+      navigate("/school-register");
+      return;
     }
-    await base44.auth.updateMe(updateData);
-    navigate(`/${selectedRole}`);
+    if (selectedRole === "teacher") {
+      navigate("/teacher-register");
+      return;
+    }
+    // Parent: set role directly
+    await base44.auth.updateMe({ role: "parent" });
+    navigate("/parent");
   };
 
   if (loading) {
@@ -88,18 +93,11 @@ export default function RoleSetup() {
             </div>
           </div>
 
-          {selectedRole === "admin" && (
-            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }}>
-              <Label htmlFor="school" className="text-sm font-semibold">School Name</Label>
-              <Input
-                id="school"
-                placeholder="e.g. Springfield Academy"
-                value={schoolName}
-                onChange={(e) => setSchoolName(e.target.value)}
-                className="mt-2 h-11 rounded-xl"
-              />
-            </motion.div>
-          )}
+          <div className="p-3 rounded-xl bg-muted text-sm text-muted-foreground">
+            {selectedRole === "admin" && "You'll set up your school details on the next step."}
+            {selectedRole === "teacher" && "You'll need your school's username and an invitation code."}
+            {selectedRole === "parent" && "You'll be able to view your child's progress after setup."}
+          </div>
 
           <Button
             onClick={handleSubmit}

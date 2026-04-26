@@ -11,6 +11,8 @@ import { base44 } from "@/api/base44Client";
 // Pages
 import Landing from "./pages/Landing";
 import RoleSetup from "./pages/RoleSetup";
+import SchoolRegister from "./pages/SchoolRegister";
+import TeacherRegister from "./pages/TeacherRegister";
 
 // Admin
 import AdminDashboard from "./pages/admin/Dashboard";
@@ -21,6 +23,7 @@ import AdminAttendance from "./pages/admin/Attendance";
 import AdminGrades from "./pages/admin/Grades";
 import AdminNotices from "./pages/admin/Notices";
 import AdminSettings from "./pages/admin/Settings";
+import InviteCodes from "./pages/admin/InviteCodes";
 
 // Teacher
 import TeacherDashboard from "./pages/teacher/Dashboard";
@@ -69,6 +72,8 @@ function RoleRouter() {
     <Routes>
       <Route path="/" element={<Landing />} />
       <Route path="/setup" element={<RoleSetup />} />
+      <Route path="/school-register" element={<SchoolRegister />} />
+      <Route path="/teacher-register" element={<TeacherRegister />} />
 
       {/* Admin routes */}
       <Route element={<DashboardLayout role="admin" userName={userName} />}>
@@ -80,6 +85,7 @@ function RoleRouter() {
         <Route path="/admin/grades" element={role === "admin" ? <AdminGrades /> : <Navigate to="/" />} />
         <Route path="/admin/notices" element={role === "admin" ? <AdminNotices /> : <Navigate to="/" />} />
         <Route path="/admin/settings" element={role === "admin" ? <AdminSettings /> : <Navigate to="/" />} />
+        <Route path="/admin/invite-codes" element={role === "admin" ? <InviteCodes /> : <Navigate to="/" />} />
       </Route>
 
       {/* Teacher routes */}

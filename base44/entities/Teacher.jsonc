@@ -24,10 +24,23 @@
         "inactive"
       ],
       "default": "active"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school this teacher belongs to"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "Linked user account ID"
+    },
+    "invitation_code": {
+      "type": "string",
+      "description": "Invitation code used to register"
     }
   },
   "required": [
     "full_name",
-    "email"
+    "email",
+    "school_id"
   ]
 }

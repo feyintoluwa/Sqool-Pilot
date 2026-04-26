@@ -1,0 +1,36 @@
+{
+  "name": "InvitationCode",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "The unique invitation code"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school this code belongs to"
+    },
+    "school_username": {
+      "type": "string",
+      "description": "Username of the school for easy lookup"
+    },
+    "used": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the code has been used"
+    },
+    "used_by_email": {
+      "type": "string",
+      "description": "Email of the teacher who used this code"
+    },
+    "label": {
+      "type": "string",
+      "description": "Optional label for the code (e.g. 'For John')"
+    }
+  },
+  "required": [
+    "code",
+    "school_id",
+    "school_username"
+  ]
+}

@@ -1,8 +1,9 @@
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { School, ArrowRight, Users, GraduationCap, BookOpen, Shield, CheckCircle } from "lucide-react";
+import { School, ArrowRight, Users, GraduationCap, BookOpen, Shield, CheckCircle, Key } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
+import { Link } from "react-router-dom";
 
 const features = [
   { icon: Users, title: "Teacher Management", desc: "Manage teachers, assign classes, track performance" },
@@ -54,12 +55,18 @@ export default function Landing() {
             </p>
             <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
               <Button size="lg" onClick={handleLogin} className="rounded-xl text-base px-8 h-12 shadow-lg shadow-primary/25">
-                Get Started Free <ArrowRight className="ml-2 h-4 w-4" />
+                Sign In <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              <Button size="lg" variant="outline" className="rounded-xl text-base px-8 h-12">
-                View Demo
+              <Button size="lg" variant="outline" asChild className="rounded-xl text-base px-8 h-12">
+                <Link to="/school-register">Register Your School</Link>
               </Button>
             </div>
+            <p className="mt-4 text-sm text-muted-foreground">
+              Are you a teacher?{" "}
+              <Link to="/teacher-register" className="text-primary font-medium hover:underline inline-flex items-center gap-1">
+                <Key className="h-3.5 w-3.5" />Register with invite code
+              </Link>
+            </p>
           </motion.div>
 
           {/* Dashboard Preview */}

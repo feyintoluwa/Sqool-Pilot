@@ -1,40 +1,44 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { format } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save, CheckCircle } from "lucide-react";
+import { Save } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
 export default function TeacherAttendance() {
-  const [teacherId, setTeacherId] = useState(null);
+  const { school, teacher, loading } = useSchoolContext();
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [selectedClass, setSelectedClass] = useState("");
   const [attendanceMap, setAttendanceMap] = useState({});
   const qc = useQueryClient();
 
-  useEffect(() => {
-    const load = async () => {
-      const user = await base44.auth.me();
-      setTeacherId(user?.teacher_id || null);
-    };
-    load();
-  }, []);
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", school?.id],
+    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
 
-  const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => base44.entities.Class.list() });
-  const { data: students = [] } = useQuery({ queryKey: ["students"], queryFn: () => base44.entities.Student.list() });
+  const { data: students = [] } = useQuery({
+    queryKey: ["students", school?.id],
+    queryFn: () => school ? base44.entities.Student.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
   const { data: existingAttendance = [] } = useQuery({
     queryKey: ["attendance", date, selectedClass],
     queryFn: () => selectedClass ? base44.entities.Attendance.filter({ date, class_id: selectedClass }) : [],
     enabled: !!selectedClass,
   });
 
-  const myClasses = classes.filter((c) => c.teacher_id === teacherId);
+  // Only show teacher's own classes
+  const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id) : [];
   const classStudents = students.filter((s) => s.class_id === selectedClass);
 
   useEffect(() => {
@@ -66,9 +70,11 @@ export default function TeacherAttendance() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance"] }); toast.success("Attendance saved"); },
   });
 
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+
   return (
     <div>
-      <PageHeader title="Mark Attendance" description="Record daily attendance" />
+      <PageHeader title="Mark Attendance" description="Record daily attendance for your class" />
 
       <div className="flex flex-col sm:flex-row gap-3 mb-6">
         <Select value={selectedClass} onValueChange={setSelectedClass}>

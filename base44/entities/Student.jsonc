@@ -10,6 +10,10 @@
       "type": "string",
       "description": "ID of the assigned class"
     },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school this student belongs to"
+    },
     "parent_email": {
       "type": "string",
       "description": "Parent's email address"
@@ -29,6 +33,13 @@
         "female"
       ]
     },
+    "student_id": {
+      "type": "string",
+      "description": "Optional student ID number"
+    },
+    "age": {
+      "type": "number"
+    },
     "enrollment_date": {
       "type": "string",
       "format": "date"
@@ -43,6 +54,7 @@
     }
   },
   "required": [
-    "full_name"
+    "full_name",
+    "school_id"
   ]
 }

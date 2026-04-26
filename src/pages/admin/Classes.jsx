@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Plus, BookOpen, Users, GraduationCap } from "lucide-react";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { Plus, BookOpen, Users, GraduationCap, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -14,25 +15,47 @@ import EmptyState from "@/components/shared/EmptyState";
 import { toast } from "sonner";
 
 export default function Classes() {
+  const { school, loading: schoolLoading } = useSchoolContext();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", teacher_id: "", level: "primary", capacity: 30 });
   const qc = useQueryClient();
 
-  const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => base44.entities.Class.list() });
-  const { data: teachers = [] } = useQuery({ queryKey: ["teachers"], queryFn: () => base44.entities.Teacher.list() });
-  const { data: students = [] } = useQuery({ queryKey: ["students"], queryFn: () => base44.entities.Student.list() });
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", school?.id],
+    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["teachers", school?.id],
+    queryFn: () => school ? base44.entities.Teacher.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: students = [] } = useQuery({
+    queryKey: ["students", school?.id],
+    queryFn: () => school ? base44.entities.Student.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Class.create(data),
+    mutationFn: (data) => base44.entities.Class.create({ ...data, school_id: school.id }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); setOpen(false); setForm({ name: "", teacher_id: "", level: "primary", capacity: 30 }); toast.success("Class created"); },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.Class.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); toast.success("Class deleted"); },
   });
 
   const getTeacherName = (id) => teachers.find((t) => t.id === id)?.full_name || "Unassigned";
   const getStudentCount = (classId) => students.filter((s) => s.class_id === classId).length;
 
+  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+
   return (
     <div>
-      <PageHeader title="Classes" description="Manage school classes"
+      <PageHeader title="Classes" description={`Classes at ${school?.name || "your school"}`}
         actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Class</Button>}
       />
 
@@ -46,7 +69,12 @@ export default function Classes() {
                 <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
                   <BookOpen className="h-5 w-5 text-primary" />
                 </div>
-                <Badge variant="secondary" className="capitalize">{cls.level}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant="secondary" className="capitalize">{cls.level}</Badge>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(cls.id)}>
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </Button>
+                </div>
               </div>
               <h3 className="font-bold text-lg">{cls.name}</h3>
               <div className="mt-4 space-y-2">
@@ -71,7 +99,7 @@ export default function Classes() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader><DialogTitle>Create Class</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
-            <div><Label>Class Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Grade 1A" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Class Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. JSS1, SS2A" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Level</Label>
               <Select value={form.level} onValueChange={(v) => setForm({ ...form, level: v })}>
                 <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>

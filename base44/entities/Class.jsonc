@@ -4,11 +4,15 @@
   "properties": {
     "name": {
       "type": "string",
-      "description": "Class name (e.g. Grade 1A)"
+      "description": "Class name (e.g. JSS1, SS2)"
     },
     "teacher_id": {
       "type": "string",
       "description": "Assigned teacher ID"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school this class belongs to"
     },
     "level": {
       "type": "string",
@@ -24,6 +28,7 @@
     }
   },
   "required": [
-    "name"
+    "name",
+    "school_id"
   ]
 }

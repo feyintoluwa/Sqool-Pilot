@@ -1,0 +1,27 @@
+{
+  "name": "School",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "School display name"
+    },
+    "username": {
+      "type": "string",
+      "description": "Unique school username (lowercase, no spaces)"
+    },
+    "admin_email": {
+      "type": "string",
+      "description": "Email of the admin user who registered the school"
+    },
+    "admin_user_id": {
+      "type": "string",
+      "description": "User ID of the admin"
+    }
+  },
+  "required": [
+    "name",
+    "username",
+    "admin_email"
+  ]
+}

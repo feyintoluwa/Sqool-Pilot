@@ -1,27 +1,38 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { Plus, Trash2, UserPlus, Key } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
+import { Link } from "react-router-dom";
 
 export default function Teachers() {
+  const { school, loading: schoolLoading } = useSchoolContext();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "" });
   const qc = useQueryClient();
 
-  const { data: teachers = [], isLoading } = useQuery({ queryKey: ["teachers"], queryFn: () => base44.entities.Teacher.list() });
-  const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => base44.entities.Class.list() });
+  const { data: teachers = [], isLoading } = useQuery({
+    queryKey: ["teachers", school?.id],
+    queryFn: () => school ? base44.entities.Teacher.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", school?.id],
+    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Teacher.create(data),
+    mutationFn: (data) => base44.entities.Teacher.create({ ...data, school_id: school.id, status: "active" }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["teachers"] }); setOpen(false); resetForm(); toast.success("Teacher added"); },
   });
 
@@ -31,7 +42,6 @@ export default function Teachers() {
   });
 
   const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "" });
-
   const getAssignedClass = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.name || "—";
 
   const columns = [
@@ -60,16 +70,27 @@ export default function Teachers() {
     },
   ];
 
+  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+
   return (
     <div>
-      <PageHeader title="Teachers" description="Manage your teaching staff"
-        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Teacher</Button>}
+      <PageHeader
+        title="Teachers"
+        description={`Teaching staff at ${school?.name || "your school"}`}
+        actions={
+          <div className="flex gap-2">
+            <Button variant="outline" asChild className="rounded-xl">
+              <Link to="/admin/invite-codes"><Key className="h-4 w-4 mr-2" />Invite Codes</Link>
+            </Button>
+            <Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Teacher</Button>
+          </div>
+        }
       />
-      <DataTable columns={columns} data={teachers} isLoading={isLoading} emptyMessage="No teachers added yet" />
+      <DataTable columns={columns} data={teachers} isLoading={isLoading} emptyMessage="No teachers yet. Use invite codes to let teachers register themselves." />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add Teacher</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add Teacher Manually</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="John Smith" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="john@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
