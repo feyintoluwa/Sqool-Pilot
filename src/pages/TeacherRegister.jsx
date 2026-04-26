@@ -78,8 +78,8 @@ export default function TeacherRegister() {
       used_by_email: user.email,
     });
 
-    // 7. Set role to teacher
-    await base44.auth.updateMe({ role: "teacher" });
+    // 7. Store app role in custom field
+    await base44.auth.updateMe({ app_role: "teacher" });
 
     navigate("/teacher");
   };

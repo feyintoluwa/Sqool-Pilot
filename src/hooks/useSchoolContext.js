@@ -16,11 +16,11 @@ export function useSchoolContext() {
       const user = await base44.auth.me();
       if (!user) { setLoading(false); return; }
 
-      if (user.role === "admin") {
+      if (user.app_role === "admin") {
         // Find the school where this user is admin
         const schools = await base44.entities.School.filter({ admin_email: user.email });
         setSchool(schools[0] || null);
-      } else if (user.role === "teacher") {
+      } else if (user.app_role === "teacher") {
         // Find teacher record by email, get school
         const teachers = await base44.entities.Teacher.filter({ email: user.email });
         const t = teachers[0] || null;

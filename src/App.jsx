@@ -53,7 +53,7 @@ function RoleRouter() {
         return;
       }
       const user = await base44.auth.me();
-      setRole(user?.role || null);
+      setRole(user?.app_role || null);
       setUserName(user?.full_name || "");
       setLoading(false);
     };

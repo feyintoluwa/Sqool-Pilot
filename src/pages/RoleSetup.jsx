@@ -23,8 +23,8 @@ export default function RoleSetup() {
   useEffect(() => {
     const checkUser = async () => {
       const user = await base44.auth.me();
-      if (user?.role && user.role !== "user") {
-        navigate(`/${user.role}`);
+      if (user?.app_role) {
+        navigate(`/${user.app_role}`);
         return;
       }
       setLoading(false);
@@ -44,7 +44,7 @@ export default function RoleSetup() {
       return;
     }
     // Parent: set role directly
-    await base44.auth.updateMe({ role: "parent" });
+    await base44.auth.updateMe({ app_role: "parent" });
     navigate("/parent");
   };
 

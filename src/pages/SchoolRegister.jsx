@@ -61,8 +61,8 @@ export default function SchoolRegister() {
       admin_user_id: user.id,
     });
 
-    // Set role to admin
-    await base44.auth.updateMe({ role: "admin" });
+    // Store app role in custom field
+    await base44.auth.updateMe({ app_role: "admin" });
 
     navigate("/admin");
   };
