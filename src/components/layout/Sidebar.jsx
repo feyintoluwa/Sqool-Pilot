@@ -60,7 +60,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName }) {
               <School className="h-5 w-5 text-primary-foreground" />
             </div>
             <div>
-              <h2 className="font-bold text-sm">SchoolSync</h2>
+              <h2 className="font-bold text-sm">Skool Pilot</h2>
               <p className="text-xs text-muted-foreground capitalize">{role} Portal</p>
             </div>
           </div>

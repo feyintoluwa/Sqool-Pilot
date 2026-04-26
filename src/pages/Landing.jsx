@@ -25,7 +25,7 @@ export default function Landing() {
             <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
               <School className="h-5 w-5 text-primary-foreground" />
             </div>
-            <span className="font-bold text-lg">SchoolSync</span>
+            <span className="font-bold text-lg">Skool Pilot</span>
           </div>
           <Button onClick={handleLogin} className="rounded-xl">
             Sign In <ArrowRight className="ml-2 h-4 w-4" />
@@ -130,9 +130,9 @@ export default function Landing() {
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
           <div className="flex items-center gap-2">
             <School className="h-4 w-4 text-primary" />
-            <span className="font-semibold text-foreground">SchoolSync</span>
+            <span className="font-semibold text-foreground">Skool Pilot</span>
           </div>
-          <p>© 2026 SchoolSync. All rights reserved.</p>
+          <p>© 2026 Skool Pilot. All rights reserved.</p>
         </div>
       </footer>
     </div>

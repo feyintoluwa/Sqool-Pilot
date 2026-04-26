@@ -21,7 +21,7 @@ export default function DashboardLayout({ role, userName }) {
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
-          <span className="font-semibold text-sm">SchoolSync</span>
+          <span className="font-semibold text-sm">Skool Pilot</span>
         </header>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
           <Outlet />

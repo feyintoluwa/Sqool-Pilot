@@ -62,7 +62,7 @@ export default function RoleSetup() {
           <div className="inline-flex h-12 w-12 rounded-xl bg-primary items-center justify-center mb-4">
             <School className="h-6 w-6 text-primary-foreground" />
           </div>
-          <h1 className="text-2xl font-bold">Welcome to SchoolSync</h1>
+          <h1 className="text-2xl font-bold">Welcome to Skool Pilot</h1>
           <p className="text-muted-foreground mt-2">Let's set up your account</p>
         </div>
 
