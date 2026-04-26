@@ -1,47 +1,132 @@
-import { Toaster } from "@/components/ui/toaster"
-import { QueryClientProvider } from '@tanstack/react-query'
-import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
-import PageNotFound from './lib/PageNotFound';
-import { AuthProvider, useAuth } from '@/lib/AuthContext';
-import UserNotRegisteredError from '@/components/UserNotRegisteredError';
-// Add page imports here
+import { Toaster } from "@/components/ui/toaster";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClientInstance } from "@/lib/query-client";
+import { BrowserRouter as Router, Route, Routes, Navigate } from "react-router-dom";
+import PageNotFound from "./lib/PageNotFound";
+import { AuthProvider, useAuth } from "@/lib/AuthContext";
+import UserNotRegisteredError from "@/components/UserNotRegisteredError";
+import { useState, useEffect } from "react";
+import { base44 } from "@/api/base44Client";
 
-const AuthenticatedApp = () => {
-  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+// Pages
+import Landing from "./pages/Landing";
+import RoleSetup from "./pages/RoleSetup";
 
-  // Show loading spinner while checking app public settings or auth
-  if (isLoadingPublicSettings || isLoadingAuth) {
+// Admin
+import AdminDashboard from "./pages/admin/Dashboard";
+import Teachers from "./pages/admin/Teachers";
+import Students from "./pages/admin/Students";
+import Classes from "./pages/admin/Classes";
+import AdminAttendance from "./pages/admin/Attendance";
+import AdminGrades from "./pages/admin/Grades";
+import AdminNotices from "./pages/admin/Notices";
+import AdminSettings from "./pages/admin/Settings";
+
+// Teacher
+import TeacherDashboard from "./pages/teacher/Dashboard";
+import MyClass from "./pages/teacher/MyClass";
+import TeacherAttendance from "./pages/teacher/Attendance";
+import TeacherGrades from "./pages/teacher/Grades";
+
+// Parent
+import ParentDashboard from "./pages/parent/Dashboard";
+import ParentAttendance from "./pages/parent/Attendance";
+import ParentGrades from "./pages/parent/Grades";
+import ParentNotices from "./pages/parent/Notices";
+
+// Layout
+import DashboardLayout from "./components/layout/DashboardLayout";
+
+function RoleRouter() {
+  const [role, setRole] = useState(null);
+  const [userName, setUserName] = useState("");
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const load = async () => {
+      const isAuth = await base44.auth.isAuthenticated();
+      if (!isAuth) {
+        setLoading(false);
+        return;
+      }
+      const user = await base44.auth.me();
+      setRole(user?.role || null);
+      setUserName(user?.full_name || "");
+      setLoading(false);
+    };
+    load();
+  }, []);
+
+  if (loading) {
     return (
       <div className="fixed inset-0 flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-slate-200 border-t-slate-800 rounded-full animate-spin"></div>
+        <div className="w-8 h-8 border-4 border-muted border-t-primary rounded-full animate-spin" />
       </div>
     );
   }
 
-  // Handle authentication errors
+  return (
+    <Routes>
+      <Route path="/" element={<Landing />} />
+      <Route path="/setup" element={<RoleSetup />} />
+
+      {/* Admin routes */}
+      <Route element={<DashboardLayout role="admin" userName={userName} />}>
+        <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
+        <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
+        <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
+        <Route path="/admin/classes" element={role === "admin" ? <Classes /> : <Navigate to="/" />} />
+        <Route path="/admin/attendance" element={role === "admin" ? <AdminAttendance /> : <Navigate to="/" />} />
+        <Route path="/admin/grades" element={role === "admin" ? <AdminGrades /> : <Navigate to="/" />} />
+        <Route path="/admin/notices" element={role === "admin" ? <AdminNotices /> : <Navigate to="/" />} />
+        <Route path="/admin/settings" element={role === "admin" ? <AdminSettings /> : <Navigate to="/" />} />
+      </Route>
+
+      {/* Teacher routes */}
+      <Route element={<DashboardLayout role="teacher" userName={userName} />}>
+        <Route path="/teacher" element={role === "teacher" ? <TeacherDashboard /> : <Navigate to="/" />} />
+        <Route path="/teacher/class" element={role === "teacher" ? <MyClass /> : <Navigate to="/" />} />
+        <Route path="/teacher/attendance" element={role === "teacher" ? <TeacherAttendance /> : <Navigate to="/" />} />
+        <Route path="/teacher/grades" element={role === "teacher" ? <TeacherGrades /> : <Navigate to="/" />} />
+      </Route>
+
+      {/* Parent routes */}
+      <Route element={<DashboardLayout role="parent" userName={userName} />}>
+        <Route path="/parent" element={role === "parent" ? <ParentDashboard /> : <Navigate to="/" />} />
+        <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
+        <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
+        <Route path="/parent/notices" element={role === "parent" ? <ParentNotices /> : <Navigate to="/" />} />
+      </Route>
+
+      <Route path="*" element={<PageNotFound />} />
+    </Routes>
+  );
+}
+
+const AuthenticatedApp = () => {
+  const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
+
+  if (isLoadingPublicSettings || isLoadingAuth) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center">
+        <div className="w-8 h-8 border-4 border-muted border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
   if (authError) {
-    if (authError.type === 'user_not_registered') {
+    if (authError.type === "user_not_registered") {
       return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required') {
-      // Redirect to login automatically
+    } else if (authError.type === "auth_required") {
       navigateToLogin();
       return null;
     }
   }
 
-  // Render the main app
-  return (
-    <Routes>
-      {/* Add your page Route elements here */}
-      <Route path="*" element={<PageNotFound />} />
-    </Routes>
-  );
+  return <RoleRouter />;
 };
 
-
 function App() {
-
   return (
     <AuthProvider>
       <QueryClientProvider client={queryClientInstance}>
@@ -51,7 +136,7 @@ function App() {
         <Toaster />
       </QueryClientProvider>
     </AuthProvider>
-  )
+  );
 }
 
-export default App
+export default App;

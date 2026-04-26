@@ -1,0 +1,29 @@
+{
+  "name": "Class",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Class name (e.g. Grade 1A)"
+    },
+    "teacher_id": {
+      "type": "string",
+      "description": "Assigned teacher ID"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "secondary"
+      ],
+      "default": "primary"
+    },
+    "capacity": {
+      "type": "number",
+      "default": 30
+    }
+  },
+  "required": [
+    "name"
+  ]
+}

@@ -1,0 +1,34 @@
+{
+  "name": "Notice",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "content": {
+      "type": "string"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "low",
+        "medium",
+        "high"
+      ],
+      "default": "medium"
+    },
+    "target_audience": {
+      "type": "string",
+      "enum": [
+        "all",
+        "teachers",
+        "parents"
+      ],
+      "default": "all"
+    }
+  },
+  "required": [
+    "title",
+    "content"
+  ]
+}

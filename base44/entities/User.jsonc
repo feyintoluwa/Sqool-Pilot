@@ -1,0 +1,29 @@
+{
+  "name": "User",
+  "type": "object",
+  "properties": {
+    "role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "teacher",
+        "parent"
+      ],
+      "default": "parent"
+    },
+    "school_name": {
+      "type": "string"
+    },
+    "teacher_id": {
+      "type": "string",
+      "description": "Link to Teacher entity if role is teacher"
+    },
+    "student_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Link to Student entities if role is parent"
+    }
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "name": "Teacher",
+  "type": "object",
+  "properties": {
+    "full_name": {
+      "type": "string",
+      "description": "Teacher's full name"
+    },
+    "email": {
+      "type": "string",
+      "description": "Teacher's email"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Primary subject"
+    },
+    "phone": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "full_name",
+    "email"
+  ]
+}

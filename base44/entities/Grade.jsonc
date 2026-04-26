@@ -1,0 +1,36 @@
+{
+  "name": "Grade",
+  "type": "object",
+  "properties": {
+    "student_id": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "score": {
+      "type": "number"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3"
+      ],
+      "default": "term_1"
+    },
+    "class_id": {
+      "type": "string"
+    },
+    "teacher_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "student_id",
+    "subject",
+    "score",
+    "term"
+  ]
+}

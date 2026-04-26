@@ -1,0 +1,117 @@
+import { Link, useLocation } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import {
+  LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardCheck,
+  Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { base44 } from "@/api/base44Client";
+
+const roleNavItems = {
+  admin: [
+    { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
+    { label: "Teachers", icon: Users, path: "/admin/teachers" },
+    { label: "Students", icon: GraduationCap, path: "/admin/students" },
+    { label: "Classes", icon: BookOpen, path: "/admin/classes" },
+    { label: "Attendance", icon: ClipboardCheck, path: "/admin/attendance" },
+    { label: "Grades", icon: Award, path: "/admin/grades" },
+    { label: "Notices", icon: Megaphone, path: "/admin/notices" },
+    { label: "Settings", icon: Settings, path: "/admin/settings" },
+  ],
+  teacher: [
+    { label: "Dashboard", icon: LayoutDashboard, path: "/teacher" },
+    { label: "My Class", icon: BookOpen, path: "/teacher/class" },
+    { label: "Attendance", icon: ClipboardCheck, path: "/teacher/attendance" },
+    { label: "Grades", icon: Award, path: "/teacher/grades" },
+  ],
+  parent: [
+    { label: "Dashboard", icon: LayoutDashboard, path: "/parent" },
+    { label: "Attendance", icon: Calendar, path: "/parent/attendance" },
+    { label: "Grades", icon: Award, path: "/parent/grades" },
+    { label: "Notices", icon: Megaphone, path: "/parent/notices" },
+  ],
+};
+
+export default function Sidebar({ role, isOpen, onToggle, userName }) {
+  const location = useLocation();
+  const navItems = roleNavItems[role] || [];
+
+  const handleLogout = () => {
+    base44.auth.logout("/");
+  };
+
+  return (
+    <>
+      {/* Mobile overlay */}
+      {isOpen && (
+        <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 lg:hidden" onClick={onToggle} />
+      )}
+
+      {/* Sidebar */}
+      <aside className={cn(
+        "fixed top-0 left-0 z-50 h-full w-[280px] bg-card border-r border-border flex flex-col transition-transform duration-300 ease-in-out",
+        "lg:translate-x-0 lg:static lg:z-auto",
+        isOpen ? "translate-x-0" : "-translate-x-full"
+      )}>
+        {/* Header */}
+        <div className="p-6 flex items-center justify-between border-b border-border">
+          <div className="flex items-center gap-3">
+            <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
+              <School className="h-5 w-5 text-primary-foreground" />
+            </div>
+            <div>
+              <h2 className="font-bold text-sm">SchoolSync</h2>
+              <p className="text-xs text-muted-foreground capitalize">{role} Portal</p>
+            </div>
+          </div>
+          <Button variant="ghost" size="icon" className="lg:hidden" onClick={onToggle}>
+            <X className="h-5 w-5" />
+          </Button>
+        </div>
+
+        {/* Nav */}
+        <nav className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin">
+          {navItems.map((item) => {
+            const isActive = location.pathname === item.path;
+            return (
+              <Link
+                key={item.path}
+                to={item.path}
+                onClick={() => { if (window.innerWidth < 1024) onToggle(); }}
+                className={cn(
+                  "flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200",
+                  isActive
+                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                )}
+              >
+                <item.icon className="h-[18px] w-[18px]" />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Footer */}
+        <div className="p-4 border-t border-border">
+          <div className="flex items-center gap-3 px-4 py-2 mb-2">
+            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+              {userName?.charAt(0)?.toUpperCase() || "U"}
+            </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-medium truncate">{userName || "User"}</p>
+              <p className="text-xs text-muted-foreground capitalize">{role}</p>
+            </div>
+          </div>
+          <button
+            onClick={handleLogout}
+            className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors w-full"
+          >
+            <LogOut className="h-[18px] w-[18px]" />
+            Logout
+          </button>
+        </div>
+      </aside>
+    </>
+  );
+}

@@ -1,0 +1,48 @@
+{
+  "name": "Student",
+  "type": "object",
+  "properties": {
+    "full_name": {
+      "type": "string",
+      "description": "Student's full name"
+    },
+    "class_id": {
+      "type": "string",
+      "description": "ID of the assigned class"
+    },
+    "parent_email": {
+      "type": "string",
+      "description": "Parent's email address"
+    },
+    "parent_name": {
+      "type": "string",
+      "description": "Parent's full name"
+    },
+    "date_of_birth": {
+      "type": "string",
+      "format": "date"
+    },
+    "gender": {
+      "type": "string",
+      "enum": [
+        "male",
+        "female"
+      ]
+    },
+    "enrollment_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "inactive"
+      ],
+      "default": "active"
+    }
+  },
+  "required": [
+    "full_name"
+  ]
+}
