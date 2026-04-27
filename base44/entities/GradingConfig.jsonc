@@ -1,0 +1,93 @@
+{
+  "name": "GradingConfig",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "ca1_weight": {
+      "type": "number",
+      "default": 10,
+      "description": "% weight for CA1"
+    },
+    "ca2_weight": {
+      "type": "number",
+      "default": 10,
+      "description": "% weight for CA2"
+    },
+    "midterm_weight": {
+      "type": "number",
+      "default": 20,
+      "description": "% weight for Mid-term"
+    },
+    "exam_weight": {
+      "type": "number",
+      "default": 60,
+      "description": "% weight for Exam"
+    },
+    "grade_scale": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "grade": {
+            "type": "string"
+          },
+          "min": {
+            "type": "number"
+          },
+          "max": {
+            "type": "number"
+          },
+          "remark": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [
+        {
+          "grade": "A",
+          "min": 70,
+          "max": 100,
+          "remark": "Excellent"
+        },
+        {
+          "grade": "B",
+          "min": 60,
+          "max": 69,
+          "remark": "Very Good"
+        },
+        {
+          "grade": "C",
+          "min": 50,
+          "max": 59,
+          "remark": "Good"
+        },
+        {
+          "grade": "D",
+          "min": 40,
+          "max": 49,
+          "remark": "Pass"
+        },
+        {
+          "grade": "F",
+          "min": 0,
+          "max": 39,
+          "remark": "Fail"
+        }
+      ]
+    },
+    "attendance_window_end": {
+      "type": "string",
+      "description": "Time by which attendance must be submitted e.g. 10:00"
+    },
+    "attendance_threshold": {
+      "type": "number",
+      "default": 75,
+      "description": "Alert below this % attendance"
+    }
+  },
+  "required": [
+    "school_id"
+  ]
+}

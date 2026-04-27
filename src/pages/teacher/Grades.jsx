@@ -1,86 +1,151 @@
 import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save } from "lucide-react";
+import { Save, Lock, MessageSquare } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
-const SUBJECTS = ["Mathematics", "English", "Science", "History", "Geography", "Art", "Physical Education"];
+function computeTotal(entry, config) {
+  const c1w = (config.ca1_weight || 10) / 100;
+  const c2w = (config.ca2_weight || 10) / 100;
+  const mw = (config.midterm_weight || 20) / 100;
+  const ew = (config.exam_weight || 60) / 100;
+  const total = (entry.ca1 || 0) * c1w + (entry.ca2 || 0) * c2w + (entry.midterm || 0) * mw + (entry.exam || 0) * ew;
+  return Math.round(total * 10) / 10;
+}
+
+function getGrade(total, scale) {
+  if (!scale) return "—";
+  const found = scale.find((s) => total >= s.min && total <= s.max);
+  return found?.grade || "—";
+}
 
 export default function TeacherGrades() {
-  const [teacherId, setTeacherId] = useState(null);
+  const { school, teacher, loading } = useSchoolContext();
   const [selectedClass, setSelectedClass] = useState("");
   const [subject, setSubject] = useState("");
   const [term, setTerm] = useState("term_1");
-  const [scores, setScores] = useState({});
+  const [entries, setEntries] = useState({});
+  const [openComment, setOpenComment] = useState(null);
   const qc = useQueryClient();
 
-  useEffect(() => {
-    const load = async () => {
-      const user = await base44.auth.me();
-      setTeacherId(user?.teacher_id || null);
-    };
-    load();
-  }, []);
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", school?.id],
+    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
 
-  const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => base44.entities.Class.list() });
-  const { data: students = [] } = useQuery({ queryKey: ["students"], queryFn: () => base44.entities.Student.list() });
+  const { data: students = [] } = useQuery({
+    queryKey: ["students", school?.id],
+    queryFn: () => school ? base44.entities.Student.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: subjects = [] } = useQuery({
+    queryKey: ["subjects", school?.id, selectedClass],
+    queryFn: () => school && selectedClass ? base44.entities.Subject.filter({ school_id: school.id, class_id: selectedClass }) : [],
+    enabled: !!school && !!selectedClass,
+  });
+
+  const { data: config = [] } = useQuery({
+    queryKey: ["grading-config", school?.id],
+    queryFn: () => school ? base44.entities.GradingConfig.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
   const { data: existingGrades = [] } = useQuery({
-    queryKey: ["grades", selectedClass, subject, term],
-    queryFn: () => (selectedClass && subject) ? base44.entities.Grade.filter({ class_id: selectedClass, subject, term }) : [],
+    queryKey: ["grade-entries", selectedClass, subject, term],
+    queryFn: () => (selectedClass && subject) ? base44.entities.GradeEntry.filter({ class_id: selectedClass, subject, term }) : [],
     enabled: !!(selectedClass && subject),
   });
 
-  const myClasses = classes.filter((c) => c.teacher_id === teacherId);
-  const classStudents = students.filter((s) => s.class_id === selectedClass);
+  const schoolConfig = config[0] || {};
+  const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id) : [];
+  const classStudents = students.filter((s) => s.class_id === selectedClass && s.status === "active");
 
   useEffect(() => {
     const map = {};
     classStudents.forEach((s) => {
       const existing = existingGrades.find((g) => g.student_id === s.id);
-      map[s.id] = existing?.score ?? "";
+      map[s.id] = {
+        ca1: existing?.ca1 ?? "",
+        ca2: existing?.ca2 ?? "",
+        midterm: existing?.midterm ?? "",
+        exam: existing?.exam ?? "",
+        teacher_comment: existing?.teacher_comment ?? "",
+        is_locked: existing?.is_locked || false,
+      };
     });
-    setScores(map);
+    setEntries(map);
   }, [existingGrades, selectedClass, students]);
+
+  const isLocked = (studentId) => entries[studentId]?.is_locked;
+
+  const updateField = (studentId, field, value) => {
+    setEntries((prev) => ({ ...prev, [studentId]: { ...prev[studentId], [field]: value } }));
+  };
 
   const saveMutation = useMutation({
     mutationFn: async () => {
       for (const record of existingGrades) {
-        await base44.entities.Grade.delete(record.id);
+        if (!record.is_locked) await base44.entities.GradeEntry.delete(record.id);
       }
       const records = classStudents
-        .filter((s) => scores[s.id] !== "" && scores[s.id] !== undefined)
-        .map((s) => ({
-          student_id: s.id,
-          class_id: selectedClass,
-          subject,
-          term,
-          score: parseFloat(scores[s.id]),
-          teacher_id: teacherId,
-        }));
-      if (records.length > 0) {
-        await base44.entities.Grade.bulkCreate(records);
-      }
+        .filter((s) => !isLocked(s.id))
+        .map((s) => {
+          const e = entries[s.id] || {};
+          const numEntry = { ca1: parseFloat(e.ca1) || 0, ca2: parseFloat(e.ca2) || 0, midterm: parseFloat(e.midterm) || 0, exam: parseFloat(e.exam) || 0 };
+          const total = computeTotal(numEntry, schoolConfig);
+          return {
+            student_id: s.id,
+            class_id: selectedClass,
+            school_id: school.id,
+            subject, term,
+            teacher_id: teacher?.id,
+            ...numEntry,
+            total,
+            grade: getGrade(total, schoolConfig.grade_scale),
+            teacher_comment: e.teacher_comment || "",
+          };
+        });
+
+      // compute positions
+      const sorted = [...records].sort((a, b) => b.total - a.total);
+      sorted.forEach((r, i) => { r.position = i + 1; });
+
+      if (records.length > 0) await base44.entities.GradeEntry.bulkCreate(records);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["grades"] }); toast.success("Grades saved"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["grade-entries"] }); toast.success("Grades saved & positions calculated"); },
   });
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+
+  const weights = {
+    ca1: schoolConfig.ca1_weight || 10,
+    ca2: schoolConfig.ca2_weight || 10,
+    midterm: schoolConfig.midterm_weight || 20,
+    exam: schoolConfig.exam_weight || 60,
+  };
 
   return (
     <div>
-      <PageHeader title="Grades" description="Enter and manage student grades" />
+      <PageHeader title="Grades" description="Enter assessment scores for your students" />
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <Select value={selectedClass} onValueChange={setSelectedClass}>
+      <div className="flex flex-col sm:flex-row gap-3 mb-5 flex-wrap">
+        <Select value={selectedClass} onValueChange={(v) => { setSelectedClass(v); setSubject(""); }}>
           <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
           <SelectContent>{myClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
         </Select>
-        <Select value={subject} onValueChange={setSubject}>
+        <Select value={subject} onValueChange={setSubject} disabled={!selectedClass}>
           <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue placeholder="Select subject" /></SelectTrigger>
-          <SelectContent>{SUBJECTS.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}</SelectContent>
+          <SelectContent>{subjects.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
         </Select>
         <Select value={term} onValueChange={setTerm}>
           <SelectTrigger className="w-full sm:w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
@@ -92,37 +157,76 @@ export default function TeacherGrades() {
         </Select>
       </div>
 
+      {/* Component weights info */}
+      {selectedClass && subject && (
+        <div className="flex gap-2 mb-4 flex-wrap">
+          {[["CA1", weights.ca1], ["CA2", weights.ca2], ["Mid-Term", weights.midterm], ["Exam", weights.exam]].map(([label, w]) => (
+            <Badge key={label} variant="secondary" className="text-xs">{label}: {w}%</Badge>
+          ))}
+        </div>
+      )}
+
       {selectedClass && subject && classStudents.length > 0 ? (
         <Card className="border-0 shadow-sm overflow-hidden">
+          {/* Header */}
+          <div className="grid grid-cols-[1fr_80px_80px_80px_80px_70px_60px_40px] gap-2 px-5 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+            <span>Student</span>
+            <span className="text-center">CA1<br/><span className="font-normal normal-case">/100</span></span>
+            <span className="text-center">CA2<br/><span className="font-normal normal-case">/100</span></span>
+            <span className="text-center">Mid-Term<br/><span className="font-normal normal-case">/100</span></span>
+            <span className="text-center">Exam<br/><span className="font-normal normal-case">/100</span></span>
+            <span className="text-center">Total</span>
+            <span className="text-center">Grade</span>
+            <span />
+          </div>
           <div className="divide-y divide-border">
-            {classStudents.map((s) => (
-              <div key={s.id} className="flex items-center justify-between px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
-                    {s.full_name?.charAt(0)}
+            {classStudents.map((s) => {
+              const e = entries[s.id] || {};
+              const numEntry = { ca1: parseFloat(e.ca1) || 0, ca2: parseFloat(e.ca2) || 0, midterm: parseFloat(e.midterm) || 0, exam: parseFloat(e.exam) || 0 };
+              const total = computeTotal(numEntry, schoolConfig);
+              const grade = getGrade(total, schoolConfig.grade_scale);
+              const locked = isLocked(s.id);
+              return (
+                <div key={s.id}>
+                  <div className="grid grid-cols-[1fr_80px_80px_80px_80px_70px_60px_40px] gap-2 px-5 py-3 items-center">
+                    <div className="flex items-center gap-2">
+                      <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">{s.full_name?.charAt(0)}</div>
+                      <span className="font-medium text-sm">{s.full_name}</span>
+                      {locked && <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
+                    </div>
+                    {["ca1", "ca2", "midterm", "exam"].map((field) => (
+                      <Input key={field} type="number" min={0} max={100} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className="h-8 rounded-lg text-center px-1 text-sm" disabled={locked} />
+                    ))}
+                    <div className="text-center">
+                      <span className={`text-sm font-bold ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.ca1 || e.ca2 || e.midterm || e.exam) ? total : "—"}</span>
+                    </div>
+                    <div className="text-center">
+                      <Badge className={total >= 70 ? "bg-emerald-50 text-emerald-700" : total >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}>
+                        {(e.ca1 || e.ca2 || e.midterm || e.exam) ? grade : "—"}
+                      </Badge>
+                    </div>
+                    <button onClick={() => setOpenComment(openComment === s.id ? null : s.id)} className="text-muted-foreground hover:text-primary">
+                      <MessageSquare className={`h-4 w-4 ${e.teacher_comment ? "text-primary" : ""}`} />
+                    </button>
                   </div>
-                  <span className="font-medium text-sm">{s.full_name}</span>
+                  {openComment === s.id && (
+                    <div className="px-5 pb-3">
+                      <Textarea value={e.teacher_comment || ""} onChange={(ev) => updateField(s.id, "teacher_comment", ev.target.value)} placeholder="Teacher comment for report card..." className="rounded-xl resize-none text-sm" rows={2} disabled={locked} />
+                    </div>
+                  )}
                 </div>
-                <Input
-                  type="number" min={0} max={100}
-                  value={scores[s.id] ?? ""}
-                  onChange={(e) => setScores({ ...scores, [s.id]: e.target.value })}
-                  placeholder="Score"
-                  className="w-24 h-9 rounded-xl text-center"
-                />
-              </div>
-            ))}
+              );
+            })}
           </div>
           <div className="p-4 bg-muted/30 flex justify-end">
             <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="rounded-xl">
-              <Save className="h-4 w-4 mr-2" />
-              {saveMutation.isPending ? "Saving..." : "Save Grades"}
+              <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : "Save Grades"}
             </Button>
           </div>
         </Card>
       ) : (
         <Card className="border-0 shadow-sm p-12 text-center text-muted-foreground">
-          {!selectedClass ? "Select a class" : !subject ? "Select a subject" : "No students in this class"}
+          {!selectedClass ? "Select a class" : !subject ? "Select a subject" : "No active students in this class"}
         </Card>
       )}
     </div>

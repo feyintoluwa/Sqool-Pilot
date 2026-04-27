@@ -1,0 +1,79 @@
+{
+  "name": "GradeEntry",
+  "type": "object",
+  "properties": {
+    "student_id": {
+      "type": "string"
+    },
+    "class_id": {
+      "type": "string"
+    },
+    "school_id": {
+      "type": "string"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3"
+      ],
+      "default": "term_1"
+    },
+    "academic_year_id": {
+      "type": "string"
+    },
+    "teacher_id": {
+      "type": "string"
+    },
+    "ca1": {
+      "type": "number",
+      "description": "Continuous Assessment 1 score"
+    },
+    "ca2": {
+      "type": "number",
+      "description": "Continuous Assessment 2 score"
+    },
+    "midterm": {
+      "type": "number",
+      "description": "Mid-term exam score"
+    },
+    "exam": {
+      "type": "number",
+      "description": "Final exam score"
+    },
+    "total": {
+      "type": "number",
+      "description": "Computed weighted total"
+    },
+    "grade": {
+      "type": "string",
+      "description": "Letter grade e.g. A, B, C"
+    },
+    "position": {
+      "type": "number",
+      "description": "Class position in subject"
+    },
+    "teacher_comment": {
+      "type": "string"
+    },
+    "is_locked": {
+      "type": "boolean",
+      "default": false
+    },
+    "report_published": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "student_id",
+    "class_id",
+    "school_id",
+    "subject",
+    "term"
+  ]
+}

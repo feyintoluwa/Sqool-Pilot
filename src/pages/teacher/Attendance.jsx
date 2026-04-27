@@ -2,15 +2,22 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { format } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save } from "lucide-react";
+import { Save, Clock, AlertCircle, CheckCircle } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
+
+const STATUS_OPTIONS = [
+  { value: "present", label: "Present", color: "bg-emerald-100 text-emerald-700 border-emerald-300" },
+  { value: "absent", label: "Absent", color: "bg-red-100 text-red-700 border-red-300" },
+  { value: "late", label: "Late", color: "bg-amber-100 text-amber-700 border-amber-300" },
+  { value: "excused", label: "Excused", color: "bg-blue-100 text-blue-700 border-blue-300" },
+];
 
 export default function TeacherAttendance() {
   const { school, teacher, loading } = useSchoolContext();
@@ -31,21 +38,32 @@ export default function TeacherAttendance() {
     enabled: !!school,
   });
 
+  const { data: config = [] } = useQuery({
+    queryKey: ["grading-config", school?.id],
+    queryFn: () => school ? base44.entities.GradingConfig.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
   const { data: existingAttendance = [] } = useQuery({
     queryKey: ["attendance", date, selectedClass],
     queryFn: () => selectedClass ? base44.entities.Attendance.filter({ date, class_id: selectedClass }) : [],
     enabled: !!selectedClass,
   });
 
-  // Only show teacher's own classes
+  const schoolConfig = config[0] || {};
+  const windowEnd = schoolConfig.attendance_window_end || "10:00";
+  const now = format(new Date(), "HH:mm");
+  const isWindowOpen = date === format(new Date(), "yyyy-MM-dd") ? now <= windowEnd : true;
+  const alreadySubmitted = existingAttendance.length > 0;
+
   const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id) : [];
-  const classStudents = students.filter((s) => s.class_id === selectedClass);
+  const classStudents = students.filter((s) => s.class_id === selectedClass && s.status === "active");
 
   useEffect(() => {
     const map = {};
     classStudents.forEach((s) => {
       const existing = existingAttendance.find((a) => a.student_id === s.id);
-      map[s.id] = existing ? existing.status === "present" : true;
+      map[s.id] = existing?.status || "present";
     });
     setAttendanceMap(map);
   }, [existingAttendance, selectedClass, students]);
@@ -59,16 +77,36 @@ export default function TeacherAttendance() {
       const records = classStudents.map((s) => ({
         student_id: s.id,
         class_id: selectedClass,
+        school_id: school.id,
         date,
-        status: attendanceMap[s.id] ? "present" : "absent",
+        status: attendanceMap[s.id] || "present",
         marked_by: user.email,
+        term: "term_1",
       }));
-      if (records.length > 0) {
-        await base44.entities.Attendance.bulkCreate(records);
+      if (records.length > 0) await base44.entities.Attendance.bulkCreate(records);
+
+      // Notify parents of absent students via email
+      const absentStudents = classStudents.filter((s) => attendanceMap[s.id] === "absent");
+      for (const student of absentStudents) {
+        if (student.parent_email) {
+          await base44.integrations.Core.SendEmail({
+            to: student.parent_email,
+            subject: `Absence Notification – ${student.full_name}`,
+            body: `Dear ${student.parent_name || "Parent/Guardian"},\n\nThis is to inform you that ${student.full_name} was marked absent on ${format(parseISO(date), "EEEE, MMMM d, yyyy")}.\n\nPlease contact the school if this was unexpected.\n\nRegards,\n${school?.name || "The School"}`,
+          });
+        }
       }
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance"] }); toast.success("Attendance saved"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance"] }); toast.success("Attendance submitted successfully"); },
   });
+
+  const setStatus = (studentId, status) => setAttendanceMap((m) => ({ ...m, [studentId]: status }));
+
+  const summary = classStudents.reduce((acc, s) => {
+    const st = attendanceMap[s.id] || "present";
+    acc[st] = (acc[st] || 0) + 1;
+    return acc;
+  }, {});
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
@@ -76,47 +114,84 @@ export default function TeacherAttendance() {
     <div>
       <PageHeader title="Mark Attendance" description="Record daily attendance for your class" />
 
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
+      {/* Window warning */}
+      {!isWindowOpen && (
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-50 text-amber-700 text-sm border border-amber-200">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          Attendance submission window closed at {windowEnd}. Contact admin to unlock.
+        </div>
+      )}
+      {alreadySubmitted && (
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">
+          <CheckCircle className="h-4 w-4 shrink-0" />
+          Attendance already submitted for this date. You can re-submit to update.
+        </div>
+      )}
+
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
         <Select value={selectedClass} onValueChange={setSelectedClass}>
           <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
           <SelectContent>{myClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
         </Select>
         <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-44 h-10 rounded-xl" />
+        <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+          <Clock className="h-4 w-4" />Window closes: <span className="font-medium">{windowEnd}</span>
+        </div>
       </div>
+
+      {/* Summary bar */}
+      {selectedClass && classStudents.length > 0 && (
+        <div className="grid grid-cols-4 gap-3 mb-4">
+          {STATUS_OPTIONS.map((opt) => (
+            <div key={opt.value} className={`rounded-xl p-3 text-center border ${opt.color}`}>
+              <p className="text-xl font-bold">{summary[opt.value] || 0}</p>
+              <p className="text-xs font-medium">{opt.label}</p>
+            </div>
+          ))}
+        </div>
+      )}
 
       {selectedClass && classStudents.length > 0 ? (
         <Card className="border-0 shadow-sm overflow-hidden">
           <div className="divide-y divide-border">
-            {classStudents.map((s) => (
-              <div key={s.id} className="flex items-center justify-between px-6 py-4">
-                <div className="flex items-center gap-3">
-                  <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
-                    {s.full_name?.charAt(0)}
+            {classStudents.map((s) => {
+              const currentStatus = attendanceMap[s.id] || "present";
+              const statusOpt = STATUS_OPTIONS.find((o) => o.value === currentStatus);
+              return (
+                <div key={s.id} className="flex items-center justify-between px-5 py-3.5">
+                  <div className="flex items-center gap-3">
+                    <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+                      {s.full_name?.charAt(0)}
+                    </div>
+                    <span className="font-medium text-sm">{s.full_name}</span>
                   </div>
-                  <span className="font-medium text-sm">{s.full_name}</span>
+                  <div className="flex gap-1.5">
+                    {STATUS_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        onClick={() => setStatus(s.id, opt.value)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                          currentStatus === opt.value ? opt.color : "border-border text-muted-foreground hover:border-muted-foreground/50"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-                <div className="flex items-center gap-3">
-                  <span className={`text-xs font-medium ${attendanceMap[s.id] ? "text-emerald-600" : "text-red-500"}`}>
-                    {attendanceMap[s.id] ? "Present" : "Absent"}
-                  </span>
-                  <Switch
-                    checked={attendanceMap[s.id] || false}
-                    onCheckedChange={(checked) => setAttendanceMap({ ...attendanceMap, [s.id]: checked })}
-                  />
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
           <div className="p-4 bg-muted/30 flex justify-end">
-            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="rounded-xl">
+            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isWindowOpen} className="rounded-xl">
               <Save className="h-4 w-4 mr-2" />
-              {saveMutation.isPending ? "Saving..." : "Submit Attendance"}
+              {saveMutation.isPending ? "Submitting..." : "Submit Attendance"}
             </Button>
           </div>
         </Card>
       ) : (
         <Card className="border-0 shadow-sm p-12 text-center text-muted-foreground">
-          {selectedClass ? "No students in this class" : "Select a class to mark attendance"}
+          {selectedClass ? "No active students in this class" : "Select a class to mark attendance"}
         </Card>
       )}
     </div>

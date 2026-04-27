@@ -3,36 +3,47 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Download, Award } from "lucide-react";
+import { Award, MessageSquare, Trophy } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 
+const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
+const getGradeColor = (grade) => grade === "A" ? "text-emerald-600" : grade === "B" ? "text-blue-600" : grade === "C" ? "text-amber-600" : "text-red-500";
+
 export default function ParentGrades() {
   const [studentIds, setStudentIds] = useState([]);
-  const [termFilter, setTermFilter] = useState("all");
+  const [selectedChild, setSelectedChild] = useState(null);
+  const [termFilter, setTermFilter] = useState("term_1");
 
   useEffect(() => {
     const load = async () => {
       const user = await base44.auth.me();
-      setStudentIds(user?.student_ids || []);
+      const ids = user?.student_ids || [];
+      setStudentIds(ids);
+      if (ids.length > 0) setSelectedChild(ids[0]);
     };
     load();
   }, []);
 
-  const { data: grades = [] } = useQuery({ queryKey: ["grades"], queryFn: () => base44.entities.Grade.list() });
   const { data: students = [] } = useQuery({ queryKey: ["students"], queryFn: () => base44.entities.Student.list() });
+  const { data: grades = [] } = useQuery({
+    queryKey: ["grade-entries-parent", termFilter],
+    queryFn: () => base44.entities.GradeEntry.filter({ term: termFilter }),
+    enabled: studentIds.length > 0,
+  });
 
   const myChildren = students.filter((s) => studentIds.includes(s.id));
-  const childGrades = grades.filter((g) => studentIds.includes(g.student_id));
-  const filtered = termFilter === "all" ? childGrades : childGrades.filter((g) => g.term === termFilter);
+  const childGrades = grades.filter((g) => g.student_id === selectedChild && g.report_published);
 
-  const getScoreColor = (score) => {
-    if (score >= 80) return "bg-emerald-50 text-emerald-600";
-    if (score >= 60) return "bg-amber-50 text-amber-600";
-    return "bg-red-50 text-red-600";
-  };
+  // Group by subject
+  const subjectMap = {};
+  childGrades.forEach((g) => {
+    if (!subjectMap[g.subject]) subjectMap[g.subject] = g;
+  });
+
+  const avgTotal = childGrades.length > 0 ? Math.round(childGrades.reduce((s, g) => s + (g.total || 0), 0) / childGrades.length) : 0;
+  const bestSubject = childGrades.length > 0 ? childGrades.reduce((best, g) => (g.total || 0) > (best.total || 0) ? g : best, childGrades[0]) : null;
 
   if (myChildren.length === 0) {
     return (
@@ -43,63 +54,96 @@ export default function ParentGrades() {
     );
   }
 
-  // Group by subject
-  const subjectMap = {};
-  filtered.forEach((g) => {
-    if (!subjectMap[g.subject]) subjectMap[g.subject] = [];
-    subjectMap[g.subject].push(g);
-  });
-
   return (
     <div>
-      <PageHeader title="Grades" description="View your child's academic performance"
-        actions={
-          <div className="flex gap-3">
-            <Select value={termFilter} onValueChange={setTermFilter}>
-              <SelectTrigger className="w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Terms</SelectItem>
-                <SelectItem value="term_1">Term 1</SelectItem>
-                <SelectItem value="term_2">Term 2</SelectItem>
-                <SelectItem value="term_3">Term 3</SelectItem>
-              </SelectContent>
-            </Select>
-            <Button variant="outline" className="rounded-xl">
-              <Download className="h-4 w-4 mr-2" />Report Card
-            </Button>
-          </div>
-        }
-      />
+      <PageHeader title="Grades" description="Your child's academic performance" />
+
+      {/* Child selector */}
+      {myChildren.length > 1 && (
+        <div className="flex gap-2 mb-5">
+          {myChildren.map((c) => (
+            <button key={c.id} onClick={() => setSelectedChild(c.id)}
+              className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${selectedChild === c.id ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
+              {c.full_name}
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="flex items-center gap-3 mb-6">
+        <Select value={termFilter} onValueChange={setTermFilter}>
+          <SelectTrigger className="w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="term_1">Term 1</SelectItem>
+            <SelectItem value="term_2">Term 2</SelectItem>
+            <SelectItem value="term_3">Term 3</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
+      {/* Summary */}
+      {childGrades.length > 0 && (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
+          <Card className="border-0 shadow-sm p-4 text-center">
+            <p className={`text-3xl font-bold ${getScoreColor(avgTotal).split(" ")[1]}`}>{avgTotal}</p>
+            <p className="text-sm text-muted-foreground mt-1">Average Score</p>
+          </Card>
+          <Card className="border-0 shadow-sm p-4 text-center">
+            <p className="text-3xl font-bold text-primary">{childGrades.length}</p>
+            <p className="text-sm text-muted-foreground mt-1">Subjects</p>
+          </Card>
+          {bestSubject && (
+            <Card className="border-0 shadow-sm p-4 text-center">
+              <div className="flex items-center justify-center gap-1 mb-1"><Trophy className="h-4 w-4 text-amber-500" /></div>
+              <p className="text-sm font-semibold">{bestSubject.subject}</p>
+              <p className="text-xs text-muted-foreground">Best Subject — {bestSubject.total}pts</p>
+            </Card>
+          )}
+        </div>
+      )}
 
       {Object.keys(subjectMap).length === 0 ? (
-        <EmptyState icon={Award} title="No grades yet" description="Grades will appear here once teachers enter them" />
+        <EmptyState icon={Award} title="No published grades" description="Grades will appear here once the school publishes your child's report card" />
       ) : (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {Object.entries(subjectMap).map(([subject, subjectGrades]) => {
-            const avg = Math.round(subjectGrades.reduce((sum, g) => sum + g.score, 0) / subjectGrades.length);
-            return (
-              <Card key={subject} className="border-0 shadow-sm p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h3 className="font-semibold">{subject}</h3>
-                  <Badge className={getScoreColor(avg)}>Avg: {avg}%</Badge>
+        <div className="space-y-4">
+          {Object.entries(subjectMap).map(([subject, g]) => (
+            <Card key={subject} className="border-0 shadow-sm p-5">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="font-semibold">{subject}</h3>
+                <div className="flex items-center gap-2">
+                  <span className={`text-2xl font-black ${getGradeColor(g.grade)}`}>{g.grade || "—"}</span>
+                  <Badge className={getScoreColor(g.total || 0)}>{g.total ?? "—"} pts</Badge>
                 </div>
-                <div className="space-y-2">
-                  {subjectGrades.map((g) => {
-                    const studentName = students.find((s) => s.id === g.student_id)?.full_name || "—";
-                    return (
-                      <div key={g.id} className="flex items-center justify-between py-1.5 text-sm">
-                        <div>
-                          <span className="font-medium">{studentName}</span>
-                          <span className="text-muted-foreground ml-2 capitalize text-xs">{g.term?.replace("_", " ")}</span>
-                        </div>
-                        <Badge className={getScoreColor(g.score)}>{g.score}%</Badge>
-                      </div>
-                    );
-                  })}
+              </div>
+
+              {/* Component breakdown */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
+                {[["CA1", g.ca1], ["CA2", g.ca2], ["Mid-Term", g.midterm], ["Exam", g.exam]].map(([label, val]) => (
+                  <div key={label} className="bg-muted/50 rounded-lg p-3 text-center">
+                    <p className="text-xs text-muted-foreground">{label}</p>
+                    <p className="text-lg font-bold mt-0.5">{val ?? "—"}</p>
+                  </div>
+                ))}
+              </div>
+
+              {/* Score bar */}
+              <div className="w-full bg-muted rounded-full h-2 mb-3">
+                <div className={`h-2 rounded-full transition-all ${(g.total || 0) >= 70 ? "bg-emerald-500" : (g.total || 0) >= 50 ? "bg-amber-500" : "bg-red-500"}`}
+                  style={{ width: `${g.total || 0}%` }} />
+              </div>
+
+              {/* Teacher comment */}
+              {g.teacher_comment && (
+                <div className="flex items-start gap-2 mt-3 p-3 rounded-lg bg-muted/50">
+                  <MessageSquare className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                  <div>
+                    <p className="text-xs text-muted-foreground mb-0.5">Teacher's Comment</p>
+                    <p className="text-sm">{g.teacher_comment}</p>
+                  </div>
                 </div>
-              </Card>
-            );
-          })}
+              )}
+            </Card>
+          ))}
         </div>
       )}
     </div>
