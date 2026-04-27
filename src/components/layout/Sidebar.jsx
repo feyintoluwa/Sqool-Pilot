@@ -2,7 +2,8 @@ import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardCheck,
-  Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School, Key
+  Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School, Key,
+  CalendarDays, BookMarked, CalendarCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
@@ -16,6 +17,9 @@ const roleNavItems = {
     { label: "Attendance", icon: ClipboardCheck, path: "/admin/attendance" },
     { label: "Grades", icon: Award, path: "/admin/grades" },
     { label: "Notices", icon: Megaphone, path: "/admin/notices" },
+    { label: "Academic Years", icon: CalendarDays, path: "/admin/academic-years" },
+    { label: "Subjects", icon: BookMarked, path: "/admin/subjects" },
+    { label: "School Calendar", icon: CalendarCheck, path: "/admin/calendar" },
     { label: "Invite Codes", icon: Key, path: "/admin/invite-codes" },
     { label: "Settings", icon: Settings, path: "/admin/settings" },
   ],

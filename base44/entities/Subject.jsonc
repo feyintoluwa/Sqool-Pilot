@@ -1,0 +1,29 @@
+{
+  "name": "Subject",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "Subject name e.g. Mathematics"
+    },
+    "school_id": {
+      "type": "string"
+    },
+    "class_id": {
+      "type": "string",
+      "description": "Class this subject belongs to"
+    },
+    "teacher_id": {
+      "type": "string",
+      "description": "Teacher assigned to teach this subject"
+    },
+    "academic_year_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "school_id",
+    "class_id"
+  ]
+}

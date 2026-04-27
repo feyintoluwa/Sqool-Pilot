@@ -2,21 +2,24 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, Trash2, UserPlus } from "lucide-react";
+import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
+import StudentForm from "@/components/students/StudentForm";
+import StudentProfileModal from "@/components/students/StudentProfileModal";
+import StudentActionsMenu from "@/components/students/StudentActionsMenu";
 
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ full_name: "", class_id: "", parent_name: "", parent_email: "", gender: "male", age: "", student_id: "" });
+  const [viewStudent, setViewStudent] = useState(null);
+  const [search, setSearch] = useState("");
+  const [filterClass, setFilterClass] = useState("all");
   const qc = useQueryClient();
 
   const { data: students = [], isLoading } = useQuery({
@@ -33,7 +36,7 @@ export default function Students() {
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Student.create({ ...data, school_id: school.id, status: "active" }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); setOpen(false); resetForm(); toast.success("Student added"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); setOpen(false); toast.success("Student enrolled"); },
   });
 
   const deleteMutation = useMutation({
@@ -41,34 +44,59 @@ export default function Students() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); toast.success("Student removed"); },
   });
 
-  const resetForm = () => setForm({ full_name: "", class_id: "", parent_name: "", parent_email: "", gender: "male", age: "", student_id: "" });
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.Student.update(id, data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); toast.success("Student updated"); },
+  });
+
   const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "—";
+
+  const statusColors = {
+    active: "bg-emerald-50 text-emerald-600",
+    inactive: "bg-red-50 text-red-600",
+    transferred: "bg-amber-50 text-amber-600",
+    graduated: "bg-violet-50 text-violet-600",
+  };
+
+  const filtered = students
+    .filter((s) => filterClass === "all" || s.class_id === filterClass)
+    .filter((s) => !search || s.full_name?.toLowerCase().includes(search.toLowerCase()) || s.student_id?.toLowerCase().includes(search.toLowerCase()));
 
   const columns = [
     {
-      key: "full_name", label: "Name",
+      key: "full_name", label: "Student",
       render: (row) => (
         <div className="flex items-center gap-3">
-          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+          <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
             {row.full_name?.charAt(0)}
           </div>
           <div>
-            <span className="font-medium">{row.full_name}</span>
-            {row.student_id && <p className="text-xs text-muted-foreground">ID: {row.student_id}</p>}
+            <p className="font-medium">{row.full_name}</p>
+            {row.admission_number && <p className="text-xs text-muted-foreground">Adm: {row.admission_number}</p>}
           </div>
         </div>
       ),
     },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
-    { key: "gender", label: "Gender", render: (row) => <span className="capitalize">{row.gender || "—"}</span> },
-    { key: "age", label: "Age", render: (row) => row.age || "—" },
-    { key: "parent_name", label: "Parent", render: (row) => row.parent_name || "—" },
+    { key: "gender", label: "Gender", render: (row) => <span className="capitalize text-sm">{row.gender || "—"}</span> },
+    { key: "parent", label: "Parent/Guardian", render: (row) => <div><p className="text-sm">{row.parent_name || "—"}</p><p className="text-xs text-muted-foreground">{row.parent_email || ""}</p></div> },
+    { key: "status", label: "Status", render: (row) => <Badge className={statusColors[row.status] || "bg-secondary"}>{row.status || "active"}</Badge> },
     {
       key: "actions", label: "",
       render: (row) => (
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(row.id); }}>
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setViewStudent(row); }}>
+            <Eye className="h-4 w-4" />
+          </Button>
+          <StudentActionsMenu
+            student={row}
+            classes={classes}
+            onTransfer={(newClassId) => updateMutation.mutate({ id: row.id, data: { class_id: newClassId } })}
+            onPromote={() => updateMutation.mutate({ id: row.id, data: { status: "graduated" } })}
+            onDeactivate={() => updateMutation.mutate({ id: row.id, data: { status: row.status === "active" ? "inactive" : "active" } })}
+            onDelete={() => deleteMutation.mutate(row.id)}
+          />
+        </div>
       ),
     },
   ];
@@ -77,44 +105,38 @@ export default function Students() {
 
   return (
     <div>
-      <PageHeader title="Students" description={`All students at ${school?.name || "your school"}`}
-        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Student</Button>}
+      <PageHeader
+        title="Students"
+        description={`${filtered.length} student${filtered.length !== 1 ? "s" : ""} at ${school?.name || "your school"}`}
+        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Enroll Student</Button>}
       />
-      <DataTable columns={columns} data={students} isLoading={isLoading} emptyMessage="No students enrolled yet" />
 
+      {/* Filters */}
+      <div className="flex flex-col sm:flex-row gap-3 mb-5">
+        <div className="relative flex-1 max-w-xs">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search students..." className="pl-9 h-9 rounded-xl" />
+        </div>
+        <select value={filterClass} onChange={(e) => setFilterClass(e.target.value)} className="h-9 rounded-xl border border-input bg-transparent px-3 text-sm">
+          <option value="all">All Classes</option>
+          {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </div>
+
+      <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No students found" />
+
+      {/* Enroll dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add Student</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-2">
-            <div><Label>Full Name *</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Jane Doe" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div>
-              <Label>Class *</Label>
-              <Select value={form.class_id} onValueChange={(v) => setForm({ ...form, class_id: v })}>
-                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
-                <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>Gender</Label>
-                <Select value={form.gender} onValueChange={(v) => setForm({ ...form, gender: v })}>
-                  <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-                  <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent>
-                </Select>
-              </div>
-              <div><Label>Age</Label><Input type="number" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} placeholder="e.g. 12" className="mt-1.5 h-10 rounded-xl" /></div>
-            </div>
-            <div><Label>Student ID (optional)</Label><Input value={form.student_id} onChange={(e) => setForm({ ...form, student_id: e.target.value })} placeholder="e.g. STU-001" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Parent Name</Label><Input value={form.parent_name} onChange={(e) => setForm({ ...form, parent_name: e.target.value })} placeholder="Parent name" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Parent Email</Label><Input value={form.parent_email} onChange={(e) => setForm({ ...form, parent_email: e.target.value })} placeholder="parent@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} disabled={!form.full_name || !form.class_id || createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Adding..." : "Add Student"}
-            </Button>
-          </DialogFooter>
+        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Enroll New Student</DialogTitle></DialogHeader>
+          <StudentForm classes={classes} onSubmit={(data) => createMutation.mutate(data)} onCancel={() => setOpen(false)} isPending={createMutation.isPending} />
         </DialogContent>
       </Dialog>
+
+      {/* Profile modal */}
+      {viewStudent && (
+        <StudentProfileModal student={viewStudent} classes={classes} onClose={() => setViewStudent(null)} />
+      )}
     </div>
   );
 }

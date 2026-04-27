@@ -1,0 +1,39 @@
+{
+  "name": "CalendarEvent",
+  "type": "object",
+  "properties": {
+    "title": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "end_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "holiday",
+        "exam",
+        "pta_meeting",
+        "school_event",
+        "other"
+      ],
+      "default": "school_event"
+    },
+    "description": {
+      "type": "string"
+    },
+    "school_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "title",
+    "date",
+    "school_id"
+  ]
+}

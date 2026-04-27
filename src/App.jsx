@@ -24,6 +24,9 @@ import AdminGrades from "./pages/admin/Grades";
 import AdminNotices from "./pages/admin/Notices";
 import AdminSettings from "./pages/admin/Settings";
 import InviteCodes from "./pages/admin/InviteCodes";
+import AcademicYears from "./pages/admin/AcademicYears";
+import Subjects from "./pages/admin/Subjects";
+import SchoolCalendar from "./pages/admin/SchoolCalendar";
 
 // Teacher
 import TeacherDashboard from "./pages/teacher/Dashboard";
@@ -86,6 +89,9 @@ function RoleRouter() {
         <Route path="/admin/notices" element={role === "admin" ? <AdminNotices /> : <Navigate to="/" />} />
         <Route path="/admin/settings" element={role === "admin" ? <AdminSettings /> : <Navigate to="/" />} />
         <Route path="/admin/invite-codes" element={role === "admin" ? <InviteCodes /> : <Navigate to="/" />} />
+        <Route path="/admin/academic-years" element={role === "admin" ? <AcademicYears /> : <Navigate to="/" />} />
+        <Route path="/admin/subjects" element={role === "admin" ? <Subjects /> : <Navigate to="/" />} />
+        <Route path="/admin/calendar" element={role === "admin" ? <SchoolCalendar /> : <Navigate to="/" />} />
       </Route>
 
       {/* Teacher routes */}

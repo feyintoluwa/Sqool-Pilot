@@ -1,0 +1,149 @@
+import { useState } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { Plus, BookMarked, Trash2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import PageHeader from "@/components/shared/PageHeader";
+import EmptyState from "@/components/shared/EmptyState";
+import { toast } from "sonner";
+
+export default function Subjects() {
+  const { school, loading: schoolLoading } = useSchoolContext();
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const [filterClass, setFilterClass] = useState("all");
+  const [form, setForm] = useState({ name: "", class_id: "", teacher_id: "" });
+
+  const { data: subjects = [], isLoading } = useQuery({
+    queryKey: ["subjects", school?.id],
+    queryFn: () => school ? base44.entities.Subject.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", school?.id],
+    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["teachers", school?.id],
+    queryFn: () => school ? base44.entities.Teacher.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const createMutation = useMutation({
+    mutationFn: (data) => base44.entities.Subject.create({ ...data, school_id: school.id }),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["subjects"] }); setOpen(false); setForm({ name: "", class_id: "", teacher_id: "" }); toast.success("Subject added"); },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (id) => base44.entities.Subject.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["subjects"] }); toast.success("Subject removed"); },
+  });
+
+  const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
+  const getTeacherName = (id) => teachers.find((t) => t.id === id)?.full_name || "Unassigned";
+
+  const filteredSubjects = filterClass === "all" ? subjects : subjects.filter((s) => s.class_id === filterClass);
+
+  // Group by class
+  const grouped = filteredSubjects.reduce((acc, s) => {
+    const key = s.class_id || "none";
+    if (!acc[key]) acc[key] = [];
+    acc[key].push(s);
+    return acc;
+  }, {});
+
+  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+
+  return (
+    <div>
+      <PageHeader
+        title="Subjects"
+        description="Assign subjects and subject teachers to each class"
+        actions={
+          <div className="flex gap-2 items-center">
+            <Select value={filterClass} onValueChange={setFilterClass}>
+              <SelectTrigger className="w-40 h-9 rounded-xl"><SelectValue placeholder="Filter by class" /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Classes</SelectItem>
+                {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+              </SelectContent>
+            </Select>
+            <Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Subject</Button>
+          </div>
+        }
+      />
+
+      {filteredSubjects.length === 0 && !isLoading ? (
+        <EmptyState icon={BookMarked} title="No subjects yet" description="Add subjects and assign teachers to each class" actionLabel="Add Subject" onAction={() => setOpen(true)} />
+      ) : (
+        <div className="space-y-6">
+          {Object.entries(grouped).map(([classId, subs]) => (
+            <div key={classId}>
+              <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">{getClassName(classId)}</h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {subs.map((subject) => (
+                  <Card key={subject.id} className="p-4 border-0 shadow-sm flex items-center justify-between">
+                    <div className="flex items-center gap-3">
+                      <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
+                        <BookMarked className="h-4 w-4 text-primary" />
+                      </div>
+                      <div>
+                        <p className="font-medium text-sm">{subject.name}</p>
+                        <p className="text-xs text-muted-foreground">{getTeacherName(subject.teacher_id)}</p>
+                      </div>
+                    </div>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(subject.id)}>
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </Card>
+                ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Add Subject</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <Label>Subject Name</Label>
+              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mathematics" className="mt-1.5 h-10 rounded-xl" />
+            </div>
+            <div>
+              <Label>Class *</Label>
+              <Select value={form.class_id} onValueChange={(v) => setForm({ ...form, class_id: v })}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
+                <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div>
+              <Label>Assign Teacher</Label>
+              <Select value={form.teacher_id} onValueChange={(v) => setForm({ ...form, teacher_id: v })}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select teacher" /></SelectTrigger>
+                <SelectContent>{teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
+            <Button onClick={() => createMutation.mutate(form)} disabled={!form.name || !form.class_id || createMutation.isPending} className="rounded-xl">
+              {createMutation.isPending ? "Adding..." : "Add Subject"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

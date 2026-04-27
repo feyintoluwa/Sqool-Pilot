@@ -3,24 +3,20 @@
   "type": "object",
   "properties": {
     "full_name": {
-      "type": "string",
-      "description": "Student's full name"
+      "type": "string"
     },
     "class_id": {
-      "type": "string",
-      "description": "ID of the assigned class"
+      "type": "string"
     },
     "school_id": {
-      "type": "string",
-      "description": "ID of the school this student belongs to"
+      "type": "string"
     },
-    "parent_email": {
-      "type": "string",
-      "description": "Parent's email address"
+    "admission_number": {
+      "type": "string"
     },
-    "parent_name": {
+    "admission_date": {
       "type": "string",
-      "description": "Parent's full name"
+      "format": "date"
     },
     "date_of_birth": {
       "type": "string",
@@ -33,24 +29,68 @@
         "female"
       ]
     },
+    "address": {
+      "type": "string"
+    },
+    "blood_group": {
+      "type": "string",
+      "enum": [
+        "A+",
+        "A-",
+        "B+",
+        "B-",
+        "AB+",
+        "AB-",
+        "O+",
+        "O-"
+      ]
+    },
+    "medical_notes": {
+      "type": "string"
+    },
+    "special_needs": {
+      "type": "boolean",
+      "default": false
+    },
     "student_id": {
-      "type": "string",
-      "description": "Optional student ID number"
-    },
-    "age": {
-      "type": "number"
-    },
-    "enrollment_date": {
-      "type": "string",
-      "format": "date"
+      "type": "string"
     },
     "status": {
       "type": "string",
       "enum": [
         "active",
-        "inactive"
+        "inactive",
+        "transferred",
+        "graduated"
       ],
       "default": "active"
+    },
+    "parent_name": {
+      "type": "string"
+    },
+    "parent_email": {
+      "type": "string"
+    },
+    "parent_phone": {
+      "type": "string"
+    },
+    "guardian2_name": {
+      "type": "string"
+    },
+    "guardian2_email": {
+      "type": "string"
+    },
+    "guardian2_phone": {
+      "type": "string"
+    },
+    "previous_school": {
+      "type": "string"
+    },
+    "photo_url": {
+      "type": "string"
+    },
+    "age": {
+      "type": "number"
     }
   },
   "required": [
