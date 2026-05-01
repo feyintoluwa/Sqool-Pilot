@@ -30,8 +30,13 @@ export default function AdminGrades() {
   const qc = useQueryClient();
 
   const { data: grades = [], isLoading } = useQuery({
-    queryKey: ["grade-entries", school?.id, termFilter],
-    queryFn: () => school ? base44.entities.GradeEntry.filter({ school_id: school.id, term: termFilter }) : [],
+    queryKey: ["grade-entries", school?.id, termFilter, selectedClass],
+    queryFn: () => {
+      if (!school) return [];
+      const filter = { school_id: school.id, term: termFilter };
+      if (selectedClass !== "all") filter.class_id = selectedClass;
+      return base44.entities.GradeEntry.filter(filter);
+    },
     enabled: !!school,
   });
 
@@ -47,7 +52,7 @@ export default function AdminGrades() {
     enabled: !!school,
   });
 
-  const { data: config = [], refetch: refetchConfig } = useQuery({
+  const { data: config = [] } = useQuery({
     queryKey: ["grading-config", school?.id],
     queryFn: () => school ? base44.entities.GradingConfig.filter({ school_id: school.id }) : [],
     enabled: !!school,
@@ -66,25 +71,22 @@ export default function AdminGrades() {
         await base44.entities.GradingConfig.create({ ...data, school_id: school.id });
       }
     },
-    onSuccess: () => { refetchConfig(); setShowConfig(false); toast.success("Configuration saved"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["grading-config"] }); setShowConfig(false); toast.success("Configuration saved"); },
   });
 
   const lockMutation = useMutation({
-    mutationFn: async ({ classId, locked }) => {
-      const toUpdate = grades.filter((g) => classId === "all" || g.class_id === classId);
-      await Promise.all(toUpdate.map((g) => base44.entities.GradeEntry.update(g.id, { is_locked: locked })));
+    mutationFn: async ({ locked }) => {
+      await Promise.all(grades.map((g) => base44.entities.GradeEntry.update(g.id, { is_locked: locked })));
     },
     onSuccess: (_, { locked }) => { qc.invalidateQueries({ queryKey: ["grade-entries"] }); toast.success(locked ? "Grades locked" : "Grades unlocked"); },
   });
 
   const publishMutation = useMutation({
     mutationFn: async () => {
-      const toPublish = grades.filter((g) => selectedClass === "all" || g.class_id === selectedClass);
-      await Promise.all(toPublish.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: true })));
-
+      await Promise.all(grades.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: true })));
       // Notify parents
       const notified = new Set();
-      for (const g of toPublish) {
+      for (const g of grades) {
         const student = students.find((s) => s.id === g.student_id);
         if (student?.parent_email && !notified.has(student.id)) {
           notified.add(student.id);
@@ -99,7 +101,7 @@ export default function AdminGrades() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["grade-entries"] }); toast.success("Report cards published and parents notified"); },
   });
 
-  const filtered = grades.filter((g) => selectedClass === "all" || g.class_id === selectedClass);
+  const filtered = grades;
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
 
@@ -181,10 +183,10 @@ export default function AdminGrades() {
           </SelectContent>
         </Select>
         <div className="flex gap-2 ml-auto">
-          <Button variant="outline" onClick={() => lockMutation.mutate({ classId: selectedClass, locked: true })} disabled={lockMutation.isPending} className="rounded-xl">
+          <Button variant="outline" onClick={() => lockMutation.mutate({ locked: true })} disabled={lockMutation.isPending || grades.length === 0} className="rounded-xl">
             <Lock className="h-4 w-4 mr-2" />Lock Grades
           </Button>
-          <Button variant="outline" onClick={() => lockMutation.mutate({ classId: selectedClass, locked: false })} disabled={lockMutation.isPending} className="rounded-xl">
+          <Button variant="outline" onClick={() => lockMutation.mutate({ locked: false })} disabled={lockMutation.isPending || grades.length === 0} className="rounded-xl">
             <Unlock className="h-4 w-4 mr-2" />Unlock
           </Button>
           <Button onClick={() => publishMutation.mutate()} disabled={publishMutation.isPending} className="rounded-xl">

@@ -78,8 +78,14 @@ export default function TeacherRegister() {
       used_by_email: user.email,
     });
 
-    // 7. Store app role in custom field
-    await base44.auth.updateMe({ app_role: "teacher" });
+    // 7. Store app role, school_id, teacher_id in user data for RLS
+    const newTeachers = await base44.entities.Teacher.filter({ email: user.email, school_id: school.id });
+    const newTeacher = newTeachers[0];
+    await base44.auth.updateMe({
+      app_role: "teacher",
+      school_id: school.id,
+      teacher_id: newTeacher?.id || "",
+    });
 
     navigate("/teacher");
   };

@@ -7,23 +7,19 @@
     },
     "ca1_weight": {
       "type": "number",
-      "default": 10,
-      "description": "% weight for CA1"
+      "default": 10
     },
     "ca2_weight": {
       "type": "number",
-      "default": 10,
-      "description": "% weight for CA2"
+      "default": 10
     },
     "midterm_weight": {
       "type": "number",
-      "default": 20,
-      "description": "% weight for Mid-term"
+      "default": 20
     },
     "exam_weight": {
       "type": "number",
-      "default": 60,
-      "description": "% weight for Exam"
+      "default": 60
     },
     "grade_scale": {
       "type": "array",
@@ -79,15 +75,37 @@
     },
     "attendance_window_end": {
       "type": "string",
-      "description": "Time by which attendance must be submitted e.g. 10:00"
+      "default": "10:00"
     },
     "attendance_threshold": {
       "type": "number",
-      "default": 75,
-      "description": "Alert below this % attendance"
+      "default": 75
     }
   },
   "required": [
     "school_id"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
+    }
+  }
 }

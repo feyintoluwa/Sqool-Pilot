@@ -54,15 +54,15 @@ export default function SchoolRegister() {
     const user = await base44.auth.me();
 
     // Create school record
-    await base44.entities.School.create({
+    const newSchool = await base44.entities.School.create({
       name: form.schoolName,
       username: form.username,
       admin_email: user.email,
       admin_user_id: user.id,
     });
 
-    // Store app role in custom field
-    await base44.auth.updateMe({ app_role: "admin" });
+    // Store app role and school_id in user data for RLS
+    await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
 
     navigate("/admin");
   };

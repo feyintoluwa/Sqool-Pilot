@@ -75,5 +75,129 @@
     "school_id",
     "subject",
     "term"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "teacher"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.teacher_id": "{{user.data.teacher_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "teacher"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.teacher_id": "{{user.data.teacher_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "parent"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.student_id": {
+                "$in": "{{user.data.student_ids}}"
+              }
+            },
+            {
+              "data.report_published": true
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "teacher"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.teacher_id": "{{user.data.teacher_id}}"
+            },
+            {
+              "data.is_locked": false
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "user_condition": {
+        "app_role": "admin"
+      },
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
 }

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, Megaphone, Trash2 } from "lucide-react";
@@ -18,12 +18,28 @@ import { format } from "date-fns";
 export default function AdminNotices() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ title: "", content: "", priority: "medium", target_audience: "all" });
+  const [schoolId, setSchoolId] = useState(null);
   const qc = useQueryClient();
 
-  const { data: notices = [] } = useQuery({ queryKey: ["notices"], queryFn: () => base44.entities.Notice.list("-created_date") });
+  useEffect(() => {
+    base44.auth.me().then((user) => {
+      if (user?.school_id) setSchoolId(user.school_id);
+      else {
+        base44.entities.School.filter({ admin_user_id: user.id }).then((schools) => {
+          if (schools[0]) setSchoolId(schools[0].id);
+        });
+      }
+    });
+  }, []);
+
+  const { data: notices = [] } = useQuery({
+    queryKey: ["notices", schoolId],
+    queryFn: () => schoolId ? base44.entities.Notice.filter({ school_id: schoolId }, "-created_date") : [],
+    enabled: !!schoolId,
+  });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Notice.create(data),
+    mutationFn: (data) => base44.entities.Notice.create({ ...data, school_id: schoolId }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["notices"] }); setOpen(false); setForm({ title: "", content: "", priority: "medium", target_audience: "all" }); toast.success("Notice published"); },
   });
 

@@ -26,9 +26,13 @@ export default function ParentGrades() {
     load();
   }, []);
 
-  const { data: students = [] } = useQuery({ queryKey: ["students"], queryFn: () => base44.entities.Student.list() });
+  const { data: students = [] } = useQuery({
+    queryKey: ["students-parent", studentIds],
+    queryFn: () => base44.entities.Student.list(),
+    enabled: studentIds.length > 0,
+  });
   const { data: grades = [] } = useQuery({
-    queryKey: ["grade-entries-parent", termFilter],
+    queryKey: ["grade-entries-parent", termFilter, studentIds],
     queryFn: () => base44.entities.GradeEntry.filter({ term: termFilter }),
     enabled: studentIds.length > 0,
   });

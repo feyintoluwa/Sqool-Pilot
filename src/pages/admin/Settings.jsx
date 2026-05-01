@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,23 +10,23 @@ import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
 export default function AdminSettings() {
+  const { school, loading } = useSchoolContext();
   const [schoolName, setSchoolName] = useState("");
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    const load = async () => {
-      const user = await base44.auth.me();
-      setSchoolName(user?.school_name || "");
-    };
-    load();
-  }, []);
+    if (school) setSchoolName(school.name || "");
+  }, [school]);
 
   const handleSave = async () => {
+    if (!school?.id) return;
     setSaving(true);
-    await base44.auth.updateMe({ school_name: schoolName });
+    await base44.entities.School.update(school.id, { name: schoolName });
     setSaving(false);
-    toast.success("Settings saved");
+    toast.success("School name updated");
   };
+
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div>
@@ -45,8 +46,17 @@ export default function AdminSettings() {
             <Label>School Name</Label>
             <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Springfield Academy" />
           </div>
+          <div>
+            <Label>School Username</Label>
+            <Input value={school?.username || ""} disabled className="mt-1.5 h-10 rounded-xl font-mono bg-muted" />
+            <p className="text-xs text-muted-foreground mt-1">Username cannot be changed after registration</p>
+          </div>
+          <div>
+            <Label>Admin Email</Label>
+            <Input value={school?.admin_email || ""} disabled className="mt-1.5 h-10 rounded-xl bg-muted" />
+          </div>
         </div>
-        <Button onClick={handleSave} disabled={saving} className="mt-6 rounded-xl">
+        <Button onClick={handleSave} disabled={saving || !schoolName.trim()} className="mt-6 rounded-xl">
           <Save className="h-4 w-4 mr-2" />{saving ? "Saving..." : "Save Changes"}
         </Button>
       </Card>
