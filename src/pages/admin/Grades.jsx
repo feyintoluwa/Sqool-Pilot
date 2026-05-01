@@ -140,7 +140,7 @@ export default function AdminGrades() {
       {showConfig && configForm && (
         <Card className="border-0 shadow-sm p-6 mb-6">
           <h3 className="font-semibold mb-4">Grading Configuration</h3>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
             {[["CA1 Weight (%)", "ca1_weight"], ["CA2 Weight (%)", "ca2_weight"], ["Mid-Term Weight (%)", "midterm_weight"], ["Exam Weight (%)", "exam_weight"]].map(([label, field]) => (
               <div key={field}>
                 <Label className="text-xs">{label}</Label>
@@ -148,7 +148,7 @@ export default function AdminGrades() {
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
             <div>
               <Label className="text-xs">Attendance Window End</Label>
               <Input type="time" value={configForm.attendance_window_end || "10:00"} onChange={(e) => setConfigForm((f) => ({ ...f, attendance_window_end: e.target.value }))} className="mt-1 h-9 rounded-xl" />
@@ -166,30 +166,32 @@ export default function AdminGrades() {
       )}
 
       {/* Filters & Actions */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-5 flex-wrap">
-        <Select value={termFilter} onValueChange={setTermFilter}>
-          <SelectTrigger className="w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="term_1">Term 1</SelectItem>
-            <SelectItem value="term_2">Term 2</SelectItem>
-            <SelectItem value="term_3">Term 3</SelectItem>
-          </SelectContent>
-        </Select>
-        <Select value={selectedClass} onValueChange={setSelectedClass}>
-          <SelectTrigger className="w-48 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Classes</SelectItem>
-            {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-          </SelectContent>
-        </Select>
-        <div className="flex gap-2 ml-auto">
-          <Button variant="outline" onClick={() => lockMutation.mutate({ locked: true })} disabled={lockMutation.isPending || grades.length === 0} className="rounded-xl">
-            <Lock className="h-4 w-4 mr-2" />Lock Grades
+      <div className="flex flex-col gap-3 mb-5">
+        <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+          <Select value={termFilter} onValueChange={setTermFilter}>
+            <SelectTrigger className="w-full sm:w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="term_1">Term 1</SelectItem>
+              <SelectItem value="term_2">Term 2</SelectItem>
+              <SelectItem value="term_3">Term 3</SelectItem>
+            </SelectContent>
+          </Select>
+          <Select value={selectedClass} onValueChange={setSelectedClass}>
+            <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Classes</SelectItem>
+              {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="outline" onClick={() => lockMutation.mutate({ locked: true })} disabled={lockMutation.isPending || grades.length === 0} className="rounded-xl flex-1 sm:flex-none">
+            <Lock className="h-4 w-4 mr-2" />Lock
           </Button>
-          <Button variant="outline" onClick={() => lockMutation.mutate({ locked: false })} disabled={lockMutation.isPending || grades.length === 0} className="rounded-xl">
+          <Button variant="outline" onClick={() => lockMutation.mutate({ locked: false })} disabled={lockMutation.isPending || grades.length === 0} className="rounded-xl flex-1 sm:flex-none">
             <Unlock className="h-4 w-4 mr-2" />Unlock
           </Button>
-          <Button onClick={() => publishMutation.mutate()} disabled={publishMutation.isPending} className="rounded-xl">
+          <Button onClick={() => publishMutation.mutate()} disabled={publishMutation.isPending} className="rounded-xl flex-1 sm:flex-none">
             <Send className="h-4 w-4 mr-2" />{publishMutation.isPending ? "Publishing..." : "Publish & Notify"}
           </Button>
         </div>

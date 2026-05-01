@@ -85,10 +85,10 @@ export default function ParentAttendance() {
 
       {/* Child selector */}
       {myChildren.length > 1 && (
-        <div className="flex gap-2 mb-5">
+        <div className="flex flex-wrap gap-2 mb-5">
           {myChildren.map((c) => (
             <button key={c.id} onClick={() => setSelectedChild(c.id)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${selectedChild === c.id ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
+              className={`px-3 sm:px-4 py-2 rounded-xl text-sm font-medium transition-colors ${selectedChild === c.id ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
               {c.full_name}
             </button>
           ))}
@@ -110,44 +110,47 @@ export default function ParentAttendance() {
         ))}
       </div>
 
-      <Card className="border-0 shadow-sm p-5">
-        <div className="flex items-center justify-between mb-5">
+      <Card className="border-0 shadow-sm p-3 sm:p-5">
+        <div className="flex items-center justify-between mb-4 sm:mb-5">
           <Button variant="ghost" size="icon" onClick={() => setCurrentMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1))}>
             <ChevronLeft className="h-4 w-4" />
           </Button>
-          <h3 className="font-semibold">{format(currentMonth, "MMMM yyyy")}</h3>
+          <h3 className="font-semibold text-sm sm:text-base">{format(currentMonth, "MMMM yyyy")}</h3>
           <Button variant="ghost" size="icon" onClick={() => setCurrentMonth((m) => new Date(m.getFullYear(), m.getMonth() + 1))}>
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
 
-        <div className="grid grid-cols-7 gap-1 mb-2">
-          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((d) => (
-            <div key={d} className="text-center text-xs font-semibold text-muted-foreground py-1">{d}</div>
+        <div className="grid grid-cols-7 gap-0.5 sm:gap-1 mb-1 sm:mb-2">
+          {[["S","Sun"], ["M","Mon"], ["T","Tue"], ["W","Wed"], ["T","Thu"], ["F","Fri"], ["S","Sat"]].map(([short, full], i) => (
+            <div key={full} className="text-center text-xs font-semibold text-muted-foreground py-1">
+              <span className="sm:hidden">{short}</span>
+              <span className="hidden sm:inline">{full}</span>
+            </div>
           ))}
         </div>
 
-        <div className="grid grid-cols-7 gap-1">
+        <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
           {Array(startOffset).fill(null).map((_, i) => <div key={`e-${i}`} />)}
           {days.map((day) => {
             const status = getStatusForDay(day);
             return (
               <div key={day.toISOString()}
-                className={cn("aspect-square flex flex-col items-center justify-center rounded-xl text-sm",
+                className={cn("aspect-square flex flex-col items-center justify-center rounded-lg sm:rounded-xl",
                   isToday(day) && "ring-2 ring-primary",
                   status ? STATUS_STYLE[status] : "hover:bg-muted/50"
                 )}>
                 <span className={`text-xs font-medium ${isToday(day) ? "text-primary" : ""}`}>{format(day, "d")}</span>
-                {status && <div className={`h-1.5 w-1.5 rounded-full mt-0.5 ${STATUS_DOT[status]}`} />}
+                {status && <div className={`h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full mt-0.5 ${STATUS_DOT[status]}`} />}
               </div>
             );
           })}
         </div>
 
-        <div className="flex items-center gap-4 mt-5 justify-center text-xs text-muted-foreground flex-wrap">
+        <div className="flex items-center gap-3 sm:gap-4 mt-4 sm:mt-5 justify-center text-xs text-muted-foreground flex-wrap">
           {Object.entries(STATUS_DOT).map(([status, dotClass]) => (
             <div key={status} className="flex items-center gap-1.5">
-              <div className={`h-3 w-3 rounded-full ${dotClass}`} />
+              <div className={`h-2.5 w-2.5 sm:h-3 sm:w-3 rounded-full ${dotClass}`} />
               <span className="capitalize">{status}</span>
             </div>
           ))}

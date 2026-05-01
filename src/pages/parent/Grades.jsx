@@ -64,10 +64,10 @@ export default function ParentGrades() {
 
       {/* Child selector */}
       {myChildren.length > 1 && (
-        <div className="flex gap-2 mb-5">
+        <div className="flex flex-wrap gap-2 mb-5">
           {myChildren.map((c) => (
             <button key={c.id} onClick={() => setSelectedChild(c.id)}
-              className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${selectedChild === c.id ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
+              className={`px-3 sm:px-4 py-2 rounded-xl text-sm font-medium transition-colors ${selectedChild === c.id ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
               {c.full_name}
             </button>
           ))}
@@ -76,7 +76,7 @@ export default function ParentGrades() {
 
       <div className="flex items-center gap-3 mb-6">
         <Select value={termFilter} onValueChange={setTermFilter}>
-          <SelectTrigger className="w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-full sm:w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
           <SelectContent>
             <SelectItem value="term_1">Term 1</SelectItem>
             <SelectItem value="term_2">Term 2</SelectItem>

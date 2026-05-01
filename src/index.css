@@ -92,6 +92,11 @@
   }
   body {
     @apply bg-background text-foreground font-inter;
+    overflow-x: hidden;
+  }
+  img, video, iframe {
+    max-width: 100%;
+    height: auto;
   }
 }
 

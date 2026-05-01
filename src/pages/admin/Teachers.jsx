@@ -78,7 +78,7 @@ export default function Teachers() {
         title="Teachers"
         description={`Teaching staff at ${school?.name || "your school"}`}
         actions={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Button variant="outline" asChild className="rounded-xl">
               <Link to="/admin/invite-codes"><Key className="h-4 w-4 mr-2" />Invite Codes</Link>
             </Button>
@@ -89,7 +89,7 @@ export default function Teachers() {
       <DataTable columns={columns} data={teachers} isLoading={isLoading} emptyMessage="No teachers yet. Use invite codes to let teachers register themselves." />
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add Teacher Manually</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="John Smith" className="mt-1.5 h-10 rounded-xl" /></div>

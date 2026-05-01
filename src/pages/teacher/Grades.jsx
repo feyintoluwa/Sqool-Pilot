@@ -168,58 +168,62 @@ export default function TeacherGrades() {
 
       {selectedClass && subject && classStudents.length > 0 ? (
         <Card className="border-0 shadow-sm overflow-hidden">
-          {/* Header */}
-          <div className="grid grid-cols-[1fr_80px_80px_80px_80px_70px_60px_40px] gap-2 px-5 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
-            <span>Student</span>
-            <span className="text-center">CA1<br/><span className="font-normal normal-case">/100</span></span>
-            <span className="text-center">CA2<br/><span className="font-normal normal-case">/100</span></span>
-            <span className="text-center">Mid-Term<br/><span className="font-normal normal-case">/100</span></span>
-            <span className="text-center">Exam<br/><span className="font-normal normal-case">/100</span></span>
-            <span className="text-center">Total</span>
-            <span className="text-center">Grade</span>
-            <span />
-          </div>
-          <div className="divide-y divide-border">
-            {classStudents.map((s) => {
-              const e = entries[s.id] || {};
-              const numEntry = { ca1: parseFloat(e.ca1) || 0, ca2: parseFloat(e.ca2) || 0, midterm: parseFloat(e.midterm) || 0, exam: parseFloat(e.exam) || 0 };
-              const total = computeTotal(numEntry, schoolConfig);
-              const grade = getGrade(total, schoolConfig.grade_scale);
-              const locked = isLocked(s.id);
-              return (
-                <div key={s.id}>
-                  <div className="grid grid-cols-[1fr_80px_80px_80px_80px_70px_60px_40px] gap-2 px-5 py-3 items-center">
-                    <div className="flex items-center gap-2">
-                      <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">{s.full_name?.charAt(0)}</div>
-                      <span className="font-medium text-sm">{s.full_name}</span>
-                      {locked && <Lock className="h-3.5 w-3.5 text-muted-foreground" />}
+          <div className="overflow-x-auto">
+            <div className="min-w-[640px]">
+              {/* Header */}
+              <div className="grid grid-cols-[1fr_72px_72px_80px_72px_64px_56px_36px] gap-1.5 px-4 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                <span>Student</span>
+                <span className="text-center">CA1<br/><span className="font-normal normal-case">/100</span></span>
+                <span className="text-center">CA2<br/><span className="font-normal normal-case">/100</span></span>
+                <span className="text-center">Mid-Term<br/><span className="font-normal normal-case">/100</span></span>
+                <span className="text-center">Exam<br/><span className="font-normal normal-case">/100</span></span>
+                <span className="text-center">Total</span>
+                <span className="text-center">Grade</span>
+                <span />
+              </div>
+              <div className="divide-y divide-border">
+                {classStudents.map((s) => {
+                  const e = entries[s.id] || {};
+                  const numEntry = { ca1: parseFloat(e.ca1) || 0, ca2: parseFloat(e.ca2) || 0, midterm: parseFloat(e.midterm) || 0, exam: parseFloat(e.exam) || 0 };
+                  const total = computeTotal(numEntry, schoolConfig);
+                  const grade = getGrade(total, schoolConfig.grade_scale);
+                  const locked = isLocked(s.id);
+                  return (
+                    <div key={s.id}>
+                      <div className="grid grid-cols-[1fr_72px_72px_80px_72px_64px_56px_36px] gap-1.5 px-4 py-3 items-center">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">{s.full_name?.charAt(0)}</div>
+                          <span className="font-medium text-sm truncate">{s.full_name}</span>
+                          {locked && <Lock className="h-3 w-3 text-muted-foreground shrink-0" />}
+                        </div>
+                        {["ca1", "ca2", "midterm", "exam"].map((field) => (
+                          <Input key={field} type="number" min={0} max={100} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className="h-8 rounded-lg text-center px-1 text-sm" disabled={locked} />
+                        ))}
+                        <div className="text-center">
+                          <span className={`text-sm font-bold ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.ca1 || e.ca2 || e.midterm || e.exam) ? total : "—"}</span>
+                        </div>
+                        <div className="text-center">
+                          <Badge className={total >= 70 ? "bg-emerald-50 text-emerald-700" : total >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}>
+                            {(e.ca1 || e.ca2 || e.midterm || e.exam) ? grade : "—"}
+                          </Badge>
+                        </div>
+                        <button onClick={() => setOpenComment(openComment === s.id ? null : s.id)} className="text-muted-foreground hover:text-primary">
+                          <MessageSquare className={`h-4 w-4 ${e.teacher_comment ? "text-primary" : ""}`} />
+                        </button>
+                      </div>
+                      {openComment === s.id && (
+                        <div className="px-4 pb-3">
+                          <Textarea value={e.teacher_comment || ""} onChange={(ev) => updateField(s.id, "teacher_comment", ev.target.value)} placeholder="Teacher comment for report card..." className="rounded-xl resize-none text-sm" rows={2} disabled={locked} />
+                        </div>
+                      )}
                     </div>
-                    {["ca1", "ca2", "midterm", "exam"].map((field) => (
-                      <Input key={field} type="number" min={0} max={100} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className="h-8 rounded-lg text-center px-1 text-sm" disabled={locked} />
-                    ))}
-                    <div className="text-center">
-                      <span className={`text-sm font-bold ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.ca1 || e.ca2 || e.midterm || e.exam) ? total : "—"}</span>
-                    </div>
-                    <div className="text-center">
-                      <Badge className={total >= 70 ? "bg-emerald-50 text-emerald-700" : total >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}>
-                        {(e.ca1 || e.ca2 || e.midterm || e.exam) ? grade : "—"}
-                      </Badge>
-                    </div>
-                    <button onClick={() => setOpenComment(openComment === s.id ? null : s.id)} className="text-muted-foreground hover:text-primary">
-                      <MessageSquare className={`h-4 w-4 ${e.teacher_comment ? "text-primary" : ""}`} />
-                    </button>
-                  </div>
-                  {openComment === s.id && (
-                    <div className="px-5 pb-3">
-                      <Textarea value={e.teacher_comment || ""} onChange={(ev) => updateField(s.id, "teacher_comment", ev.target.value)} placeholder="Teacher comment for report card..." className="rounded-xl resize-none text-sm" rows={2} disabled={locked} />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+                  );
+                })}
+              </div>
+            </div>
           </div>
           <div className="p-4 bg-muted/30 flex justify-end">
-            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="rounded-xl">
+            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="rounded-xl w-full sm:w-auto">
               <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : "Save Grades"}
             </Button>
           </div>

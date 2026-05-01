@@ -141,10 +141,10 @@ export default function TeacherAttendance() {
 
       {/* Summary bar */}
       {selectedClass && classStudents.length > 0 && (
-        <div className="grid grid-cols-4 gap-3 mb-4">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 sm:gap-3 mb-4">
           {STATUS_OPTIONS.map((opt) => (
-            <div key={opt.value} className={`rounded-xl p-3 text-center border ${opt.color}`}>
-              <p className="text-xl font-bold">{summary[opt.value] || 0}</p>
+            <div key={opt.value} className={`rounded-xl p-2.5 sm:p-3 text-center border ${opt.color}`}>
+              <p className="text-lg sm:text-xl font-bold">{summary[opt.value] || 0}</p>
               <p className="text-xs font-medium">{opt.label}</p>
             </div>
           ))}
@@ -156,34 +156,47 @@ export default function TeacherAttendance() {
           <div className="divide-y divide-border">
             {classStudents.map((s) => {
               const currentStatus = attendanceMap[s.id] || "present";
-              const statusOpt = STATUS_OPTIONS.find((o) => o.value === currentStatus);
               return (
-                <div key={s.id} className="flex items-center justify-between px-5 py-3.5">
-                  <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+                <div key={s.id} className="flex items-center justify-between px-4 sm:px-5 py-3 gap-3">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
                       {s.full_name?.charAt(0)}
                     </div>
-                    <span className="font-medium text-sm">{s.full_name}</span>
+                    <span className="font-medium text-sm truncate">{s.full_name}</span>
                   </div>
-                  <div className="flex gap-1.5">
-                    {STATUS_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.value}
-                        onClick={() => setStatus(s.id, opt.value)}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                          currentStatus === opt.value ? opt.color : "border-border text-muted-foreground hover:border-muted-foreground/50"
-                        }`}
+                  {/* Mobile: select dropdown; Desktop: button row */}
+                  <div className="flex-shrink-0">
+                    <div className="sm:hidden">
+                      <select
+                        value={currentStatus}
+                        onChange={(e) => setStatus(s.id, e.target.value)}
+                        className={`h-9 rounded-lg border text-xs font-medium px-2 pr-6 appearance-none ${STATUS_OPTIONS.find(o => o.value === currentStatus)?.color || ""}`}
                       >
-                        {opt.label}
-                      </button>
-                    ))}
+                        {STATUS_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>{opt.label}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="hidden sm:flex gap-1.5">
+                      {STATUS_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.value}
+                          onClick={() => setStatus(s.id, opt.value)}
+                          className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
+                            currentStatus === opt.value ? opt.color : "border-border text-muted-foreground hover:border-muted-foreground/50"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
           <div className="p-4 bg-muted/30 flex justify-end">
-            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isWindowOpen} className="rounded-xl">
+            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isWindowOpen} className="rounded-xl w-full sm:w-auto">
               <Save className="h-4 w-4 mr-2" />
               {saveMutation.isPending ? "Submitting..." : "Submit Attendance"}
             </Button>

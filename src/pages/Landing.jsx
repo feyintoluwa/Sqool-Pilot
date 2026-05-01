@@ -35,29 +35,29 @@ export default function Landing() {
       </nav>
 
       {/* Hero */}
-      <section className="pt-32 pb-20 px-4 sm:px-6 lg:px-8">
+      <section className="pt-28 sm:pt-32 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8">
         <div className="max-w-7xl mx-auto text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5 }}
           >
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-primary/10 text-primary text-sm font-medium mb-6">
-              <CheckCircle className="h-4 w-4" />
+            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs sm:text-sm font-medium mb-5 sm:mb-6">
+              <CheckCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               Modern School Management
             </div>
-            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight max-w-4xl mx-auto leading-tight">
+            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight max-w-4xl mx-auto leading-tight">
               Simplify Your School
               <span className="text-primary block mt-1">Management Today</span>
             </h1>
-            <p className="mt-6 text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+            <p className="mt-4 sm:mt-6 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed px-2">
               A powerful platform for administrators, teachers, and parents. Manage students, attendance, grades, and more — all in one place.
             </p>
-            <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-              <Button size="lg" onClick={handleLogin} className="rounded-xl text-base px-8 h-12 shadow-lg shadow-primary/25">
+            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center max-w-sm sm:max-w-none mx-auto">
+              <Button size="lg" onClick={handleLogin} className="rounded-xl text-base px-6 sm:px-8 h-12 shadow-lg shadow-primary/25 w-full sm:w-auto">
                 Sign In <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              <Button size="lg" variant="outline" asChild className="rounded-xl text-base px-8 h-12">
+              <Button size="lg" variant="outline" asChild className="rounded-xl text-base px-6 sm:px-8 h-12 w-full sm:w-auto">
                 <Link to="/school-register">Register Your School</Link>
               </Button>
             </div>

@@ -8,13 +8,13 @@ export default function DataTable({ title, columns, data, isLoading, actions, on
   return (
     <Card className="border-0 shadow-sm overflow-hidden">
       {title && (
-        <div className="flex items-center justify-between p-6 pb-4">
-          <h3 className="text-lg font-semibold">{title}</h3>
-          {actions && <div className="flex gap-2">{actions}</div>}
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-6 pb-4">
+          <h3 className="text-base sm:text-lg font-semibold">{title}</h3>
+          {actions && <div className="flex gap-2 flex-wrap">{actions}</div>}
         </div>
       )}
-      <div className="overflow-x-auto">
-        <Table>
+      <div className="w-full overflow-x-auto -webkit-overflow-scrolling-touch">
+        <Table className="min-w-[500px]">
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
               {columns.map((col) => (
