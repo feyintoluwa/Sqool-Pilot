@@ -91,11 +91,11 @@ export default function TeacherRegister() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex h-12 w-12 rounded-xl bg-emerald-500 items-center justify-center mb-4">
-            <BookOpen className="h-6 w-6 text-white" />
+          <div className="inline-flex h-12 w-12 rounded-xl bg-primary items-center justify-center mb-4">
+            <BookOpen className="h-6 w-6 text-primary-foreground" />
           </div>
           <h1 className="text-2xl font-bold">Teacher Registration</h1>
           <p className="text-muted-foreground mt-2">Join your school using an invitation code</p>
@@ -139,7 +139,7 @@ export default function TeacherRegister() {
           <Button
             onClick={handleSubmit}
             disabled={loading}
-            className="w-full h-11 rounded-xl font-semibold bg-emerald-600 hover:bg-emerald-700"
+            className="w-full h-11 rounded-xl font-semibold"
           >
             {loading ? "Verifying..." : "Join School"}
             <ArrowRight className="ml-2 h-4 w-4" />

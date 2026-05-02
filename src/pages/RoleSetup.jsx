@@ -10,8 +10,8 @@ import { motion } from "framer-motion";
 
 const roles = [
   { value: "admin", label: "Admin", desc: "Full school management", icon: Shield, color: "bg-primary/10 text-primary border-primary" },
-  { value: "teacher", label: "Teacher", desc: "Class & student management", icon: BookOpen, color: "bg-emerald-50 text-emerald-600 border-emerald-500" },
-  { value: "parent", label: "Parent", desc: "View child's progress", icon: Users, color: "bg-amber-50 text-amber-600 border-amber-500" },
+  { value: "teacher", label: "Teacher", desc: "Class & student management", icon: BookOpen, color: "bg-primary/10 text-primary border-primary" },
+  { value: "parent", label: "Parent", desc: "View child's progress", icon: Users, color: "bg-primary/10 text-primary border-primary" },
 ];
 
 export default function RoleSetup() {
@@ -57,7 +57,7 @@ export default function RoleSetup() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-4">
+    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
