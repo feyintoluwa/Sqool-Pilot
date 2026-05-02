@@ -1,15 +1,21 @@
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { School, ArrowRight, Users, GraduationCap, BookOpen, Shield, CheckCircle, Key } from "lucide-react";
+import { School, ArrowRight, Users, GraduationCap, BookOpen, Shield, CheckCircle, Key, BarChart3, Bell } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
 import { Link } from "react-router-dom";
 
 const features = [
-  { icon: Users, title: "Teacher Management", desc: "Manage teachers, assign classes, track performance" },
-  { icon: GraduationCap, title: "Student Records", desc: "Complete student profiles with parent information" },
-  { icon: BookOpen, title: "Class Organization", desc: "Organize classes with assigned teachers and students" },
-  { icon: Shield, title: "Role-Based Access", desc: "Secure portals for Admin, Teachers, and Parents" },
+  { icon: Users, title: "Teacher Management", desc: "Manage staff, assign classes and track performance" },
+  { icon: GraduationCap, title: "Student Records", desc: "Complete profiles with parent contact information" },
+  { icon: BarChart3, title: "Grades & Reports", desc: "Track assessments and publish term report cards" },
+  { icon: Shield, title: "Role-Based Access", desc: "Secure portals for admins, teachers and parents" },
+];
+
+const stats = [
+  { label: "Students", val: "1,247" },
+  { label: "Teachers", val: "86" },
+  { label: "Classes", val: "42" },
+  { label: "Attendance", val: "94%" },
 ];
 
 export default function Landing() {
@@ -18,114 +24,152 @@ export default function Landing() {
   };
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-primary/5 flex flex-col">
+
       {/* Navbar */}
-      <nav className="fixed top-0 inset-x-0 z-50 bg-card/80 backdrop-blur-lg border-b border-border">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
-              <School className="h-5 w-5 text-primary-foreground" />
+      <nav className="fixed top-0 inset-x-0 z-50 bg-white/80 backdrop-blur-lg border-b border-border">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
+              <School className="h-4 w-4 text-white" />
             </div>
-            <span className="font-bold text-lg">Skool Pilot</span>
+            <span className="font-bold text-base tracking-tight">Skool Pilot</span>
           </div>
-          <Button onClick={handleLogin} className="rounded-xl">
-            Sign In <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-3">
+            <Button variant="ghost" asChild className="rounded-xl text-sm hidden sm:flex">
+              <Link to="/teacher-register">Teacher? Join here</Link>
+            </Button>
+            <Button onClick={handleLogin} size="sm" className="rounded-xl px-5">
+              Sign In <ArrowRight className="ml-1.5 h-3.5 w-3.5" />
+            </Button>
+          </div>
         </div>
       </nav>
 
       {/* Hero */}
-      <section className="pt-28 sm:pt-32 pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-7xl mx-auto text-center">
+      <main className="flex-1 flex items-center justify-center px-4 pt-24 pb-16">
+        <div className="max-w-6xl mx-auto w-full grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
+
+          {/* Left: CTA */}
           <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.5 }}
+            className="text-center lg:text-left"
           >
-            <div className="inline-flex items-center gap-2 px-3 sm:px-4 py-1.5 rounded-full bg-primary/10 text-primary text-xs sm:text-sm font-medium mb-5 sm:mb-6">
-              <CheckCircle className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-              Modern School Management
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-primary/10 text-primary text-xs font-semibold mb-6 border border-primary/20">
+              <CheckCircle className="h-3.5 w-3.5" />
+              Modern School Management Platform
             </div>
-            <h1 className="text-3xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight max-w-4xl mx-auto leading-tight">
-              Simplify Your School
-              <span className="text-primary block mt-1">Management Today</span>
+
+            <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-[1.1]">
+              Manage your school
+              <span className="text-primary block mt-2">smarter, faster.</span>
             </h1>
-            <p className="mt-4 sm:mt-6 text-base sm:text-lg text-muted-foreground max-w-2xl mx-auto leading-relaxed px-2">
-              A powerful platform for administrators, teachers, and parents. Manage students, attendance, grades, and more — all in one place.
+
+            <p className="mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl mx-auto lg:mx-0">
+              One platform for administrators, teachers, and parents. From attendance to report cards — everything in one place.
             </p>
-            <div className="mt-8 sm:mt-10 flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center max-w-sm sm:max-w-none mx-auto">
-              <Button size="lg" onClick={handleLogin} className="rounded-xl text-base px-6 sm:px-8 h-12 shadow-lg shadow-primary/25 w-full sm:w-auto">
-                Sign In <ArrowRight className="ml-2 h-4 w-4" />
+
+            <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center lg:justify-start">
+              <Button size="lg" onClick={handleLogin} className="rounded-xl h-12 px-8 text-base shadow-lg shadow-primary/25 w-full sm:w-auto">
+                Sign In to Continue
+                <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              <Button size="lg" variant="outline" asChild className="rounded-xl text-base px-6 sm:px-8 h-12 w-full sm:w-auto">
+              <Button size="lg" variant="outline" asChild className="rounded-xl h-12 px-8 text-base w-full sm:w-auto">
                 <Link to="/school-register">Register Your School</Link>
               </Button>
             </div>
-            <p className="mt-4 text-sm text-muted-foreground">
-              Are you a teacher?{" "}
-              <Link to="/teacher-register" className="text-primary font-medium hover:underline inline-flex items-center gap-1">
-                <Key className="h-3.5 w-3.5" />Register with invite code
+
+            <p className="mt-5 text-sm text-muted-foreground flex items-center justify-center lg:justify-start gap-1.5">
+              <Key className="h-3.5 w-3.5 text-primary" />
+              Teacher?{" "}
+              <Link to="/teacher-register" className="text-primary font-semibold hover:underline">
+                Join with invite code
               </Link>
             </p>
           </motion.div>
 
-          {/* Dashboard Preview */}
+          {/* Right: Dashboard mockup */}
           <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.7, delay: 0.2 }}
-            className="mt-16 max-w-5xl mx-auto"
+            initial={{ opacity: 0, x: 20 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={{ duration: 0.6, delay: 0.15 }}
+            className="hidden lg:block"
           >
-            <Card className="border-0 shadow-2xl shadow-primary/10 p-2 rounded-2xl overflow-hidden">
-              <div className="bg-muted rounded-xl p-4 sm:p-8">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-6">
-                  {[
-                    { label: "Students", val: "1,247", color: "bg-primary/10 text-primary" },
-                    { label: "Teachers", val: "86", color: "bg-emerald-50 text-emerald-600" },
-                    { label: "Classes", val: "42", color: "bg-amber-50 text-amber-600" },
-                    { label: "Attendance", val: "94%", color: "bg-violet-50 text-violet-600" },
-                  ].map((item) => (
-                    <div key={item.label} className="bg-card rounded-xl p-4 text-left">
-                      <p className="text-xs text-muted-foreground">{item.label}</p>
-                      <p className="text-xl font-bold mt-1">{item.val}</p>
+            <div className="bg-white rounded-2xl shadow-2xl shadow-primary/15 border border-border/50 overflow-hidden">
+              {/* Mock header */}
+              <div className="bg-primary px-5 py-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="h-6 w-6 rounded-md bg-white/20 flex items-center justify-center">
+                    <School className="h-3.5 w-3.5 text-white" />
+                  </div>
+                  <span className="text-white text-sm font-semibold">Admin Dashboard</span>
+                </div>
+                <Bell className="h-4 w-4 text-white/70" />
+              </div>
+
+              {/* Stats */}
+              <div className="p-5">
+                <div className="grid grid-cols-2 gap-3 mb-5">
+                  {stats.map((s) => (
+                    <div key={s.label} className="bg-muted rounded-xl p-3.5">
+                      <p className="text-xs text-muted-foreground mb-1">{s.label}</p>
+                      <p className="text-2xl font-bold text-foreground">{s.val}</p>
                     </div>
                   ))}
                 </div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="sm:col-span-2 bg-card rounded-xl p-4 h-32" />
-                  <div className="bg-card rounded-xl p-4 h-32" />
+
+                {/* Mock chart bar */}
+                <div className="bg-muted rounded-xl p-4 mb-3">
+                  <p className="text-xs font-semibold text-muted-foreground mb-3">Weekly Attendance</p>
+                  <div className="flex items-end gap-2 h-16">
+                    {[70, 85, 90, 78, 95, 88, 92].map((h, i) => (
+                      <div key={i} className="flex-1 bg-primary/20 rounded-sm relative" style={{ height: `${h}%` }}>
+                        <div className="absolute bottom-0 left-0 right-0 bg-primary rounded-sm" style={{ height: `${h * 0.6}%` }} />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Mock student list */}
+                <div className="space-y-2">
+                  {["Amara Johnson", "Kwesi Mensah", "Fatima Al-Hassan"].map((name) => (
+                    <div key={name} className="flex items-center gap-2.5 bg-muted rounded-lg px-3 py-2">
+                      <div className="h-7 w-7 rounded-full bg-primary/15 flex items-center justify-center text-xs font-bold text-primary">
+                        {name.charAt(0)}
+                      </div>
+                      <span className="text-xs font-medium text-foreground">{name}</span>
+                      <span className="ml-auto text-[10px] bg-emerald-100 text-emerald-600 rounded-md px-1.5 py-0.5 font-medium">Present</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            </Card>
+            </div>
           </motion.div>
         </div>
-      </section>
+      </main>
 
-      {/* Features */}
-      <section className="py-20 px-4 sm:px-6 lg:px-8 bg-card">
-        <div className="max-w-7xl mx-auto">
-          <div className="text-center mb-16">
-            <h2 className="text-3xl font-bold tracking-tight">Everything You Need</h2>
-            <p className="mt-3 text-muted-foreground max-w-xl mx-auto">
-              Powerful tools designed specifically for schools
-            </p>
-          </div>
+      {/* Features strip */}
+      <section className="bg-white border-t border-border py-14 px-4 sm:px-8">
+        <div className="max-w-6xl mx-auto">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
             {features.map((f, i) => (
               <motion.div
                 key={f.title}
-                initial={{ opacity: 0, y: 20 }}
+                initial={{ opacity: 0, y: 16 }}
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
+                transition={{ delay: i * 0.08 }}
+                className="flex gap-4 items-start"
               >
-                <Card className="p-6 border-0 shadow-sm hover:shadow-md transition-shadow h-full">
-                  <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
-                    <f.icon className="h-6 w-6 text-primary" />
-                  </div>
-                  <h3 className="font-semibold mb-2">{f.title}</h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">{f.desc}</p>
-                </Card>
+                <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center shrink-0">
+                  <f.icon className="h-5 w-5 text-primary" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-sm mb-1">{f.title}</h3>
+                  <p className="text-xs text-muted-foreground leading-relaxed">{f.desc}</p>
+                </div>
               </motion.div>
             ))}
           </div>
@@ -133,10 +177,10 @@ export default function Landing() {
       </section>
 
       {/* Footer */}
-      <footer className="py-8 px-4 border-t border-border">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-sm text-muted-foreground">
-          <div className="flex items-center gap-2">
-            <School className="h-4 w-4 text-primary" />
+      <footer className="py-5 px-4 border-t border-border bg-white">
+        <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
+          <div className="flex items-center gap-1.5">
+            <School className="h-3.5 w-3.5 text-primary" />
             <span className="font-semibold text-foreground">Skool Pilot</span>
           </div>
           <p>© 2026 Skool Pilot. All rights reserved.</p>
