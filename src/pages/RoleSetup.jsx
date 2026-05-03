@@ -64,8 +64,8 @@ export default function RoleSetup() {
         className="w-full max-w-lg"
       >
         <div className="text-center mb-8">
-          <div className="inline-flex h-12 w-12 rounded-xl bg-primary items-center justify-center mb-4">
-            <School className="h-6 w-6 text-primary-foreground" />
+          <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold">Welcome to Skool Pilot</h1>
           <p className="text-muted-foreground mt-2">Let's set up your account</p>
