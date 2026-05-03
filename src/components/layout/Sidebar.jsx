@@ -61,8 +61,8 @@ export default function Sidebar({ role, isOpen, onToggle, userName }) {
         {/* Header */}
         <div className="p-6 flex items-center justify-between border-b border-border">
           <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl bg-primary flex items-center justify-center">
-              <School className="h-5 w-5 text-primary-foreground" />
+            <div className="h-9 w-9 rounded-xl overflow-hidden flex items-center justify-center">
+              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
             </div>
             <div>
               <h2 className="font-bold text-sm">Skool Pilot</h2>

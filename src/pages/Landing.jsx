@@ -30,8 +30,8 @@ export default function Landing() {
       <nav className="fixed top-0 inset-x-0 z-50 bg-white/80 backdrop-blur-lg border-b border-border">
         <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-lg bg-primary flex items-center justify-center">
-              <School className="h-4 w-4 text-white" />
+            <div className="h-8 w-8 rounded-lg overflow-hidden flex items-center justify-center">
+              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
             </div>
             <span className="font-bold text-base tracking-tight">Skool Pilot</span>
           </div>
@@ -101,8 +101,8 @@ export default function Landing() {
               {/* Mock header */}
               <div className="bg-primary px-5 py-4 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                  <div className="h-6 w-6 rounded-md bg-white/20 flex items-center justify-center">
-                    <School className="h-3.5 w-3.5 text-white" />
+                  <div className="h-6 w-6 rounded-md overflow-hidden flex items-center justify-center">
+                    <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
                   </div>
                   <span className="text-white text-sm font-semibold">Admin Dashboard</span>
                 </div>
@@ -180,7 +180,7 @@ export default function Landing() {
       <footer className="py-5 px-4 border-t border-border bg-white">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-1.5">
-            <School className="h-3.5 w-3.5 text-primary" />
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-4 w-4 object-contain" />
             <span className="font-semibold text-foreground">Skool Pilot</span>
           </div>
           <p>© 2026 Skool Pilot. All rights reserved.</p>
