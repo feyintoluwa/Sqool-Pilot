@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Plus, Megaphone, Trash2 } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -17,6 +18,7 @@ import { format } from "date-fns";
 
 export default function AdminNotices() {
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [form, setForm] = useState({ title: "", content: "", priority: "medium", target_audience: "all" });
   const [schoolId, setSchoolId] = useState(null);
   const qc = useQueryClient();
@@ -67,7 +69,7 @@ export default function AdminNotices() {
                   <Badge className={priorityColors[n.priority]}>{n.priority}</Badge>
                   <Badge variant="secondary" className="capitalize">{n.target_audience}</Badge>
                 </div>
-                <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(n.id)}>
+                <Button variant="ghost" size="icon" className="opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(n.id)}>
                   <Trash2 className="h-4 w-4" />
                 </Button>
               </div>
@@ -78,6 +80,13 @@ export default function AdminNotices() {
           ))}
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        loading={deleteMutation.isPending}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">

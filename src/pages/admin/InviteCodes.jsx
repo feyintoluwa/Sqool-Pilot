@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Plus, Copy, Trash2, RefreshCw, Key } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -22,6 +23,7 @@ function generateCode() {
 export default function InviteCodes() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [label, setLabel] = useState("");
   const [generated, setGenerated] = useState(generateCode());
   const qc = useQueryClient();
@@ -101,7 +103,7 @@ export default function InviteCodes() {
                 <Badge className={c.used ? "bg-muted text-muted-foreground" : "bg-emerald-50 text-emerald-700 border-emerald-200"}>
                   {c.used ? "Used" : "Active"}
                 </Badge>
-                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(c.id)}>
+                <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(c.id)}>
                   <Trash2 className="h-3.5 w-3.5" />
                 </Button>
               </div>
@@ -119,6 +121,13 @@ export default function InviteCodes() {
           ))}
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        loading={deleteMutation.isPending}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">

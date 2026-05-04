@@ -7,9 +7,11 @@ import {
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 
 export default function StudentActionsMenu({ student, classes, onTransfer, onPromote, onDeactivate, onDelete }) {
   const [transferOpen, setTransferOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [newClassId, setNewClassId] = useState(student.class_id || "");
 
   return (
@@ -31,11 +33,13 @@ export default function StudentActionsMenu({ student, classes, onTransfer, onPro
             {student.status === "active" ? <><UserX className="h-4 w-4 mr-2" />Deactivate</> : <><UserCheck className="h-4 w-4 mr-2" />Reactivate</>}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem className="text-destructive" onClick={(e) => { e.stopPropagation(); onDelete(); }}>
+          <DropdownMenuItem className="text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmOpen(true); }}>
             <Trash2 className="h-4 w-4 mr-2" />Delete
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <ConfirmDeleteDialog open={confirmOpen} onOpenChange={setConfirmOpen} onConfirm={() => { onDelete(); setConfirmOpen(false); }} />
 
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
         <DialogContent className="sm:max-w-sm">

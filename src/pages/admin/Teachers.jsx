@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Plus, Trash2, UserPlus, Key } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
@@ -18,6 +19,7 @@ export default function Teachers() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "" });
   const qc = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
@@ -63,7 +65,7 @@ export default function Teachers() {
     {
       key: "actions", label: "",
       render: (row) => (
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(row.id); }}>
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row.id); }}>
           <Trash2 className="h-4 w-4" />
         </Button>
       ),
@@ -87,6 +89,12 @@ export default function Teachers() {
         }
       />
       <DataTable columns={columns} data={teachers} isLoading={isLoading} emptyMessage="No teachers yet. Use invite codes to let teachers register themselves." />
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        loading={deleteMutation.isPending}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">

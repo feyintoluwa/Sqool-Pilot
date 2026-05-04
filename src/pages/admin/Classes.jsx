@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Plus, BookOpen, Users, GraduationCap, Trash2 } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ export default function Classes() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", teacher_id: "", level: "primary", capacity: 30 });
   const qc = useQueryClient();
+  const [confirmDelete, setConfirmDelete] = useState(null);
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -71,7 +73,7 @@ export default function Classes() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary" className="capitalize">{cls.level}</Badge>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(cls.id)}>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(cls.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -94,6 +96,13 @@ export default function Classes() {
           ))}
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        loading={deleteMutation.isPending}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">

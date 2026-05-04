@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Plus, CalendarCheck, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -27,6 +28,7 @@ export default function SchoolCalendar() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [form, setForm] = useState({ title: "", date: "", end_date: "", type: "school_event", description: "" });
 
@@ -123,7 +125,7 @@ export default function SchoolCalendar() {
                       <p className="text-xs text-muted-foreground">{event.date ? format(parseISO(event.date), "MMM d, yyyy") : ""}</p>
                       <Badge className={`text-[10px] mt-0.5 ${EVENT_TYPES[event.type]?.color}`}>{EVENT_TYPES[event.type]?.label}</Badge>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive shrink-0" onClick={() => deleteMutation.mutate(event.id)}>
+                    <Button variant="ghost" size="icon" className="h-7 w-7 opacity-0 group-hover:opacity-100 text-muted-foreground hover:text-destructive shrink-0" onClick={() => setConfirmDelete(event.id)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>

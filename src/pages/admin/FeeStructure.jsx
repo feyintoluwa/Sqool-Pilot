@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, DollarSign, Edit } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { toast } from "sonner";
 
 const TERM_LABELS = { term_1: "Term 1", term_2: "Term 2", term_3: "Term 3", all_terms: "All Terms" };
@@ -21,6 +22,7 @@ export default function FeeStructure() {
   const qc = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
   const [editItem, setEditItem] = useState(null);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [form, setForm] = useState({
     name: "", term: "term_1", amount_type: "flat", flat_amount: "",
     grace_period_days: 14, overdue_days: 30, description: ""
@@ -124,7 +126,7 @@ export default function FeeStructure() {
                     <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(cat)}>
                       <Edit className="h-3.5 w-3.5" />
                     </Button>
-                    <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => deleteMutation.mutate(cat.id)}>
+                    <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(cat.id)}>
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
@@ -144,6 +146,13 @@ export default function FeeStructure() {
           ))}
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        loading={deleteMutation.isPending}
+      />
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
         <DialogContent className="max-w-md">
