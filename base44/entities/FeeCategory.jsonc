@@ -1,0 +1,77 @@
+{
+  "name": "FeeCategory",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "e.g. Tuition, Development Levy, PTA Fee, Exam Fee"
+    },
+    "school_id": {
+      "type": "string"
+    },
+    "academic_year_id": {
+      "type": "string"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3",
+        "all_terms"
+      ]
+    },
+    "amount_type": {
+      "type": "string",
+      "enum": [
+        "flat",
+        "per_class"
+      ],
+      "default": "flat",
+      "description": "flat = same for all, per_class = different per class"
+    },
+    "flat_amount": {
+      "type": "number",
+      "description": "Used when amount_type is flat"
+    },
+    "class_amounts": {
+      "type": "array",
+      "description": "Used when amount_type is per_class",
+      "items": {
+        "type": "object",
+        "properties": {
+          "class_id": {
+            "type": "string"
+          },
+          "amount": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "grace_period_days": {
+      "type": "number",
+      "default": 14,
+      "description": "Days before first reminder is sent"
+    },
+    "overdue_days": {
+      "type": "number",
+      "default": 30,
+      "description": "Days before escalation/flag"
+    },
+    "description": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "name",
+    "school_id",
+    "term"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "name": "FeePayment",
+  "type": "object",
+  "properties": {
+    "fee_record_id": {
+      "type": "string"
+    },
+    "student_id": {
+      "type": "string"
+    },
+    "school_id": {
+      "type": "string"
+    },
+    "amount": {
+      "type": "number"
+    },
+    "payment_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "cash",
+        "bank_transfer",
+        "online"
+      ],
+      "default": "cash"
+    },
+    "reference_number": {
+      "type": "string"
+    },
+    "recorded_by": {
+      "type": "string",
+      "description": "Admin email who recorded"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "fee_record_id",
+    "student_id",
+    "school_id",
+    "amount",
+    "payment_date"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

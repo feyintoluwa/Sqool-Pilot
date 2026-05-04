@@ -27,6 +27,8 @@ import InviteCodes from "./pages/admin/InviteCodes";
 import AcademicYears from "./pages/admin/AcademicYears";
 import Subjects from "./pages/admin/Subjects";
 import SchoolCalendar from "./pages/admin/SchoolCalendar";
+import FeeStructure from "./pages/admin/FeeStructure";
+import FeeRecords from "./pages/admin/FeeRecords";
 
 // Teacher
 import TeacherDashboard from "./pages/teacher/Dashboard";
@@ -39,6 +41,7 @@ import ParentDashboard from "./pages/parent/Dashboard";
 import ParentAttendance from "./pages/parent/Attendance";
 import ParentGrades from "./pages/parent/Grades";
 import ParentNotices from "./pages/parent/Notices";
+import ParentFees from "./pages/parent/Fees";
 
 // Layout
 import DashboardLayout from "./components/layout/DashboardLayout";
@@ -92,6 +95,8 @@ function RoleRouter() {
         <Route path="/admin/academic-years" element={role === "admin" ? <AcademicYears /> : <Navigate to="/" />} />
         <Route path="/admin/subjects" element={role === "admin" ? <Subjects /> : <Navigate to="/" />} />
         <Route path="/admin/calendar" element={role === "admin" ? <SchoolCalendar /> : <Navigate to="/" />} />
+        <Route path="/admin/fee-structure" element={role === "admin" ? <FeeStructure /> : <Navigate to="/" />} />
+        <Route path="/admin/fee-records" element={role === "admin" ? <FeeRecords /> : <Navigate to="/" />} />
       </Route>
 
       {/* Teacher routes */}
@@ -108,6 +113,7 @@ function RoleRouter() {
         <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
         <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
         <Route path="/parent/notices" element={role === "parent" ? <ParentNotices /> : <Navigate to="/" />} />
+        <Route path="/parent/fees" element={role === "parent" ? <ParentFees /> : <Navigate to="/" />} />
       </Route>
 
       <Route path="*" element={<PageNotFound />} />

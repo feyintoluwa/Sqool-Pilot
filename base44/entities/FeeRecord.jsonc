@@ -1,0 +1,85 @@
+{
+  "name": "FeeRecord",
+  "type": "object",
+  "properties": {
+    "student_id": {
+      "type": "string"
+    },
+    "class_id": {
+      "type": "string"
+    },
+    "school_id": {
+      "type": "string"
+    },
+    "academic_year_id": {
+      "type": "string"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3"
+      ]
+    },
+    "fee_category_id": {
+      "type": "string"
+    },
+    "fee_category_name": {
+      "type": "string"
+    },
+    "amount_due": {
+      "type": "number"
+    },
+    "amount_paid": {
+      "type": "number",
+      "default": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "unpaid",
+        "partial",
+        "paid",
+        "overdue",
+        "flagged"
+      ],
+      "default": "unpaid"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "flagged": {
+      "type": "boolean",
+      "default": false
+    },
+    "reminder_sent": {
+      "type": "boolean",
+      "default": false
+    },
+    "overdue_notice_sent": {
+      "type": "boolean",
+      "default": false
+    },
+    "parent_email": {
+      "type": "string"
+    },
+    "parent_name": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "student_id",
+    "school_id",
+    "term",
+    "fee_category_id",
+    "amount_due"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}
