@@ -64,7 +64,7 @@ export default function SchoolRegister() {
     // Store app role and school_id in user data for RLS
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
 
-    navigate("/admin");
+    window.location.href = "/admin";
   };
 
   return (

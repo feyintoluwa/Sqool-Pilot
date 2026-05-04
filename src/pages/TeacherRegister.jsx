@@ -87,7 +87,7 @@ export default function TeacherRegister() {
       teacher_id: newTeacher?.id || "",
     });
 
-    navigate("/teacher");
+    window.location.href = "/teacher";
   };
 
   return (
