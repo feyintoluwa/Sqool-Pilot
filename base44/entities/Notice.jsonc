@@ -37,78 +37,16 @@
   ],
   "rls": {
     "create": {
-      "data.school_id": "{{user.data.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
+      "data.school_id": "{{user.school_id}}"
     },
     "read": {
-      "$or": [
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "admin"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            },
-            {
-              "data.target_audience": "all"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            },
-            {
-              "data.target_audience": "teachers"
-            },
-            {
-              "user_condition": {
-                "app_role": "teacher"
-              }
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            },
-            {
-              "data.target_audience": "parents"
-            },
-            {
-              "user_condition": {
-                "app_role": "parent"
-              }
-            }
-          ]
-        }
-      ]
+      "data.school_id": "{{user.school_id}}"
     },
     "update": {
-      "data.school_id": "{{user.data.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
+      "data.school_id": "{{user.school_id}}"
     },
     "delete": {
-      "data.school_id": "{{user.data.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
+      "data.school_id": "{{user.school_id}}"
     }
   }
 }
