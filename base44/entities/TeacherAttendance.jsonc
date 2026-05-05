@@ -1,0 +1,59 @@
+{
+  "name": "TeacherAttendance",
+  "type": "object",
+  "properties": {
+    "teacher_id": {
+      "type": "string"
+    },
+    "teacher_name": {
+      "type": "string"
+    },
+    "school_id": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "clock_in_time": {
+      "type": "string",
+      "description": "HH:MM:SS"
+    },
+    "clock_out_time": {
+      "type": "string",
+      "description": "HH:MM:SS"
+    },
+    "clock_in_lat": {
+      "type": "number"
+    },
+    "clock_in_lng": {
+      "type": "number"
+    },
+    "clock_out_lat": {
+      "type": "number"
+    },
+    "clock_out_lng": {
+      "type": "number"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "on_time",
+        "late"
+      ],
+      "default": "on_time"
+    }
+  },
+  "required": [
+    "teacher_id",
+    "school_id",
+    "date",
+    "clock_in_time"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

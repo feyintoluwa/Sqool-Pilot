@@ -1,0 +1,43 @@
+{
+  "name": "AttendanceConfig",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "latitude": {
+      "type": "number",
+      "description": "School GPS latitude"
+    },
+    "longitude": {
+      "type": "number",
+      "description": "School GPS longitude"
+    },
+    "radius_meters": {
+      "type": "number",
+      "default": 200,
+      "description": "Geo-fence radius in meters"
+    },
+    "clock_in_start": {
+      "type": "string",
+      "description": "HH:MM \u2014 earliest allowed clock-in"
+    },
+    "clock_in_end": {
+      "type": "string",
+      "description": "HH:MM \u2014 clock-in window closes"
+    },
+    "late_after": {
+      "type": "string",
+      "description": "HH:MM \u2014 clock-ins after this time are marked Late (optional)"
+    }
+  },
+  "required": [
+    "school_id"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

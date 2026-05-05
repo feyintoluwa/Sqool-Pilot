@@ -1,0 +1,155 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
+import PageHeader from "@/components/shared/PageHeader";
+import { Card } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Button } from "@/components/ui/button";
+import { MapPin, Clock, Save, Locate } from "lucide-react";
+import { toast } from "sonner";
+
+const DEFAULTS = {
+  latitude: "",
+  longitude: "",
+  radius_meters: 200,
+  clock_in_start: "07:00",
+  clock_in_end: "09:00",
+  late_after: "08:00",
+};
+
+export default function TeacherAttendanceConfig() {
+  const { school, loading: schoolLoading } = useSchoolContext();
+  const qc = useQueryClient();
+  const [form, setForm] = useState(DEFAULTS);
+  const [locating, setLocating] = useState(false);
+
+  const { data: configs = [] } = useQuery({
+    queryKey: ["attendance-config", school?.id],
+    queryFn: () => base44.entities.AttendanceConfig.filter({ school_id: school.id }),
+    enabled: !!school,
+  });
+
+  const config = configs[0];
+
+  useEffect(() => {
+    if (config) {
+      setForm({
+        latitude: config.latitude ?? "",
+        longitude: config.longitude ?? "",
+        radius_meters: config.radius_meters ?? 200,
+        clock_in_start: config.clock_in_start ?? "07:00",
+        clock_in_end: config.clock_in_end ?? "09:00",
+        late_after: config.late_after ?? "08:00",
+      });
+    }
+  }, [config]);
+
+  const saveMutation = useMutation({
+    mutationFn: (data) => {
+      const payload = {
+        ...data,
+        latitude: parseFloat(data.latitude),
+        longitude: parseFloat(data.longitude),
+        radius_meters: parseInt(data.radius_meters),
+        school_id: school.id,
+      };
+      return config
+        ? base44.entities.AttendanceConfig.update(config.id, payload)
+        : base44.entities.AttendanceConfig.create(payload);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["attendance-config"] });
+      toast.success("Attendance settings saved");
+    },
+  });
+
+  const handleGPS = () => {
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setForm((f) => ({ ...f, latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) }));
+        setLocating(false);
+        toast.success("Location detected");
+      },
+      () => { setLocating(false); toast.error("Could not get location"); },
+      { enableHighAccuracy: true }
+    );
+  };
+
+  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+
+  return (
+    <div>
+      <PageHeader title="Attendance Configuration" description="Configure geo-fence and clock-in window for teacher attendance" />
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
+        {/* Location */}
+        <Card className="border-0 shadow-sm p-6 space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center">
+              <MapPin className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-semibold">School Location</h3>
+              <p className="text-xs text-muted-foreground">Centre point for geo-fence</p>
+            </div>
+          </div>
+
+          <Button variant="outline" className="w-full rounded-xl" onClick={handleGPS} disabled={locating}>
+            <Locate className="h-4 w-4 mr-2" />{locating ? "Detecting..." : "Use My Current Location"}
+          </Button>
+
+          <div>
+            <Label>Latitude</Label>
+            <Input value={form.latitude} onChange={(e) => setForm({ ...form, latitude: e.target.value })} placeholder="e.g. 6.5244" className="mt-1.5 h-10 rounded-xl font-mono" />
+          </div>
+          <div>
+            <Label>Longitude</Label>
+            <Input value={form.longitude} onChange={(e) => setForm({ ...form, longitude: e.target.value })} placeholder="e.g. 3.3792" className="mt-1.5 h-10 rounded-xl font-mono" />
+          </div>
+          <div>
+            <Label>Geo-fence Radius (meters)</Label>
+            <Input type="number" min={50} max={5000} value={form.radius_meters} onChange={(e) => setForm({ ...form, radius_meters: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
+          </div>
+        </Card>
+
+        {/* Time window */}
+        <Card className="border-0 shadow-sm p-6 space-y-4">
+          <div className="flex items-center gap-3 mb-2">
+            <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center">
+              <Clock className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-semibold">Clock-In Window</h3>
+              <p className="text-xs text-muted-foreground">Allowed times for clock-in</p>
+            </div>
+          </div>
+
+          <div>
+            <Label>Clock-In Opens</Label>
+            <Input type="time" value={form.clock_in_start} onChange={(e) => setForm({ ...form, clock_in_start: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
+          </div>
+          <div>
+            <Label>Clock-In Closes</Label>
+            <Input type="time" value={form.clock_in_end} onChange={(e) => setForm({ ...form, clock_in_end: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
+          </div>
+          <div>
+            <Label>Late After (optional)</Label>
+            <Input type="time" value={form.late_after} onChange={(e) => setForm({ ...form, late_after: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
+            <p className="text-xs text-muted-foreground mt-1">Clock-ins after this time are marked "Late"</p>
+          </div>
+        </Card>
+      </div>
+
+      <Button
+        onClick={() => saveMutation.mutate(form)}
+        disabled={saveMutation.isPending || !form.latitude || !form.longitude}
+        className="mt-6 rounded-xl"
+      >
+        <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : "Save Configuration"}
+      </Button>
+    </div>
+  );
+}

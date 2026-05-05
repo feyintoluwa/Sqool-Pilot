@@ -29,8 +29,11 @@ import Subjects from "./pages/admin/Subjects";
 import SchoolCalendar from "./pages/admin/SchoolCalendar";
 import FeeStructure from "./pages/admin/FeeStructure";
 import FeeRecords from "./pages/admin/FeeRecords";
+import AdminTeacherAttendance from "./pages/admin/TeacherAttendance";
+import TeacherAttendanceConfig from "./pages/admin/TeacherAttendanceConfig";
 
 // Teacher
+import TeacherAttendancePage from "./pages/teacher/TeacherAttendance";
 import TeacherDashboard from "./pages/teacher/Dashboard";
 import MyClass from "./pages/teacher/MyClass";
 import TeacherAttendance from "./pages/teacher/Attendance";
@@ -97,6 +100,8 @@ function RoleRouter() {
         <Route path="/admin/calendar" element={role === "admin" ? <SchoolCalendar /> : <Navigate to="/" />} />
         <Route path="/admin/fee-structure" element={role === "admin" ? <FeeStructure /> : <Navigate to="/" />} />
         <Route path="/admin/fee-records" element={role === "admin" ? <FeeRecords /> : <Navigate to="/" />} />
+        <Route path="/admin/teacher-attendance" element={role === "admin" ? <AdminTeacherAttendance /> : <Navigate to="/" />} />
+        <Route path="/admin/teacher-attendance-config" element={role === "admin" ? <TeacherAttendanceConfig /> : <Navigate to="/" />} />
       </Route>
 
       {/* Teacher routes */}
@@ -105,6 +110,7 @@ function RoleRouter() {
         <Route path="/teacher/class" element={role === "teacher" ? <MyClass /> : <Navigate to="/" />} />
         <Route path="/teacher/attendance" element={role === "teacher" ? <TeacherAttendance /> : <Navigate to="/" />} />
         <Route path="/teacher/grades" element={role === "teacher" ? <TeacherGrades /> : <Navigate to="/" />} />
+        <Route path="/teacher/my-attendance" element={role === "teacher" ? <TeacherAttendancePage /> : <Navigate to="/" />} />
       </Route>
 
       {/* Parent routes */}

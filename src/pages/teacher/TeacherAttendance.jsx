@@ -1,0 +1,295 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { format } from "date-fns";
+import PageHeader from "@/components/shared/PageHeader";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2 } from "lucide-react";
+import { toast } from "sonner";
+
+// Haversine distance in meters
+function getDistanceMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const dLat = ((lat2 - lat1) * Math.PI) / 180;
+  const dLng = ((lng2 - lng1) * Math.PI) / 180;
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+function timeToMinutes(hhmm) {
+  if (!hhmm) return null;
+  const [h, m] = hhmm.split(":").map(Number);
+  return h * 60 + m;
+}
+
+function nowMinutes() {
+  const now = new Date();
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+function nowTimeString() {
+  return new Date().toTimeString().slice(0, 8); // HH:MM:SS
+}
+
+export default function TeacherAttendancePage() {
+  const { school, teacher, loading: schoolLoading } = useSchoolContext();
+  const qc = useQueryClient();
+  const today = format(new Date(), "yyyy-MM-dd");
+
+  const [gpsStatus, setGpsStatus] = useState("idle"); // idle | locating | ok | error
+  const [gpsCoords, setGpsCoords] = useState(null);
+  const [gpsDistance, setGpsDistance] = useState(null);
+  const [actionLoading, setActionLoading] = useState(false);
+
+  const { data: configs = [] } = useQuery({
+    queryKey: ["attendance-config", school?.id],
+    queryFn: () => base44.entities.AttendanceConfig.filter({ school_id: school.id }),
+    enabled: !!school,
+  });
+
+  const { data: todayRecords = [], isLoading: recordsLoading } = useQuery({
+    queryKey: ["teacher-attendance-today", teacher?.id, today],
+    queryFn: () => base44.entities.TeacherAttendance.filter({ teacher_id: teacher.id, date: today }),
+    enabled: !!teacher,
+  });
+
+  const { data: allRecords = [] } = useQuery({
+    queryKey: ["teacher-attendance-history", teacher?.id],
+    queryFn: () => base44.entities.TeacherAttendance.filter({ teacher_id: teacher.id }, "-date", 20),
+    enabled: !!teacher,
+  });
+
+  const config = configs[0];
+  const todayRecord = todayRecords[0];
+
+  // Auto-locate on load
+  useEffect(() => {
+    locateUser();
+  }, []);
+
+  const locateUser = () => {
+    setGpsStatus("locating");
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        if (config?.latitude && config?.longitude) {
+          const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, config.latitude, config.longitude);
+          setGpsDistance(Math.round(dist));
+        }
+        setGpsStatus("ok");
+      },
+      () => setGpsStatus("error"),
+      { enableHighAccuracy: true, timeout: 10000 }
+    );
+  };
+
+  // Recalculate distance when config loads after coords
+  useEffect(() => {
+    if (gpsCoords && config?.latitude && config?.longitude) {
+      const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
+      setGpsDistance(Math.round(dist));
+    }
+  }, [config, gpsCoords]);
+
+  const clockInMutation = useMutation({
+    mutationFn: (data) => base44.entities.TeacherAttendance.create(data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
+      qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
+      toast.success("Clocked in successfully!");
+    },
+  });
+
+  const clockOutMutation = useMutation({
+    mutationFn: ({ id, lat, lng }) =>
+      base44.entities.TeacherAttendance.update(id, {
+        clock_out_time: nowTimeString(),
+        clock_out_lat: lat,
+        clock_out_lng: lng,
+      }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
+      qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
+      toast.success("Clocked out successfully!");
+    },
+  });
+
+  const handleClockIn = async () => {
+    if (!config) return toast.error("Attendance not configured by admin.");
+    if (!gpsCoords) return toast.error("Unable to get GPS location.");
+
+    const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
+    if (dist > (config.radius_meters ?? 200)) {
+      return toast.error("You must be within school premises to clock in.");
+    }
+
+    const now = nowMinutes();
+    const start = timeToMinutes(config.clock_in_start);
+    const end = timeToMinutes(config.clock_in_end);
+    if ((start !== null && now < start) || (end !== null && now > end)) {
+      return toast.error("Clock-in window has closed.");
+    }
+
+    const lateAfter = timeToMinutes(config.late_after);
+    const status = lateAfter !== null && now > lateAfter ? "late" : "on_time";
+
+    clockInMutation.mutate({
+      teacher_id: teacher.id,
+      teacher_name: teacher.full_name,
+      school_id: school.id,
+      date: today,
+      clock_in_time: nowTimeString(),
+      clock_in_lat: gpsCoords.lat,
+      clock_in_lng: gpsCoords.lng,
+      status,
+    });
+  };
+
+  const handleClockOut = () => {
+    if (!gpsCoords) return toast.error("Unable to get GPS location.");
+    if (!config) return toast.error("Attendance not configured.");
+
+    const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
+    if (dist > (config.radius_meters ?? 200)) {
+      return toast.error("You must be within school premises to clock out.");
+    }
+
+    clockOutMutation.mutate({ id: todayRecord.id, lat: gpsCoords.lat, lng: gpsCoords.lng });
+  };
+
+  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+
+  if (!teacher) {
+    return (
+      <div>
+        <PageHeader title="My Attendance" />
+        <Card className="border-0 shadow-sm p-8 text-center text-muted-foreground">No teacher profile linked to your account.</Card>
+      </div>
+    );
+  }
+
+  const inFence = gpsCoords && config
+    ? getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude) <= (config.radius_meters ?? 200)
+    : null;
+
+  const now = nowMinutes();
+  const inWindow = config
+    ? (timeToMinutes(config.clock_in_start) === null || now >= timeToMinutes(config.clock_in_start)) &&
+      (timeToMinutes(config.clock_in_end) === null || now <= timeToMinutes(config.clock_in_end))
+    : true;
+
+  const canClockIn = !todayRecord && inFence && inWindow && gpsStatus === "ok";
+  const canClockOut = todayRecord && !todayRecord.clock_out_time && inFence && gpsStatus === "ok";
+
+  return (
+    <div>
+      <PageHeader title="My Attendance" description="Clock in and out using your device GPS" />
+
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
+        {/* Status card */}
+        <Card className="border-0 shadow-sm p-6 space-y-5">
+          <h3 className="font-semibold">Today — {format(new Date(), "EEEE, d MMM yyyy")}</h3>
+
+          {/* GPS Status */}
+          <div className="space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-sm text-muted-foreground flex items-center gap-1.5"><MapPin className="h-4 w-4" />GPS Location</span>
+              {gpsStatus === "locating" && <span className="text-xs flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Detecting…</span>}
+              {gpsStatus === "ok" && inFence === true && <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">Within Premises ✓</Badge>}
+              {gpsStatus === "ok" && inFence === false && <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">Outside Premises</Badge>}
+              {gpsStatus === "ok" && inFence === null && <Badge className="bg-secondary text-secondary-foreground text-xs">Location OK</Badge>}
+              {gpsStatus === "error" && <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">GPS Error</Badge>}
+            </div>
+            {gpsStatus === "ok" && gpsDistance !== null && (
+              <p className="text-xs text-muted-foreground">{gpsDistance}m from school {config ? `(limit: ${config.radius_meters ?? 200}m)` : ""}</p>
+            )}
+            {gpsStatus === "error" && (
+              <p className="text-xs text-red-600">Could not access GPS. Please allow location access.</p>
+            )}
+            <Button variant="outline" size="sm" className="rounded-lg w-full" onClick={locateUser} disabled={gpsStatus === "locating"}>
+              <MapPin className="h-3.5 w-3.5 mr-1" />Refresh Location
+            </Button>
+          </div>
+
+          {/* Clock-in window */}
+          {config && (
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground flex items-center gap-1.5"><Clock className="h-4 w-4" />Clock-in window</span>
+              <span className={`font-medium ${inWindow ? "text-emerald-600" : "text-red-600"}`}>
+                {config.clock_in_start} – {config.clock_in_end} {inWindow ? "✓ Open" : "✗ Closed"}
+              </span>
+            </div>
+          )}
+
+          {/* Today's record */}
+          {todayRecord ? (
+            <div className="rounded-xl bg-muted/50 p-4 space-y-2">
+              <div className="flex items-center gap-2">
+                <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                <span className="font-semibold text-emerald-700">Clocked In</span>
+                <Badge className={`text-xs ml-auto ${todayRecord.status === "on_time" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                  {todayRecord.status === "on_time" ? "On Time" : "Late"}
+                </Badge>
+              </div>
+              <p className="text-sm text-muted-foreground">In: <strong className="text-foreground">{todayRecord.clock_in_time}</strong></p>
+              {todayRecord.clock_out_time && <p className="text-sm text-muted-foreground">Out: <strong className="text-foreground">{todayRecord.clock_out_time}</strong></p>}
+            </div>
+          ) : (
+            <div className="rounded-xl bg-muted/30 p-4 text-sm text-muted-foreground text-center">
+              Not yet clocked in today
+            </div>
+          )}
+
+          {/* Validation messages */}
+          {gpsStatus === "ok" && inFence === false && (
+            <p className="text-sm text-red-600 flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />You must be within school premises to clock in.</p>
+          )}
+          {gpsStatus === "ok" && inFence && !inWindow && !todayRecord && (
+            <p className="text-sm text-amber-600 flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />Clock-in window has closed.</p>
+          )}
+
+          {/* Action buttons */}
+          <div className="flex gap-3">
+            {!todayRecord && (
+              <Button className="flex-1 rounded-xl" onClick={handleClockIn} disabled={!canClockIn || clockInMutation.isPending}>
+                <LogIn className="h-4 w-4 mr-2" />{clockInMutation.isPending ? "Clocking in…" : "Clock In"}
+              </Button>
+            )}
+            {todayRecord && !todayRecord.clock_out_time && (
+              <Button variant="outline" className="flex-1 rounded-xl" onClick={handleClockOut} disabled={!canClockOut || clockOutMutation.isPending}>
+                <LogOut className="h-4 w-4 mr-2" />{clockOutMutation.isPending ? "Clocking out…" : "Clock Out"}
+              </Button>
+            )}
+          </div>
+        </Card>
+
+        {/* History */}
+        <Card className="border-0 shadow-sm p-6">
+          <h3 className="font-semibold mb-4">Recent History</h3>
+          {allRecords.length === 0 ? (
+            <p className="text-sm text-muted-foreground">No records yet</p>
+          ) : (
+            <div className="space-y-3">
+              {allRecords.map((r) => (
+                <div key={r.id} className="flex items-center justify-between py-2 border-b border-border last:border-0">
+                  <div>
+                    <p className="text-sm font-medium">{r.date}</p>
+                    <p className="text-xs text-muted-foreground">In: {r.clock_in_time}{r.clock_out_time ? ` · Out: ${r.clock_out_time}` : ""}</p>
+                  </div>
+                  <Badge className={`text-xs ${r.status === "on_time" ? "bg-emerald-50 text-emerald-700 border-emerald-200" : "bg-amber-50 text-amber-700 border-amber-200"}`}>
+                    {r.status === "on_time" ? "On Time" : "Late"}
+                  </Badge>
+                </div>
+              ))}
+            </div>
+          )}
+        </Card>
+      </div>
+    </div>
+  );
+}

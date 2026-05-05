@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardCheck,
   Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School, Key,
-  CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt
+  CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt, UserCheck
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
@@ -15,6 +15,7 @@ const roleNavItems = {
     { label: "Students", icon: GraduationCap, path: "/admin/students" },
     { label: "Classes", icon: BookOpen, path: "/admin/classes" },
     { label: "Attendance", icon: ClipboardCheck, path: "/admin/attendance" },
+    { label: "Teacher Attendance", icon: UserCheck, path: "/admin/teacher-attendance" },
     { label: "Grades", icon: Award, path: "/admin/grades" },
     { label: "Notices", icon: Megaphone, path: "/admin/notices" },
     { label: "Academic Years", icon: CalendarDays, path: "/admin/academic-years" },
@@ -29,6 +30,7 @@ const roleNavItems = {
     { label: "Dashboard", icon: LayoutDashboard, path: "/teacher" },
     { label: "My Class", icon: BookOpen, path: "/teacher/class" },
     { label: "Attendance", icon: ClipboardCheck, path: "/teacher/attendance" },
+    { label: "My Attendance", icon: UserCheck, path: "/teacher/my-attendance" },
     { label: "Grades", icon: Award, path: "/teacher/grades" },
   ],
   parent: [
