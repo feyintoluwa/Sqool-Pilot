@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Plus, CalendarDays, Trash2, CheckCircle, ChevronDown, ChevronUp } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,7 @@ export default function AcademicYears() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
   const [form, setForm] = useState({ name: "", terms: [{ ...TERM_TEMPLATE, name: "First Term" }, { ...TERM_TEMPLATE, name: "Second Term" }, { ...TERM_TEMPLATE, name: "Third Term" }] });
 
@@ -97,7 +99,7 @@ export default function AcademicYears() {
                   <Button variant="ghost" size="icon" onClick={() => setExpandedId(expandedId === year.id ? null : year.id)}>
                     {expandedId === year.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
                   </Button>
-                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(year.id)}>
+                  <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(year.id)}>
                     <Trash2 className="h-4 w-4" />
                   </Button>
                 </div>
@@ -116,6 +118,13 @@ export default function AcademicYears() {
           ))}
         </div>
       )}
+
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        loading={deleteMutation.isPending}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">

@@ -11,6 +11,7 @@ import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import { BookOpen, Plus, Trash2 } from "lucide-react";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -18,6 +19,7 @@ import { toast } from "sonner";
 export default function MyClass() {
   const { school, teacher, loading } = useSchoolContext();
   const [open, setOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [form, setForm] = useState({ full_name: "", class_id: "", gender: "male", age: "", student_id: "" });
   const qc = useQueryClient();
 
@@ -72,7 +74,7 @@ export default function MyClass() {
     {
       key: "actions", label: "",
       render: (row) => (
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); deleteMutation.mutate(row.id); }}>
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row.id); }}>
           <Trash2 className="h-4 w-4" />
         </Button>
       ),
@@ -102,6 +104,12 @@ export default function MyClass() {
             </Button>
           )
         }
+      />
+      <ConfirmDeleteDialog
+        open={!!confirmDelete}
+        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        loading={deleteMutation.isPending}
       />
       <DataTable columns={columns} data={myStudents} isLoading={isLoading} emptyMessage="No students in your classes yet" />
 
