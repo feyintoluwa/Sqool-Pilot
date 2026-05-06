@@ -30,6 +30,7 @@ export default function TeacherGrades() {
   const [term, setTerm] = useState("term_1");
   const [entries, setEntries] = useState({});
   const [openComment, setOpenComment] = useState(null);
+  const [saved, setSaved] = useState(false);
   const qc = useQueryClient();
 
   const { data: classes = [] } = useQuery({
@@ -117,7 +118,12 @@ export default function TeacherGrades() {
 
       if (records.length > 0) await base44.entities.GradeEntry.bulkCreate(records);
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["grade-entries"] }); toast.success("Grades saved & positions calculated"); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["grade-entries"] });
+      setSaved(true);
+      toast.success("Grades saved & positions calculated");
+      setTimeout(() => setSaved(false), 3000);
+    },
   });
 
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
@@ -218,9 +224,14 @@ export default function TeacherGrades() {
               </div>
             </div>
           </div>
-          <div className="p-4 bg-muted/30 flex justify-end">
+          <div className="p-4 bg-muted/30 flex justify-end gap-2">
+            {saved && (
+              <div className="flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 text-emerald-700 text-sm font-medium">
+                <span>✓ Saved</span>
+              </div>
+            )}
             <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="rounded-xl w-full sm:w-auto">
-              <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : "Save Grades"}
+              <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : saved ? "Save Changes" : "Save Grades"}
             </Button>
           </div>
         </Card>
