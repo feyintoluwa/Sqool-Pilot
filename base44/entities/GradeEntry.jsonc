@@ -29,25 +29,21 @@
     "teacher_id": {
       "type": "string"
     },
-    "ca1": {
+    "first_test": {
       "type": "number",
-      "description": "Continuous Assessment 1 score"
-    },
-    "ca2": {
-      "type": "number",
-      "description": "Continuous Assessment 2 score"
+      "description": "First test score (out of 20)"
     },
     "midterm": {
       "type": "number",
-      "description": "Mid-term exam score"
+      "description": "Midterm exam score (out of 20)"
     },
     "exam": {
       "type": "number",
-      "description": "Final exam score"
+      "description": "Final exam score (out of 60)"
     },
     "total": {
       "type": "number",
-      "description": "Computed weighted total"
+      "description": "Computed weighted total (out of 100)"
     },
     "grade": {
       "type": "string",
@@ -77,127 +73,9 @@
     "term"
   ],
   "rls": {
-    "create": {
-      "$or": [
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "admin"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "teacher"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            },
-            {
-              "data.teacher_id": "{{user.data.teacher_id}}"
-            }
-          ]
-        }
-      ]
-    },
-    "read": {
-      "$or": [
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "admin"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "teacher"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            },
-            {
-              "data.teacher_id": "{{user.data.teacher_id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "parent"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            },
-            {
-              "data.student_id": {
-                "$in": "{{user.data.student_ids}}"
-              }
-            },
-            {
-              "data.report_published": true
-            }
-          ]
-        }
-      ]
-    },
-    "update": {
-      "$or": [
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "admin"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "teacher"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            },
-            {
-              "data.teacher_id": "{{user.data.teacher_id}}"
-            },
-            {
-              "data.is_locked": false
-            }
-          ]
-        }
-      ]
-    },
-    "delete": {
-      "user_condition": {
-        "app_role": "admin"
-      },
-      "data.school_id": "{{user.data.school_id}}"
-    }
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
   }
 }

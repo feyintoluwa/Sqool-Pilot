@@ -5,21 +5,20 @@
     "school_id": {
       "type": "string"
     },
-    "ca1_weight": {
+    "first_test_weight": {
       "type": "number",
-      "default": 10
-    },
-    "ca2_weight": {
-      "type": "number",
-      "default": 10
+      "default": 20,
+      "description": "First test marks (out of 100)"
     },
     "midterm_weight": {
       "type": "number",
-      "default": 20
+      "default": 20,
+      "description": "Midterm test marks (out of 100)"
     },
     "exam_weight": {
       "type": "number",
-      "default": 60
+      "default": 60,
+      "description": "Final exam marks (out of 100)"
     },
     "grade_scale": {
       "type": "array",
@@ -86,26 +85,9 @@
     "school_id"
   ],
   "rls": {
-    "create": {
-      "data.school_id": "{{user.data.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    },
-    "read": {
-      "data.school_id": "{{user.data.school_id}}"
-    },
-    "update": {
-      "data.school_id": "{{user.data.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    },
-    "delete": {
-      "data.school_id": "{{user.data.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    }
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
   }
 }
