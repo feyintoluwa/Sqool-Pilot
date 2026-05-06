@@ -11,26 +11,45 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, DollarSign, Edit } from "lucide-react";
+import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { toast } from "sonner";
 
-const TERM_LABELS = { term_1: "Term 1", term_2: "Term 2", term_3: "Term 3", all_terms: "All Terms" };
+const TERMS = [
+  { value: "term_1", label: "1st Term" },
+  { value: "term_2", label: "2nd Term" },
+  { value: "term_3", label: "3rd Term" },
+];
+
+const FEE_TYPES = ["Tuition", "Transport", "ICT", "Exam", "Development Levy", "PTA Fee", "Library", "Sports", "Uniform", "Other"];
 
 export default function FeeStructure() {
-  const { schoolId } = useSchoolContext();
+  const { school } = useSchoolContext();
+  const schoolId = school?.id;
   const qc = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
-  const [editItem, setEditItem] = useState(null);
+  const [editFee, setEditFee] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
-  const [form, setForm] = useState({
-    name: "", term: "term_1", amount_type: "flat", flat_amount: "",
-    grace_period_days: 14, overdue_days: 30, description: ""
+  const [termFilter, setTermFilter] = useState("all");
+
+  const emptyForm = { name: "", custom_name: "", term: "term_1", amount: "", apply_to_all_classes: true, class_ids: [], description: "" };
+  const [form, setForm] = useState(emptyForm);
+
+  const { data: fees = [], isLoading } = useQuery({
+    queryKey: ["fees", schoolId],
+    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
   });
 
-  const { data: categories = [], isLoading } = useQuery({
-    queryKey: ["fee_categories", schoolId],
-    queryFn: () => base44.entities.FeeCategory.filter({ school_id: schoolId }),
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", schoolId],
+    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
+  });
+
+  const { data: mappings = [] } = useQuery({
+    queryKey: ["fee_class_mappings", schoolId],
+    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }),
     enabled: !!schoolId,
   });
 
@@ -42,108 +61,214 @@ export default function FeeStructure() {
 
   const currentYear = academicYears.find(y => y.is_current);
 
+  // Helper: get class names for a fee
+  const getMappedClasses = (feeId) => {
+    const feeMapping = mappings.filter(m => m.fee_id === feeId);
+    return feeMapping.map(m => classes.find(c => c.id === m.class_id)?.name).filter(Boolean);
+  };
+
   const saveMutation = useMutation({
-    mutationFn: (data) => editItem
-      ? base44.entities.FeeCategory.update(editItem.id, data)
-      : base44.entities.FeeCategory.create(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["fee_categories"] });
-      setShowDialog(false);
-      toast.success(editItem ? "Fee category updated" : "Fee category created");
+    mutationFn: async (data) => {
+      const { class_ids, ...feeData } = data;
+      let feeId;
+
+      if (editFee) {
+        await base44.entities.Fee.update(editFee.id, feeData);
+        feeId = editFee.id;
+        // Delete old mappings and recreate
+        const oldMappings = mappings.filter(m => m.fee_id === feeId);
+        for (const m of oldMappings) {
+          await base44.entities.FeeClassMapping.delete(m.id);
+        }
+      } else {
+        const created = await base44.entities.Fee.create(feeData);
+        feeId = created.id;
+      }
+
+      // Create class mappings if not all classes
+      if (!data.apply_to_all_classes && class_ids.length > 0) {
+        for (const classId of class_ids) {
+          await base44.entities.FeeClassMapping.create({ fee_id: feeId, class_id: classId, school_id: schoolId });
+        }
+      }
     },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["fees"] });
+      qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
+      setShowDialog(false);
+      toast.success(editFee ? "Fee updated" : "Fee created");
+    },
+    onError: (e) => toast.error(e.message),
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.FeeCategory.delete(id),
+    mutationFn: async (feeId) => {
+      // Delete class mappings first
+      const relatedMappings = mappings.filter(m => m.fee_id === feeId);
+      for (const m of relatedMappings) {
+        await base44.entities.FeeClassMapping.delete(m.id);
+      }
+      await base44.entities.Fee.delete(feeId);
+    },
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["fee_categories"] });
-      toast.success("Fee category deleted");
+      qc.invalidateQueries({ queryKey: ["fees"] });
+      qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
+      toast.success("Fee deleted");
+    },
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: ({ id, is_published }) => base44.entities.Fee.update(id, { is_published }),
+    onSuccess: (_, { is_published }) => {
+      qc.invalidateQueries({ queryKey: ["fees"] });
+      toast.success(is_published ? "Fee published and locked" : "Fee unlocked for editing");
     },
   });
 
   const openCreate = () => {
-    setEditItem(null);
-    setForm({ name: "", term: "term_1", amount_type: "flat", flat_amount: "", grace_period_days: 14, overdue_days: 30, description: "" });
+    setEditFee(null);
+    setForm(emptyForm);
     setShowDialog(true);
   };
 
-  const openEdit = (cat) => {
-    setEditItem(cat);
+  const openEdit = (fee) => {
+    if (fee.is_published) return toast.error("Unlock the fee before editing");
+    setEditFee(fee);
+    const existingClassIds = mappings.filter(m => m.fee_id === fee.id).map(m => m.class_id);
     setForm({
-      name: cat.name, term: cat.term, amount_type: cat.amount_type || "flat",
-      flat_amount: cat.flat_amount || "", grace_period_days: cat.grace_period_days || 14,
-      overdue_days: cat.overdue_days || 30, description: cat.description || ""
+      name: fee.name,
+      custom_name: "",
+      term: fee.term,
+      amount: fee.amount?.toString() || "",
+      apply_to_all_classes: fee.apply_to_all_classes !== false,
+      class_ids: existingClassIds,
+      description: fee.description || "",
     });
     setShowDialog(true);
   };
 
   const handleSave = () => {
-    if (!form.name || !form.term) return toast.error("Name and term are required");
-    if (form.amount_type === "flat" && !form.flat_amount) return toast.error("Amount is required");
+    const feeName = form.name === "Other" ? form.custom_name : form.name;
+    if (!feeName) return toast.error("Fee name is required");
+    if (!form.term) return toast.error("Term is required");
+    if (!form.amount || isNaN(parseFloat(form.amount))) return toast.error("Valid amount is required");
+    if (!form.apply_to_all_classes && form.class_ids.length === 0) return toast.error("Select at least one class");
+
+    // Duplicate check (only for new fees)
+    if (!editFee) {
+      const dup = fees.find(f => f.name === feeName && f.term === form.term);
+      if (dup) return toast.error("A fee with this name already exists for this term");
+    }
+
     saveMutation.mutate({
-      ...form,
+      name: feeName,
+      term: form.term,
+      amount: parseFloat(form.amount),
+      apply_to_all_classes: form.apply_to_all_classes,
+      class_ids: form.class_ids,
       school_id: schoolId,
       academic_year_id: currentYear?.id || "",
-      flat_amount: parseFloat(form.flat_amount) || 0,
-      grace_period_days: parseInt(form.grace_period_days),
-      overdue_days: parseInt(form.overdue_days),
+      description: form.description,
+      is_published: false,
     });
   };
 
-  const grouped = TERM_LABELS;
+  const toggleClass = (classId) => {
+    setForm(f => ({
+      ...f,
+      class_ids: f.class_ids.includes(classId)
+        ? f.class_ids.filter(id => id !== classId)
+        : [...f.class_ids, classId],
+    }));
+  };
+
+  const filtered = termFilter === "all" ? fees : fees.filter(f => f.term === termFilter);
+
+  const termLabel = (t) => TERMS.find(x => x.value === t)?.label || t;
 
   return (
     <div>
       <PageHeader
         title="Fee Structure"
-        description="Define fee categories, amounts, and automation rules"
-        actions={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" /> Add Fee Category</Button>}
+        description="Define fees per term, assign to classes, and publish when ready"
+        actions={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add Fee</Button>}
       />
+
+      {/* Term filter tabs */}
+      <div className="flex gap-2 mb-6 flex-wrap">
+        {[{ value: "all", label: "All Terms" }, ...TERMS].map(t => (
+          <button
+            key={t.value}
+            onClick={() => setTermFilter(t.value)}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${termFilter === t.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
+          >
+            {t.label}
+          </button>
+        ))}
+      </div>
 
       {isLoading ? (
         <div className="text-muted-foreground text-sm">Loading...</div>
-      ) : categories.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <Card className="border-0 shadow-sm p-12 text-center">
-          <DollarSign className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
-          <h3 className="font-semibold text-lg mb-1">No fee categories yet</h3>
-          <p className="text-muted-foreground text-sm mb-4">Create your first fee category to get started.</p>
-          <Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" /> Add Fee Category</Button>
+          <BookOpen className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
+          <h3 className="font-semibold text-lg mb-1">No fees defined yet</h3>
+          <p className="text-muted-foreground text-sm mb-4">Create fees for each term and assign them to classes.</p>
+          <Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add Fee</Button>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((cat) => (
-            <Card key={cat.id} className="border-0 shadow-sm">
-              <CardHeader className="pb-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <CardTitle className="text-base">{cat.name}</CardTitle>
-                    <div className="flex gap-2 mt-1.5 flex-wrap">
-                      <Badge variant="outline" className="text-xs">{TERM_LABELS[cat.term]}</Badge>
-                      <Badge variant="secondary" className="text-xs capitalize">{cat.amount_type}</Badge>
+          {filtered.map((fee) => {
+            const mappedClasses = getMappedClasses(fee.id);
+            return (
+              <Card key={fee.id} className={`border-0 shadow-sm ${fee.is_published ? "ring-1 ring-emerald-200" : ""}`}>
+                <CardHeader className="pb-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex-1 min-w-0">
+                      <CardTitle className="text-base truncate">{fee.name}</CardTitle>
+                      <div className="flex gap-2 mt-1.5 flex-wrap">
+                        <Badge variant="outline" className="text-xs">{termLabel(fee.term)}</Badge>
+                        {fee.is_published
+                          ? <Badge className="text-xs bg-emerald-100 text-emerald-700 border-0">Published</Badge>
+                          : <Badge variant="secondary" className="text-xs">Draft</Badge>}
+                      </div>
+                    </div>
+                    <div className="flex gap-1 shrink-0">
+                      <Button
+                        size="icon" variant="ghost" className="h-8 w-8"
+                        title={fee.is_published ? "Unlock" : "Lock/Publish"}
+                        onClick={() => publishMutation.mutate({ id: fee.id, is_published: !fee.is_published })}
+                      >
+                        {fee.is_published ? <Unlock className="h-3.5 w-3.5 text-emerald-600" /> : <Lock className="h-3.5 w-3.5" />}
+                      </Button>
+                      {!fee.is_published && (
+                        <>
+                          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(fee)}>
+                            <Edit className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(fee.id)}>
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <div className="flex gap-1">
-                    <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(cat)}>
-                      <Edit className="h-3.5 w-3.5" />
-                    </Button>
-                    <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(cat.id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                </CardHeader>
+                <CardContent className="pt-0 space-y-2 text-sm">
+                  <p className="text-2xl font-bold text-primary">₦{fee.amount?.toLocaleString()}</p>
+                  <div className="flex items-center gap-1.5 text-muted-foreground">
+                    <School className="h-3.5 w-3.5" />
+                    {fee.apply_to_all_classes ? (
+                      <span className="text-xs">All classes</span>
+                    ) : (
+                      <span className="text-xs">{mappedClasses.join(", ") || "No classes assigned"}</span>
+                    )}
                   </div>
-                </div>
-              </CardHeader>
-              <CardContent className="pt-0 space-y-1.5 text-sm">
-                {cat.amount_type === "flat" && (
-                  <p className="text-2xl font-bold text-primary">₦{cat.flat_amount?.toLocaleString()}</p>
-                )}
-                {cat.description && <p className="text-muted-foreground">{cat.description}</p>}
-                <div className="flex gap-4 text-xs text-muted-foreground pt-1">
-                  <span>Grace: {cat.grace_period_days}d</span>
-                  <span>Overdue: {cat.overdue_days}d</span>
-                </div>
-              </CardContent>
-            </Card>
-          ))}
+                  {fee.description && <p className="text-xs text-muted-foreground">{fee.description}</p>}
+                </CardContent>
+              </Card>
+            );
+          })}
         </div>
       )}
 
@@ -155,55 +280,76 @@ export default function FeeStructure() {
       />
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editItem ? "Edit" : "New"} Fee Category</DialogTitle>
+            <DialogTitle>{editFee ? "Edit Fee" : "Add New Fee"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
-              <Label>Category Name</Label>
-              <Input className="mt-1.5" placeholder="e.g. Tuition Fee" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} />
+              <Label>Fee Type *</Label>
+              <Select value={form.name} onValueChange={v => setForm(f => ({ ...f, name: v }))}>
+                <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select fee type" /></SelectTrigger>
+                <SelectContent>
+                  {FEE_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {form.name === "Other" && (
+                <Input className="mt-2" placeholder="Enter custom fee name" value={form.custom_name} onChange={e => setForm(f => ({ ...f, custom_name: e.target.value }))} />
+              )}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>Term</Label>
+                <Label>Term *</Label>
                 <Select value={form.term} onValueChange={v => setForm(f => ({ ...f, term: v }))}>
                   <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="term_1">Term 1</SelectItem>
-                    <SelectItem value="term_2">Term 2</SelectItem>
-                    <SelectItem value="term_3">Term 3</SelectItem>
-                    <SelectItem value="all_terms">All Terms</SelectItem>
+                    {TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
                   </SelectContent>
                 </Select>
               </div>
               <div>
-                <Label>Amount Type</Label>
-                <Select value={form.amount_type} onValueChange={v => setForm(f => ({ ...f, amount_type: v }))}>
-                  <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="flat">Flat (same for all)</SelectItem>
-                    <SelectItem value="per_class">Per Class</SelectItem>
-                  </SelectContent>
-                </Select>
+                <Label>Amount (₦) *</Label>
+                <Input className="mt-1.5" type="number" placeholder="0.00" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
               </div>
             </div>
-            {form.amount_type === "flat" && (
+
+            <div>
+              <Label>Apply To</Label>
+              <div className="flex gap-3 mt-1.5">
+                <button
+                  type="button"
+                  onClick={() => setForm(f => ({ ...f, apply_to_all_classes: true, class_ids: [] }))}
+                  className={`flex-1 py-2 px-3 rounded-xl border text-sm font-medium transition-colors ${form.apply_to_all_classes ? "bg-primary text-primary-foreground border-primary" : "border-input bg-transparent hover:bg-muted"}`}
+                >
+                  All Classes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setForm(f => ({ ...f, apply_to_all_classes: false }))}
+                  className={`flex-1 py-2 px-3 rounded-xl border text-sm font-medium transition-colors ${!form.apply_to_all_classes ? "bg-primary text-primary-foreground border-primary" : "border-input bg-transparent hover:bg-muted"}`}
+                >
+                  Specific Classes
+                </button>
+              </div>
+            </div>
+
+            {!form.apply_to_all_classes && (
               <div>
-                <Label>Amount (₦)</Label>
-                <Input className="mt-1.5" type="number" placeholder="0.00" value={form.flat_amount} onChange={e => setForm(f => ({ ...f, flat_amount: e.target.value }))} />
+                <Label>Select Classes *</Label>
+                <div className="mt-1.5 grid grid-cols-2 gap-2 max-h-40 overflow-y-auto p-1">
+                  {classes.map(c => (
+                    <label key={c.id} className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer text-sm transition-colors ${form.class_ids.includes(c.id) ? "bg-primary/10 border-primary/40 text-primary font-medium" : "border-input hover:bg-muted"}`}>
+                      <input type="checkbox" className="sr-only" checked={form.class_ids.includes(c.id)} onChange={() => toggleClass(c.id)} />
+                      {c.name}
+                    </label>
+                  ))}
+                </div>
+                {form.class_ids.length > 0 && (
+                  <p className="text-xs text-muted-foreground mt-1">{form.class_ids.length} class(es) selected</p>
+                )}
               </div>
             )}
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Grace Period (days)</Label>
-                <Input className="mt-1.5" type="number" value={form.grace_period_days} onChange={e => setForm(f => ({ ...f, grace_period_days: e.target.value }))} />
-              </div>
-              <div>
-                <Label>Overdue After (days)</Label>
-                <Input className="mt-1.5" type="number" value={form.overdue_days} onChange={e => setForm(f => ({ ...f, overdue_days: e.target.value }))} />
-              </div>
-            </div>
+
             <div>
               <Label>Description (optional)</Label>
               <Textarea className="mt-1.5" rows={2} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
@@ -212,7 +358,7 @@ export default function FeeStructure() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
             <Button onClick={handleSave} disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving..." : "Save"}
+              {saveMutation.isPending ? "Saving..." : "Save Fee"}
             </Button>
           </DialogFooter>
         </DialogContent>

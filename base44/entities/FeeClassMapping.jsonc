@@ -1,0 +1,28 @@
+{
+  "name": "FeeClassMapping",
+  "type": "object",
+  "properties": {
+    "fee_id": {
+      "type": "string",
+      "description": "Reference to Fee entity"
+    },
+    "class_id": {
+      "type": "string",
+      "description": "Reference to Class entity"
+    },
+    "school_id": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "fee_id",
+    "class_id",
+    "school_id"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

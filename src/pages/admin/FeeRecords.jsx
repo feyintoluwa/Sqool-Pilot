@@ -14,7 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import DataTable from "@/components/shared/DataTable";
 import { Zap, CreditCard, Flag, Bell, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
-import { format, addDays } from "date-fns";
+import { format } from "date-fns";
 
 const STATUS_COLORS = {
   paid: "bg-emerald-100 text-emerald-700",
@@ -24,12 +24,26 @@ const STATUS_COLORS = {
   flagged: "bg-red-100 text-red-700",
 };
 
+const TERMS = [
+  { value: "term_1", label: "1st Term" },
+  { value: "term_2", label: "2nd Term" },
+  { value: "term_3", label: "3rd Term" },
+];
+
 export default function FeeRecords() {
-  const { schoolId } = useSchoolContext();
+  const { school } = useSchoolContext();
+  const schoolId = school?.id;
   const qc = useQueryClient();
   const [termFilter, setTermFilter] = useState("term_1");
+  const [classFilter, setClassFilter] = useState("all");
   const [payDialog, setPayDialog] = useState(null);
   const [payForm, setPayForm] = useState({ amount: "", payment_date: format(new Date(), "yyyy-MM-dd"), payment_method: "cash", reference_number: "", notes: "" });
+
+  const { data: fees = [] } = useQuery({
+    queryKey: ["fees", schoolId],
+    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
+  });
 
   const { data: records = [], isLoading } = useQuery({
     queryKey: ["fee_records", schoolId, termFilter],
@@ -49,9 +63,9 @@ export default function FeeRecords() {
     enabled: !!schoolId,
   });
 
-  const { data: categories = [] } = useQuery({
-    queryKey: ["fee_categories", schoolId],
-    queryFn: () => base44.entities.FeeCategory.filter({ school_id: schoolId }),
+  const { data: mappings = [] } = useQuery({
+    queryKey: ["fee_class_mappings", schoolId],
+    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }),
     enabled: !!schoolId,
   });
 
@@ -62,71 +76,63 @@ export default function FeeRecords() {
   });
 
   const currentYear = academicYears.find(y => y.is_current);
-
   const studentMap = Object.fromEntries(students.map(s => [s.id, s]));
   const classMap = Object.fromEntries(classes.map(c => [c.id, c]));
 
+  // Determine which classes a fee applies to
+  const getFeeClassIds = (fee) => {
+    if (fee.apply_to_all_classes) return classes.map(c => c.id);
+    return mappings.filter(m => m.fee_id === fee.id).map(m => m.class_id);
+  };
+
   const generateMutation = useMutation({
     mutationFn: async () => {
+      const publishedFees = fees.filter(f => f.is_published && f.term === termFilter);
+      if (publishedFees.length === 0) throw new Error("No published fees found for this term. Please publish fees in the Fee Structure page first.");
+
       const activeStudents = students.filter(s => s.status === "active");
-      const termCategories = categories.filter(c => c.term === termFilter || c.term === "all_terms");
-      const today = new Date();
-      const records = [];
+      const toCreate = [];
 
-      for (const student of activeStudents) {
-        for (const cat of termCategories) {
-          const existing = await base44.entities.FeeRecord.filter({
-            student_id: student.id,
-            fee_category_id: cat.id,
-            term: termFilter,
-          });
-          if (existing.length > 0) continue;
+      for (const fee of publishedFees) {
+        const applicableClassIds = getFeeClassIds(fee);
+        const eligibleStudents = activeStudents.filter(s => applicableClassIds.includes(s.class_id));
 
-          let amount = cat.flat_amount || 0;
-          if (cat.amount_type === "per_class" && cat.class_amounts) {
-            const ca = cat.class_amounts.find(x => x.class_id === student.class_id);
-            amount = ca?.amount || 0;
-          }
+        for (const student of eligibleStudents) {
+          // Duplicate check
+          const existing = records.find(r => r.student_id === student.id && r.fee_id === fee.id && r.term === termFilter);
+          if (existing) continue;
 
-          records.push({
+          toCreate.push({
             student_id: student.id,
             class_id: student.class_id || "",
             school_id: schoolId,
-            academic_year_id: currentYear?.id || "",
+            fee_id: fee.id,
+            fee_name: fee.name,
             term: termFilter,
-            fee_category_id: cat.id,
-            fee_category_name: cat.name,
-            amount_due: amount,
+            academic_year_id: currentYear?.id || "",
+            amount_due: fee.amount,
             amount_paid: 0,
             status: "unpaid",
-            due_date: format(addDays(today, cat.grace_period_days || 14), "yyyy-MM-dd"),
+            due_date: format(new Date(Date.now() + 14 * 86400000), "yyyy-MM-dd"),
             parent_email: student.parent_email || "",
             parent_name: student.parent_name || "",
           });
         }
       }
 
-      if (records.length === 0) return { count: 0 };
+      if (toCreate.length === 0) return { count: 0 };
 
-      // Send notification emails to parents
-      for (const rec of records) {
-        const student = studentMap[rec.student_id];
-        if (student?.parent_email) {
-          await base44.integrations.Core.SendEmail({
-            to: student.parent_email,
-            subject: `Fee Notice: ${rec.fee_category_name} - ${rec.term.replace("_", " ")}`,
-            body: `Dear ${student.parent_name || "Parent"},\n\nA fee of ₦${rec.amount_due.toLocaleString()} has been generated for ${student.full_name} for ${rec.fee_category_name} (${rec.term.replace("_", " ")}).\n\nDue date: ${rec.due_date}\n\nPlease log in to your parent portal to view the full statement.\n\nThank you.`,
-          });
-        }
+      // Batch create
+      for (const rec of toCreate) {
+        await base44.entities.FeeRecord.create(rec);
       }
-
-      await base44.entities.FeeRecord.bulkCreate(records);
-      return { count: records.length };
+      return { count: toCreate.length };
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
-      toast.success(data.count > 0 ? `Generated ${data.count} fee records` : "All fee records already exist for this term");
+      toast.success(data.count > 0 ? `Generated ${data.count} fee record(s)` : "All records already exist for this term");
     },
+    onError: (e) => toast.error(e.message),
   });
 
   const recordPaymentMutation = useMutation({
@@ -148,54 +154,12 @@ export default function FeeRecords() {
         notes: payData.notes,
       });
 
-      await base44.entities.FeeRecord.update(record.id, {
-        amount_paid: newPaid,
-        status: newStatus,
-      });
+      await base44.entities.FeeRecord.update(record.id, { amount_paid: newPaid, status: newStatus });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       setPayDialog(null);
-      toast.success("Payment recorded successfully");
-    },
-  });
-
-  const sendRemindersMutation = useMutation({
-    mutationFn: async () => {
-      const today = new Date();
-      let sent = 0;
-      for (const rec of records) {
-        if (rec.status === "paid") continue;
-        const student = studentMap[rec.student_id];
-        if (!student?.parent_email) continue;
-        const due = new Date(rec.due_date);
-        const daysPast = Math.floor((today - due) / 86400000);
-        const cat = categories.find(c => c.id === rec.fee_category_id);
-        const overdueDays = cat?.overdue_days || 30;
-
-        if (daysPast >= overdueDays && !rec.overdue_notice_sent) {
-          await base44.integrations.Core.SendEmail({
-            to: student.parent_email,
-            subject: `OVERDUE: ${rec.fee_category_name} for ${student.full_name}`,
-            body: `Dear ${student.parent_name || "Parent"},\n\nThis is an escalation notice. The fee of ₦${(rec.amount_due - rec.amount_paid).toLocaleString()} for ${student.full_name} (${rec.fee_category_name}) is now ${daysPast} days overdue.\n\nThe admin has been notified. Please make payment immediately.\n\nBalance: ₦${(rec.amount_due - rec.amount_paid).toLocaleString()}`,
-          });
-          await base44.entities.FeeRecord.update(rec.id, { overdue_notice_sent: true, flagged: true, status: "flagged" });
-          sent++;
-        } else if (daysPast >= 0 && !rec.reminder_sent) {
-          await base44.integrations.Core.SendEmail({
-            to: student.parent_email,
-            subject: `Payment Reminder: ${rec.fee_category_name} for ${student.full_name}`,
-            body: `Dear ${student.parent_name || "Parent"},\n\nThis is a reminder that a fee of ₦${(rec.amount_due - rec.amount_paid).toLocaleString()} for ${student.full_name} (${rec.fee_category_name}) is due.\n\nPlease log in to your parent portal to make payment.\n\nBalance: ₦${(rec.amount_due - rec.amount_paid).toLocaleString()}`,
-          });
-          await base44.entities.FeeRecord.update(rec.id, { reminder_sent: true });
-          sent++;
-        }
-      }
-      return sent;
-    },
-    onSuccess: (sent) => {
-      qc.invalidateQueries({ queryKey: ["fee_records"] });
-      toast.success(`Sent ${sent} reminder/escalation email(s)`);
+      toast.success("Payment recorded");
     },
   });
 
@@ -204,9 +168,13 @@ export default function FeeRecords() {
     setPayForm({ amount: (record.amount_due - record.amount_paid).toString(), payment_date: format(new Date(), "yyyy-MM-dd"), payment_method: "cash", reference_number: "", notes: "" });
   };
 
-  const flaggedCount = records.filter(r => r.flagged).length;
-  const totalDue = records.reduce((s, r) => s + (r.amount_due || 0), 0);
-  const totalPaid = records.reduce((s, r) => s + (r.amount_paid || 0), 0);
+  const filteredRecords = classFilter === "all" ? records : records.filter(r => r.class_id === classFilter);
+
+  const totalDue = filteredRecords.reduce((s, r) => s + (r.amount_due || 0), 0);
+  const totalPaid = filteredRecords.reduce((s, r) => s + (r.amount_paid || 0), 0);
+  const flaggedCount = filteredRecords.filter(r => r.flagged).length;
+
+  const publishedCount = fees.filter(f => f.is_published && f.term === termFilter).length;
 
   const columns = [
     {
@@ -221,10 +189,10 @@ export default function FeeRecords() {
         );
       }
     },
-    { key: "fee_category_name", label: "Fee Category", render: (r) => <span className="text-sm">{r.fee_category_name}</span> },
+    { key: "fee_name", label: "Fee", render: (r) => <span className="text-sm">{r.fee_name}</span> },
     { key: "amount_due", label: "Amount Due", render: (r) => <span className="text-sm font-medium">₦{r.amount_due?.toLocaleString()}</span> },
-    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-emerald-600 font-medium">₦{r.amount_paid?.toLocaleString()}</span> },
-    { key: "balance", label: "Balance", render: (r) => <span className="text-sm font-semibold text-orange-600">₦{(r.amount_due - r.amount_paid)?.toLocaleString()}</span> },
+    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-emerald-600 font-medium">₦{(r.amount_paid || 0)?.toLocaleString()}</span> },
+    { key: "balance", label: "Balance", render: (r) => <span className="text-sm font-semibold text-orange-600">₦{((r.amount_due || 0) - (r.amount_paid || 0)).toLocaleString()}</span> },
     {
       key: "status", label: "Status",
       render: (r) => (
@@ -234,12 +202,11 @@ export default function FeeRecords() {
         </div>
       )
     },
-    { key: "due_date", label: "Due Date", render: (r) => <span className="text-xs text-muted-foreground">{r.due_date}</span> },
     {
       key: "actions", label: "",
       render: (r) => r.status !== "paid" && (
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openPayDialog(r)}>
-          <CreditCard className="h-3 w-3 mr-1" /> Record Payment
+          <CreditCard className="h-3 w-3 mr-1" />Pay
         </Button>
       )
     },
@@ -249,33 +216,57 @@ export default function FeeRecords() {
     <div>
       <PageHeader
         title="Fee Records"
-        description="View, generate, and manage student fee records"
+        description="Generate and manage student fee records by term"
         actions={
-          <div className="flex gap-2 flex-wrap">
-            <Button variant="outline" onClick={() => sendRemindersMutation.mutate()} disabled={sendRemindersMutation.isPending}>
-              <Bell className="h-4 w-4 mr-1.5" />
-              {sendRemindersMutation.isPending ? "Sending..." : "Send Reminders"}
-            </Button>
-            <Button onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
-              <Zap className="h-4 w-4 mr-1.5" />
-              {generateMutation.isPending ? "Generating..." : "Generate Fee Records"}
-            </Button>
-          </div>
+          <Button onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
+            <Zap className="h-4 w-4 mr-1.5" />
+            {generateMutation.isPending ? "Generating..." : "Generate Records"}
+          </Button>
         }
       />
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+      {publishedCount === 0 && (
+        <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-sm mb-4">
+          <Bell className="h-4 w-4 shrink-0" />
+          <span>No published fees for this term. Go to <strong>Fee Structure</strong> to create and publish fees first.</span>
+        </div>
+      )}
+
+      {/* Filters */}
+      <div className="flex flex-wrap gap-3 mb-5 items-center">
+        <div className="flex items-center gap-2">
+          <Label className="shrink-0 text-sm">Term:</Label>
+          <Select value={termFilter} onValueChange={setTermFilter}>
+            <SelectTrigger className="w-32 h-8 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              {TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-2">
+          <Label className="shrink-0 text-sm">Class:</Label>
+          <Select value={classFilter} onValueChange={setClassFilter}>
+            <SelectTrigger className="w-36 h-8 text-sm"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Classes</SelectItem>
+              {classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+      </div>
+
+      {/* Summary */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
         {[
-          { label: "Total Records", val: records.length },
+          { label: "Total Records", val: filteredRecords.length },
           { label: "Total Due", val: `₦${totalDue.toLocaleString()}` },
           { label: "Total Collected", val: `₦${totalPaid.toLocaleString()}` },
-          { label: "Flagged", val: flaggedCount, warn: flaggedCount > 0 },
+          { label: "Outstanding", val: `₦${(totalDue - totalPaid).toLocaleString()}`, warn: (totalDue - totalPaid) > 0 },
         ].map(s => (
-          <Card key={s.label} className={`border-0 shadow-sm ${s.warn ? "border border-red-200" : ""}`}>
+          <Card key={s.label} className="border-0 shadow-sm">
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className={`text-xl font-bold mt-0.5 ${s.warn ? "text-red-500" : ""}`}>{s.val}</p>
+              <p className={`text-xl font-bold mt-0.5 ${s.warn ? "text-orange-500" : ""}`}>{s.val}</p>
             </CardContent>
           </Card>
         ))}
@@ -284,35 +275,21 @@ export default function FeeRecords() {
       {flaggedCount > 0 && (
         <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm mb-4">
           <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{flaggedCount} student(s) have been flagged for overdue fees. Please follow up with parents.</span>
+          <span>{flaggedCount} student(s) flagged for overdue fees.</span>
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-4">
-        <Label className="shrink-0">Term:</Label>
-        <Select value={termFilter} onValueChange={setTermFilter}>
-          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="term_1">Term 1</SelectItem>
-            <SelectItem value="term_2">Term 2</SelectItem>
-            <SelectItem value="term_3">Term 3</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      <DataTable columns={columns} data={records} isLoading={isLoading} emptyMessage="No fee records. Click 'Generate Fee Records' to create them." />
+      <DataTable columns={columns} data={filteredRecords} isLoading={isLoading} emptyMessage="No fee records. Click 'Generate Records' to create them for this term." />
 
       {/* Payment Dialog */}
       <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Record Payment</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>Record Payment</DialogTitle></DialogHeader>
           {payDialog && (
             <div className="space-y-4 py-2">
               <div className="p-3 rounded-xl bg-muted text-sm">
                 <p className="font-medium">{studentMap[payDialog.student_id]?.full_name}</p>
-                <p className="text-muted-foreground">{payDialog.fee_category_name} — Balance: ₦{(payDialog.amount_due - payDialog.amount_paid).toLocaleString()}</p>
+                <p className="text-muted-foreground">{payDialog.fee_name} — Balance: ₦{((payDialog.amount_due || 0) - (payDialog.amount_paid || 0)).toLocaleString()}</p>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>

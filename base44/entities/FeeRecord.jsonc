@@ -11,8 +11,13 @@
     "school_id": {
       "type": "string"
     },
-    "academic_year_id": {
-      "type": "string"
+    "fee_id": {
+      "type": "string",
+      "description": "Reference to Fee entity"
+    },
+    "fee_name": {
+      "type": "string",
+      "description": "Cached fee name for display"
     },
     "term": {
       "type": "string",
@@ -22,10 +27,7 @@
         "term_3"
       ]
     },
-    "fee_category_id": {
-      "type": "string"
-    },
-    "fee_category_name": {
+    "academic_year_id": {
       "type": "string"
     },
     "amount_due": {
@@ -72,8 +74,8 @@
   "required": [
     "student_id",
     "school_id",
+    "fee_id",
     "term",
-    "fee_category_id",
     "amount_due"
   ],
   "rls": {

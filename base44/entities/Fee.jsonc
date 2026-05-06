@@ -1,0 +1,54 @@
+{
+  "name": "Fee",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "name": {
+      "type": "string",
+      "description": "Fee type name e.g. Tuition, Transport, ICT, Exam"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3"
+      ],
+      "description": "Which term this fee applies to"
+    },
+    "amount": {
+      "type": "number",
+      "description": "Fee amount in Naira"
+    },
+    "apply_to_all_classes": {
+      "type": "boolean",
+      "default": true,
+      "description": "If true, applies to all classes in the school"
+    },
+    "academic_year_id": {
+      "type": "string"
+    },
+    "is_published": {
+      "type": "boolean",
+      "default": false,
+      "description": "Published fees are locked from edits"
+    },
+    "description": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "school_id",
+    "name",
+    "term",
+    "amount"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}
