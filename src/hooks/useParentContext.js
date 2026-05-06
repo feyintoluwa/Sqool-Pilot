@@ -25,9 +25,9 @@ export function useParentContext() {
 
       if (!parentSchoolId) { setLoading(false); return; }
 
-      // Fetch all links for this parent
+      // Fetch all links for this parent by email
       const parentLinks = await base44.entities.ParentStudentLink.filter({
-        parent_id: me.id,
+        parent_email: me.email,
         school_id: parentSchoolId,
       });
       setLinks(parentLinks);

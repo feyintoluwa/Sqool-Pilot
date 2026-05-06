@@ -35,41 +35,22 @@ export default function ParentLinks() {
     enabled: !!school,
   });
 
-  const { data: allUsers = [] } = useQuery({
-    queryKey: ["users-list"],
-    queryFn: () => base44.entities.User.list(),
-    enabled: !!school,
-  });
-
-  const parentUsers = allUsers.filter((u) => u.app_role === "parent" && u.school_id === school?.id);
-
   const createMutation = useMutation({
     mutationFn: async (data) => {
-      // Find parent user by email
-      const parentUser = allUsers.find((u) => u.email === data.parent_email);
-      if (!parentUser) throw new Error("No user found with that email. Make sure the parent has registered.");
+      if (!data.parent_email || !data.student_id) throw new Error("Please fill in all fields.");
 
-      if (parentUser.school_id && parentUser.school_id !== school.id) {
-        throw new Error("This parent belongs to a different school.");
-      }
-
-      // Check duplicate
+      // Check duplicate by email
       const existing = links.find(
-        (l) => l.parent_id === parentUser.id && l.student_id === data.student_id
+        (l) => l.parent_email === data.parent_email && l.student_id === data.student_id
       );
       if (existing) throw new Error("This parent is already linked to this student.");
 
       const student = students.find((s) => s.id === data.student_id);
 
-      // Ensure parent's school_id is set
-      if (!parentUser.school_id) {
-        await base44.entities.User.update(parentUser.id, { school_id: school.id });
-      }
-
       return base44.entities.ParentStudentLink.create({
         school_id: school.id,
-        parent_id: parentUser.id,
-        parent_email: parentUser.email,
+        parent_id: data.parent_email, // used as identifier until parent logs in
+        parent_email: data.parent_email,
         student_id: data.student_id,
         student_name: student?.full_name || "",
         relationship: data.relationship,
@@ -192,23 +173,12 @@ export default function ParentLinks() {
           <div className="space-y-4 py-2">
             <div>
               <Label>Parent Email</Label>
-              {parentUsers.length > 0 ? (
-                <Select value={form.parent_email} onValueChange={(v) => setForm((f) => ({ ...f, parent_email: v }))}>
-                  <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select parent..." /></SelectTrigger>
-                  <SelectContent>
-                    {parentUsers.map((u) => (
-                      <SelectItem key={u.id} value={u.email}>{u.full_name} ({u.email})</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              ) : (
-                <Input
-                  className="mt-1.5"
-                  placeholder="parent@email.com"
-                  value={form.parent_email}
-                  onChange={(e) => setForm((f) => ({ ...f, parent_email: e.target.value }))}
-                />
-              )}
+              <Input
+                className="mt-1.5"
+                placeholder="parent@email.com"
+                value={form.parent_email}
+                onChange={(e) => setForm((f) => ({ ...f, parent_email: e.target.value }))}
+              />
               <p className="text-xs text-muted-foreground mt-1">The parent must have already registered on the platform.</p>
             </div>
             <div>
