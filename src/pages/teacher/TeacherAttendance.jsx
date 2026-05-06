@@ -7,7 +7,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2 } from "lucide-react";
+import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 
 // Haversine distance in meters
@@ -36,10 +36,15 @@ function nowTimeString() {
   return new Date().toTimeString().slice(0, 8); // HH:MM:SS
 }
 
+const isInIframe = () => {
+  try { return window.self !== window.top; } catch { return true; }
+};
+
 export default function TeacherAttendancePage() {
   const { school, teacher, loading: schoolLoading } = useSchoolContext();
   const qc = useQueryClient();
   const today = format(new Date(), "yyyy-MM-dd");
+  const inIframe = isInIframe();
 
   const [gpsStatus, setGpsStatus] = useState("idle"); // idle | locating | ok | error
   const [gpsCoords, setGpsCoords] = useState(null);
@@ -210,6 +215,25 @@ export default function TeacherAttendancePage() {
         {/* Status card */}
         <Card className="border-0 shadow-sm p-6 space-y-5">
           <h3 className="font-semibold">Today — {format(new Date(), "EEEE, d MMM yyyy")}</h3>
+
+          {/* Iframe GPS warning */}
+          {inIframe && (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-2">
+              <p className="text-sm font-medium text-amber-800 flex items-center gap-2">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                GPS requires opening in a full browser tab
+              </p>
+              <p className="text-xs text-amber-700">Location access is blocked inside embedded views. Please open this page directly in your browser.</p>
+              <a
+                href={window.location.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-lg bg-amber-600 text-white px-4 py-2 text-sm font-medium hover:bg-amber-700 transition-colors"
+              >
+                <ExternalLink className="h-4 w-4" /> Open in Browser Tab
+              </a>
+            </div>
+          )}
 
           {/* GPS Status */}
           <div className="space-y-2">
