@@ -206,7 +206,7 @@ export default function MyClass() {
               </div>
               <div><Label>Age</Label><Input type="number" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} placeholder="12" className="mt-1.5 h-10 rounded-xl" /></div>
             </div>
-            <div><Label>Student ID (optional)</Label><Input value={form.student_id} onChange={(e) => setForm({ ...form, student_id: e.target.value })} placeholder="STU-001" className="mt-1.5 h-10 rounded-xl" /></div>
+
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
