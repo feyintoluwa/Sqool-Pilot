@@ -20,10 +20,11 @@ export function useParentContext() {
       if (!me) { setLoading(false); return; }
       setUser(me);
 
-      // Fetch all links for this parent by email (no school_id required on parent user)
+      // Fetch links by email - try direct filter first
       const parentLinks = await base44.entities.ParentStudentLink.filter({
-        parent_email: me.email,
+        parent_email: me.email.toLowerCase().trim(),
       });
+      console.log("[ParentContext] email:", me.email, "links found:", parentLinks.length, parentLinks);
       setLinks(parentLinks);
 
       if (parentLinks.length === 0) { setLoading(false); return; }
@@ -32,11 +33,14 @@ export function useParentContext() {
       const derivedSchoolId = me.school_id || parentLinks[0]?.school_id;
       setSchoolId(derivedSchoolId);
 
-      // Fetch linked students
+      // Fetch each linked student directly by ID
       const studentIds = parentLinks.map((l) => l.student_id);
-      const allStudents = await base44.entities.Student.filter({ school_id: derivedSchoolId });
+      console.log("[ParentContext] schoolId:", derivedSchoolId, "studentIds:", studentIds);
 
-      const validated = allStudents.filter((s) => studentIds.includes(s.id));
+      const studentPromises = studentIds.map((id) => base44.entities.Student.filter({ id }));
+      const studentResults = await Promise.all(studentPromises);
+      const validated = studentResults.flat().filter(Boolean);
+      console.log("[ParentContext] validated students:", validated.length);
 
       setLinkedStudents(validated);
       setLoading(false);
