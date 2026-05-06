@@ -32,6 +32,7 @@ const roleNavItems = {
     { label: "Attendance", icon: ClipboardCheck, path: "/teacher/attendance" },
     { label: "My Attendance", icon: UserCheck, path: "/teacher/my-attendance" },
     { label: "Grades", icon: Award, path: "/teacher/grades" },
+    { label: "Notices", icon: Megaphone, path: "/teacher/notices" },
   ],
   parent: [
     { label: "Dashboard", icon: LayoutDashboard, path: "/parent" },

@@ -38,6 +38,7 @@ import TeacherDashboard from "./pages/teacher/Dashboard";
 import MyClass from "./pages/teacher/MyClass";
 import TeacherAttendance from "./pages/teacher/Attendance";
 import TeacherGrades from "./pages/teacher/Grades";
+import TeacherNotices from "./pages/teacher/Notices";
 
 // Parent
 import ParentDashboard from "./pages/parent/Dashboard";
@@ -111,6 +112,7 @@ function RoleRouter() {
         <Route path="/teacher/attendance" element={role === "teacher" ? <TeacherAttendance /> : <Navigate to="/" />} />
         <Route path="/teacher/grades" element={role === "teacher" ? <TeacherGrades /> : <Navigate to="/" />} />
         <Route path="/teacher/my-attendance" element={role === "teacher" ? <TeacherAttendancePage /> : <Navigate to="/" />} />
+        <Route path="/teacher/notices" element={role === "teacher" ? <TeacherNotices /> : <Navigate to="/" />} />
       </Route>
 
       {/* Parent routes */}
