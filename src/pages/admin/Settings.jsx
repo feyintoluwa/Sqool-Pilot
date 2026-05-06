@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Clock, Upload, X } from "lucide-react";
+import { Save, School, Clock, Upload, X, AlertTriangle } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
@@ -38,18 +38,20 @@ export default function AdminSettings() {
   const [pendingLogoFile, setPendingLogoFile] = useState(null);
   const [pendingLogoPreview, setPendingLogoPreview] = useState("");
   const [savingLogo, setSavingLogo] = useState(false);
+  const [logoError, setLogoError] = useState("");
 
   const handleLogoSelect = (e) => {
     const file = e.target.files[0];
     if (!file) return;
-    // Reset input so same file can be re-selected if needed
     e.target.value = "";
+    setLogoError("");
+
     if (!["image/png", "image/jpeg"].includes(file.type)) {
-      toast.error("Only PNG or JPEG files are allowed");
+      setLogoError("Invalid file type. Only PNG or JPEG images are accepted.");
       return;
     }
     if (file.size > 1 * 1024 * 1024) {
-      toast.error("File size must be under 1MB. Please choose a smaller image.");
+      setLogoError(`File is too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Logo must be under 1MB.`);
       return;
     }
     setPendingLogoFile(file);
@@ -72,6 +74,7 @@ export default function AdminSettings() {
   const handleCancelLogo = () => {
     setPendingLogoFile(null);
     setPendingLogoPreview("");
+    setLogoError("");
   };
 
   const handleRemoveLogo = async () => {
@@ -189,6 +192,13 @@ export default function AdminSettings() {
                 <p className="text-xs text-muted-foreground">PNG or JPEG · Max 1MB</p>
               </div>
             </div>
+
+            {logoError && (
+              <div className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                <p className="text-sm font-medium">{logoError}</p>
+              </div>
+            )}
 
             {pendingLogoFile && (
               <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/50 border border-border">
