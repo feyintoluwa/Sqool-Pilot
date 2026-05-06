@@ -8,7 +8,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {} }) {
+export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel }) {
   const [form, setForm] = useState({
     full_name: "", admission_number: "", admission_date: "", date_of_birth: "",
     gender: "male", address: "", blood_group: "", medical_notes: "", special_needs: false,
@@ -88,7 +88,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} className="rounded-xl">Cancel</Button>
         <Button onClick={() => onSubmit(form)} disabled={!form.full_name || !form.class_id || isPending} className="rounded-xl">
-          {isPending ? "Enrolling..." : "Enroll Student"}
+          {isPending ? "Saving..." : submitLabel || "Enroll Student"}
         </Button>
       </DialogFooter>
     </div>

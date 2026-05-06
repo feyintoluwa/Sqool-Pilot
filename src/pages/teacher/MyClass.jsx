@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
-import { BookOpen, Plus, Trash2 } from "lucide-react";
+import { BookOpen, Plus, Trash2, Pencil } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
@@ -19,6 +19,8 @@ import { toast } from "sonner";
 export default function MyClass() {
   const { school, teacher, loading } = useSchoolContext();
   const [open, setOpen] = useState(false);
+  const [editStudent, setEditStudent] = useState(null);
+  const [editForm, setEditForm] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [form, setForm] = useState({ full_name: "", class_id: "", gender: "male", age: "", student_id: "" });
   const qc = useQueryClient();
@@ -60,6 +62,16 @@ export default function MyClass() {
     onError: (e) => toast.error("Failed to add student: " + e.message),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.Student.update(id, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["students"] });
+      setEditStudent(null);
+      toast.success("Student updated");
+    },
+    onError: (e) => toast.error("Failed to update student: " + e.message),
+  });
+
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Student.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); toast.success("Student removed"); },
@@ -96,9 +108,14 @@ export default function MyClass() {
     {
       key: "actions", label: "",
       render: (row) => (
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row.id); }}>
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setEditStudent(row); setEditForm({ full_name: row.full_name, class_id: row.class_id, gender: row.gender || "male", age: row.age || "" }); }}>
+            <Pencil className="h-4 w-4" />
+          </Button>
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row.id); }}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       ),
     },
   ];
@@ -134,6 +151,39 @@ export default function MyClass() {
         loading={deleteMutation.isPending}
       />
       <DataTable columns={columns} data={myStudents} isLoading={isLoading} emptyMessage="No students in your classes yet" />
+
+      {/* Edit Student Dialog (teacher: name, age, class, gender only) */}
+      <Dialog open={!!editStudent} onOpenChange={(o) => { if (!o) setEditStudent(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Edit Student</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div><Label>Full Name *</Label><Input value={editForm.full_name || ""} onChange={(e) => setEditForm({ ...editForm, full_name: e.target.value })} className="mt-1.5 h-10 rounded-xl" /></div>
+            <div>
+              <Label>Class *</Label>
+              <Select value={editForm.class_id || ""} onValueChange={(v) => setEditForm({ ...editForm, class_id: v })}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
+                <SelectContent>{allowedClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>Gender</Label>
+                <Select value={editForm.gender || "male"} onValueChange={(v) => setEditForm({ ...editForm, gender: v })}>
+                  <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent>
+                </Select>
+              </div>
+              <div><Label>Age</Label><Input type="number" value={editForm.age || ""} onChange={(e) => setEditForm({ ...editForm, age: e.target.value })} placeholder="12" className="mt-1.5 h-10 rounded-xl" /></div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditStudent(null)} className="rounded-xl">Cancel</Button>
+            <Button onClick={() => updateMutation.mutate({ id: editStudent.id, data: { full_name: editForm.full_name, class_id: editForm.class_id, gender: editForm.gender, age: editForm.age ? Number(editForm.age) : undefined } })}
+              disabled={!editForm.full_name || !editForm.class_id || updateMutation.isPending} className="rounded-xl">
+              {updateMutation.isPending ? "Saving..." : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">

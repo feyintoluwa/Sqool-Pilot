@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search } from "lucide-react";
+import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -17,6 +17,7 @@ import StudentActionsMenu from "@/components/students/StudentActionsMenu";
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const [open, setOpen] = useState(false);
+  const [editStudent, setEditStudent] = useState(null);
   const [viewStudent, setViewStudent] = useState(null);
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
@@ -88,6 +89,9 @@ export default function Students() {
           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setViewStudent(row); }}>
             <Eye className="h-4 w-4" />
           </Button>
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setEditStudent(row); }}>
+            <Pencil className="h-4 w-4" />
+          </Button>
           <StudentActionsMenu
             student={row}
             classes={classes}
@@ -132,6 +136,23 @@ export default function Students() {
           <StudentForm classes={classes} onSubmit={(data) => createMutation.mutate(data)} onCancel={() => setOpen(false)} isPending={createMutation.isPending} />
         </DialogContent>
       </Dialog>
+
+      {/* Edit dialog */}
+      {editStudent && (
+        <Dialog open onOpenChange={(o) => { if (!o) setEditStudent(null); }}>
+          <DialogContent className="w-full max-w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogHeader><DialogTitle className="flex items-center gap-2"><Pencil className="h-5 w-5" />Edit Student</DialogTitle></DialogHeader>
+            <StudentForm
+              classes={classes}
+              initial={editStudent}
+              submitLabel="Save Changes"
+              isPending={updateMutation.isPending}
+              onCancel={() => setEditStudent(null)}
+              onSubmit={(data) => updateMutation.mutate({ id: editStudent.id, data }, { onSuccess: () => setEditStudent(null) })}
+            />
+          </DialogContent>
+        </Dialog>
+      )}
 
       {/* Profile modal */}
       {viewStudent && (
