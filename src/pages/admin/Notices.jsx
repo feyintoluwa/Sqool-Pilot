@@ -32,7 +32,37 @@ export default function AdminNotices() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Notice.create({ ...data, school_id: schoolId }),
+    mutationFn: async (data) => {
+      const notice = await base44.entities.Notice.create({ ...data, school_id: schoolId });
+      // Create notifications for the target audience
+      const audience = data.target_audience; // "all", "teachers", "parents"
+      const roles = audience === "all" ? ["teacher", "parent"] : audience === "teachers" ? ["teacher"] : ["parent"];
+      // Fetch all teachers and parents of this school to create per-user notifications
+      const [teachers, links] = await Promise.all([
+        base44.entities.Teacher.filter({ school_id: schoolId }),
+        audience !== "teachers" ? base44.entities.ParentStudentLink.filter({ school_id: schoolId }) : Promise.resolve([]),
+      ]);
+      const recipients = [];
+      if (roles.includes("teacher")) teachers.forEach((t) => { if (t.email) recipients.push({ email: t.email, role: "teacher" }); });
+      if (roles.includes("parent")) {
+        const uniqueEmails = [...new Set(links.map((l) => l.parent_email).filter(Boolean))];
+        uniqueEmails.forEach((email) => recipients.push({ email, role: "parent" }));
+      }
+      await Promise.all(recipients.map((r) =>
+        base44.entities.Notification.create({
+          school_id: schoolId,
+          recipient_email: r.email,
+          recipient_role: r.role,
+          type: "notice",
+          title: data.title,
+          message: data.content?.slice(0, 120),
+          ref_id: notice.id,
+          link: `/${r.role}/notices`,
+          is_read: false,
+        })
+      ));
+      return notice;
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["notices"] }); setOpen(false); setForm({ title: "", content: "", priority: "medium", target_audience: "all" }); toast.success("Notice published"); },
   });
 

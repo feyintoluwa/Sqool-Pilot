@@ -1,0 +1,62 @@
+{
+  "name": "Notification",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "recipient_email": {
+      "type": "string",
+      "description": "Email of the recipient"
+    },
+    "recipient_role": {
+      "type": "string",
+      "enum": [
+        "teacher",
+        "parent",
+        "all"
+      ],
+      "description": "Role audience"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "notice",
+        "grade",
+        "fee",
+        "attendance"
+      ],
+      "description": "Notification type"
+    },
+    "title": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "ref_id": {
+      "type": "string",
+      "description": "ID of the referenced entity (notice_id, etc.)"
+    },
+    "is_read": {
+      "type": "boolean",
+      "default": false
+    },
+    "link": {
+      "type": "string",
+      "description": "Frontend route to navigate to"
+    }
+  },
+  "required": [
+    "school_id",
+    "recipient_role",
+    "type",
+    "title"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

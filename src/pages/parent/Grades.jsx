@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
+import { useNotifications } from "@/hooks/useNotifications";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -16,6 +17,9 @@ export default function ParentGrades() {
   const { linkedStudents, schoolId, loading } = useParentContext();
   const [selectedChild, setSelectedChild] = useState(null);
   const [termFilter, setTermFilter] = useState("term_1");
+  const { markRead } = useNotifications();
+
+  useEffect(() => { markRead("grade"); }, []);
 
   const activeChildId = selectedChild || linkedStudents[0]?.id || null;
 

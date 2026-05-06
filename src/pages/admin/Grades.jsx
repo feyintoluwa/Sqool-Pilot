@@ -84,7 +84,7 @@ export default function AdminGrades() {
   const publishMutation = useMutation({
     mutationFn: async () => {
       await Promise.all(grades.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: true })));
-      // Notify parents
+      // Notify parents via email + in-app notification
       const notified = new Set();
       for (const g of grades) {
         const student = students.find((s) => s.id === g.student_id);
@@ -94,6 +94,17 @@ export default function AdminGrades() {
             to: student.parent_email,
             subject: `Report Card Available – ${student.full_name}`,
             body: `Dear ${student.parent_name || "Parent/Guardian"},\n\nThe ${termFilter.replace("_", " ")} report card for ${student.full_name} is now available. Please log in to the parent portal to view it.\n\nRegards,\n${school?.name || "The School"}`,
+          });
+          await base44.entities.Notification.create({
+            school_id: school.id,
+            recipient_email: student.parent_email,
+            recipient_role: "parent",
+            type: "grade",
+            title: `Report card available – ${student.full_name}`,
+            message: `${termFilter.replace("_", " ")} results are now published.`,
+            ref_id: student.id,
+            link: "/parent/grades",
+            is_read: false,
           });
         }
       }

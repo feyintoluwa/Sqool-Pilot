@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useNotifications } from "@/hooks/useNotifications";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +18,9 @@ const PRIORITY_STYLES = {
 
 export default function TeacherNotices() {
   const { school } = useSchoolContext();
+  const { markRead } = useNotifications();
+
+  useEffect(() => { markRead("notice"); }, []);
 
   const { data: notices = [], isLoading } = useQuery({
     queryKey: ["notices", school?.id],

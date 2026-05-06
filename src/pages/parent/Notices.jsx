@@ -1,6 +1,8 @@
 import { useQuery } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
+import { useNotifications } from "@/hooks/useNotifications";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Megaphone } from "lucide-react";
@@ -10,6 +12,9 @@ import { format } from "date-fns";
 
 export default function ParentNotices() {
   const { schoolId } = useParentContext();
+  const { markRead } = useNotifications();
+
+  useEffect(() => { markRead("notice"); }, []);
 
   const { data: notices = [] } = useQuery({
     queryKey: ["notices", schoolId],

@@ -7,6 +7,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
+import { useNotifications } from "@/hooks/useNotifications";
 
 const roleNavItems = {
   admin: [
@@ -44,9 +45,18 @@ const roleNavItems = {
   ],
 };
 
+// Map nav paths to notification types
+const pathToNotifType = {
+  "/parent/notices": "notice",
+  "/teacher/notices": "notice",
+  "/parent/grades": "grade",
+  "/parent/fees": "fee",
+};
+
 export default function Sidebar({ role, isOpen, onToggle, userName }) {
   const location = useLocation();
   const navItems = roleNavItems[role] || [];
+  const { countByType, markRead } = useNotifications();
 
   const handleLogout = () => {
     base44.auth.logout("/");
@@ -85,11 +95,16 @@ export default function Sidebar({ role, isOpen, onToggle, userName }) {
         <nav className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin">
           {navItems.map((item) => {
             const isActive = location.pathname === item.path;
+            const notifType = pathToNotifType[item.path];
+            const unread = notifType ? (countByType[notifType] || 0) : 0;
             return (
               <Link
                 key={item.path}
                 to={item.path}
-                onClick={() => { if (window.innerWidth < 1024) onToggle(); }}
+                onClick={() => {
+                  if (window.innerWidth < 1024) onToggle();
+                  if (notifType && unread > 0) markRead(notifType);
+                }}
                 className={cn(
                   "flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200",
                   isActive
@@ -97,8 +112,16 @@ export default function Sidebar({ role, isOpen, onToggle, userName }) {
                     : "text-muted-foreground hover:text-foreground hover:bg-muted"
                 )}
               >
-                <item.icon className="h-[18px] w-[18px]" />
-                {item.label}
+                <item.icon className="h-[18px] w-[18px] shrink-0" />
+                <span className="flex-1">{item.label}</span>
+                {unread > 0 && (
+                  <span className={cn(
+                    "text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1",
+                    isActive ? "bg-white/30 text-white" : "bg-primary text-primary-foreground"
+                  )}>
+                    {unread > 99 ? "99+" : unread}
+                  </span>
+                )}
               </Link>
             );
           })}
