@@ -41,6 +41,10 @@ export default function Landing() {
     base44.auth.redirectToLogin("/setup");
   };
 
+  const handleRegister = () => {
+    base44.auth.redirectToLogin("/setup");
+  };
+
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/10 via-background to-primary/5 flex flex-col">
 
@@ -94,8 +98,8 @@ export default function Landing() {
                 Sign In to Continue
                 <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
-              <Button size="lg" variant="outline" asChild className="rounded-xl h-12 px-8 text-base w-full sm:w-auto">
-                <Link to="/school-register">Register Your School</Link>
+              <Button size="lg" variant="outline" onClick={handleRegister} className="rounded-xl h-12 px-8 text-base w-full sm:w-auto">
+                Register Your School
               </Button>
             </div>
 
