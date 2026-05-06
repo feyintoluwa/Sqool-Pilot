@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useParentContext } from "@/hooks/useParentContext";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -8,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle2, Clock, AlertTriangle, Flag, Download, Receipt } from "lucide-react";
+import { CheckCircle2, Clock, AlertTriangle, Flag, Receipt } from "lucide-react";
 import EmptyState from "@/components/shared/EmptyState";
 
 const STATUS_COLORS = {
@@ -18,55 +19,43 @@ const STATUS_COLORS = {
   overdue: "bg-orange-100 text-orange-700",
   flagged: "bg-red-100 text-red-700",
 };
-
 const STATUS_ICONS = {
-  paid: CheckCircle2,
-  partial: Clock,
-  overdue: AlertTriangle,
-  flagged: Flag,
-  unpaid: Clock,
+  paid: CheckCircle2, partial: Clock, overdue: AlertTriangle, flagged: Flag, unpaid: Clock,
 };
 
 export default function ParentFees() {
-  const [user, setUser] = useState(null);
+  const { linkedStudents, schoolId, loading } = useParentContext();
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [termFilter, setTermFilter] = useState("term_1");
   const [receiptDialog, setReceiptDialog] = useState(null);
 
-  useEffect(() => {
-    base44.auth.me().then(u => {
-      setUser(u);
-      if (u?.student_ids?.length) setSelectedStudentId(u.student_ids[0]);
-    });
-  }, []);
+  const activeStudentId = selectedStudentId || linkedStudents[0]?.id || null;
 
-  const { data: students = [] } = useQuery({
-    queryKey: ["students_parent", user?.student_ids],
-    queryFn: () => base44.entities.Student.filter({ id: { $in: user.student_ids } }),
-    enabled: !!user?.student_ids?.length,
-  });
-
-  const { data: feeRecords = [], isLoading } = useQuery({
-    queryKey: ["fee_records_parent", selectedStudentId, termFilter],
-    queryFn: () => base44.entities.FeeRecord.filter({ student_id: selectedStudentId, term: termFilter }),
-    enabled: !!selectedStudentId,
+  const { data: feeRecords = [], isLoading: feesLoading } = useQuery({
+    queryKey: ["fee_records_parent", activeStudentId, termFilter],
+    queryFn: () => base44.entities.FeeRecord.filter({ student_id: activeStudentId, term: termFilter, school_id: schoolId }),
+    enabled: !!activeStudentId && !!schoolId,
   });
 
   const { data: payments = [] } = useQuery({
-    queryKey: ["fee_payments_parent", selectedStudentId],
-    queryFn: () => base44.entities.FeePayment.filter({ student_id: selectedStudentId }),
-    enabled: !!selectedStudentId,
+    queryKey: ["fee_payments_parent", activeStudentId],
+    queryFn: () => base44.entities.FeePayment.filter({ student_id: activeStudentId, school_id: schoolId }),
+    enabled: !!activeStudentId && !!schoolId,
   });
 
-  const selectedStudent = students.find(s => s.id === selectedStudentId);
-
+  const selectedStudent = linkedStudents.find((s) => s.id === activeStudentId);
   const totalDue = feeRecords.reduce((s, r) => s + (r.amount_due || 0), 0);
   const totalPaid = feeRecords.reduce((s, r) => s + (r.amount_paid || 0), 0);
   const totalBalance = totalDue - totalPaid;
+  const paymentsForRecord = (recordId) => payments.filter((p) => p.fee_record_id === recordId);
 
-  const paymentsForRecord = (recordId) => payments.filter(p => p.fee_record_id === recordId);
+  if (loading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
+    </div>
+  );
 
-  if (!user?.student_ids?.length) {
+  if (linkedStudents.length === 0) {
     return (
       <div>
         <PageHeader title="Fee Statement" />
@@ -79,15 +68,14 @@ export default function ParentFees() {
     <div>
       <PageHeader title="Fee Statement" description="View charges, payments, and outstanding balances" />
 
-      {/* Student + Term selectors */}
       <div className="flex flex-wrap gap-4 mb-6">
-        {students.length > 1 && (
+        {linkedStudents.length > 1 && (
           <div className="flex items-center gap-2">
             <Label className="shrink-0">Child:</Label>
-            <Select value={selectedStudentId} onValueChange={setSelectedStudentId}>
+            <Select value={activeStudentId} onValueChange={setSelectedStudentId}>
               <SelectTrigger className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
-                {students.map(s => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}
+                {linkedStudents.map((s) => <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
@@ -105,13 +93,12 @@ export default function ParentFees() {
         </div>
       </div>
 
-      {/* Summary */}
       <div className="grid grid-cols-3 gap-3 mb-6">
         {[
           { label: "Total Charged", val: `₦${totalDue.toLocaleString()}`, color: "" },
           { label: "Total Paid", val: `₦${totalPaid.toLocaleString()}`, color: "text-emerald-600" },
           { label: "Outstanding", val: `₦${totalBalance.toLocaleString()}`, color: totalBalance > 0 ? "text-orange-600" : "text-emerald-600" },
-        ].map(s => (
+        ].map((s) => (
           <Card key={s.label} className="border-0 shadow-sm">
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{s.label}</p>
@@ -121,14 +108,13 @@ export default function ParentFees() {
         ))}
       </div>
 
-      {/* Fee records */}
-      {isLoading ? (
+      {feesLoading ? (
         <div className="text-muted-foreground text-sm">Loading...</div>
       ) : feeRecords.length === 0 ? (
         <EmptyState icon={Receipt} title="No fee records" description="No fees have been generated for this term yet." />
       ) : (
         <div className="space-y-3">
-          {feeRecords.map(record => {
+          {feeRecords.map((record) => {
             const balance = record.amount_due - record.amount_paid;
             const Icon = STATUS_ICONS[record.status] || Clock;
             const recPayments = paymentsForRecord(record.id);
@@ -146,9 +132,7 @@ export default function ParentFees() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[record.status]}`}>
-                        {record.status}
-                      </span>
+                      <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[record.status]}`}>{record.status}</span>
                       {recPayments.length > 0 && (
                         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setReceiptDialog(record)}>
                           <Receipt className="h-3 w-3 mr-1" /> Receipt
@@ -167,7 +151,7 @@ export default function ParentFees() {
                     <span className="font-medium text-emerald-600">₦{record.amount_paid?.toLocaleString()}</span>
                   </div>
                   {balance > 0 && (
-                    <div className="flex justify-between text-sm mt-1 font-semibold border-t pt-1 mt-2">
+                    <div className="flex justify-between text-sm mt-2 font-semibold border-t pt-2">
                       <span>Balance</span>
                       <span className="text-orange-600">₦{balance.toLocaleString()}</span>
                     </div>
@@ -179,17 +163,14 @@ export default function ParentFees() {
         </div>
       )}
 
-      {/* Receipt Dialog */}
       <Dialog open={!!receiptDialog} onOpenChange={() => setReceiptDialog(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Payment Receipt</DialogTitle>
-          </DialogHeader>
+          <DialogHeader><DialogTitle>Payment Receipt</DialogTitle></DialogHeader>
           {receiptDialog && (
             <div className="space-y-3">
               <div className="p-4 rounded-xl bg-muted text-sm space-y-1">
                 <p className="font-semibold text-base">{selectedStudent?.full_name}</p>
-                <p className="text-muted-foreground">{receiptDialog.fee_category_name} — {receiptDialog.term.replace("_", " ")}</p>
+                <p className="text-muted-foreground">{receiptDialog.fee_category_name} — {receiptDialog.term?.replace("_", " ")}</p>
               </div>
               <div className="space-y-2">
                 {paymentsForRecord(receiptDialog.id).map((p, i) => (

@@ -1,0 +1,48 @@
+{
+  "name": "ParentStudentLink",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "School both parent and student belong to"
+    },
+    "parent_id": {
+      "type": "string",
+      "description": "User ID of the parent"
+    },
+    "parent_email": {
+      "type": "string",
+      "description": "Email of the parent user"
+    },
+    "student_id": {
+      "type": "string",
+      "description": "ID of the student"
+    },
+    "student_name": {
+      "type": "string",
+      "description": "Cached student name for display"
+    },
+    "relationship": {
+      "type": "string",
+      "enum": [
+        "Father",
+        "Mother",
+        "Guardian"
+      ],
+      "default": "Guardian",
+      "description": "Relationship between parent and student"
+    }
+  },
+  "required": [
+    "school_id",
+    "parent_id",
+    "parent_email",
+    "student_id"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

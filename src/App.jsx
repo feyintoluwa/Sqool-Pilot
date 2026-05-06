@@ -31,6 +31,7 @@ import FeeStructure from "./pages/admin/FeeStructure";
 import FeeRecords from "./pages/admin/FeeRecords";
 import AdminTeacherAttendance from "./pages/admin/TeacherAttendance";
 import TeacherAttendanceConfig from "./pages/admin/TeacherAttendanceConfig";
+import ParentLinks from "./pages/admin/ParentLinks";
 
 // Teacher
 import TeacherAttendancePage from "./pages/teacher/TeacherAttendance";
@@ -103,6 +104,7 @@ function RoleRouter() {
         <Route path="/admin/fee-records" element={role === "admin" ? <FeeRecords /> : <Navigate to="/" />} />
         <Route path="/admin/teacher-attendance" element={role === "admin" ? <AdminTeacherAttendance /> : <Navigate to="/" />} />
         <Route path="/admin/teacher-attendance-config" element={role === "admin" ? <TeacherAttendanceConfig /> : <Navigate to="/" />} />
+        <Route path="/admin/parent-links" element={role === "admin" ? <ParentLinks /> : <Navigate to="/" />} />
       </Route>
 
       {/* Teacher routes */}

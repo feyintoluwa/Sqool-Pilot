@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useParentContext } from "@/hooks/useParentContext";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Megaphone } from "lucide-react";
@@ -8,12 +9,17 @@ import EmptyState from "@/components/shared/EmptyState";
 import { format } from "date-fns";
 
 export default function ParentNotices() {
+  const { schoolId } = useParentContext();
+
   const { data: notices = [] } = useQuery({
-    queryKey: ["notices"],
-    queryFn: () => base44.entities.Notice.list("-created_date"),
+    queryKey: ["notices", schoolId],
+    queryFn: () => base44.entities.Notice.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
   });
 
-  const visibleNotices = notices.filter((n) => n.target_audience === "all" || n.target_audience === "parents");
+  const visibleNotices = notices.filter(
+    (n) => n.target_audience === "all" || n.target_audience === "parents"
+  );
 
   const priorityColors = {
     low: "bg-secondary text-secondary-foreground",
