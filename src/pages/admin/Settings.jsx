@@ -88,7 +88,7 @@ export default function AdminSettings() {
     toast.success("Attendance window updated");
   };
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (loading || !school) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div>
