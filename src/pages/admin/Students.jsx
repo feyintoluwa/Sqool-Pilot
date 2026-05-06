@@ -35,9 +35,31 @@ export default function Students() {
     enabled: !!school,
   });
 
+  // Helper: ensure a ParentStudentLink exists for a given student + parent email
+  const ensureParentLink = async (studentId, studentName, parentEmail, parentName) => {
+    if (!parentEmail) return;
+    const email = parentEmail.toLowerCase().trim();
+    const existing = await base44.entities.ParentStudentLink.filter({ school_id: school.id, student_id: studentId });
+    const alreadyLinked = existing.find(l => l.parent_email?.toLowerCase().trim() === email);
+    if (!alreadyLinked) {
+      await base44.entities.ParentStudentLink.create({
+        school_id: school.id,
+        parent_id: email,
+        parent_email: email,
+        student_id: studentId,
+        student_name: studentName || "",
+        relationship: "Guardian",
+      });
+    }
+  };
+
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Student.create({ ...data, school_id: school.id, status: "active" }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); setOpen(false); toast.success("Student enrolled"); },
+    mutationFn: async (data) => {
+      const student = await base44.entities.Student.create({ ...data, school_id: school.id, status: "active" });
+      await ensureParentLink(student.id, data.full_name, data.parent_email, data.parent_name);
+      return student;
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); qc.invalidateQueries({ queryKey: ["parent-links"] }); setOpen(false); toast.success("Student enrolled"); },
   });
 
   const deleteMutation = useMutation({
@@ -46,8 +68,11 @@ export default function Students() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: ({ id, data }) => base44.entities.Student.update(id, data),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); toast.success("Student updated"); },
+    mutationFn: async ({ id, data }) => {
+      await base44.entities.Student.update(id, data);
+      await ensureParentLink(id, data.full_name, data.parent_email, data.parent_name);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); qc.invalidateQueries({ queryKey: ["parent-links"] }); toast.success("Student updated"); },
   });
 
   const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "—";
