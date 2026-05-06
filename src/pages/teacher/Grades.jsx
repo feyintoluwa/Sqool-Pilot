@@ -13,10 +13,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
 function computeTotal(entry, config) {
-  const ca1w = (config.ca1_weight || 20) / 100;
-  const ca2w = (config.ca2_weight || 20) / 100;
-  const ew = (config.exam_weight || 60) / 100;
-  const total = (entry.ca1 || 0) * ca1w + (entry.ca2 || 0) * ca2w + (entry.exam || 0) * ew;
+  const total = (entry.ca1 || 0) + (entry.ca2 || 0) + (entry.exam || 0);
   return Math.round(total * 10) / 10;
 }
 
