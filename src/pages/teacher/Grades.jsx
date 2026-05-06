@@ -158,13 +158,13 @@ export default function TeacherGrades() {
       </div>
 
       {/* Component weights info */}
-      {selectedClass && subject && (
-        <div className="flex gap-2 mb-4 flex-wrap">
-          {[["CA1", weights.ca1], ["CA2", weights.ca2], ["Exam", weights.exam]].map(([label, w]) => (
-            <Badge key={label} variant="secondary" className="text-xs">{label}: {w} marks</Badge>
-          ))}
-        </div>
-      )}
+       {selectedClass && subject && (
+         <div className="flex gap-2 mb-4 flex-wrap">
+           {[["CA1", 20], ["CA2", 20], ["Exam", 60]].map(([label, w]) => (
+             <Badge key={label} variant="secondary" className="text-xs">{label}: {w} marks</Badge>
+           ))}
+         </div>
+       )}
 
       {selectedClass && subject && classStudents.length > 0 ? (
         <Card className="border-0 shadow-sm overflow-hidden">
