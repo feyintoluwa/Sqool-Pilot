@@ -67,10 +67,7 @@ export default function TeacherAttendancePage() {
   const config = configs[0];
   const todayRecord = todayRecords[0];
 
-  // Auto-locate on load
-  useEffect(() => {
-    locateUser();
-  }, []);
+  // Do NOT auto-locate — require explicit user tap to trigger browser permission prompt
 
   const locateUser = () => {
     if (!navigator.geolocation) {
@@ -218,6 +215,7 @@ export default function TeacherAttendancePage() {
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground flex items-center gap-1.5"><MapPin className="h-4 w-4" />GPS Location</span>
+              {gpsStatus === "idle" && <span className="text-xs text-muted-foreground">Tap button below</span>}
               {gpsStatus === "locating" && <span className="text-xs flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Detecting…</span>}
               {gpsStatus === "ok" && inFence === true && <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">Within Premises ✓</Badge>}
               {gpsStatus === "ok" && inFence === false && <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">Outside Premises</Badge>}
@@ -230,9 +228,18 @@ export default function TeacherAttendancePage() {
             {gpsStatus === "error" && (
               <p className="text-xs text-red-600">Location access denied or unavailable. Tap "Refresh Location" and allow location permission when prompted.</p>
             )}
-            <Button variant="outline" size="sm" className="rounded-lg w-full" onClick={locateUser} disabled={gpsStatus === "locating"}>
-              <MapPin className="h-3.5 w-3.5 mr-1" />Refresh Location
-            </Button>
+            <button
+              type="button"
+              onClick={locateUser}
+              disabled={gpsStatus === "locating"}
+              style={{ touchAction: "manipulation" }}
+              className="w-full flex items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:pointer-events-none transition-colors"
+            >
+              {gpsStatus === "locating"
+                ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Detecting…</>
+                : <><MapPin className="h-3.5 w-3.5" />{gpsStatus === "idle" ? "Request Location Access" : "Refresh Location"}</>
+              }
+            </button>
           </div>
 
           {/* Clock-in window */}
