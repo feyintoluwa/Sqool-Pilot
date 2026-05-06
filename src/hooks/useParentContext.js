@@ -20,28 +20,23 @@ export function useParentContext() {
       if (!me) { setLoading(false); return; }
       setUser(me);
 
-      const parentSchoolId = me.school_id;
-      setSchoolId(parentSchoolId);
-
-      if (!parentSchoolId) { setLoading(false); return; }
-
-      // Fetch all links for this parent by email
+      // Fetch all links for this parent by email (no school_id required on parent user)
       const parentLinks = await base44.entities.ParentStudentLink.filter({
         parent_email: me.email,
-        school_id: parentSchoolId,
       });
       setLinks(parentLinks);
 
       if (parentLinks.length === 0) { setLoading(false); return; }
 
-      // Fetch linked students — only those in the same school
-      const studentIds = parentLinks.map((l) => l.student_id);
-      const allStudents = await base44.entities.Student.filter({ school_id: parentSchoolId });
+      // Derive schoolId from the first link
+      const derivedSchoolId = me.school_id || parentLinks[0]?.school_id;
+      setSchoolId(derivedSchoolId);
 
-      // Validate: only students that are both in the link table AND in the same school
-      const validated = allStudents.filter(
-        (s) => studentIds.includes(s.id) && s.school_id === parentSchoolId
-      );
+      // Fetch linked students
+      const studentIds = parentLinks.map((l) => l.student_id);
+      const allStudents = await base44.entities.Student.filter({ school_id: derivedSchoolId });
+
+      const validated = allStudents.filter((s) => studentIds.includes(s.id));
 
       setLinkedStudents(validated);
       setLoading(false);
