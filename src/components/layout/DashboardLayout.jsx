@@ -4,7 +4,7 @@ import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
 
-export default function DashboardLayout({ role, userName }) {
+export default function DashboardLayout({ role, userName, displayName, schoolName }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
@@ -14,6 +14,8 @@ export default function DashboardLayout({ role, userName }) {
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
         userName={userName}
+        displayName={displayName}
+        schoolName={schoolName}
       />
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile header */}
@@ -21,7 +23,16 @@ export default function DashboardLayout({ role, userName }) {
           <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
             <Menu className="h-5 w-5" />
           </Button>
-          <span className="font-semibold text-sm">Skool Pilot</span>
+          {/* Left: school branding */}
+          <div className="flex-1 min-w-0">
+            <p className="font-bold text-sm leading-tight truncate">{schoolName || "School"}</p>
+            <p className="text-[10px] text-muted-foreground leading-tight">Skool Pilot</p>
+          </div>
+          {/* Right: user info */}
+          <div className="text-right shrink-0">
+            <p className="font-semibold text-xs leading-tight">{displayName || userName || "User"}</p>
+            <p className="text-[10px] text-muted-foreground capitalize leading-tight">{role}</p>
+          </div>
         </header>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
           <Outlet />

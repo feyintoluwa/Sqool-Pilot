@@ -53,7 +53,7 @@ const pathToNotifType = {
   "/parent/fees": "fee",
 };
 
-export default function Sidebar({ role, isOpen, onToggle, userName }) {
+export default function Sidebar({ role, isOpen, onToggle, userName, displayName, schoolName }) {
   const location = useLocation();
   const navItems = roleNavItems[role] || [];
   const { countByType, markRead } = useNotifications();
@@ -76,17 +76,17 @@ export default function Sidebar({ role, isOpen, onToggle, userName }) {
         isOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         {/* Header */}
-        <div className="p-6 flex items-center justify-between border-b border-border">
-          <div className="flex items-center gap-3">
-            <div className="h-9 w-9 rounded-xl overflow-hidden flex items-center justify-center">
+        <div className="p-4 flex items-center justify-between border-b border-border">
+          <div className="flex items-center gap-3 min-w-0 flex-1">
+            <div className="h-10 w-10 rounded-xl overflow-hidden flex items-center justify-center shrink-0 bg-primary/10">
               <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
             </div>
-            <div>
-              <h2 className="font-bold text-sm">Skool Pilot</h2>
-              <p className="text-xs text-muted-foreground capitalize">{role} Portal</p>
+            <div className="min-w-0 flex-1">
+              <h2 className="font-bold text-sm leading-tight truncate">{schoolName || "School"}</h2>
+              <p className="text-[11px] text-muted-foreground leading-tight">Skool Pilot</p>
             </div>
           </div>
-          <Button variant="ghost" size="icon" className="lg:hidden" onClick={onToggle}>
+          <Button variant="ghost" size="icon" className="lg:hidden shrink-0" onClick={onToggle}>
             <X className="h-5 w-5" />
           </Button>
         </div>
@@ -129,12 +129,12 @@ export default function Sidebar({ role, isOpen, onToggle, userName }) {
 
         {/* Footer */}
         <div className="p-4 border-t border-border">
-          <div className="flex items-center gap-3 px-4 py-2 mb-2">
-            <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
-              {userName?.charAt(0)?.toUpperCase() || "U"}
+          <div className="flex items-center gap-3 px-4 py-2.5 mb-2 rounded-xl bg-muted/50">
+            <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-sm font-bold text-primary-foreground shrink-0">
+              {(displayName || userName)?.charAt(0)?.toUpperCase() || "U"}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium truncate">{userName || "User"}</p>
+              <p className="text-sm font-semibold truncate">{displayName || userName || "User"}</p>
               <p className="text-xs text-muted-foreground capitalize">{role}</p>
             </div>
           </div>
