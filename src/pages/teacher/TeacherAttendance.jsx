@@ -73,6 +73,11 @@ export default function TeacherAttendancePage() {
   }, []);
 
   const locateUser = () => {
+    if (!navigator.geolocation) {
+      setGpsStatus("error");
+      toast.error("GPS not supported by your browser.");
+      return;
+    }
     setGpsStatus("locating");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
@@ -83,7 +88,21 @@ export default function TeacherAttendancePage() {
         }
         setGpsStatus("ok");
       },
-      () => setGpsStatus("error"),
+      (err) => {
+        setGpsStatus("error");
+        if (err.code === 1) {
+          // PERMISSION_DENIED
+          toast.error("Location access denied. Please enable location permissions in your browser settings and try again.");
+        } else if (err.code === 2) {
+          // POSITION_UNAVAILABLE
+          toast.error("Location unavailable. Please check your GPS or network connection.");
+        } else if (err.code === 3) {
+          // TIMEOUT
+          toast.error("Location request timed out. Please try again.");
+        } else {
+          toast.error("Could not get your location. Please allow location access and try again.");
+        }
+      },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   };
@@ -209,7 +228,7 @@ export default function TeacherAttendancePage() {
               <p className="text-xs text-muted-foreground">{gpsDistance}m from school {config ? `(limit: ${config.radius_meters ?? 200}m)` : ""}</p>
             )}
             {gpsStatus === "error" && (
-              <p className="text-xs text-red-600">Could not access GPS. Please allow location access.</p>
+              <p className="text-xs text-red-600">Location access denied or unavailable. Tap "Refresh Location" and allow location permission when prompted.</p>
             )}
             <Button variant="outline" size="sm" className="rounded-lg w-full" onClick={locateUser} disabled={gpsStatus === "locating"}>
               <MapPin className="h-3.5 w-3.5 mr-1" />Refresh Location
