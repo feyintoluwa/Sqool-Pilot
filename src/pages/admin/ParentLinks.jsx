@@ -37,6 +37,7 @@ export default function ParentLinks() {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
+      if (!school?.id) throw new Error("School not loaded. Please refresh and try again.");
       if (!data.parent_email || !data.student_id) throw new Error("Please fill in all fields.");
 
       // Check duplicate by email
@@ -208,7 +209,7 @@ export default function ParentLinks() {
             <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
             <Button
               onClick={() => createMutation.mutate(form)}
-              disabled={!form.parent_email || !form.student_id || createMutation.isPending}
+              disabled={!form.parent_email || !form.student_id || createMutation.isPending || !school}
             >
               {createMutation.isPending ? "Linking…" : "Link"}
             </Button>
