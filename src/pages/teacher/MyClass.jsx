@@ -99,7 +99,7 @@ export default function MyClass() {
         description={`${myStudents.length} student(s) across ${myClasses.length} class(es)`}
         actions={
           myClasses.length > 0 && (
-            <Button onClick={() => setOpen(true)} className="rounded-xl">
+            <Button onClick={() => { setForm({ full_name: "", class_id: myClasses.length === 1 ? myClasses[0].id : "", gender: "male", age: "", student_id: "" }); setOpen(true); }} className="rounded-xl">
               <Plus className="h-4 w-4 mr-2" />Add Student
             </Button>
           )
