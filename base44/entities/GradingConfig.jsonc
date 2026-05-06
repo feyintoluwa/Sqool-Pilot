@@ -5,20 +5,20 @@
     "school_id": {
       "type": "string"
     },
-    "first_test_weight": {
+    "ca1_weight": {
       "type": "number",
       "default": 20,
-      "description": "First test marks (out of 100)"
+      "description": "CA1 marks (max 20)"
     },
-    "midterm_weight": {
+    "ca2_weight": {
       "type": "number",
       "default": 20,
-      "description": "Midterm test marks (out of 100)"
+      "description": "CA2 marks (max 20)"
     },
     "exam_weight": {
       "type": "number",
       "default": 60,
-      "description": "Final exam marks (out of 100)"
+      "description": "Exam marks (max 60)"
     },
     "grade_scale": {
       "type": "array",

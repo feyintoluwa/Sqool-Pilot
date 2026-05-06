@@ -29,21 +29,21 @@
     "teacher_id": {
       "type": "string"
     },
-    "first_test": {
+    "ca1": {
       "type": "number",
-      "description": "First test score (out of 20)"
+      "description": "CA1 score (out of 20)"
     },
-    "midterm": {
+    "ca2": {
       "type": "number",
-      "description": "Midterm exam score (out of 20)"
+      "description": "CA2 score (out of 20)"
     },
     "exam": {
       "type": "number",
-      "description": "Final exam score (out of 60)"
+      "description": "Exam score (out of 60)"
     },
     "total": {
       "type": "number",
-      "description": "Computed weighted total (out of 100)"
+      "description": "Computed total (out of 100)"
     },
     "grade": {
       "type": "string",

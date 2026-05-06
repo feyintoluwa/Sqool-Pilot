@@ -13,10 +13,10 @@ import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
 function computeTotal(entry, config) {
-  const ftw = (config.first_test_weight || 20) / 100;
-  const mw = (config.midterm_weight || 20) / 100;
+  const ca1w = (config.ca1_weight || 20) / 100;
+  const ca2w = (config.ca2_weight || 20) / 100;
   const ew = (config.exam_weight || 60) / 100;
-  const total = (entry.first_test || 0) * ftw + (entry.midterm || 0) * mw + (entry.exam || 0) * ew;
+  const total = (entry.ca1 || 0) * ca1w + (entry.ca2 || 0) * ca2w + (entry.exam || 0) * ew;
   return Math.round(total * 10) / 10;
 }
 
@@ -74,8 +74,8 @@ export default function TeacherGrades() {
     classStudents.forEach((s) => {
       const existing = existingGrades.find((g) => g.student_id === s.id);
       map[s.id] = {
-        first_test: existing?.first_test ?? "",
-        midterm: existing?.midterm ?? "",
+        ca1: existing?.ca1 ?? "",
+        ca2: existing?.ca2 ?? "",
         exam: existing?.exam ?? "",
         teacher_comment: existing?.teacher_comment ?? "",
         is_locked: existing?.is_locked || false,
@@ -99,7 +99,7 @@ export default function TeacherGrades() {
         .filter((s) => !isLocked(s.id))
         .map((s) => {
           const e = entries[s.id] || {};
-          const numEntry = { first_test: parseFloat(e.first_test) || 0, midterm: parseFloat(e.midterm) || 0, exam: parseFloat(e.exam) || 0 };
+          const numEntry = { ca1: parseFloat(e.ca1) || 0, ca2: parseFloat(e.ca2) || 0, exam: parseFloat(e.exam) || 0 };
           const total = computeTotal(numEntry, schoolConfig);
           return {
             student_id: s.id,
@@ -126,8 +126,8 @@ export default function TeacherGrades() {
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
   const weights = {
-    first_test: schoolConfig.first_test_weight || 20,
-    midterm: schoolConfig.midterm_weight || 20,
+    ca1: schoolConfig.ca1_weight || 20,
+    ca2: schoolConfig.ca2_weight || 20,
     exam: schoolConfig.exam_weight || 60,
   };
 
@@ -157,8 +157,8 @@ export default function TeacherGrades() {
       {/* Component weights info */}
       {selectedClass && subject && (
         <div className="flex gap-2 mb-4 flex-wrap">
-          {[["First Test", weights.first_test], ["Midterm", weights.midterm], ["Exam", weights.exam]].map(([label, w]) => (
-            <Badge key={label} variant="secondary" className="text-xs">{label}: {w}%</Badge>
+          {[["CA1", weights.ca1], ["CA2", weights.ca2], ["Exam", weights.exam]].map(([label, w]) => (
+            <Badge key={label} variant="secondary" className="text-xs">{label}: {w} marks</Badge>
           ))}
         </div>
       )}
@@ -168,10 +168,10 @@ export default function TeacherGrades() {
           <div className="overflow-x-auto">
             <div className="min-w-[640px]">
               {/* Header */}
-              <div className="grid grid-cols-[1fr_72px_80px_72px_64px_56px_36px] gap-1.5 px-4 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <div className="grid grid-cols-[1fr_72px_72px_72px_64px_56px_36px] gap-1.5 px-4 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 <span>Student</span>
-                <span className="text-center">First Test<br/><span className="font-normal normal-case">/20</span></span>
-                <span className="text-center">Midterm<br/><span className="font-normal normal-case">/20</span></span>
+                <span className="text-center">CA1<br/><span className="font-normal normal-case">/20</span></span>
+                <span className="text-center">CA2<br/><span className="font-normal normal-case">/20</span></span>
                 <span className="text-center">Exam<br/><span className="font-normal normal-case">/60</span></span>
                 <span className="text-center">Total</span>
                 <span className="text-center">Grade</span>
@@ -186,22 +186,24 @@ export default function TeacherGrades() {
                   const locked = isLocked(s.id);
                   return (
                     <div key={s.id}>
-                      <div className="grid grid-cols-[1fr_72px_80px_72px_64px_56px_36px] gap-1.5 px-4 py-3 items-center">
+                      <div className="grid grid-cols-[1fr_72px_72px_72px_64px_56px_36px] gap-1.5 px-4 py-3 items-center">
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">{s.full_name?.charAt(0)}</div>
                           <span className="font-medium text-sm truncate">{s.full_name}</span>
                           {locked && <Lock className="h-3 w-3 text-muted-foreground shrink-0" />}
                         </div>
-                        {["first_test", "midterm", "exam"].map((field) => {
-                          const maxVal = field === "first_test" ? 20 : field === "midterm" ? 20 : 60;
-                          return <Input key={field} type="number" min={0} max={maxVal} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className="h-8 rounded-lg text-center px-1 text-sm" disabled={locked} />;
+                        {["ca1", "ca2", "exam"].map((field) => {
+                          const maxVal = field === "exam" ? 60 : 20;
+                          const val = parseFloat(e[field]) || 0;
+                          const exceedsMax = val > maxVal;
+                          return <Input key={field} type="number" min={0} max={maxVal} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className={`h-8 rounded-lg text-center px-1 text-sm ${exceedsMax ? "border-destructive bg-destructive/5" : ""}`} disabled={locked} />;
                         })}
                         <div className="text-center">
-                          <span className={`text-sm font-bold ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.first_test || e.midterm || e.exam) ? total : "—"}</span>
+                          <span className={`text-sm font-bold ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.ca1 || e.ca2 || e.exam) ? total : "—"}</span>
                         </div>
                         <div className="text-center">
                           <Badge className={total >= 70 ? "bg-emerald-50 text-emerald-700" : total >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}>
-                            {(e.first_test || e.midterm || e.exam) ? grade : "—"}
+                            {(e.ca1 || e.ca2 || e.exam) ? grade : "—"}
                           </Badge>
                         </div>
                         <button onClick={() => setOpenComment(openComment === s.id ? null : s.id)} className="text-muted-foreground hover:text-primary">
