@@ -23,21 +23,24 @@ export default function MyClass() {
   const [form, setForm] = useState({ full_name: "", class_id: "", gender: "male", age: "", student_id: "" });
   const qc = useQueryClient();
 
+  const schoolId = school?.id || teacher?.school_id;
+
   const { data: classes = [] } = useQuery({
-    queryKey: ["classes", school?.id],
-    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
-    enabled: !!school,
+    queryKey: ["classes", schoolId],
+    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
   });
 
   const { data: students = [], isLoading } = useQuery({
-    queryKey: ["students", school?.id],
-    queryFn: () => school ? base44.entities.Student.filter({ school_id: school.id }) : [],
-    enabled: !!school,
+    queryKey: ["students", schoolId],
+    queryFn: () => base44.entities.Student.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Student.create({ ...data, school_id: school.id, status: "active" }),
+    mutationFn: (data) => base44.entities.Student.create({ ...data, school_id: schoolId, status: "active" }),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); setOpen(false); setForm({ full_name: "", class_id: "", gender: "male", age: "", student_id: "" }); toast.success("Student added"); },
+    onError: (e) => toast.error("Failed to add student: " + e.message),
   });
 
   const deleteMutation = useMutation({
