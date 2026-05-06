@@ -21,6 +21,10 @@
     "logo_url": {
       "type": "string",
       "description": "URL of the school logo image"
+    },
+    "principal_signature_url": {
+      "type": "string",
+      "description": "URL of the principal's signature image for report cards"
     }
   },
   "required": [

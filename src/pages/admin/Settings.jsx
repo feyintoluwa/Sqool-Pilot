@@ -18,7 +18,9 @@ export default function AdminSettings() {
   const [windowEnd, setWindowEnd] = useState("10:00");
   const [savingWindow, setSavingWindow] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
+  const [signatureUrl, setSignatureUrl] = useState("");
   const fileInputRef = useRef(null);
+  const signatureInputRef = useRef(null);
 
   const { data: configs = [] } = useQuery({
     queryKey: ["grading-config", school?.id],
@@ -32,6 +34,7 @@ export default function AdminSettings() {
     if (school) {
       setSchoolName(school.name || "");
       setLogoUrl(school.logo_url || "");
+      setSignatureUrl(school.principal_signature_url || "");
     }
   }, [school]);
 
@@ -39,6 +42,11 @@ export default function AdminSettings() {
   const [pendingLogoPreview, setPendingLogoPreview] = useState("");
   const [savingLogo, setSavingLogo] = useState(false);
   const [logoError, setLogoError] = useState("");
+
+  const [pendingSignatureFile, setPendingSignatureFile] = useState(null);
+  const [pendingSignaturePreview, setPendingSignaturePreview] = useState("");
+  const [savingSignature, setSavingSignature] = useState(false);
+  const [signatureError, setSignatureError] = useState("");
 
   const handleLogoSelect = (e) => {
     const file = e.target.files[0];
@@ -82,6 +90,50 @@ export default function AdminSettings() {
     setLogoUrl("");
     qc.invalidateQueries({ queryKey: ["school"] });
     toast.success("Logo removed");
+  };
+
+  const handleSignatureSelect = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    e.target.value = "";
+    setSignatureError("");
+
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setSignatureError("Invalid file type. Only PNG or JPEG images are accepted.");
+      return;
+    }
+    if (file.size > 1 * 1024 * 1024) {
+      setSignatureError(`File is too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Signature must be under 1MB.`);
+      return;
+    }
+    setPendingSignatureFile(file);
+    setPendingSignaturePreview(URL.createObjectURL(file));
+  };
+
+  const handleSaveSignature = async () => {
+    if (!pendingSignatureFile) return;
+    setSavingSignature(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file: pendingSignatureFile });
+    await base44.entities.School.update(school.id, { principal_signature_url: file_url });
+    setSignatureUrl(file_url);
+    setPendingSignatureFile(null);
+    setPendingSignaturePreview("");
+    qc.invalidateQueries({ queryKey: ["school"] });
+    setSavingSignature(false);
+    toast.success("Signature saved successfully");
+  };
+
+  const handleCancelSignature = () => {
+    setPendingSignatureFile(null);
+    setPendingSignaturePreview("");
+    setSignatureError("");
+  };
+
+  const handleRemoveSignature = async () => {
+    await base44.entities.School.update(school.id, { principal_signature_url: "" });
+    setSignatureUrl("");
+    qc.invalidateQueries({ queryKey: ["school"] });
+    toast.success("Signature removed");
   };
 
   useEffect(() => {
@@ -207,6 +259,74 @@ export default function AdminSettings() {
                   <Save className="h-3.5 w-3.5 mr-1.5" />{savingLogo ? "Saving..." : "Save Logo"}
                 </Button>
                 <Button size="sm" variant="ghost" className="rounded-lg" onClick={handleCancelLogo}>
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </Card>
+
+        {/* Principal Signature */}
+        <Card className="border-0 shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="h-10 w-10 rounded-xl bg-indigo-50 flex items-center justify-center">
+              <Upload className="h-5 w-5 text-indigo-600" />
+            </div>
+            <div>
+              <h3 className="font-semibold">Principal's Signature</h3>
+              <p className="text-sm text-muted-foreground">PNG or JPEG, max 1MB — used on report cards</p>
+            </div>
+          </div>
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              {/* Preview: show pending preview first, else saved signature */}
+              {pendingSignaturePreview ? (
+                <img src={pendingSignaturePreview} alt="Preview" className="h-16 w-32 object-contain rounded-xl border border-border bg-muted" />
+              ) : signatureUrl ? (
+                <div className="relative">
+                  <img src={signatureUrl} alt="Principal signature" className="h-16 w-32 object-contain rounded-xl border border-border bg-muted" />
+                  <button
+                    onClick={handleRemoveSignature}
+                    className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-destructive text-white flex items-center justify-center hover:bg-destructive/90"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
+                <div className="h-16 w-32 rounded-xl border-2 border-dashed border-border flex items-center justify-center bg-muted/50 text-muted-foreground text-xs text-center px-1">
+                  No signature
+                </div>
+              )}
+              <div className="space-y-2">
+                <input
+                  ref={signatureInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={handleSignatureSelect}
+                />
+                <Button variant="outline" className="rounded-xl w-full" onClick={() => signatureInputRef.current?.click()}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  {pendingSignatureFile ? "Change Selection" : signatureUrl ? "Change Signature" : "Select Signature"}
+                </Button>
+                <p className="text-xs text-muted-foreground">PNG or JPEG · Max 1MB</p>
+              </div>
+            </div>
+
+            {signatureError && (
+              <div className="flex items-start gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/30 text-destructive">
+                <AlertTriangle className="h-4 w-4 mt-0.5 shrink-0" />
+                <p className="text-sm font-medium">{signatureError}</p>
+              </div>
+            )}
+
+            {pendingSignatureFile && (
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/50 border border-border">
+                <span className="text-sm flex-1 truncate text-muted-foreground">{pendingSignatureFile.name} ({(pendingSignatureFile.size / 1024).toFixed(0)}KB)</span>
+                <Button size="sm" className="rounded-lg" onClick={handleSaveSignature} disabled={savingSignature}>
+                  <Save className="h-3.5 w-3.5 mr-1.5" />{savingSignature ? "Saving..." : "Save Signature"}
+                </Button>
+                <Button size="sm" variant="ghost" className="rounded-lg" onClick={handleCancelSignature}>
                   <X className="h-3.5 w-3.5" />
                 </Button>
               </div>
