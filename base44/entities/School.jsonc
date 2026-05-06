@@ -17,11 +17,21 @@
     "admin_user_id": {
       "type": "string",
       "description": "User ID of the admin"
+    },
+    "logo_url": {
+      "type": "string",
+      "description": "URL of the school logo image"
     }
   },
   "required": [
     "name",
     "username",
     "admin_email"
-  ]
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
 }

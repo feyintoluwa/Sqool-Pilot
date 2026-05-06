@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Clock } from "lucide-react";
+import { Save, School, Clock, Upload, X } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
@@ -17,6 +17,9 @@ export default function AdminSettings() {
   const [saving, setSaving] = useState(false);
   const [windowEnd, setWindowEnd] = useState("10:00");
   const [savingWindow, setSavingWindow] = useState(false);
+  const [logoUrl, setLogoUrl] = useState("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
+  const fileInputRef = useRef(null);
 
   const { data: configs = [] } = useQuery({
     queryKey: ["grading-config", school?.id],
@@ -27,8 +30,38 @@ export default function AdminSettings() {
   const gradingConfig = configs[0];
 
   useEffect(() => {
-    if (school) setSchoolName(school.name || "");
+    if (school) {
+      setSchoolName(school.name || "");
+      setLogoUrl(school.logo_url || "");
+    }
   }, [school]);
+
+  const handleLogoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      toast.error("Only PNG or JPEG files are allowed");
+      return;
+    }
+    if (file.size > 1 * 1024 * 1024) {
+      toast.error("File size must be under 1MB");
+      return;
+    }
+    setUploadingLogo(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    await base44.entities.School.update(school.id, { logo_url: file_url });
+    setLogoUrl(file_url);
+    qc.invalidateQueries({ queryKey: ["school"] });
+    setUploadingLogo(false);
+    toast.success("Logo uploaded successfully");
+  };
+
+  const handleRemoveLogo = async () => {
+    await base44.entities.School.update(school.id, { logo_url: "" });
+    setLogoUrl("");
+    qc.invalidateQueries({ queryKey: ["school"] });
+    toast.success("Logo removed");
+  };
 
   useEffect(() => {
     if (gradingConfig) setWindowEnd(gradingConfig.attendance_window_end || "10:00");
@@ -90,6 +123,49 @@ export default function AdminSettings() {
           <Button onClick={handleSaveSchool} disabled={saving || !schoolName.trim()} className="mt-6 rounded-xl">
             <Save className="h-4 w-4 mr-2" />{saving ? "Saving..." : "Save Changes"}
           </Button>
+        </Card>
+
+        {/* School Logo */}
+        <Card className="border-0 shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="h-10 w-10 rounded-xl bg-violet-50 flex items-center justify-center">
+              <Upload className="h-5 w-5 text-violet-600" />
+            </div>
+            <div>
+              <h3 className="font-semibold">School Logo</h3>
+              <p className="text-sm text-muted-foreground">PNG or JPEG, max 1MB</p>
+            </div>
+          </div>
+          <div className="flex items-center gap-4">
+            {logoUrl ? (
+              <div className="relative">
+                <img src={logoUrl} alt="School logo" className="h-20 w-20 object-contain rounded-xl border border-border bg-muted" />
+                <button
+                  onClick={handleRemoveLogo}
+                  className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-destructive text-white flex items-center justify-center hover:bg-destructive/90"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </div>
+            ) : (
+              <div className="h-20 w-20 rounded-xl border-2 border-dashed border-border flex items-center justify-center bg-muted/50 text-muted-foreground text-xs text-center">
+                No logo
+              </div>
+            )}
+            <div>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/png,image/jpeg"
+                className="hidden"
+                onChange={handleLogoUpload}
+              />
+              <Button variant="outline" className="rounded-xl" disabled={uploadingLogo} onClick={() => fileInputRef.current?.click()}>
+                <Upload className="h-4 w-4 mr-2" />
+                {uploadingLogo ? "Uploading..." : logoUrl ? "Change Logo" : "Upload Logo"}
+              </Button>
+            </div>
+          </div>
         </Card>
 
         {/* Attendance Window */}
