@@ -18,7 +18,6 @@ export default function AdminSettings() {
   const [windowEnd, setWindowEnd] = useState("10:00");
   const [savingWindow, setSavingWindow] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
-  const [uploadingLogo, setUploadingLogo] = useState(false);
   const fileInputRef = useRef(null);
 
   const { data: configs = [] } = useQuery({
@@ -36,24 +35,43 @@ export default function AdminSettings() {
     }
   }, [school]);
 
-  const handleLogoUpload = async (e) => {
+  const [pendingLogoFile, setPendingLogoFile] = useState(null);
+  const [pendingLogoPreview, setPendingLogoPreview] = useState("");
+  const [savingLogo, setSavingLogo] = useState(false);
+
+  const handleLogoSelect = (e) => {
     const file = e.target.files[0];
     if (!file) return;
+    // Reset input so same file can be re-selected if needed
+    e.target.value = "";
     if (!["image/png", "image/jpeg"].includes(file.type)) {
       toast.error("Only PNG or JPEG files are allowed");
       return;
     }
     if (file.size > 1 * 1024 * 1024) {
-      toast.error("File size must be under 1MB");
+      toast.error("File size must be under 1MB. Please choose a smaller image.");
       return;
     }
-    setUploadingLogo(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    setPendingLogoFile(file);
+    setPendingLogoPreview(URL.createObjectURL(file));
+  };
+
+  const handleSaveLogo = async () => {
+    if (!pendingLogoFile) return;
+    setSavingLogo(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file: pendingLogoFile });
     await base44.entities.School.update(school.id, { logo_url: file_url });
     setLogoUrl(file_url);
+    setPendingLogoFile(null);
+    setPendingLogoPreview("");
     qc.invalidateQueries({ queryKey: ["school"] });
-    setUploadingLogo(false);
-    toast.success("Logo uploaded successfully");
+    setSavingLogo(false);
+    toast.success("Logo saved successfully");
+  };
+
+  const handleCancelLogo = () => {
+    setPendingLogoFile(null);
+    setPendingLogoPreview("");
   };
 
   const handleRemoveLogo = async () => {
@@ -136,35 +154,53 @@ export default function AdminSettings() {
               <p className="text-sm text-muted-foreground">PNG or JPEG, max 1MB</p>
             </div>
           </div>
-          <div className="flex items-center gap-4">
-            {logoUrl ? (
-              <div className="relative">
-                <img src={logoUrl} alt="School logo" className="h-20 w-20 object-contain rounded-xl border border-border bg-muted" />
-                <button
-                  onClick={handleRemoveLogo}
-                  className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-destructive text-white flex items-center justify-center hover:bg-destructive/90"
-                >
-                  <X className="h-3 w-3" />
-                </button>
+          <div className="space-y-4">
+            <div className="flex items-center gap-4">
+              {/* Preview: show pending preview first, else saved logo */}
+              {pendingLogoPreview ? (
+                <img src={pendingLogoPreview} alt="Preview" className="h-20 w-20 object-contain rounded-xl border border-border bg-muted" />
+              ) : logoUrl ? (
+                <div className="relative">
+                  <img src={logoUrl} alt="School logo" className="h-20 w-20 object-contain rounded-xl border border-border bg-muted" />
+                  <button
+                    onClick={handleRemoveLogo}
+                    className="absolute -top-2 -right-2 h-5 w-5 rounded-full bg-destructive text-white flex items-center justify-center hover:bg-destructive/90"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </div>
+              ) : (
+                <div className="h-20 w-20 rounded-xl border-2 border-dashed border-border flex items-center justify-center bg-muted/50 text-muted-foreground text-xs text-center px-1">
+                  No logo
+                </div>
+              )}
+              <div className="space-y-2">
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={handleLogoSelect}
+                />
+                <Button variant="outline" className="rounded-xl w-full" onClick={() => fileInputRef.current?.click()}>
+                  <Upload className="h-4 w-4 mr-2" />
+                  {pendingLogoFile ? "Change Selection" : logoUrl ? "Change Logo" : "Select Logo"}
+                </Button>
+                <p className="text-xs text-muted-foreground">PNG or JPEG · Max 1MB</p>
               </div>
-            ) : (
-              <div className="h-20 w-20 rounded-xl border-2 border-dashed border-border flex items-center justify-center bg-muted/50 text-muted-foreground text-xs text-center">
-                No logo
+            </div>
+
+            {pendingLogoFile && (
+              <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/50 border border-border">
+                <span className="text-sm flex-1 truncate text-muted-foreground">{pendingLogoFile.name} ({(pendingLogoFile.size / 1024).toFixed(0)}KB)</span>
+                <Button size="sm" className="rounded-lg" onClick={handleSaveLogo} disabled={savingLogo}>
+                  <Save className="h-3.5 w-3.5 mr-1.5" />{savingLogo ? "Saving..." : "Save Logo"}
+                </Button>
+                <Button size="sm" variant="ghost" className="rounded-lg" onClick={handleCancelLogo}>
+                  <X className="h-3.5 w-3.5" />
+                </Button>
               </div>
             )}
-            <div>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/png,image/jpeg"
-                className="hidden"
-                onChange={handleLogoUpload}
-              />
-              <Button variant="outline" className="rounded-xl" disabled={uploadingLogo} onClick={() => fileInputRef.current?.click()}>
-                <Upload className="h-4 w-4 mr-2" />
-                {uploadingLogo ? "Uploading..." : logoUrl ? "Change Logo" : "Upload Logo"}
-              </Button>
-            </div>
           </div>
         </Card>
 
