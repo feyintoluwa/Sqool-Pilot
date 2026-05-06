@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Plus, Megaphone, Trash2 } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
@@ -20,19 +21,9 @@ export default function AdminNotices() {
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [form, setForm] = useState({ title: "", content: "", priority: "medium", target_audience: "all" });
-  const [schoolId, setSchoolId] = useState(null);
+  const { school } = useSchoolContext();
+  const schoolId = school?.id;
   const qc = useQueryClient();
-
-  useEffect(() => {
-    base44.auth.me().then((user) => {
-      if (user?.school_id) setSchoolId(user.school_id);
-      else {
-        base44.entities.School.filter({ admin_user_id: user.id }).then((schools) => {
-          if (schools[0]) setSchoolId(schools[0].id);
-        });
-      }
-    });
-  }, []);
 
   const { data: notices = [] } = useQuery({
     queryKey: ["notices", schoolId],
