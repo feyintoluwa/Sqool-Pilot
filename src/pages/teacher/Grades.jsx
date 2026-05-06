@@ -85,6 +85,14 @@ export default function TeacherGrades() {
   const isLocked = (studentId) => entries[studentId]?.is_locked;
 
   const updateField = (studentId, field, value) => {
+    if (value === "") {
+      setEntries((prev) => ({ ...prev, [studentId]: { ...prev[studentId], [field]: "" } }));
+      return;
+    }
+    const num = parseFloat(value);
+    if (isNaN(num)) return;
+    const maxVal = field === "exam" ? 60 : 20;
+    if (num > maxVal) return;
     setEntries((prev) => ({ ...prev, [studentId]: { ...prev[studentId], [field]: value } }));
   };
 
@@ -197,9 +205,7 @@ export default function TeacherGrades() {
                         </div>
                         {["ca1", "ca2", "exam"].map((field) => {
                           const maxVal = field === "exam" ? 60 : 20;
-                          const val = parseFloat(e[field]) || 0;
-                          const exceedsMax = val > maxVal;
-                          return <Input key={field} type="number" min={0} max={maxVal} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className={`h-8 rounded-lg text-center px-1 text-sm ${exceedsMax ? "border-destructive bg-destructive/5" : ""}`} disabled={locked} />;
+                          return <Input key={field} type="number" min={0} max={maxVal} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className="h-8 rounded-lg text-center px-1 text-sm" disabled={locked} />;
                         })}
                         <div className="text-center">
                           <span className={`text-sm font-bold ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.ca1 || e.ca2 || e.exam) ? total : "—"}</span>
