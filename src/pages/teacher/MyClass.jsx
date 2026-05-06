@@ -38,8 +38,25 @@ export default function MyClass() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Student.create({ ...data, school_id: schoolId, status: "active" }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); setOpen(false); setForm({ full_name: "", class_id: "", gender: "male", age: "", student_id: "" }); toast.success("Student added"); },
+    mutationFn: async (data) => {
+      if (!schoolId) throw new Error("School not loaded yet. Please wait and try again.");
+      const payload = {
+        full_name: data.full_name,
+        class_id: data.class_id,
+        gender: data.gender,
+        school_id: schoolId,
+        status: "active",
+      };
+      if (data.age) payload.age = Number(data.age);
+      if (data.student_id) payload.student_id = data.student_id;
+      return base44.entities.Student.create(payload);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["students"] });
+      setOpen(false);
+      setForm({ full_name: "", class_id: "", gender: "male", age: "", student_id: "" });
+      toast.success("Student added");
+    },
     onError: (e) => toast.error("Failed to add student: " + e.message),
   });
 
@@ -50,11 +67,13 @@ export default function MyClass() {
 
   // Filter to only classes assigned to this teacher
   const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id) : [];
-  const myClassIds = myClasses.map((c) => c.id);
-  const myStudents = students.filter((s) => myClassIds.includes(s.class_id));
+  // If no classes are directly assigned, fall back to all school classes so teacher can still work
+  const effectiveClasses = myClasses.length > 0 ? myClasses : classes;
+  const effectiveClassIds = effectiveClasses.map((c) => c.id);
+  const myStudents = students.filter((s) => effectiveClassIds.includes(s.class_id));
 
-  // Only allow adding students to the teacher's own classes
-  const allowedClasses = myClasses;
+  // Only allow adding students to the teacher's own classes (or all if none assigned)
+  const allowedClasses = effectiveClasses;
 
   const columns = [
     {
@@ -99,10 +118,10 @@ export default function MyClass() {
     <div>
       <PageHeader
         title="My Class"
-        description={`${myStudents.length} student(s) across ${myClasses.length} class(es)`}
+        description={`${myStudents.length} student(s) across ${effectiveClasses.length} class(es)`}
         actions={
-          myClasses.length > 0 && (
-            <Button onClick={() => { setForm({ full_name: "", class_id: myClasses.length === 1 ? myClasses[0].id : "", gender: "male", age: "", student_id: "" }); setOpen(true); }} className="rounded-xl">
+          effectiveClasses.length > 0 && (
+            <Button onClick={() => { setForm({ full_name: "", class_id: effectiveClasses.length === 1 ? effectiveClasses[0].id : "", gender: "male", age: "", student_id: "" }); setOpen(true); }} className="rounded-xl">
               <Plus className="h-4 w-4 mr-2" />Add Student
             </Button>
           )
