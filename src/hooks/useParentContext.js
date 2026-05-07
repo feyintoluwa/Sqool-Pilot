@@ -29,9 +29,12 @@ export function useParentContext() {
 
       if (parentLinks.length === 0) { setLoading(false); return; }
 
-      // Derive schoolId from the first link
+      // Derive schoolId from the first link and sync to user for RLS
       const derivedSchoolId = me.school_id || parentLinks[0]?.school_id;
       setSchoolId(derivedSchoolId);
+      if (!me.school_id && derivedSchoolId) {
+        await base44.auth.updateMe({ school_id: derivedSchoolId });
+      }
 
       // Fetch each linked student directly by ID
       const studentIds = parentLinks.map((l) => l.student_id);

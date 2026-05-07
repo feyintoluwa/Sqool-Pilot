@@ -32,5 +32,15 @@
     "code",
     "school_id",
     "school_username"
-  ]
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "read": {},
+    "update": {},
+    "delete": {
+      "data.school_id": "{{user.school_id}}"
+    }
+  }
 }
