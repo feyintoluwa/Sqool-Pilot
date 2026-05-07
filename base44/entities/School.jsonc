@@ -25,6 +25,18 @@
     "principal_signature_url": {
       "type": "string",
       "description": "URL of the principal's signature image for report cards"
+    },
+    "_delete_code": {
+      "type": "string",
+      "description": "Temporary deletion verification code"
+    },
+    "_delete_code_expires": {
+      "type": "string",
+      "description": "ISO datetime when the deletion code expires"
+    },
+    "_delete_type": {
+      "type": "string",
+      "description": "Type of deletion: data or account"
     }
   },
   "required": [
