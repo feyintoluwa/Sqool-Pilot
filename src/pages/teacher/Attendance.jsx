@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save, Clock, AlertCircle, CheckCircle, Lock } from "lucide-react";
+import { Save, Clock, AlertCircle, CheckCircle, Lock, CheckCircle2 } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
@@ -91,6 +91,8 @@ export default function TeacherAttendance() {
     setAttendanceMap(map);
   }, [existingAttendance, selectedClass, students]);
 
+  const [submitted, setSubmitted] = useState(false);
+
   const saveMutation = useMutation({
     mutationFn: async () => {
       const user = await base44.auth.me();
@@ -124,7 +126,12 @@ export default function TeacherAttendance() {
         }
       }
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance"] }); toast.success("Attendance submitted successfully"); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["attendance"] });
+      toast.success("Attendance submitted successfully");
+      setSubmitted(true);
+      setTimeout(() => setSubmitted(false), 3000);
+    },
   });
 
   const setStatus = (studentId, status) => setAttendanceMap((m) => ({ ...m, [studentId]: status }));
@@ -132,6 +139,8 @@ export default function TeacherAttendance() {
   const summary = classStudents.reduce((acc, s) => {
     const st = attendanceMap[s.id] || "present";
     acc[st] = (acc[st] || 0) + 1;
+    // Late also counts as present
+    if (st === "late") acc["present"] = (acc["present"] || 0) + 1;
     return acc;
   }, {});
 
@@ -241,9 +250,18 @@ export default function TeacherAttendance() {
             })}
           </div>
           <div className="p-4 bg-muted/30 flex justify-end">
-            <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending || !isWindowOpen} className="rounded-xl w-full sm:w-auto">
-              <Save className="h-4 w-4 mr-2" />
-              {saveMutation.isPending ? "Submitting..." : "Submit Attendance"}
+            <Button
+              onClick={() => { setSubmitted(false); saveMutation.mutate(); }}
+              disabled={saveMutation.isPending || !isWindowOpen}
+              className={`rounded-xl w-full sm:w-auto transition-colors ${submitted ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
+            >
+              {submitted ? (
+                <><CheckCircle2 className="h-4 w-4 mr-2" />Submitted!</>
+              ) : saveMutation.isPending ? (
+                <><Save className="h-4 w-4 mr-2" />Submitting...</>
+              ) : (
+                <><Save className="h-4 w-4 mr-2" />Submit Attendance</>
+              )}
             </Button>
           </div>
         </Card>
