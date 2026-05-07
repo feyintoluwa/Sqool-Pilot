@@ -6,14 +6,16 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Clock, Upload, X, AlertTriangle } from "lucide-react";
+import { Save, School, Clock, Upload, X, AlertTriangle, Trash2 } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
+import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
 
 export default function AdminSettings() {
   const { school, loading } = useSchoolContext();
   const qc = useQueryClient();
   const [schoolName, setSchoolName] = useState("");
+  const [deleteDialog, setDeleteDialog] = useState(null); // null | "data" | "account"
   const [saving, setSaving] = useState(false);
   const [windowEnd, setWindowEnd] = useState("10:00");
   const [savingWindow, setSavingWindow] = useState(false);
@@ -361,7 +363,46 @@ export default function AdminSettings() {
             <Save className="h-4 w-4 mr-2" />{savingWindow ? "Saving..." : "Save Window"}
           </Button>
         </Card>
+        {/* Danger Zone */}
+        <Card className="border border-destructive/40 shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-4">
+            <div className="h-10 w-10 rounded-xl bg-destructive/10 flex items-center justify-center">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+            </div>
+            <div>
+              <h3 className="font-semibold text-destructive">Danger Zone</h3>
+              <p className="text-sm text-muted-foreground">Irreversible actions — proceed with caution</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            <div className="flex items-center justify-between p-4 rounded-xl border border-destructive/20 bg-destructive/5">
+              <div>
+                <p className="font-medium text-sm">Delete School Data</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Permanently delete all students, teachers, grades, attendance and fees. School account remains.</p>
+              </div>
+              <Button variant="outline" size="sm" className="rounded-xl border-destructive text-destructive hover:bg-destructive hover:text-white shrink-0 ml-4" onClick={() => setDeleteDialog("data")}>
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete Data
+              </Button>
+            </div>
+            <div className="flex items-center justify-between p-4 rounded-xl border border-destructive/20 bg-destructive/5">
+              <div>
+                <p className="font-medium text-sm">Delete School Account</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Permanently delete the school account and all associated data. This cannot be undone.</p>
+              </div>
+              <Button variant="destructive" size="sm" className="rounded-xl shrink-0 ml-4" onClick={() => setDeleteDialog("account")}>
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete Account
+              </Button>
+            </div>
+          </div>
+        </Card>
       </div>
+
+      <DeleteSchoolDialog
+        open={!!deleteDialog}
+        onOpenChange={(open) => { if (!open) setDeleteDialog(null); }}
+        school={school}
+        deleteType={deleteDialog}
+      />
     </div>
   );
 }
