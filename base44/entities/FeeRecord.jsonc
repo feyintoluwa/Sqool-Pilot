@@ -79,9 +79,17 @@
     "amount_due"
   ],
   "rls": {
-    "create": {},
-    "read": {},
-    "update": {},
-    "delete": {}
+    "create": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.school_id}}"
+    }
   }
 }
