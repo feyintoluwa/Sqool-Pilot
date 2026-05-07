@@ -54,6 +54,7 @@ import DashboardLayout from "./components/layout/DashboardLayout";
 function RoleRouter() {
   const [role, setRole] = useState(null);
   const [userName, setUserName] = useState("");
+  const [userEmail, setUserEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [schoolName, setSchoolName] = useState("");
   const [loading, setLoading] = useState(true);
@@ -69,6 +70,7 @@ function RoleRouter() {
       const appRole = user?.app_role || null;
       setRole(appRole);
       setUserName(user?.full_name || "");
+      setUserEmail(user?.email || "");
 
       // Fetch role-specific display name and school name
       if (appRole === "admin" && user?.school_id) {
@@ -114,7 +116,7 @@ function RoleRouter() {
       <Route path="/teacher-register" element={<TeacherRegister />} />
 
       {/* Admin routes */}
-      <Route element={<DashboardLayout role="admin" userName={userName} displayName={displayName} schoolName={schoolName} />}>
+      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} />}>
         <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
         <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
         <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
@@ -135,7 +137,7 @@ function RoleRouter() {
       </Route>
 
       {/* Teacher routes */}
-      <Route element={<DashboardLayout role="teacher" userName={userName} displayName={displayName} schoolName={schoolName} />}>
+      <Route element={<DashboardLayout role="teacher" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} />}>
         <Route path="/teacher" element={role === "teacher" ? <TeacherDashboard /> : <Navigate to="/" />} />
         <Route path="/teacher/class" element={role === "teacher" ? <MyClass /> : <Navigate to="/" />} />
         <Route path="/teacher/attendance" element={role === "teacher" ? <TeacherAttendance /> : <Navigate to="/" />} />
@@ -145,7 +147,7 @@ function RoleRouter() {
       </Route>
 
       {/* Parent routes */}
-      <Route element={<DashboardLayout role="parent" userName={userName} displayName={displayName} schoolName={schoolName} />}>
+      <Route element={<DashboardLayout role="parent" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} />}>
         <Route path="/parent" element={role === "parent" ? <ParentDashboard /> : <Navigate to="/" />} />
         <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
         <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />

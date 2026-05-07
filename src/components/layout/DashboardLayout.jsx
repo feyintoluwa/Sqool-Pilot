@@ -4,7 +4,7 @@ import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
 
-export default function DashboardLayout({ role, userName, displayName, schoolName }) {
+export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   return (
@@ -14,6 +14,7 @@ export default function DashboardLayout({ role, userName, displayName, schoolNam
         isOpen={sidebarOpen}
         onToggle={() => setSidebarOpen(!sidebarOpen)}
         userName={userName}
+        userEmail={userEmail}
         displayName={displayName}
         schoolName={schoolName}
       />

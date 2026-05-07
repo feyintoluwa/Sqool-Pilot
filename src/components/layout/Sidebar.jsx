@@ -53,7 +53,7 @@ const pathToNotifType = {
   "/parent/fees": "fee",
 };
 
-export default function Sidebar({ role, isOpen, onToggle, userName, displayName, schoolName }) {
+export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName }) {
   const location = useLocation();
   const navItems = roleNavItems[role] || [];
   const { countByType, markRead } = useNotifications();
@@ -135,7 +135,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, displayName,
             </div>
             <div className="flex-1 min-w-0">
               <p className="text-sm font-semibold truncate">{displayName || userName || "User"}</p>
-              <p className="text-xs text-muted-foreground capitalize">{role}</p>
+              <p className="text-xs text-muted-foreground truncate">{userEmail || role}</p>
             </div>
           </div>
           <button
