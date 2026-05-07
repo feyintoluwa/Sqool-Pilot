@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle } from "lucide-react";
+import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle, Search, Eye, EyeOff } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
@@ -29,6 +29,7 @@ export default function AdminGrades() {
   const [view, setView] = useState("grades"); // grades | config
   const [showConfig, setShowConfig] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
+  const [studentSearch, setStudentSearch] = useState("");
   const qc = useQueryClient();
 
   const { data: grades = [], isLoading } = useQuery({
@@ -137,6 +138,49 @@ export default function AdminGrades() {
 
   const filtered = grades;
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
+
+  // Per-student publish toggle
+  const studentPublishMutation = useMutation({
+    mutationFn: async ({ studentId, publish }) => {
+      const studentGrades = grades.filter((g) => g.student_id === studentId);
+      await Promise.all(studentGrades.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: publish })));
+      if (publish) {
+        const student = students.find((s) => s.id === studentId);
+        if (student?.parent_email) {
+          await base44.integrations.Core.SendEmail({
+            to: student.parent_email,
+            subject: `Report Card Available – ${student.full_name}`,
+            body: `Dear ${student.parent_name || "Parent/Guardian"},\n\nThe ${termFilter.replace("_", " ")} report card for ${student.full_name} is now available. Please log in to the parent portal to view it.\n\nRegards,\n${school?.name || "The School"}`,
+          });
+          await base44.entities.Notification.create({
+            school_id: school.id,
+            recipient_email: student.parent_email,
+            recipient_role: "parent",
+            type: "grade",
+            title: `Report card available – ${student.full_name}`,
+            message: `${termFilter.replace("_", " ")} results are now published.`,
+            ref_id: student.id,
+            link: "/parent/grades",
+            is_read: false,
+          });
+        }
+      }
+      return { studentId, publish };
+    },
+    onSuccess: ({ publish }) => {
+      qc.invalidateQueries({ queryKey: ["grade-entries"] });
+      toast.success(publish ? "Report card published for student" : "Report card unpublished for student");
+    },
+  });
+
+  // Unique students from current filtered grades for per-student search
+  const uniqueStudentIds = [...new Set(grades.map((g) => g.student_id))];
+  const searchedStudents = studentSearch.trim().length > 0
+    ? uniqueStudentIds.filter((id) => {
+        const name = getStudentName(id).toLowerCase();
+        return name.includes(studentSearch.toLowerCase());
+      })
+    : [];
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
 
   const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
@@ -231,6 +275,69 @@ export default function AdminGrades() {
       </div>
 
       <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No grades recorded for this term" />
+
+      {/* Per-Student Publish / Unpublish */}
+      <Card className="border-0 shadow-sm p-5 mt-6">
+        <h3 className="font-semibold mb-1">Publish / Unpublish by Student</h3>
+        <p className="text-sm text-muted-foreground mb-4">Search for a student to publish or unpublish their report card individually.</p>
+        <div className="relative mb-4">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+          <Input
+            className="pl-9 h-10 rounded-xl"
+            placeholder="Search student name..."
+            value={studentSearch}
+            onChange={(e) => setStudentSearch(e.target.value)}
+          />
+        </div>
+        {studentSearch.trim().length > 0 && (
+          searchedStudents.length === 0 ? (
+            <p className="text-sm text-muted-foreground text-center py-4">No students found matching "{studentSearch}"</p>
+          ) : (
+            <div className="space-y-2">
+              {searchedStudents.map((studentId) => {
+                const studentGrades = grades.filter((g) => g.student_id === studentId);
+                const isPublished = studentGrades.some((g) => g.report_published);
+                const isPending = studentPublishMutation.isPending && studentPublishMutation.variables?.studentId === studentId;
+                const student = students.find((s) => s.id === studentId);
+                const cls = classes.find((c) => c.id === student?.class_id);
+                return (
+                  <div key={studentId} className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/30">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">
+                        {getStudentName(studentId).charAt(0)}
+                      </div>
+                      <div className="min-w-0">
+                        <p className="font-medium text-sm truncate">{getStudentName(studentId)}</p>
+                        <p className="text-xs text-muted-foreground">{cls?.name || "—"} · {studentGrades.length} subject(s)</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <Badge className={isPublished ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}>
+                        {isPublished ? "Published" : "Unpublished"}
+                      </Badge>
+                      <Button
+                        size="sm"
+                        variant={isPublished ? "outline" : "default"}
+                        className="rounded-lg"
+                        disabled={isPending}
+                        onClick={() => studentPublishMutation.mutate({ studentId, publish: !isPublished })}
+                      >
+                        {isPending ? (
+                          <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                        ) : isPublished ? (
+                          <><EyeOff className="h-3.5 w-3.5 mr-1.5" />Unpublish</>
+                        ) : (
+                          <><Eye className="h-3.5 w-3.5 mr-1.5" />Publish</>
+                        )}
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        )}
+      </Card>
 
       {/* Publish Dialog */}
       <Dialog open={showPublishDialog} onOpenChange={setShowPublishDialog}>
