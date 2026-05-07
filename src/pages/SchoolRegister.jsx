@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { School, ArrowRight, AlertCircle } from "lucide-react";
+import { School, ArrowRight, AlertCircle, Info } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function SchoolRegister() {
@@ -19,8 +19,8 @@ export default function SchoolRegister() {
     if (!val) return "Username is required";
     if (/[A-Z]/.test(val)) return "Must be lowercase only";
     if (/\s/.test(val)) return "No spaces allowed";
-    if (!/^[a-z0-9]+$/.test(val)) return "Only letters and numbers allowed";
-    if (val.length < 3) return "At least 3 characters";
+    if (!/^[a-z0-9_]+$/.test(val)) return "Only letters, numbers and underscores allowed";
+    if (val.length < 5) return "At least 5 characters required";
     return "";
   };
 
@@ -79,6 +79,15 @@ export default function SchoolRegister() {
         </div>
 
         <Card className="p-6 border-0 shadow-lg space-y-5">
+          {/* Password requirements reminder */}
+          <div className="flex items-start gap-2.5 p-3 rounded-xl bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
+            <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+            <div>
+              <p className="font-semibold text-foreground mb-1">Password Requirements</p>
+              <p>Your account password must include: <strong>letters</strong>, <strong>numbers</strong>, and at least one <strong>special character</strong> (e.g. @, #, !, $).</p>
+            </div>
+          </div>
+
           {globalError && (
             <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
               <AlertCircle className="h-4 w-4 shrink-0" />
@@ -102,11 +111,11 @@ export default function SchoolRegister() {
 
           <div>
             <Label>School Username</Label>
-            <p className="text-xs text-muted-foreground mb-1.5">Unique ID — lowercase letters and numbers only, no spaces</p>
+            <p className="text-xs text-muted-foreground mb-1.5">Min. 5 characters — lowercase letters, numbers and underscores only</p>
             <Input
               value={form.username}
               onChange={(e) => handleUsernameChange(e.target.value)}
-              placeholder="e.g. springfieldacademy"
+              placeholder="e.g. spring_academy"
               className="mt-0 h-10 rounded-xl font-mono"
             />
             {errors.username && <p className="text-destructive text-xs mt-1">{errors.username}</p>}
