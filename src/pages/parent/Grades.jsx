@@ -55,21 +55,7 @@ export default function ParentGrades() {
 
   return (
     <div>
-      <PageHeader
-        title="Grades"
-        description="Your child's academic performance"
-        actions={
-          childGrades.length > 0 && (
-            <StudentReportCardButton
-              studentId={activeChildId}
-              classId={linkedStudents.find((s) => s.id === activeChildId)?.class_id}
-              schoolId={schoolId}
-              term={termFilter}
-              label="Download Report Card"
-            />
-          )
-        }
-      />
+      <PageHeader title="Grades" description="Your child's academic performance" />
 
       {linkedStudents.length > 1 && (
         <div className="flex flex-wrap gap-2 mb-5">
@@ -82,7 +68,7 @@ export default function ParentGrades() {
         </div>
       )}
 
-      <div className="flex items-center gap-3 mb-6">
+      <div className="flex items-center gap-3 mb-6 flex-wrap">
         <Select value={termFilter} onValueChange={setTermFilter}>
           <SelectTrigger className="w-full sm:w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
           <SelectContent>
@@ -91,6 +77,15 @@ export default function ParentGrades() {
             <SelectItem value="term_3">Term 3</SelectItem>
           </SelectContent>
         </Select>
+        {childGrades.length > 0 && (
+          <StudentReportCardButton
+            studentId={activeChildId}
+            classId={linkedStudents.find((s) => s.id === activeChildId)?.class_id}
+            schoolId={schoolId}
+            term={termFilter}
+            label="Download Report Card"
+          />
+        )}
       </div>
 
       {childGrades.length > 0 && (
