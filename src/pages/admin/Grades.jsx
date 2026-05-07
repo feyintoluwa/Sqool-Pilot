@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -8,7 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle, Search, Eye, EyeOff } from "lucide-react";
+import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle, Search, Eye, EyeOff, ArrowDown } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
@@ -183,6 +183,7 @@ export default function AdminGrades() {
       })
     : [];
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
+  const publishSectionRef = useRef(null);
 
   const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
 
@@ -278,7 +279,7 @@ export default function AdminGrades() {
       <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No grades recorded for this term" />
 
       {/* Per-Student Publish / Unpublish */}
-      <Card className="border-0 shadow-sm p-5 mt-6">
+      <Card ref={publishSectionRef} className="border-0 shadow-sm p-5 mt-6">
         <h3 className="font-semibold mb-1">Publish / Unpublish by Student</h3>
         <p className="text-sm text-muted-foreground mb-4">Search for a student to publish or unpublish their report card individually.</p>
         <div className="relative mb-4">
@@ -346,6 +347,16 @@ export default function AdminGrades() {
           )
         )}
       </Card>
+
+      {/* Floating scroll-to-publish button */}
+      <button
+        onClick={() => publishSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
+        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-all text-sm font-medium"
+        title="Jump to Publish / Unpublish"
+      >
+        <ArrowDown className="h-4 w-4" />
+        Publish Students
+      </button>
 
       {/* Publish Dialog */}
       <Dialog open={showPublishDialog} onOpenChange={setShowPublishDialog}>
