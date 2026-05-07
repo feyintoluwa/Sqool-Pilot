@@ -43,9 +43,7 @@
     "create": {
       "data.school_id": "{{user.school_id}}"
     },
-    "read": {
-      "data.school_id": "{{user.school_id}}"
-    },
+    "read": {},
     "update": {
       "data.school_id": "{{user.school_id}}"
     },
