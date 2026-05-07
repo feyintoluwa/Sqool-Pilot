@@ -54,40 +54,25 @@ Deno.serve(async (req) => {
     if (!student) return Response.json({ error: "Student not found" }, { status: 404 });
     if (!school) return Response.json({ error: "School not found" }, { status: 404 });
 
-    // Validate: all subjects must have scores
-    const missingSubjects = [];
-    for (const sub of subjectsList) {
-      const entry = gradeEntries.find((g) => g.subject === sub.name);
-      if (!entry || (entry.ca1 == null && entry.ca2 == null && entry.exam == null)) {
-        missingSubjects.push(sub.name);
-      }
-    }
-    if (missingSubjects.length > 0) {
-      return Response.json({
-        error: `Missing scores for: ${missingSubjects.join(", ")}. All subjects must have scores before generating a report card.`,
-        missing_subjects: missingSubjects,
-      }, { status: 422 });
+    // Only use published grade entries
+    const publishedEntries = gradeEntries.filter((g) => g.report_published === true);
+
+    if (publishedEntries.length === 0) {
+      return Response.json({ error: "No published grades found for this student. The school has not published this report card yet." }, { status: 422 });
     }
 
-    // Build subject rows with calculations
-    const subjectRows = gradeEntries.map((entry) => {
+    // Build subject rows
+    const subjectRows = [];
+    for (const entry of publishedEntries) {
       const ca1 = Number(entry.ca1) || 0;
       const ca2 = Number(entry.ca2) || 0;
       const exam = Number(entry.exam) || 0;
-
-      // Validate max values
-      if (ca1 > 20) return { error: `CA1 score for ${entry.subject} exceeds maximum of 20` };
-      if (ca2 > 20) return { error: `CA2 score for ${entry.subject} exceeds maximum of 20` };
-      if (exam > 60) return { error: `Exam score for ${entry.subject} exceeds maximum of 60` };
-
       const total = Math.round((ca1 + ca2 + exam) * 10) / 10;
       const { grade, remark } = getGradeInfo(total, scale);
-
-      // Find subject teacher
       const subjectRecord = subjectsList.find((s) => s.name === entry.subject);
       const teacher = subjectRecord?.teacher_id ? teachersList.find((t) => t.id === subjectRecord.teacher_id) : null;
 
-      return {
+      subjectRows.push({
         subject: entry.subject,
         ca1,
         ca2,
@@ -98,12 +83,8 @@ Deno.serve(async (req) => {
         teacher_comment: entry.teacher_comment || "",
         teacher_name: teacher?.full_name || "—",
         position: entry.position || null,
-      };
-    });
-
-    // Check for validation errors in subject rows
-    const rowError = subjectRows.find((r) => r.error);
-    if (rowError) return Response.json({ error: rowError.error }, { status: 422 });
+      });
+    }
 
     // Overall calculations
     const totalMarks = subjectRows.reduce((s, r) => s + r.total, 0);
@@ -112,7 +93,6 @@ Deno.serve(async (req) => {
     const { grade: overallGrade, remark: overallRemark } = getGradeInfo(average, scale);
 
     // Compute class position across all students in this class/term
-    // Fetch all grade entries for the class to compute positions
     const allClassGrades = await base44.asServiceRole.entities.GradeEntry.filter({ class_id, school_id, term });
     const studentTotals = {};
     for (const g of allClassGrades) {
@@ -125,12 +105,8 @@ Deno.serve(async (req) => {
 
     const principalRemark = getPrincipalRemark(average);
 
-    // Academic year info
-    let sessionName = "";
-    let termLabel = term.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
-    if (academicYears.length > 0) {
-      sessionName = academicYears[0].name;
-    }
+    const termLabel = term.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const sessionName = academicYears.length > 0 ? academicYears[0].name : "";
 
     const reportCard = {
       student: {

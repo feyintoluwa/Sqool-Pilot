@@ -21,11 +21,13 @@ export default function StudentReportCardButton({ studentId, classId, schoolId, 
       });
       if (res.data?.error) {
         toast.error(res.data.error);
-      } else {
+      } else if (res.data?.report_card) {
         setReportCard(res.data.report_card);
+      } else {
+        toast.error("Unexpected response from server. Please try again.");
       }
     } catch (err) {
-      toast.error("Failed to generate report card. " + (err.message || ""));
+      toast.error(err?.response?.data?.error || err.message || "Failed to generate report card.");
     } finally {
       setLoading(false);
     }
