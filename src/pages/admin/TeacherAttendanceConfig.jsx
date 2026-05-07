@@ -13,11 +13,14 @@ import { toast } from "sonner";
 const DEFAULTS = {
   latitude: "",
   longitude: "",
-  radius_meters: 200,
+  radius_feet: 656, // ~200 meters
   clock_in_start: "07:00",
   clock_in_end: "09:00",
   late_after: "08:00",
 };
+
+const metersToFeet = (m) => Math.round(m * 3.28084);
+const feetToMeters = (ft) => Math.round(ft / 3.28084);
 
 export default function TeacherAttendanceConfig() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -39,7 +42,7 @@ export default function TeacherAttendanceConfig() {
       setForm({
         latitude: config.latitude ?? "",
         longitude: config.longitude ?? "",
-        radius_meters: config.radius_meters ?? 200,
+        radius_feet: metersToFeet(config.radius_meters ?? 200),
         clock_in_start: config.clock_in_start ?? "07:00",
         clock_in_end: config.clock_in_end ?? "09:00",
         late_after: config.late_after ?? "08:00",
@@ -53,7 +56,7 @@ export default function TeacherAttendanceConfig() {
         ...data,
         latitude: parseFloat(data.latitude),
         longitude: parseFloat(data.longitude),
-        radius_meters: parseInt(data.radius_meters),
+        radius_meters: feetToMeters(parseInt(data.radius_feet) || 656),
         school_id: school.id,
       };
       return config
@@ -112,8 +115,8 @@ export default function TeacherAttendanceConfig() {
             <Input value={form.longitude} onChange={(e) => setForm({ ...form, longitude: e.target.value })} placeholder="e.g. 3.3792" className="mt-1.5 h-10 rounded-xl font-mono" />
           </div>
           <div>
-            <Label>Geo-fence Radius (meters)</Label>
-            <Input type="number" min={50} max={5000} value={form.radius_meters} onChange={(e) => setForm({ ...form, radius_meters: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
+            <Label>Geo-fence Radius (feet)</Label>
+            <Input type="number" min={164} max={16404} value={form.radius_feet} onChange={(e) => setForm({ ...form, radius_feet: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
           </div>
         </Card>
 
@@ -159,7 +162,7 @@ export default function TeacherAttendanceConfig() {
           <div>
             <p className="font-semibold mb-1">Configuration saved successfully</p>
             <ul className="text-xs text-emerald-700 space-y-0.5">
-              <li>📍 Location: {savedSnapshot.latitude}, {savedSnapshot.longitude} (radius: {savedSnapshot.radius_meters}m)</li>
+              <li>📍 Location: {savedSnapshot.latitude}, {savedSnapshot.longitude} (radius: {savedSnapshot.radius_feet} ft)</li>
               <li>⏰ Clock-in window: {savedSnapshot.clock_in_start} – {savedSnapshot.clock_in_end}</li>
               {savedSnapshot.late_after && <li>🕐 Late after: {savedSnapshot.late_after}</li>}
             </ul>
