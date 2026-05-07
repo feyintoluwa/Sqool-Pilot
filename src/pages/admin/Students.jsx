@@ -14,6 +14,17 @@ import StudentForm from "@/components/students/StudentForm";
 import StudentProfileModal from "@/components/students/StudentProfileModal";
 import StudentActionsMenu from "@/components/students/StudentActionsMenu";
 
+// Completion tracking: fields that constitute a "complete" student record
+const COMPLETENESS_FIELDS = [
+  "full_name", "admission_number", "date_of_birth", "gender", "class_id",
+  "parent_name", "parent_email", "parent_phone", "address",
+];
+
+function getCompletionRate(data) {
+  const filled = COMPLETENESS_FIELDS.filter((f) => data[f] && String(data[f]).trim() !== "");
+  return Math.round((filled.length / COMPLETENESS_FIELDS.length) * 100);
+}
+
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const [open, setOpen] = useState(false);
@@ -71,8 +82,23 @@ export default function Students() {
     mutationFn: async ({ id, data }) => {
       await base44.entities.Student.update(id, data);
       await ensureParentLink(id, data.full_name, data.parent_email, data.parent_name);
+      return data;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); qc.invalidateQueries({ queryKey: ["parent-links"] }); toast.success("Student updated"); },
+    onSuccess: (data) => {
+      qc.invalidateQueries({ queryKey: ["students"] });
+      qc.invalidateQueries({ queryKey: ["parent-links"] });
+      toast.success("Student updated");
+      const completionRate = getCompletionRate(data);
+      base44.analytics.track({
+        eventName: "student_record_update_completed",
+        properties: {
+          completion_rate: completionRate,
+          is_fully_complete: completionRate === 100,
+          has_parent_contact: !!(data.parent_email || data.parent_phone),
+          has_medical_info: !!(data.blood_group || data.medical_notes),
+        },
+      });
+    },
   });
 
   const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "—";
@@ -114,7 +140,7 @@ export default function Students() {
           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setViewStudent(row); }}>
             <Eye className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setEditStudent(row); }}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setEditStudent(row); base44.analytics.track({ eventName: "student_record_edit_started", properties: { initial_completion_rate: getCompletionRate(row) } }); }}>
             <Pencil className="h-4 w-4" />
           </Button>
           <StudentActionsMenu
@@ -172,7 +198,7 @@ export default function Students() {
               initial={editStudent}
               submitLabel="Save Changes"
               isPending={updateMutation.isPending}
-              onCancel={() => setEditStudent(null)}
+              onCancel={() => { base44.analytics.track({ eventName: "student_record_edit_cancelled", properties: { initial_completion_rate: getCompletionRate(editStudent) } }); setEditStudent(null); }}
               onSubmit={(data) => updateMutation.mutate({ id: editStudent.id, data }, { onSuccess: () => setEditStudent(null) })}
             />
           </DialogContent>
