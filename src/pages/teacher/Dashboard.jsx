@@ -7,6 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { useState, useEffect } from "react";
+import AttendanceOverview from "@/components/teacher/AttendanceOverview";
 
 export default function TeacherDashboard() {
   const [teacherData, setTeacherData] = useState(null);
@@ -45,6 +46,13 @@ export default function TeacherDashboard() {
         <StatsCard title="My Students" value={myStudents.length} icon={GraduationCap} iconBg="bg-emerald-50" iconColor="text-emerald-600" />
         <StatsCard title="Attendance Rate" value={`${attendanceRate}%`} icon={ClipboardCheck} iconBg="bg-amber-50" iconColor="text-amber-600" />
       </div>
+
+      {teacherData && (
+        <div className="mb-8">
+          <h2 className="text-base font-semibold mb-4">My Attendance</h2>
+          <AttendanceOverview teacherId={teacherData.id} schoolId={teacherData.school_id} />
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <Card className="border-0 shadow-sm p-6">
