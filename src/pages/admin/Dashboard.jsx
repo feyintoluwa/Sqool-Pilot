@@ -6,18 +6,40 @@ import PageHeader from "@/components/shared/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 
 export default function AdminDashboard() {
-  const { data: students = [] } = useQuery({ queryKey: ["students"], queryFn: () => base44.entities.Student.list() });
-  const { data: teachers = [] } = useQuery({ queryKey: ["teachers"], queryFn: () => base44.entities.Teacher.list() });
-  const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => base44.entities.Class.list() });
+  const { school, loading: schoolLoading } = useSchoolContext();
+
+  const { data: students = [] } = useQuery({
+    queryKey: ["students", school?.id],
+    queryFn: () => base44.entities.Student.filter({ school_id: school.id }),
+    enabled: !!school,
+  });
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["teachers", school?.id],
+    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }),
+    enabled: !!school,
+  });
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", school?.id],
+    queryFn: () => base44.entities.Class.filter({ school_id: school.id }),
+    enabled: !!school,
+  });
   const { data: attendance = [] } = useQuery({
-    queryKey: ["attendance-today"],
-    queryFn: () => base44.entities.Attendance.filter({ date: format(new Date(), "yyyy-MM-dd") }),
+    queryKey: ["attendance-today", school?.id],
+    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id, date: format(new Date(), "yyyy-MM-dd") }),
+    enabled: !!school,
   });
 
   const presentCount = attendance.filter((a) => a.status === "present").length;
   const attendanceRate = attendance.length > 0 ? Math.round((presentCount / attendance.length) * 100) : 0;
+
+  if (schoolLoading) return (
+    <div className="flex items-center justify-center h-64">
+      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
+    </div>
+  );
 
   return (
     <div>
