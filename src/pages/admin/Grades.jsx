@@ -12,6 +12,7 @@ import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle, Se
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
+import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import { toast } from "sonner";
 
 const DEFAULT_SCALE = [
@@ -311,10 +312,17 @@ export default function AdminGrades() {
                         <p className="text-xs text-muted-foreground">{cls?.name || "—"} · {studentGrades.length} subject(s)</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2 shrink-0">
+                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
                       <Badge className={isPublished ? "bg-emerald-50 text-emerald-700" : "bg-muted text-muted-foreground"}>
                         {isPublished ? "Published" : "Unpublished"}
                       </Badge>
+                      <StudentReportCardButton
+                        studentId={studentId}
+                        classId={student?.class_id}
+                        schoolId={school?.id}
+                        term={termFilter}
+                        label="Preview"
+                      />
                       <Button
                         size="sm"
                         variant={isPublished ? "outline" : "default"}

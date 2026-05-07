@@ -124,12 +124,19 @@ export default function TeacherGrades() {
       const sorted = [...records].sort((a, b) => b.total - a.total);
       sorted.forEach((r, i) => { r.position = i + 1; });
 
-      if (records.length > 0) await base44.entities.GradeEntry.bulkCreate(records);
+      if (records.length > 0) {
+        const created = await base44.entities.GradeEntry.bulkCreate(records);
+        // Auto-lock all newly created grade entries
+        const ids = Array.isArray(created) ? created.map((r) => r.id) : [];
+        if (ids.length > 0) {
+          await Promise.all(ids.map((id) => base44.entities.GradeEntry.update(id, { is_locked: true })));
+        }
+      }
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["grade-entries"] });
       setSaved(true);
-      toast.success("Grades saved & positions calculated");
+      toast.success("Grades saved, locked & positions calculated");
       setTimeout(() => setSaved(false), 3000);
     },
   });
