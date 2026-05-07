@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { MapPin, Clock, Save, Locate } from "lucide-react";
+import { MapPin, Clock, Save, Locate, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 
 const DEFAULTS = {
@@ -24,6 +24,7 @@ export default function TeacherAttendanceConfig() {
   const qc = useQueryClient();
   const [form, setForm] = useState(DEFAULTS);
   const [locating, setLocating] = useState(false);
+  const [savedSnapshot, setSavedSnapshot] = useState(null);
 
   const { data: configs = [] } = useQuery({
     queryKey: ["attendance-config", school?.id],
@@ -59,9 +60,10 @@ export default function TeacherAttendanceConfig() {
         ? base44.entities.AttendanceConfig.update(config.id, payload)
         : base44.entities.AttendanceConfig.create(payload);
     },
-    onSuccess: () => {
+    onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ["attendance-config"] });
-      toast.success("Attendance settings saved");
+      setSavedSnapshot(variables);
+      toast.success("Attendance configuration saved successfully");
     },
   });
 
@@ -144,12 +146,26 @@ export default function TeacherAttendanceConfig() {
       </div>
 
       <Button
-        onClick={() => saveMutation.mutate(form)}
+        onClick={() => { setSavedSnapshot(null); saveMutation.mutate(form); }}
         disabled={saveMutation.isPending || !form.latitude || !form.longitude}
         className="mt-6 rounded-xl"
       >
         <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : "Save Configuration"}
       </Button>
+
+      {savedSnapshot && (
+        <div className="mt-4 max-w-3xl flex items-start gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
+          <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold mb-1">Configuration saved successfully</p>
+            <ul className="text-xs text-emerald-700 space-y-0.5">
+              <li>📍 Location: {savedSnapshot.latitude}, {savedSnapshot.longitude} (radius: {savedSnapshot.radius_meters}m)</li>
+              <li>⏰ Clock-in window: {savedSnapshot.clock_in_start} – {savedSnapshot.clock_in_end}</li>
+              {savedSnapshot.late_after && <li>🕐 Late after: {savedSnapshot.late_after}</li>}
+            </ul>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
