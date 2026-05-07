@@ -9,6 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Award, MessageSquare, Trophy } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 
 const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
 const getGradeColor = (grade) => grade === "A" ? "text-emerald-600" : grade === "B" ? "text-blue-600" : grade === "C" ? "text-amber-600" : "text-red-500";
@@ -54,7 +55,21 @@ export default function ParentGrades() {
 
   return (
     <div>
-      <PageHeader title="Grades" description="Your child's academic performance" />
+      <PageHeader
+        title="Grades"
+        description="Your child's academic performance"
+        actions={
+          childGrades.length > 0 && (
+            <StudentReportCardButton
+              studentId={activeChildId}
+              classId={linkedStudents.find((s) => s.id === activeChildId)?.class_id}
+              schoolId={schoolId}
+              term={termFilter}
+              label="Download Report Card"
+            />
+          )
+        }
+      />
 
       {linkedStudents.length > 1 && (
         <div className="flex flex-wrap gap-2 mb-5">
