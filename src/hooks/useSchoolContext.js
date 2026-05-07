@@ -25,7 +25,7 @@ export function useSchoolContext() {
           await base44.auth.updateMe({ school_id: s.id });
         }
       } else if (user.app_role === "teacher") {
-        // Teacher read is open — find by user_id or email
+        // Find teacher record by user_id first, fallback to email
         let teachers = await base44.entities.Teacher.filter({ user_id: user.id });
         if (teachers.length === 0) {
           teachers = await base44.entities.Teacher.filter({ email: user.email });
@@ -33,20 +33,19 @@ export function useSchoolContext() {
         const t = teachers[0] || null;
         setTeacher(t);
         if (t?.school_id) {
-          // Sync school_id and teacher_id onto user for RLS on other entities
+          // Ensure user data has school_id and teacher_id for RLS
           const needsUpdate = user.school_id !== t.school_id || user.teacher_id !== t.id;
           if (needsUpdate) {
             await base44.auth.updateMe({ school_id: t.school_id, teacher_id: t.id });
-            window.location.reload();
-            return;
           }
-          // Sync my_class_ids
+          // Sync my_class_ids so teacher RLS on Attendance/Student/GradeEntry works
           const allClasses = await base44.entities.Class.filter({ school_id: t.school_id });
           const myClassIds = allClasses.filter((c) => c.teacher_id === t.id).map((c) => c.id);
           const currentIds = JSON.stringify(user.my_class_ids || []);
           if (JSON.stringify(myClassIds) !== currentIds) {
             await base44.auth.updateMe({ my_class_ids: myClassIds });
           }
+          // School RLS for teachers uses user.data.school_id — list() is auto-scoped by RLS
           const schools = await base44.entities.School.list();
           setSchool(schools.find((s) => s.id === t.school_id) || null);
         }
