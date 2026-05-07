@@ -8,7 +8,8 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp } from "lucide-react";
+import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
@@ -27,6 +28,7 @@ export default function AdminGrades() {
   const [selectedClass, setSelectedClass] = useState("all");
   const [view, setView] = useState("grades"); // grades | config
   const [showConfig, setShowConfig] = useState(false);
+  const [showPublishDialog, setShowPublishDialog] = useState(false);
   const qc = useQueryClient();
 
   const { data: grades = [], isLoading } = useQuery({
@@ -58,6 +60,12 @@ export default function AdminGrades() {
     enabled: !!school,
   });
 
+  const { data: feeRecords = [] } = useQuery({
+    queryKey: ["fee-records", school?.id, termFilter],
+    queryFn: () => school ? base44.entities.FeeRecord.filter({ school_id: school.id, term: termFilter }) : [],
+    enabled: !!school,
+  });
+
   const schoolConfig = config[0] || { ca1_weight: 20, ca2_weight: 20, exam_weight: 60, attendance_window_end: "10:00", attendance_threshold: 75, grade_scale: DEFAULT_SCALE };
   const [configForm, setConfigForm] = useState(null);
 
@@ -81,12 +89,22 @@ export default function AdminGrades() {
     onSuccess: (_, { locked }) => { qc.invalidateQueries({ queryKey: ["grade-entries"] }); toast.success(locked ? "Grades locked" : "Grades unlocked"); },
   });
 
+  // Get set of student IDs who have at least one paid fee record for this term
+  const paidStudentIds = new Set(
+    feeRecords.filter((r) => r.status === "paid").map((r) => r.student_id)
+  );
+
   const publishMutation = useMutation({
-    mutationFn: async () => {
-      await Promise.all(grades.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: true })));
+    mutationFn: async ({ paidOnly }) => {
+      const gradesToPublish = paidOnly
+        ? grades.filter((g) => paidStudentIds.has(g.student_id))
+        : grades;
+
+      await Promise.all(gradesToPublish.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: true })));
+
       // Notify parents via email + in-app notification
       const notified = new Set();
-      for (const g of grades) {
+      for (const g of gradesToPublish) {
         const student = students.find((s) => s.id === g.student_id);
         if (student?.parent_email && !notified.has(student.id)) {
           notified.add(student.id);
@@ -108,8 +126,13 @@ export default function AdminGrades() {
           });
         }
       }
+      return gradesToPublish.length;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["grade-entries"] }); toast.success("Report cards published and parents notified"); },
+    onSuccess: (count) => {
+      qc.invalidateQueries({ queryKey: ["grade-entries"] });
+      setShowPublishDialog(false);
+      toast.success(`${count} report card(s) published and parents notified`);
+    },
   });
 
   const filtered = grades;
@@ -201,13 +224,62 @@ export default function AdminGrades() {
           <Button variant="outline" onClick={() => lockMutation.mutate({ locked: false })} disabled={lockMutation.isPending || grades.length === 0} className="rounded-xl flex-1 sm:flex-none">
             <Unlock className="h-4 w-4 mr-2" />Unlock
           </Button>
-          <Button onClick={() => publishMutation.mutate()} disabled={publishMutation.isPending} className="rounded-xl flex-1 sm:flex-none">
-            <Send className="h-4 w-4 mr-2" />{publishMutation.isPending ? "Publishing..." : "Publish & Notify"}
+          <Button onClick={() => setShowPublishDialog(true)} disabled={grades.length === 0} className="rounded-xl flex-1 sm:flex-none">
+            <Send className="h-4 w-4 mr-2" />Publish & Notify
           </Button>
         </div>
       </div>
 
       <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No grades recorded for this term" />
+
+      {/* Publish Dialog */}
+      <Dialog open={showPublishDialog} onOpenChange={setShowPublishDialog}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Send className="h-5 w-5" />Publish Report Cards</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">Choose which students' report cards to publish for <strong>{termFilter.replace("_", " ").replace(/\b\w/g, c => c.toUpperCase())}</strong>:</p>
+            <div className="space-y-3">
+              <button
+                onClick={() => publishMutation.mutate({ paidOnly: true })}
+                disabled={publishMutation.isPending}
+                className="w-full flex items-start gap-3 p-4 rounded-xl border-2 border-emerald-200 bg-emerald-50 hover:bg-emerald-100 transition-colors text-left"
+              >
+                <div className="h-5 w-5 rounded-full bg-emerald-500 flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-white text-xs font-bold">✓</span>
+                </div>
+                <div>
+                  <p className="font-semibold text-emerald-800">Paid Students Only</p>
+                  <p className="text-xs text-emerald-700 mt-0.5">Only publish for students who have at least one fee marked as <strong>Paid</strong> this term ({paidStudentIds.size} students)</p>
+                </div>
+              </button>
+              <button
+                onClick={() => publishMutation.mutate({ paidOnly: false })}
+                disabled={publishMutation.isPending}
+                className="w-full flex items-start gap-3 p-4 rounded-xl border-2 border-border bg-card hover:bg-muted transition-colors text-left"
+              >
+                <div className="h-5 w-5 rounded-full bg-muted-foreground flex items-center justify-center shrink-0 mt-0.5">
+                  <span className="text-white text-xs font-bold">★</span>
+                </div>
+                <div>
+                  <p className="font-semibold">All Students</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">Publish report cards for all students regardless of fee payment status ({grades.length} grade entries)</p>
+                </div>
+              </button>
+            </div>
+            {publishMutation.isPending && (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <div className="w-4 h-4 border-2 border-muted border-t-primary rounded-full animate-spin" />
+                Publishing and notifying parents...
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowPublishDialog(false)} disabled={publishMutation.isPending} className="rounded-xl">Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
