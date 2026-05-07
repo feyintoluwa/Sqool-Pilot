@@ -1,16 +1,19 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { format, subDays, parseISO, eachDayOfInterval } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2 } from "lucide-react";
+import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2, Unlock, Trash2, CalendarClock } from "lucide-react";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { cn } from "@/lib/utils";
+import { toast } from "sonner";
 
 const STATUS_STYLE = {
   present: "bg-emerald-100 text-emerald-700",
@@ -21,10 +24,12 @@ const STATUS_STYLE = {
 
 export default function AdminAttendance() {
   const { school, loading: schoolLoading } = useSchoolContext();
-  const [view, setView] = useState("daily"); // daily | heatmap | student
+  const qc = useQueryClient();
+  const [view, setView] = useState("daily"); // daily | heatmap | student | unlocks
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [selectedStudent, setSelectedStudent] = useState("all");
   const [selectedClass, setSelectedClass] = useState("all");
+  const [unlockForm, setUnlockForm] = useState({ date: "", class_id: "all", note: "" });
 
   const { data: attendance = [], isLoading } = useQuery({
     queryKey: ["attendance-all", school?.id],
@@ -50,7 +55,36 @@ export default function AdminAttendance() {
     enabled: !!school,
   });
 
+  const { data: unlocks = [] } = useQuery({
+    queryKey: ["attendance-unlocks", school?.id],
+    queryFn: () => school ? base44.entities.AttendanceUnlock.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
   const threshold = config[0]?.attendance_threshold || 75;
+
+  const createUnlockMutation = useMutation({
+    mutationFn: async (data) => {
+      const user = await base44.auth.me();
+      return base44.entities.AttendanceUnlock.create({
+        school_id: school.id,
+        date: data.date,
+        class_id: data.class_id || "all",
+        note: data.note || "",
+        unlocked_by: user.email,
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["attendance-unlocks"] });
+      setUnlockForm({ date: "", class_id: "all", note: "" });
+      toast.success("Date unlocked for teacher attendance");
+    },
+  });
+
+  const deleteUnlockMutation = useMutation({
+    mutationFn: (id) => base44.entities.AttendanceUnlock.delete(id),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance-unlocks"] }); toast.success("Unlock removed"); },
+  });
 
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
@@ -91,6 +125,19 @@ export default function AdminAttendance() {
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
     { key: "status", label: "Status", render: (row) => <Badge className={STATUS_STYLE[row.status] || "bg-secondary"}>{row.status}</Badge> },
     { key: "marked_by", label: "Marked By", render: (row) => <span className="text-sm text-muted-foreground">{row.marked_by || "—"}</span> },
+    {
+      key: "submitted_at", label: "Filled On",
+      render: (row) => row.submitted_at ? (
+        <div className="flex items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">{format(new Date(row.submitted_at), "MMM d, yyyy HH:mm")}</span>
+          {row.is_backdated && (
+            <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0.5 flex items-center gap-1">
+              <CalendarClock className="h-3 w-3" />backdated
+            </Badge>
+          )}
+        </div>
+      ) : <span className="text-xs text-muted-foreground">—</span>,
+    },
   ];
 
   const studentHistoryColumns = [
@@ -128,8 +175,8 @@ export default function AdminAttendance() {
       <PageHeader title="Attendance" description="School-wide attendance overview and reports" />
 
       {/* View tabs */}
-      <div className="flex gap-2 mb-6">
-        {[["daily", "Daily View"], ["heatmap", "30-Day Heatmap"], ["students", "Student History"]].map(([v, label]) => (
+      <div className="flex flex-wrap gap-2 mb-6">
+        {[["daily", "Daily View"], ["heatmap", "30-Day Heatmap"], ["students", "Student History"], ["unlocks", "Unlock Past Dates"]].map(([v, label]) => (
           <button key={v} onClick={() => setView(v)} className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${view === v ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
             {label}
           </button>
@@ -211,6 +258,88 @@ export default function AdminAttendance() {
 
       {view === "students" && (
         <DataTable columns={studentHistoryColumns} data={studentStats} isLoading={isLoading} emptyMessage="No attendance data" />
+      )}
+
+      {view === "unlocks" && (
+        <div className="space-y-6 max-w-2xl">
+          {/* Create unlock */}
+          <Card className="border-0 shadow-sm p-6">
+            <h3 className="font-semibold mb-1 flex items-center gap-2"><Unlock className="h-4 w-4 text-primary" />Unlock a Past Date</h3>
+            <p className="text-sm text-muted-foreground mb-4">Allow teachers to submit attendance for a past date. They'll be able to fill it once, and it will be marked as backdated.</p>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+              <div>
+                <Label className="text-xs">Date to Unlock</Label>
+                <Input
+                  type="date"
+                  max={format(new Date(Date.now() - 86400000), "yyyy-MM-dd")}
+                  value={unlockForm.date}
+                  onChange={(e) => setUnlockForm((f) => ({ ...f, date: e.target.value }))}
+                  className="mt-1 h-9 rounded-xl"
+                />
+              </div>
+              <div>
+                <Label className="text-xs">Class</Label>
+                <Select value={unlockForm.class_id} onValueChange={(v) => setUnlockForm((f) => ({ ...f, class_id: v }))}>
+                  <SelectTrigger className="mt-1 h-9 rounded-xl"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Classes</SelectItem>
+                    {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs">Note (optional)</Label>
+                <Input
+                  value={unlockForm.note}
+                  onChange={(e) => setUnlockForm((f) => ({ ...f, note: e.target.value }))}
+                  placeholder="Reason..."
+                  className="mt-1 h-9 rounded-xl"
+                />
+              </div>
+            </div>
+            <Button
+              onClick={() => createUnlockMutation.mutate(unlockForm)}
+              disabled={createUnlockMutation.isPending || !unlockForm.date}
+              className="rounded-xl"
+            >
+              <Unlock className="h-4 w-4 mr-2" />{createUnlockMutation.isPending ? "Unlocking..." : "Grant Unlock"}
+            </Button>
+          </Card>
+
+          {/* Existing unlocks */}
+          <Card className="border-0 shadow-sm p-6">
+            <h3 className="font-semibold mb-4">Active Unlocks</h3>
+            {unlocks.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-6">No unlocks granted</p>
+            ) : (
+              <div className="space-y-2">
+                {unlocks.sort((a, b) => b.date.localeCompare(a.date)).map((u) => (
+                  <div key={u.id} className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/30">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <Badge className="bg-amber-100 text-amber-700">{u.date}</Badge>
+                        <Badge variant="secondary">{u.class_id === "all" ? "All Classes" : classes.find((c) => c.id === u.class_id)?.name || u.class_id}</Badge>
+                      </div>
+                      <p className="text-xs text-muted-foreground mt-1">
+                        Unlocked by {u.unlocked_by || "admin"}
+                        {u.note && ` · ${u.note}`}
+                      </p>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      className="h-8 w-8 text-destructive hover:text-destructive"
+                      onClick={() => deleteUnlockMutation.mutate(u.id)}
+                      disabled={deleteUnlockMutation.isPending}
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
       )}
     </div>
   );

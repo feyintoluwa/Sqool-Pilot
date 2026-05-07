@@ -2,13 +2,13 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { format, parseISO } from "date-fns";
+import { format, parseISO, isFuture, isToday, parseISO as parseDateISO } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Save, Clock, AlertCircle, CheckCircle } from "lucide-react";
+import { Save, Clock, AlertCircle, CheckCircle, Lock } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 
@@ -21,7 +21,8 @@ const STATUS_OPTIONS = [
 
 export default function TeacherAttendance() {
   const { school, teacher, loading } = useSchoolContext();
-  const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const today = format(new Date(), "yyyy-MM-dd");
+  const [date, setDate] = useState(today);
   const [selectedClass, setSelectedClass] = useState("");
   const [attendanceMap, setAttendanceMap] = useState({});
   const qc = useQueryClient();
@@ -50,10 +51,32 @@ export default function TeacherAttendance() {
     enabled: !!selectedClass,
   });
 
+  // Fetch admin unlocks for the selected date/class
+  const { data: unlocks = [] } = useQuery({
+    queryKey: ["attendance-unlocks", school?.id, date],
+    queryFn: () => school ? base44.entities.AttendanceUnlock.filter({ school_id: school.id, date }) : [],
+    enabled: !!school && !!date,
+  });
+
   const schoolConfig = config[0] || {};
   const windowEnd = schoolConfig.attendance_window_end || "10:00";
   const now = format(new Date(), "HH:mm");
-  const isWindowOpen = date === format(new Date(), "yyyy-MM-dd") ? now <= windowEnd : true;
+
+  // Check if date is in the future — completely blocked
+  const isFutureDate = date > today;
+  // Check if date is a past date (not today)
+  const isPastDate = date < today;
+
+  // Check if this past date has been unlocked by admin (for this class or all classes)
+  const isUnlocked = unlocks.some(
+    (u) => u.class_id === "all" || u.class_id === selectedClass
+  );
+
+  // Today: check the time window; past dates: only allowed if admin unlocked
+  const isWindowOpen = !isFutureDate && (
+    date === today ? now <= windowEnd : isUnlocked
+  );
+
   const alreadySubmitted = existingAttendance.length > 0;
 
   const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id) : [];
@@ -71,6 +94,8 @@ export default function TeacherAttendance() {
   const saveMutation = useMutation({
     mutationFn: async () => {
       const user = await base44.auth.me();
+      const submittedAt = new Date().toISOString();
+      const isBackdated = date !== today;
       for (const record of existingAttendance) {
         await base44.entities.Attendance.delete(record.id);
       }
@@ -82,6 +107,8 @@ export default function TeacherAttendance() {
         status: attendanceMap[s.id] || "present",
         marked_by: user.email,
         term: "term_1",
+        submitted_at: submittedAt,
+        is_backdated: isBackdated,
       }));
       if (records.length > 0) await base44.entities.Attendance.bulkCreate(records);
 
@@ -114,14 +141,32 @@ export default function TeacherAttendance() {
     <div>
       <PageHeader title="Mark Attendance" description="Record daily attendance for your class" />
 
-      {/* Window warning */}
-      {!isWindowOpen && (
+      {/* Banners */}
+      {isFutureDate && (
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">
+          <Lock className="h-4 w-4 shrink-0" />
+          You cannot take attendance for a future date.
+        </div>
+      )}
+      {isPastDate && !isUnlocked && !isFutureDate && (
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-50 text-amber-700 text-sm border border-amber-200">
+          <Lock className="h-4 w-4 shrink-0" />
+          Past-date attendance is locked. Contact your admin to unlock this date.
+        </div>
+      )}
+      {isPastDate && isUnlocked && (
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-blue-50 text-blue-700 text-sm border border-blue-200">
+          <CheckCircle className="h-4 w-4 shrink-0" />
+          Admin has unlocked this past date. Attendance submitted will be marked as backdated.
+        </div>
+      )}
+      {!isFutureDate && date === today && !isWindowOpen && (
         <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-50 text-amber-700 text-sm border border-amber-200">
           <AlertCircle className="h-4 w-4 shrink-0" />
           Attendance submission window closed at {windowEnd}. Contact admin to unlock.
         </div>
       )}
-      {alreadySubmitted && (
+      {alreadySubmitted && isWindowOpen && (
         <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">
           <CheckCircle className="h-4 w-4 shrink-0" />
           Attendance already submitted for this date. You can re-submit to update.
@@ -133,7 +178,7 @@ export default function TeacherAttendance() {
           <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
           <SelectContent>{myClasses.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
         </Select>
-        <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-44 h-10 rounded-xl" />
+        <Input type="date" value={date} max={today} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-44 h-10 rounded-xl" />
         <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
           <Clock className="h-4 w-4" />Window closes: <span className="font-medium">{windowEnd}</span>
         </div>

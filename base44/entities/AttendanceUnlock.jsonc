@@ -1,0 +1,40 @@
+{
+  "name": "AttendanceUnlock",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "class_id": {
+      "type": "string",
+      "description": "Specific class to unlock, or 'all' for all classes"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "The past date being unlocked for attendance"
+    },
+    "unlocked_by": {
+      "type": "string",
+      "description": "Email of admin who granted unlock"
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional reason for unlocking"
+    },
+    "expires_at": {
+      "type": "string",
+      "description": "ISO datetime after which this unlock expires"
+    }
+  },
+  "required": [
+    "school_id",
+    "date"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

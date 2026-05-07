@@ -32,6 +32,15 @@
     "term": {
       "type": "string",
       "description": "e.g. term_1"
+    },
+    "submitted_at": {
+      "type": "string",
+      "description": "ISO datetime when attendance was actually submitted"
+    },
+    "is_backdated": {
+      "type": "boolean",
+      "default": false,
+      "description": "True if attendance was submitted on a different day than the attendance date"
     }
   },
   "required": [
