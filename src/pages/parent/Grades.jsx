@@ -111,8 +111,8 @@ export default function ParentGrades() {
                   <Badge className={getScoreColor(g.total || 0)}>{g.total ?? "—"} pts</Badge>
                 </div>
               </div>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-3">
-                {[["CA1", g.ca1], ["CA2", g.ca2], ["Mid-Term", g.midterm], ["Exam", g.exam]].map(([label, val]) => (
+              <div className="grid grid-cols-3 gap-3 mb-3">
+                {[["CA1 /20", g.ca1], ["CA2 /20", g.ca2], ["Exam /60", g.exam]].map(([label, val]) => (
                   <div key={label} className="bg-muted/50 rounded-lg p-3 text-center">
                     <p className="text-xs text-muted-foreground">{label}</p>
                     <p className="text-lg font-bold mt-0.5">{val ?? "—"}</p>

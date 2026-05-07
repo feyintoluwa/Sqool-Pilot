@@ -58,7 +58,7 @@ export default function AdminGrades() {
     enabled: !!school,
   });
 
-  const schoolConfig = config[0] || { ca1_weight: 10, ca2_weight: 10, midterm_weight: 20, exam_weight: 60, attendance_window_end: "10:00", attendance_threshold: 75, grade_scale: DEFAULT_SCALE };
+  const schoolConfig = config[0] || { ca1_weight: 20, ca2_weight: 20, exam_weight: 60, attendance_window_end: "10:00", attendance_threshold: 75, grade_scale: DEFAULT_SCALE };
   const [configForm, setConfigForm] = useState(null);
 
   const openConfig = () => { setConfigForm({ ...schoolConfig }); setShowConfig(true); };
@@ -122,10 +122,9 @@ export default function AdminGrades() {
     { key: "student", label: "Student", render: (row) => <span className="font-medium">{getStudentName(row.student_id)}</span> },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
     { key: "subject", label: "Subject" },
-    { key: "ca1", label: "CA1", render: (row) => <span className="text-sm">{row.ca1 ?? "—"}</span> },
-    { key: "ca2", label: "CA2", render: (row) => <span className="text-sm">{row.ca2 ?? "—"}</span> },
-    { key: "midterm", label: "Mid-Term", render: (row) => <span className="text-sm">{row.midterm ?? "—"}</span> },
-    { key: "exam", label: "Exam", render: (row) => <span className="text-sm">{row.exam ?? "—"}</span> },
+    { key: "ca1", label: "CA1 /20", render: (row) => <span className="text-sm">{row.ca1 ?? "—"}</span> },
+    { key: "ca2", label: "CA2 /20", render: (row) => <span className="text-sm">{row.ca2 ?? "—"}</span> },
+    { key: "exam", label: "Exam /60", render: (row) => <span className="text-sm">{row.exam ?? "—"}</span> },
     { key: "total", label: "Total", render: (row) => <Badge className={getScoreColor(row.total)}>{row.total ?? "—"}</Badge> },
     { key: "grade", label: "Grade", render: (row) => <span className="font-bold">{row.grade || "—"}</span> },
     { key: "pos", label: "Pos.", render: (row) => row.position ? `#${row.position}` : "—" },
@@ -151,8 +150,8 @@ export default function AdminGrades() {
       {showConfig && configForm && (
         <Card className="border-0 shadow-sm p-6 mb-6">
           <h3 className="font-semibold mb-4">Grading Configuration</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 mb-6">
-            {[["CA1 Weight (%)", "ca1_weight"], ["CA2 Weight (%)", "ca2_weight"], ["Mid-Term Weight (%)", "midterm_weight"], ["Exam Weight (%)", "exam_weight"]].map(([label, field]) => (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
+            {[["CA1 Max Marks", "ca1_weight"], ["CA2 Max Marks", "ca2_weight"], ["Exam Max Marks", "exam_weight"]].map(([label, field]) => (
               <div key={field}>
                 <Label className="text-xs">{label}</Label>
                 <Input type="number" min={0} max={100} value={configForm[field] || 0} onChange={(e) => setConfigForm((f) => ({ ...f, [field]: parseInt(e.target.value) || 0 }))} className="mt-1 h-9 rounded-xl" />
