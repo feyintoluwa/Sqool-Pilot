@@ -8,8 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Crown, Shield, UserPlus, Settings, PauseCircle, PlayCircle, Trash2, AlertTriangle, ShieldAlert, Clock, School } from "lucide-react";
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Crown, Shield, UserPlus, Settings, PauseCircle, PlayCircle, Trash2, AlertTriangle, ShieldAlert, Clock } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import AdminFormDialog from "@/components/admin-mgmt/AdminFormDialog";
 import EditPermissionsDialog from "@/components/admin-mgmt/EditPermissionsDialog";
@@ -24,7 +23,6 @@ export default function AdminManagement() {
 
   const [showAdd, setShowAdd] = useState(false);
   const [editAdmin, setEditAdmin] = useState(null);
-  const [deleteTarget, setDeleteTarget] = useState(null); // admin record to delete
   const [saving, setSaving] = useState(false);
 
   const { data: admins = [] } = useQuery({
@@ -110,35 +108,18 @@ export default function AdminManagement() {
     toast.success(`${admin.full_name} ${newStatus === "suspended" ? "suspended" : "reactivated"}`);
   };
 
-  const handleDelete = (admin) => {
+  const handleDelete = async (admin) => {
     if (admin.is_owner) { toast.error("Cannot delete the school owner"); return; }
     if (!isOwner) { toast.error("Only the owner can remove admins"); return; }
-    setDeleteTarget(admin);
-  };
-
-  const confirmDelete = async (deleteSchool) => {
-    if (!deleteTarget) return;
-    setSaving(true);
     const user = await getUser();
-    const response = await base44.functions.invoke("removeAdminAndSchool", {
-      admin_id: deleteTarget.id,
-      delete_school: deleteSchool,
-    });
+    await base44.entities.SchoolAdmin.delete(admin.id);
     logAuditAction({
       schoolId: school.id, actor: user,
-      action: deleteSchool ? "DELETE_ADMIN_AND_SCHOOL" : "DELETE_ADMIN",
-      targetType: "SchoolAdmin",
-      targetId: deleteTarget.id, targetName: deleteTarget.full_name,
-      details: { email: deleteTarget.email, school_deleted: deleteSchool },
+      action: "DELETE_ADMIN", targetType: "SchoolAdmin",
+      targetId: admin.id, targetName: admin.full_name,
     });
     qc.invalidateQueries({ queryKey: ["school-admins"] });
-    setDeleteTarget(null);
-    setSaving(false);
-    toast.success(
-      deleteSchool
-        ? `${deleteTarget.full_name} removed and their school data deleted`
-        : `${deleteTarget.full_name} removed`
-    );
+    toast.success(`${admin.full_name} removed`);
   };
 
   if (schoolLoading || permLoading) return (
@@ -266,42 +247,6 @@ export default function AdminManagement() {
 
       <AdminFormDialog open={showAdd} onOpenChange={setShowAdd} onSubmit={handleAddAdmin} saving={saving} />
       <EditPermissionsDialog open={!!editAdmin} onOpenChange={(o) => { if (!o) setEditAdmin(null); }} admin={editAdmin} onSave={handleSavePermissions} saving={saving} />
-
-      {/* Delete confirmation dialog */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(o) => { if (!o) setDeleteTarget(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle className="flex items-center gap-2">
-              <Trash2 className="h-5 w-5 text-destructive" />
-              Remove {deleteTarget?.full_name}?
-            </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-2 pt-1">
-              <span className="block">This will remove <strong>{deleteTarget?.email}</strong> as a sub-admin.</span>
-              <span className="block mt-2 font-medium text-foreground">Do you also want to delete their registered school and all its data?</span>
-              <span className="block text-xs text-muted-foreground">Deleting the school will permanently erase all students, teachers, grades, fees, and attendance records — and free up their school username for re-registration. This cannot be undone.</span>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
-            <AlertDialogCancel className="rounded-xl" disabled={saving}>Cancel</AlertDialogCancel>
-            <button
-              onClick={() => confirmDelete(false)}
-              disabled={saving}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-input bg-background px-4 py-2 text-sm font-medium hover:bg-accent disabled:opacity-50"
-            >
-              <Trash2 className="h-4 w-4" />
-              Remove Admin Only
-            </button>
-            <button
-              onClick={() => confirmDelete(true)}
-              disabled={saving}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-destructive text-destructive-foreground px-4 py-2 text-sm font-medium hover:bg-destructive/90 disabled:opacity-50"
-            >
-              <School className="h-4 w-4" />
-              {saving ? "Deleting..." : "Remove Admin + Delete School"}
-            </button>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 }
