@@ -1,0 +1,48 @@
+{
+  "name": "AuditLog",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "actor_id": {
+      "type": "string",
+      "description": "user_id of who performed the action"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "actor_email": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "description": "e.g. CREATE_ADMIN, UPDATE_PERMISSION, SUSPEND_ADMIN"
+    },
+    "target_type": {
+      "type": "string",
+      "description": "e.g. SchoolAdmin, Student, Teacher"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "target_name": {
+      "type": "string"
+    },
+    "details": {
+      "type": "string",
+      "description": "JSON string of changed fields or description"
+    }
+  },
+  "required": [
+    "school_id",
+    "actor_id",
+    "action"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

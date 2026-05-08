@@ -64,6 +64,25 @@ export default function SchoolRegister() {
     // Store app role and school_id in user data for RLS
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
 
+    // Create owner SchoolAdmin record
+    await base44.entities.SchoolAdmin.create({
+      school_id: newSchool.id,
+      user_id: user.id,
+      full_name: user.full_name || user.email,
+      email: user.email,
+      created_by: user.id,
+      is_owner: true,
+      status: "active",
+      can_manage_teachers: true,
+      can_manage_students: true,
+      can_manage_parents: true,
+      can_manage_fees: true,
+      can_manage_reports: true,
+      can_view_finance: true,
+      can_delete_records: true,
+      can_manage_admins: true,
+    });
+
     window.location.href = "/admin";
   };
 

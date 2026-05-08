@@ -17,8 +17,24 @@ export function useSchoolContext() {
       if (!user) { setLoading(false); return; }
 
       if (user.app_role === "admin") {
-        const schools = await base44.entities.School.filter({ admin_user_id: user.id });
-        const s = schools[0] || null;
+        // First try: owner (admin_user_id match)
+        let schools = await base44.entities.School.filter({ admin_user_id: user.id });
+        let s = schools[0] || null;
+
+        // Fallback: sub-admin (match by email in SchoolAdmin)
+        if (!s) {
+          const adminRecords = await base44.entities.SchoolAdmin.filter({ email: user.email });
+          const subAdminRecord = adminRecords[0];
+          if (subAdminRecord?.school_id) {
+            const subSchools = await base44.entities.School.filter({ id: subAdminRecord.school_id });
+            s = subSchools[0] || null;
+            // Update sub-admin user_id if not yet set
+            if (subAdminRecord.user_id !== user.id) {
+              await base44.entities.SchoolAdmin.update(subAdminRecord.id, { user_id: user.id });
+            }
+          }
+        }
+
         setSchool(s);
         // Keep school_id on user data in sync
         if (s && user.school_id !== s.id) {

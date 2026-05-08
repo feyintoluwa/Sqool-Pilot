@@ -1,0 +1,78 @@
+{
+  "name": "SchoolAdmin",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "full_name": {
+      "type": "string"
+    },
+    "email": {
+      "type": "string"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "user_id of creator"
+    },
+    "is_owner": {
+      "type": "boolean",
+      "default": false
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "default": "active"
+    },
+    "can_manage_teachers": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_manage_students": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_manage_parents": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_manage_fees": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_manage_reports": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_view_finance": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_delete_records": {
+      "type": "boolean",
+      "default": false
+    },
+    "can_manage_admins": {
+      "type": "boolean",
+      "default": false
+    }
+  },
+  "required": [
+    "school_id",
+    "user_id",
+    "full_name",
+    "email"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}
