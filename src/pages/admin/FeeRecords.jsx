@@ -8,11 +8,13 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import DataTable from "@/components/shared/DataTable";
-import { Zap, CreditCard, Flag, Bell, AlertTriangle } from "lucide-react";
+import FeeReportPanel from "@/components/fees/FeeReportPanel";
+import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -36,6 +38,7 @@ export default function FeeRecords() {
   const qc = useQueryClient();
   const [termFilter, setTermFilter] = useState("term_1");
   const [classFilter, setClassFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all");
   const [payDialog, setPayDialog] = useState(null);
   const [payForm, setPayForm] = useState({ amount: "", payment_date: format(new Date(), "yyyy-MM-dd"), payment_method: "cash", reference_number: "", notes: "" });
 
@@ -48,6 +51,13 @@ export default function FeeRecords() {
   const { data: records = [], isLoading } = useQuery({
     queryKey: ["fee_records", schoolId, termFilter],
     queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId, term: termFilter }),
+    enabled: !!schoolId,
+  });
+
+  // All records across terms for the report panel
+  const { data: allRecords = [] } = useQuery({
+    queryKey: ["fee_records_all", schoolId],
+    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId }),
     enabled: !!schoolId,
   });
 
@@ -79,7 +89,6 @@ export default function FeeRecords() {
   const studentMap = Object.fromEntries(students.map(s => [s.id, s]));
   const classMap = Object.fromEntries(classes.map(c => [c.id, c]));
 
-  // Determine which classes a fee applies to
   const getFeeClassIds = (fee) => {
     if (fee.apply_to_all_classes) return classes.map(c => c.id);
     return mappings.filter(m => m.fee_id === fee.id).map(m => m.class_id);
@@ -90,7 +99,7 @@ export default function FeeRecords() {
       const publishedFees = fees.filter(f => f.is_published && f.term === termFilter);
       if (publishedFees.length === 0) throw new Error("No published fees found for this term. Please publish fees in the Fee Structure page first.");
 
-      const activeStudents = students.filter(s => s.status === "active");
+      const activeStudents = students.filter(s => s.status === "active" && s.school_id === schoolId);
       const toCreate = [];
 
       for (const fee of publishedFees) {
@@ -98,8 +107,12 @@ export default function FeeRecords() {
         const eligibleStudents = activeStudents.filter(s => applicableClassIds.includes(s.class_id));
 
         for (const student of eligibleStudents) {
-          // Duplicate check
-          const existing = records.find(r => r.student_id === student.id && r.fee_id === fee.id && r.term === termFilter);
+          // Strict duplicate check: same student + fee + term
+          const existing = records.find(r =>
+            r.student_id === student.id &&
+            r.fee_id === fee.id &&
+            r.term === termFilter
+          );
           if (existing) continue;
 
           toCreate.push({
@@ -121,8 +134,6 @@ export default function FeeRecords() {
       }
 
       if (toCreate.length === 0) return { count: 0 };
-
-      // Batch create
       for (const rec of toCreate) {
         await base44.entities.FeeRecord.create(rec);
       }
@@ -130,6 +141,7 @@ export default function FeeRecords() {
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       toast.success(data.count > 0 ? `Generated ${data.count} fee record(s)` : "All records already exist for this term");
     },
     onError: (e) => toast.error(e.message),
@@ -138,6 +150,7 @@ export default function FeeRecords() {
   const recordPaymentMutation = useMutation({
     mutationFn: async ({ record, payData }) => {
       const user = await base44.auth.me();
+      // Recalculate from record's amount_paid to avoid double-counting
       const newPaid = (record.amount_paid || 0) + parseFloat(payData.amount);
       const balance = record.amount_due - newPaid;
       const newStatus = balance <= 0 ? "paid" : newPaid > 0 ? "partial" : "unpaid";
@@ -158,6 +171,7 @@ export default function FeeRecords() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       setPayDialog(null);
       toast.success("Payment recorded");
     },
@@ -165,16 +179,25 @@ export default function FeeRecords() {
 
   const openPayDialog = (record) => {
     setPayDialog(record);
-    setPayForm({ amount: (record.amount_due - record.amount_paid).toString(), payment_date: format(new Date(), "yyyy-MM-dd"), payment_method: "cash", reference_number: "", notes: "" });
+    setPayForm({
+      amount: ((record.amount_due || 0) - (record.amount_paid || 0)).toString(),
+      payment_date: format(new Date(), "yyyy-MM-dd"),
+      payment_method: "cash",
+      reference_number: "",
+      notes: "",
+    });
   };
 
-  const filteredRecords = classFilter === "all" ? records : records.filter(r => r.class_id === classFilter);
+  // Apply filters
+  let filteredRecords = records;
+  if (classFilter !== "all") filteredRecords = filteredRecords.filter(r => r.class_id === classFilter);
+  if (statusFilter !== "all") filteredRecords = filteredRecords.filter(r => r.status === statusFilter);
 
   const totalDue = filteredRecords.reduce((s, r) => s + (r.amount_due || 0), 0);
   const totalPaid = filteredRecords.reduce((s, r) => s + (r.amount_paid || 0), 0);
   const flaggedCount = filteredRecords.filter(r => r.flagged).length;
-
   const publishedCount = fees.filter(f => f.is_published && f.term === termFilter).length;
+  const collectionRate = totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0;
 
   const columns = [
     {
@@ -184,20 +207,26 @@ export default function FeeRecords() {
         return (
           <div>
             <p className="font-medium text-sm">{s?.full_name || "Unknown"}</p>
-            <p className="text-xs text-muted-foreground">{classMap[r.class_id]?.name || "—"}</p>
+            <p className="text-xs text-muted-foreground">{s?.admission_number ? `#${s.admission_number}` : ""} {classMap[r.class_id]?.name || "—"}</p>
           </div>
         );
       }
     },
     { key: "fee_name", label: "Fee", render: (r) => <span className="text-sm">{r.fee_name}</span> },
-    { key: "amount_due", label: "Amount Due", render: (r) => <span className="text-sm font-medium">₦{r.amount_due?.toLocaleString()}</span> },
-    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-emerald-600 font-medium">₦{(r.amount_paid || 0)?.toLocaleString()}</span> },
-    { key: "balance", label: "Balance", render: (r) => <span className="text-sm font-semibold text-orange-600">₦{((r.amount_due || 0) - (r.amount_paid || 0)).toLocaleString()}</span> },
+    { key: "amount_due", label: "Amount Due", render: (r) => <span className="text-sm font-medium">₦{(r.amount_due || 0).toLocaleString()}</span> },
+    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-emerald-600 font-medium">₦{(r.amount_paid || 0).toLocaleString()}</span> },
+    {
+      key: "balance", label: "Balance",
+      render: (r) => {
+        const bal = (r.amount_due || 0) - (r.amount_paid || 0);
+        return <span className={`text-sm font-semibold ${bal > 0 ? "text-orange-600" : "text-emerald-600"}`}>₦{bal.toLocaleString()}</span>;
+      }
+    },
     {
       key: "status", label: "Status",
       render: (r) => (
         <div className="flex items-center gap-1.5">
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[r.status]}`}>{r.status}</span>
+          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[r.status] || ""}`}>{r.status}</span>
           {r.flagged && <Flag className="h-3.5 w-3.5 text-red-500" />}
         </div>
       )
@@ -216,7 +245,7 @@ export default function FeeRecords() {
     <div>
       <PageHeader
         title="Fee Records"
-        description="Generate and manage student fee records by term"
+        description="Generate, manage, and report on student fee records"
         actions={
           <Button onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
             <Zap className="h-4 w-4 mr-1.5" />
@@ -225,61 +254,109 @@ export default function FeeRecords() {
         }
       />
 
-      {publishedCount === 0 && (
-        <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-sm mb-4">
-          <Bell className="h-4 w-4 shrink-0" />
-          <span>No published fees for this term. Go to <strong>Fee Structure</strong> to create and publish fees first.</span>
-        </div>
-      )}
+      <Tabs defaultValue="records">
+        <TabsList className="mb-5">
+          <TabsTrigger value="records">Fee Records</TabsTrigger>
+          <TabsTrigger value="report"><BarChart2 className="h-3.5 w-3.5 mr-1.5" />Fee Reports & PDF</TabsTrigger>
+        </TabsList>
 
-      {/* Filters */}
-      <div className="flex flex-wrap gap-3 mb-5 items-center">
-        <div className="flex items-center gap-2">
-          <Label className="shrink-0 text-sm">Term:</Label>
-          <Select value={termFilter} onValueChange={setTermFilter}>
-            <SelectTrigger className="w-32 h-8 text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center gap-2">
-          <Label className="shrink-0 text-sm">Class:</Label>
-          <Select value={classFilter} onValueChange={setClassFilter}>
-            <SelectTrigger className="w-36 h-8 text-sm"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Classes</SelectItem>
-              {classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        <TabsContent value="records">
+          {publishedCount === 0 && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-sm mb-4">
+              <Bell className="h-4 w-4 shrink-0" />
+              <span>No published fees for this term. Go to <strong>Fee Structure</strong> to create and publish fees first.</span>
+            </div>
+          )}
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-        {[
-          { label: "Total Records", val: filteredRecords.length },
-          { label: "Total Due", val: `₦${totalDue.toLocaleString()}` },
-          { label: "Total Collected", val: `₦${totalPaid.toLocaleString()}` },
-          { label: "Outstanding", val: `₦${(totalDue - totalPaid).toLocaleString()}`, warn: (totalDue - totalPaid) > 0 },
-        ].map(s => (
-          <Card key={s.label} className="border-0 shadow-sm">
-            <CardContent className="p-4">
-              <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className={`text-xl font-bold mt-0.5 ${s.warn ? "text-orange-500" : ""}`}>{s.val}</p>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+          {/* Filters */}
+          <div className="flex flex-wrap gap-3 mb-5 items-center">
+            <div className="flex items-center gap-2">
+              <Label className="shrink-0 text-sm">Term:</Label>
+              <Select value={termFilter} onValueChange={setTermFilter}>
+                <SelectTrigger className="w-32 h-8 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>{TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label className="shrink-0 text-sm">Class:</Label>
+              <Select value={classFilter} onValueChange={setClassFilter}>
+                <SelectTrigger className="w-36 h-8 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Classes</SelectItem>
+                  {classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <Label className="shrink-0 text-sm">Status:</Label>
+              <Select value={statusFilter} onValueChange={setStatusFilter}>
+                <SelectTrigger className="w-32 h-8 text-sm"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All</SelectItem>
+                  <SelectItem value="paid">Paid</SelectItem>
+                  <SelectItem value="partial">Partial</SelectItem>
+                  <SelectItem value="unpaid">Unpaid</SelectItem>
+                  <SelectItem value="overdue">Overdue</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
 
-      {flaggedCount > 0 && (
-        <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm mb-4">
-          <AlertTriangle className="h-4 w-4 shrink-0" />
-          <span>{flaggedCount} student(s) flagged for overdue fees.</span>
-        </div>
-      )}
+          {/* Summary */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
+            {[
+              { label: "Total Records", val: filteredRecords.length },
+              { label: "Total Due", val: `₦${totalDue.toLocaleString()}` },
+              { label: "Total Collected", val: `₦${totalPaid.toLocaleString()}`, green: true },
+              { label: "Outstanding", val: `₦${(totalDue - totalPaid).toLocaleString()}`, warn: (totalDue - totalPaid) > 0 },
+            ].map(s => (
+              <Card key={s.label} className="border-0 shadow-sm">
+                <CardContent className="p-4">
+                  <p className="text-xs text-muted-foreground">{s.label}</p>
+                  <p className={`text-xl font-bold mt-0.5 ${s.warn ? "text-orange-500" : s.green ? "text-emerald-600" : ""}`}>{s.val}</p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
 
-      <DataTable columns={columns} data={filteredRecords} isLoading={isLoading} emptyMessage="No fee records. Click 'Generate Records' to create them for this term." />
+          {/* Collection rate bar */}
+          {filteredRecords.length > 0 && (
+            <div className="mb-5 p-3 rounded-xl bg-muted/50 border border-border">
+              <div className="flex justify-between text-xs text-muted-foreground mb-1">
+                <span>Collection Rate</span>
+                <span className="font-semibold text-foreground">{collectionRate}%</span>
+              </div>
+              <div className="h-2.5 bg-muted rounded-full overflow-hidden">
+                <div
+                  className={`h-full rounded-full ${collectionRate >= 80 ? "bg-emerald-500" : collectionRate >= 50 ? "bg-yellow-500" : "bg-red-500"}`}
+                  style={{ width: `${Math.min(collectionRate, 100)}%` }}
+                />
+              </div>
+            </div>
+          )}
+
+          {flaggedCount > 0 && (
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm mb-4">
+              <AlertTriangle className="h-4 w-4 shrink-0" />
+              <span>{flaggedCount} student(s) flagged for overdue fees.</span>
+            </div>
+          )}
+
+          <DataTable columns={columns} data={filteredRecords} isLoading={isLoading} emptyMessage="No fee records. Click 'Generate Records' to create them for this term." />
+        </TabsContent>
+
+        <TabsContent value="report">
+          <FeeReportPanel
+            records={allRecords}
+            students={students}
+            classes={classes}
+            fees={fees}
+            academicYears={academicYears}
+            school={school}
+            adminEmail={school?.admin_email}
+          />
+        </TabsContent>
+      </Tabs>
 
       {/* Payment Dialog */}
       <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
@@ -324,7 +401,10 @@ export default function FeeRecords() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
-            <Button onClick={() => recordPaymentMutation.mutate({ record: payDialog, payData: payForm })} disabled={recordPaymentMutation.isPending}>
+            <Button
+              onClick={() => recordPaymentMutation.mutate({ record: payDialog, payData: payForm })}
+              disabled={recordPaymentMutation.isPending || !payForm.amount || parseFloat(payForm.amount) <= 0}
+            >
               {recordPaymentMutation.isPending ? "Saving..." : "Record Payment"}
             </Button>
           </DialogFooter>
