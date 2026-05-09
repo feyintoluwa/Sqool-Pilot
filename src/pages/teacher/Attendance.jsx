@@ -59,7 +59,7 @@ export default function TeacherAttendance() {
   });
 
   const schoolConfig = config[0] || {};
-  const windowEnd = schoolConfig.attendance_window_end || "10:00";
+  const windowEnd = schoolConfig.attendance_window_end || "23:59";
   const now = format(new Date(), "HH:mm");
 
   // Check if date is in the future — completely blocked
@@ -76,6 +76,8 @@ export default function TeacherAttendance() {
   const isWindowOpen = !isFutureDate && (
     date === today ? now <= windowEnd : isUnlocked
   );
+
+  const windowClosed = date === today && now > windowEnd;
 
   const alreadySubmitted = existingAttendance.length > 0;
 
@@ -114,19 +116,24 @@ export default function TeacherAttendance() {
       }));
       if (records.length > 0) await base44.entities.Attendance.bulkCreate(records);
 
-      // Notify parents of absent students via backend function
-      await base44.functions.invoke("notifyAbsentParents", {
-        school_id: school.id,
-        class_id: selectedClass,
-        date,
-        school_name: school?.name,
-        attendance_records: records.map((r) => ({ student_id: r.student_id, status: r.status })),
-      });
+      // Notify parents — don't let a failure here block the save
+      try {
+        await base44.functions.invoke("notifyAbsentParents", {
+          school_id: school.id,
+          class_id: selectedClass,
+          date,
+          school_name: school?.name,
+          attendance_records: records.map((r) => ({ student_id: r.student_id, status: r.status })),
+        });
+      } catch (_) {}
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["attendance"] });
       toast.success("Attendance submitted successfully!");
       setSubmitted(true);
+    },
+    onError: (err) => {
+      toast.error("Failed to save attendance: " + (err?.message || "Unknown error"));
     },
   });
 
@@ -168,10 +175,10 @@ export default function TeacherAttendance() {
           Admin has unlocked this past date. Attendance submitted will be marked as backdated.
         </div>
       )}
-      {!isFutureDate && date === today && !isWindowOpen && (
+      {windowClosed && (
         <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-50 text-amber-700 text-sm border border-amber-200">
           <AlertCircle className="h-4 w-4 shrink-0" />
-          Attendance submission window closed at {windowEnd}. Contact admin to unlock.
+          Attendance window closed at <strong className="mx-1">{windowEnd}</strong>. Editing is disabled. Contact admin to unlock.
         </div>
       )}
       {alreadySubmitted && isWindowOpen && (
