@@ -10,23 +10,26 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
 
-  const [step, setStep] = useState("camera"); // camera | preview | verifying
+  const [step, setStep] = useState("camera"); // idle | camera | preview | verifying
+  const [cameraStarted, setCameraStarted] = useState(false);
   const [capturedUrl, setCapturedUrl] = useState(null);
   const [capturedBlob, setCapturedBlob] = useState(null);
   const [error, setError] = useState(null);
 
-  // Start camera when modal opens
+  // Reset state when modal opens/closes
   useEffect(() => {
-    if (!open) return;
-    setStep("camera");
-    setCapturedUrl(null);
-    setCapturedBlob(null);
-    setError(null);
-    startCamera();
-    return () => stopCamera();
+    if (!open) {
+      stopCamera();
+      setCameraStarted(false);
+      setStep("camera");
+      setCapturedUrl(null);
+      setCapturedBlob(null);
+      setError(null);
+    }
   }, [open]);
 
   const startCamera = async () => {
+    setCameraStarted(true);
     setError(null);
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Camera is not supported on this device or browser.");
@@ -78,8 +81,8 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
   const retake = () => {
     setCapturedUrl(null);
     setCapturedBlob(null);
+    setCameraStarted(false);
     setStep("camera");
-    startCamera();
   };
 
   const verify = async () => {
@@ -133,8 +136,14 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
 
           {/* Camera / preview area */}
           <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
-            {step === "camera" && (
+            {step === "camera" && cameraStarted && !error && (
               <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
+            )}
+            {step === "camera" && !cameraStarted && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
+                <Camera className="h-10 w-10 opacity-60" />
+                <p className="text-sm opacity-70">Tap "Start Camera" to begin</p>
+              </div>
             )}
             {(step === "preview" || step === "verifying") && capturedUrl && (
               <img src={capturedUrl} alt="Captured selfie" className="w-full h-full object-cover" />
@@ -146,7 +155,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
               </div>
             )}
             {/* Face guide overlay */}
-            {step === "camera" && (
+            {step === "camera" && cameraStarted && !error && (
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
                 <div className="w-40 h-48 rounded-full border-2 border-white/60 border-dashed" />
               </div>
@@ -157,7 +166,12 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
 
           {/* Actions */}
           <div className="flex gap-3">
-            {step === "camera" && !error && (
+            {step === "camera" && !cameraStarted && (
+              <Button className="flex-1 rounded-xl" onClick={startCamera}>
+                <Camera className="h-4 w-4 mr-2" />Start Camera
+              </Button>
+            )}
+            {step === "camera" && cameraStarted && !error && (
               <Button className="flex-1 rounded-xl" onClick={capturePhoto}>
                 <Camera className="h-4 w-4 mr-2" />Take Photo
               </Button>
