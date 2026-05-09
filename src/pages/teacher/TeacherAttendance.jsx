@@ -54,6 +54,13 @@ export default function TeacherAttendancePage() {
   const [gpsDistance, setGpsDistance] = useState(null); // stored in feet for display
   const [actionLoading, setActionLoading] = useState(false);
   const [showFaceModal, setShowFaceModal] = useState(false);
+  const [currentMinutes, setCurrentMinutes] = useState(nowMinutes());
+
+  // Tick every 30 seconds so window/late status stays current
+  useEffect(() => {
+    const interval = setInterval(() => setCurrentMinutes(nowMinutes()), 30000);
+    return () => clearInterval(interval);
+  }, []);
 
   const { data: configs = [] } = useQuery({
     queryKey: ["attendance-config", school?.id],
@@ -155,10 +162,9 @@ export default function TeacherAttendancePage() {
       return toast.error("You must be within school premises to clock in.");
     }
 
-    const now = nowMinutes();
     const start = timeToMinutes(config.clock_in_start);
     const end = timeToMinutes(config.clock_in_end);
-    if ((start !== null && now < start) || (end !== null && now > end)) {
+    if ((start !== null && currentMinutes < start) || (end !== null && currentMinutes > end)) {
       return toast.error("Clock-in window has closed.");
     }
 
@@ -167,9 +173,8 @@ export default function TeacherAttendancePage() {
   };
 
   const doClockIn = () => {
-    const now = nowMinutes();
     const lateAfter = timeToMinutes(config.late_after);
-    const status = lateAfter !== null && now > lateAfter ? "late" : "on_time";
+    const status = lateAfter !== null && currentMinutes > lateAfter ? "late" : "on_time";
 
     clockInMutation.mutate({
       teacher_id: teacher.id,
@@ -210,10 +215,9 @@ export default function TeacherAttendancePage() {
     ? getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude) <= (config.radius_meters ?? 200)
     : null;
 
-  const now = nowMinutes();
   const inWindow = config
-    ? (timeToMinutes(config.clock_in_start) === null || now >= timeToMinutes(config.clock_in_start)) &&
-      (timeToMinutes(config.clock_in_end) === null || now <= timeToMinutes(config.clock_in_end))
+    ? (timeToMinutes(config.clock_in_start) === null || currentMinutes >= timeToMinutes(config.clock_in_start)) &&
+      (timeToMinutes(config.clock_in_end) === null || currentMinutes <= timeToMinutes(config.clock_in_end))
     : true;
 
   const canClockIn = !todayRecord && inFence && inWindow && gpsStatus === "ok";
