@@ -27,14 +27,27 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
   }, [open]);
 
   const startCamera = async () => {
+    setError(null);
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("Camera is not supported on this device or browser.");
+      return;
+    }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user" }, audio: false });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
-    } catch {
-      setError("Camera access denied. Please allow camera access and try again.");
+    } catch (err) {
+      if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
+        setError("Camera permission denied. Please tap 'Allow' when the browser asks, or go to your browser settings and enable camera access for this site, then try again.");
+      } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
+        setError("No camera found on this device.");
+      } else if (err.name === "NotReadableError" || err.name === "TrackStartError") {
+        setError("Camera is in use by another app. Please close other apps using the camera and try again.");
+      } else {
+        setError(`Camera error: ${err.message || err.name}. Please try again.`);
+      }
     }
   };
 
@@ -144,9 +157,14 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
 
           {/* Actions */}
           <div className="flex gap-3">
-            {step === "camera" && (
+            {step === "camera" && !error && (
               <Button className="flex-1 rounded-xl" onClick={capturePhoto}>
                 <Camera className="h-4 w-4 mr-2" />Take Photo
+              </Button>
+            )}
+            {step === "camera" && error && (
+              <Button className="flex-1 rounded-xl" variant="outline" onClick={startCamera}>
+                <RefreshCw className="h-4 w-4 mr-2" />Retry Camera
               </Button>
             )}
             {step === "preview" && (
