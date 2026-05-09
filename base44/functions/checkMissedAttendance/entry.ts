@@ -1,69 +1,72 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
-// Called by a scheduled automation daily, shortly after the attendance window closes.
-// Finds classes that did not submit attendance today and notifies the admin.
+// Runs every 30 min on weekdays (Mon-Fri).
+// For each school, reads its configured attendance window end time.
+// Only proceeds if the current time is within a 30-minute window AFTER the school's deadline.
+// This ensures each school gets checked at their own configured time, not a global hardcoded time.
 
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
-    // This is a system/scheduled call — use service role
-    const today = new Date().toISOString().slice(0, 10);
+    // Nigeria timezone offset = UTC+1
+    const NIGERIA_OFFSET_HOURS = 1;
 
-    // Fetch all active schools
+    const nowUTC = new Date();
+    // Current time in Nigeria (HH:MM)
+    const nowNigeria = new Date(nowUTC.getTime() + NIGERIA_OFFSET_HOURS * 60 * 60 * 1000);
+    const nowHour = nowNigeria.getUTCHours();
+    const nowMin = nowNigeria.getUTCMinutes();
+    const nowTotalMins = nowHour * 60 + nowMin;
+
+    const today = nowNigeria.toISOString().slice(0, 10);
+
     const schools = await base44.asServiceRole.entities.School.list();
 
     let flaggedCount = 0;
 
     for (const school of schools) {
-      // Get school grading config for attendance window
       const configs = await base44.asServiceRole.entities.GradingConfig.filter({ school_id: school.id });
       const windowEnd = configs[0]?.attendance_window_end || "10:00";
 
-      // Only proceed if the window has closed (compare UTC-aware vs school timezone)
-      // We check current UTC time against window — schools are Nigeria-based (UTC+1)
-      const nowUTC = new Date();
       const [wHour, wMin] = windowEnd.split(":").map(Number);
-      // Convert window end to UTC (Nigeria = UTC+1 = subtract 1 hour from local)
-      const windowEndUTC = new Date(nowUTC);
-      windowEndUTC.setUTCHours(wHour - 1, wMin, 0, 0);
+      const windowTotalMins = wHour * 60 + wMin;
 
-      if (nowUTC < windowEndUTC) {
-        // Window not yet closed for this school — skip
+      // Only fire if current time is between windowEnd and windowEnd+30 mins
+      // e.g. if window closes at 14:00, fire between 14:00 and 14:30
+      const minutesSinceClose = nowTotalMins - windowTotalMins;
+      if (minutesSinceClose < 0 || minutesSinceClose >= 30) {
+        // Either window hasn't closed yet, or we already handled this school earlier today
         continue;
       }
 
       // Get all classes for this school
       const classes = await base44.asServiceRole.entities.Class.filter({ school_id: school.id });
 
-      // Get all attendance records submitted today for this school
+      // Get attendance submitted today
       const todayAttendance = await base44.asServiceRole.entities.Attendance.filter({
         school_id: school.id,
         date: today,
       });
 
       const submittedClassIds = new Set(todayAttendance.map((a) => a.class_id));
-
-      // Find classes that did NOT submit
       const missedClasses = classes.filter((c) => !submittedClassIds.has(c.id));
 
       if (missedClasses.length === 0) continue;
 
-      // Resolve teacher names
       const teachers = await base44.asServiceRole.entities.Teacher.filter({ school_id: school.id });
       const teacherMap = Object.fromEntries(teachers.map((t) => [t.id, t]));
 
       for (const cls of missedClasses) {
         const teacher = cls.teacher_id ? teacherMap[cls.teacher_id] : null;
         const teacherName = teacher?.full_name || "Unassigned teacher";
-        const teacherEmail = teacher?.email || null;
 
-        const message = `Class ${cls.name} (${teacherName}) did not submit attendance for ${today}.`;
+        const message = `Class ${cls.name} (${teacherName}) did not submit attendance for ${today}. Window closed at ${windowEnd}.`;
 
-        // Create in-app notification for admins
+        // In-app notification for admin
         await base44.asServiceRole.entities.Notification.create({
           school_id: school.id,
-          recipient_role: "all", // admins see this
+          recipient_role: "all",
           type: "attendance",
           title: `Missed Attendance: ${cls.name}`,
           message,
@@ -73,7 +76,7 @@ Deno.serve(async (req) => {
 
         flaggedCount++;
 
-        // Email the school admin
+        // Email admin
         if (school.admin_email) {
           await base44.asServiceRole.integrations.Core.SendEmail({
             to: school.admin_email,
@@ -84,7 +87,7 @@ Deno.serve(async (req) => {
       }
     }
 
-    return Response.json({ success: true, flagged: flaggedCount, date: today });
+    return Response.json({ success: true, flagged: flaggedCount, date: today, checkedAt: nowNigeria.toISOString() });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
