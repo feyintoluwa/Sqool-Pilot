@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, BookOpen, Users, GraduationCap, Trash2 } from "lucide-react";
+import { Plus, BookOpen, Users, GraduationCap, Trash2, UserCog } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,6 +21,8 @@ export default function Classes() {
   const [form, setForm] = useState({ name: "", teacher_id: "", level: "primary", capacity: 30 });
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [reassignClass, setReassignClass] = useState(null); // class object
+  const [newTeacherId, setNewTeacherId] = useState("");
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -50,6 +52,16 @@ export default function Classes() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); toast.success("Class deleted"); },
   });
 
+  const reassignMutation = useMutation({
+    mutationFn: ({ classId, teacherId }) => base44.entities.Class.update(classId, { teacher_id: teacherId }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["classes"] });
+      setReassignClass(null);
+      setNewTeacherId("");
+      toast.success("Teacher reassigned successfully");
+    },
+  });
+
   const getTeacherName = (id) => teachers.find((t) => t.id === id)?.full_name || "Unassigned";
   const getStudentCount = (classId) => students.filter((s) => s.class_id === classId).length;
 
@@ -73,6 +85,9 @@ export default function Classes() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary" className="capitalize">{cls.level}</Badge>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" title="Reassign Teacher" onClick={() => { setReassignClass(cls); setNewTeacherId(cls.teacher_id || ""); }}>
+                    <UserCog className="h-3.5 w-3.5" />
+                  </Button>
                   <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(cls.id)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
@@ -96,6 +111,36 @@ export default function Classes() {
           ))}
         </div>
       )}
+
+      {/* Reassign Teacher Dialog */}
+      <Dialog open={!!reassignClass} onOpenChange={(o) => { if (!o) { setReassignClass(null); setNewTeacherId(""); } }}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserCog className="h-5 w-5" />Reassign Teacher</DialogTitle></DialogHeader>
+          <div className="py-2 space-y-3">
+            <p className="text-sm text-muted-foreground">Select a new teacher for <strong>{reassignClass?.name}</strong>.</p>
+            <div>
+              <Label>Teacher</Label>
+              <Select value={newTeacherId} onValueChange={setNewTeacherId}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select teacher" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">— Unassign —</SelectItem>
+                  {teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => { setReassignClass(null); setNewTeacherId(""); }} className="rounded-xl">Cancel</Button>
+            <Button
+              onClick={() => reassignMutation.mutate({ classId: reassignClass.id, teacherId: newTeacherId === "none" ? "" : newTeacherId })}
+              disabled={reassignMutation.isPending}
+              className="rounded-xl"
+            >
+              {reassignMutation.isPending ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDeleteDialog
         open={!!confirmDelete}
