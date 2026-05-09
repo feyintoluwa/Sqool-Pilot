@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
+import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 
 // Haversine distance in meters
 function getDistanceMeters(lat1, lng1, lat2, lng2) {
@@ -50,6 +51,7 @@ export default function TeacherAttendancePage() {
   const [gpsCoords, setGpsCoords] = useState(null);
   const [gpsDistance, setGpsDistance] = useState(null);
   const [actionLoading, setActionLoading] = useState(false);
+  const [showFaceModal, setShowFaceModal] = useState(false);
 
   const { data: configs = [] } = useQuery({
     queryKey: ["attendance-config", school?.id],
@@ -156,6 +158,12 @@ export default function TeacherAttendancePage() {
       return toast.error("Clock-in window has closed.");
     }
 
+    // Open face verification modal before proceeding
+    setShowFaceModal(true);
+  };
+
+  const doClockIn = () => {
+    const now = nowMinutes();
     const lateAfter = timeToMinutes(config.late_after);
     const status = lateAfter !== null && now > lateAfter ? "late" : "on_time";
 
@@ -317,6 +325,16 @@ export default function TeacherAttendancePage() {
             )}
           </div>
         </Card>
+
+        <FaceCaptureModal
+          open={showFaceModal}
+          onClose={() => setShowFaceModal(false)}
+          teacher={teacher}
+          onVerified={() => {
+            setShowFaceModal(false);
+            doClockIn();
+          }}
+        />
 
         {/* History */}
         <Card className="border-0 shadow-sm p-6">

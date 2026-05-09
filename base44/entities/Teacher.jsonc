@@ -36,11 +36,21 @@
     "invitation_code": {
       "type": "string",
       "description": "Invitation code used to register"
+    },
+    "reference_photo_url": {
+      "type": "string",
+      "description": "URL of the teacher's reference photo for facial recognition"
     }
   },
   "required": [
     "full_name",
     "email",
     "school_id"
-  ]
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
 }

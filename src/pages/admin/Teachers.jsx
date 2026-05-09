@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, Trash2, UserPlus, Key } from "lucide-react";
+import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2 } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,8 @@ export default function Teachers() {
   const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "" });
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [photoTeacher, setPhotoTeacher] = useState(null); // teacher being updated with reference photo
+  const [photoUploading, setPhotoUploading] = useState(false);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
@@ -46,6 +48,18 @@ export default function Teachers() {
   const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "" });
   const getAssignedClass = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.name || "—";
 
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files[0];
+    if (!file || !photoTeacher) return;
+    setPhotoUploading(true);
+    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    await base44.entities.Teacher.update(photoTeacher.id, { reference_photo_url: file_url });
+    qc.invalidateQueries({ queryKey: ["teachers"] });
+    setPhotoUploading(false);
+    setPhotoTeacher(null);
+    toast.success("Reference photo uploaded successfully!");
+  };
+
   const columns = [
     {
       key: "full_name", label: "Name",
@@ -62,6 +76,20 @@ export default function Teachers() {
     { key: "subject", label: "Subject", render: (row) => row.subject || "—" },
     { key: "class", label: "Assigned Class", render: (row) => <Badge variant="secondary">{getAssignedClass(row.id)}</Badge> },
     { key: "status", label: "Status", render: (row) => <Badge className={row.status === "inactive" ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-600"}>{row.status || "active"}</Badge> },
+    {
+      key: "photo", label: "Face ID",
+      render: (row) => (
+        <div className="flex items-center gap-2">
+          {row.reference_photo_url
+            ? <img src={row.reference_photo_url} alt="ref" className="h-8 w-8 rounded-full object-cover border border-border" />
+            : <span className="text-xs text-muted-foreground">Not set</span>
+          }
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" title="Upload reference photo" onClick={(e) => { e.stopPropagation(); setPhotoTeacher(row); }}>
+            <Camera className="h-4 w-4" />
+          </Button>
+        </div>
+      ),
+    },
     {
       key: "actions", label: "",
       render: (row) => (
@@ -95,6 +123,32 @@ export default function Teachers() {
         onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
         loading={deleteMutation.isPending}
       />
+
+      {/* Reference photo upload dialog */}
+      <Dialog open={!!photoTeacher} onOpenChange={(o) => { if (!o) setPhotoTeacher(null); }}>
+        <DialogContent className="w-full max-w-[95vw] sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2"><Camera className="h-5 w-5" />Upload Reference Photo</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 py-2">
+            <p className="text-sm text-muted-foreground">Upload a clear face photo for <strong>{photoTeacher?.full_name}</strong>. This will be used to verify their identity at clock-in.</p>
+            {photoTeacher?.reference_photo_url && (
+              <div className="flex items-center gap-3">
+                <img src={photoTeacher.reference_photo_url} alt="current" className="h-16 w-16 rounded-xl object-cover border border-border" />
+                <span className="text-xs text-muted-foreground">Current photo</span>
+              </div>
+            )}
+            <label className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border p-6 cursor-pointer hover:bg-muted/30 transition-colors ${photoUploading ? "opacity-50 pointer-events-none" : ""}`}>
+              {photoUploading ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <Upload className="h-6 w-6 text-muted-foreground" />}
+              <span className="text-sm text-muted-foreground">{photoUploading ? "Uploading…" : "Click to choose photo"}</span>
+              <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPhotoTeacher(null)} className="rounded-xl">Cancel</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
