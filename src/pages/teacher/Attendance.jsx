@@ -125,11 +125,13 @@ export default function TeacherAttendance() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["attendance"] });
-      toast.success("Attendance submitted successfully");
+      toast.success("Attendance submitted successfully!");
       setSubmitted(true);
-      setTimeout(() => setSubmitted(false), 3000);
     },
   });
+
+  // Reset submitted state when class or date changes
+  useEffect(() => { setSubmitted(false); }, [selectedClass, date]);
 
   const setStatus = (studentId, status) => setAttendanceMap((m) => ({ ...m, [studentId]: status }));
 
@@ -203,65 +205,90 @@ export default function TeacherAttendance() {
       )}
 
       {selectedClass && classStudents.length > 0 ? (
-        <Card className="border-0 shadow-sm overflow-hidden">
-          <div className="divide-y divide-border">
-            {classStudents.map((s) => {
-              const currentStatus = attendanceMap[s.id] || "present";
-              return (
-                <div key={s.id} className="flex items-center justify-between px-4 sm:px-5 py-3 gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
-                      {s.full_name?.charAt(0)}
+        <>
+          {/* Success feedback banner */}
+          {submitted && (
+            <div className="flex items-center gap-3 p-4 mb-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+              <div>
+                <p className="font-semibold text-sm">Attendance saved successfully!</p>
+                <p className="text-xs text-emerald-700 mt-0.5">
+                  {isWindowOpen ? "You can still edit and re-submit before the window closes at " + windowEnd + "." : "The submission window is now closed."}
+                </p>
+              </div>
+            </div>
+          )}
+
+          <Card className="border-0 shadow-sm overflow-hidden">
+            <div className="divide-y divide-border">
+              {classStudents.map((s) => {
+                const currentStatus = attendanceMap[s.id] || "present";
+                return (
+                  <div key={s.id} className={`flex items-center justify-between px-4 sm:px-5 py-3 gap-3 ${!isWindowOpen ? "opacity-70" : ""}`}>
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+                        {s.full_name?.charAt(0)}
+                      </div>
+                      <span className="font-medium text-sm truncate">{s.full_name}</span>
                     </div>
-                    <span className="font-medium text-sm truncate">{s.full_name}</span>
-                  </div>
-                  {/* Mobile: select dropdown; Desktop: button row */}
-                  <div className="flex-shrink-0">
-                    <div className="sm:hidden">
-                      <select
-                        value={currentStatus}
-                        onChange={(e) => setStatus(s.id, e.target.value)}
-                        className={`h-9 rounded-lg border text-xs font-medium px-2 pr-6 appearance-none ${STATUS_OPTIONS.find(o => o.value === currentStatus)?.color || ""}`}
-                      >
-                        {STATUS_OPTIONS.map((opt) => (
-                          <option key={opt.value} value={opt.value}>{opt.label}</option>
-                        ))}
-                      </select>
-                    </div>
-                    <div className="hidden sm:flex gap-1.5">
-                      {STATUS_OPTIONS.map((opt) => (
-                        <button
-                          key={opt.value}
-                          onClick={() => setStatus(s.id, opt.value)}
-                          className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                            currentStatus === opt.value ? opt.color : "border-border text-muted-foreground hover:border-muted-foreground/50"
-                          }`}
+                    {/* Mobile: select dropdown; Desktop: button row */}
+                    <div className="flex-shrink-0">
+                      <div className="sm:hidden">
+                        <select
+                          value={currentStatus}
+                          disabled={!isWindowOpen}
+                          onChange={(e) => setStatus(s.id, e.target.value)}
+                          className={`h-9 rounded-lg border text-xs font-medium px-2 pr-6 appearance-none disabled:cursor-not-allowed ${STATUS_OPTIONS.find(o => o.value === currentStatus)?.color || ""}`}
                         >
-                          {opt.label}
-                        </button>
-                      ))}
+                          {STATUS_OPTIONS.map((opt) => (
+                            <option key={opt.value} value={opt.value}>{opt.label}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div className="hidden sm:flex gap-1.5">
+                        {STATUS_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.value}
+                            disabled={!isWindowOpen}
+                            onClick={() => isWindowOpen && setStatus(s.id, opt.value)}
+                            className={`px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all disabled:cursor-not-allowed ${
+                              currentStatus === opt.value ? opt.color : "border-border text-muted-foreground hover:border-muted-foreground/50"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
                     </div>
                   </div>
+                );
+              })}
+            </div>
+            <div className="p-4 bg-muted/30 flex items-center justify-between gap-3">
+              {!isWindowOpen ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Lock className="h-4 w-4" />
+                  Window closed — editing disabled
                 </div>
-              );
-            })}
-          </div>
-          <div className="p-4 bg-muted/30 flex justify-end">
-            <Button
-              onClick={() => { setSubmitted(false); saveMutation.mutate(); }}
-              disabled={saveMutation.isPending || !isWindowOpen}
-              className={`rounded-xl w-full sm:w-auto transition-colors ${submitted ? "bg-emerald-600 hover:bg-emerald-700" : ""}`}
-            >
-              {submitted ? (
-                <><CheckCircle2 className="h-4 w-4 mr-2" />Submitted!</>
-              ) : saveMutation.isPending ? (
-                <><Save className="h-4 w-4 mr-2" />Submitting...</>
               ) : (
-                <><Save className="h-4 w-4 mr-2" />Submit Attendance</>
+                <div className="text-xs text-muted-foreground">
+                  Window closes at <span className="font-medium">{windowEnd}</span>
+                </div>
               )}
-            </Button>
-          </div>
-        </Card>
+              <Button
+                onClick={() => saveMutation.mutate()}
+                disabled={saveMutation.isPending || !isWindowOpen}
+                className="rounded-xl w-full sm:w-auto"
+              >
+                {saveMutation.isPending ? (
+                  <><Save className="h-4 w-4 mr-2" />Submitting...</>
+                ) : (
+                  <><Save className="h-4 w-4 mr-2" />{alreadySubmitted ? "Update Attendance" : "Submit Attendance"}</>
+                )}
+              </Button>
+            </div>
+          </Card>
+        </>
       ) : (
         <Card className="border-0 shadow-sm p-12 text-center text-muted-foreground">
           {selectedClass ? "No active students in this class" : "Select a class to mark attendance"}
