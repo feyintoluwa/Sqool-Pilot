@@ -4,13 +4,47 @@ import { useParentContext } from "@/hooks/useParentContext";
 import { GraduationCap, ClipboardCheck, Award, BookOpen } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
 import PageHeader from "@/components/shared/PageHeader";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
 import EmptyState from "@/components/shared/EmptyState";
+import ChildSummaryCard from "@/components/parent/ChildSummaryCard";
+import { parseISO, isWithinInterval } from "date-fns";
+
+const TERM_LABELS = {
+  term_1: { label: "1st Term", value: "term_1" },
+  term_2: { label: "2nd Term", value: "term_2" },
+  term_3: { label: "3rd Term", value: "term_3" },
+};
+
+function resolveActiveTerm(year) {
+  if (!year?.terms?.length) return null;
+  const today = new Date().toISOString().slice(0, 10);
+
+  // First: find an explicitly active term
+  const active = year.terms.find((t) => t.is_active);
+  if (active) {
+    const key = Object.keys(TERM_LABELS).find((k) =>
+      TERM_LABELS[k].label.toLowerCase() === (active.name || "").toLowerCase()
+    );
+    return { ...active, value: key || "term_1", label: active.name };
+  }
+
+  // Fallback: find term whose date range contains today
+  const current = year.terms.find((t) =>
+    t.start_date && t.end_date && today >= t.start_date && today <= t.end_date
+  );
+  if (current) {
+    const key = Object.keys(TERM_LABELS).find((k) =>
+      TERM_LABELS[k].label.toLowerCase() === (current.name || "").toLowerCase()
+    );
+    return { ...current, value: key || "term_1", label: current.name };
+  }
+
+  // Last resort: first term
+  const first = year.terms[0];
+  return { ...first, value: "term_1", label: first.name };
+}
 
 export default function ParentDashboard() {
   const { linkedStudents, schoolId, loading } = useParentContext();
-  const studentIds = linkedStudents.map((s) => s.id);
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", schoolId],
@@ -18,17 +52,14 @@ export default function ParentDashboard() {
     enabled: !!schoolId,
   });
 
-  const { data: grades = [] } = useQuery({
-    queryKey: ["grades-parent", studentIds],
-    queryFn: () => base44.entities.Grade.filter({ school_id: schoolId }),
-    enabled: !!schoolId && studentIds.length > 0,
+  const { data: academicYears = [] } = useQuery({
+    queryKey: ["academic-years", schoolId],
+    queryFn: () => base44.entities.AcademicYear.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
   });
 
-  const { data: attendance = [] } = useQuery({
-    queryKey: ["attendance-parent", studentIds],
-    queryFn: () => base44.entities.Attendance.filter({ school_id: schoolId }),
-    enabled: !!schoolId && studentIds.length > 0,
-  });
+  const currentYear = academicYears.find((y) => y.is_current) || academicYears[0] || null;
+  const activeTerm = currentYear ? resolveActiveTerm(currentYear) : null;
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
@@ -45,54 +76,35 @@ export default function ParentDashboard() {
     );
   }
 
-  const childGrades = grades.filter((g) => studentIds.includes(g.student_id));
-  const childAttendance = attendance.filter((a) => studentIds.includes(a.student_id));
-  const presentCount = childAttendance.filter((a) => a.status === "present").length;
-  const attendanceRate = childAttendance.length > 0 ? Math.round((presentCount / childAttendance.length) * 100) : 0;
-  const avgScore = childGrades.length > 0 ? Math.round(childGrades.reduce((sum, g) => sum + (g.score || 0), 0) / childGrades.length) : 0;
-
   return (
     <div>
-      <PageHeader title="Parent Dashboard" description="Track your child's progress" />
+      <PageHeader
+        title="Parent Dashboard"
+        description={
+          currentYear
+            ? `${currentYear.name}${activeTerm ? ` · ${activeTerm.label}` : ""}`
+            : "Track your child's progress"
+        }
+      />
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
         <StatsCard title="Children" value={linkedStudents.length} icon={GraduationCap} iconBg="bg-primary/10" iconColor="text-primary" />
-        <StatsCard title="Attendance Rate" value={`${attendanceRate}%`} icon={ClipboardCheck} iconBg="bg-emerald-50" iconColor="text-emerald-600" />
-        <StatsCard title="Average Grade" value={`${avgScore}%`} icon={Award} iconBg="bg-amber-50" iconColor="text-amber-600" />
-        <StatsCard title="Total Grades" value={childGrades.length} icon={BookOpen} iconBg="bg-violet-50" iconColor="text-violet-600" />
+        <StatsCard title="Academic Year" value={currentYear?.name || "—"} icon={BookOpen} iconBg="bg-violet-50" iconColor="text-violet-600" />
+        <StatsCard title="Current Term" value={activeTerm?.label || "—"} icon={ClipboardCheck} iconBg="bg-emerald-50" iconColor="text-emerald-600" />
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
         {linkedStudents.map((child) => {
           const cls = classes.find((c) => c.id === child.class_id);
-          const cGrades = grades.filter((g) => g.student_id === child.id).slice(0, 5);
           return (
-            <Card key={child.id} className="border-0 shadow-sm p-6">
-              <div className="flex items-center gap-3 mb-4">
-                <div className="h-12 w-12 rounded-full bg-primary/10 flex items-center justify-center text-lg font-bold text-primary">
-                  {child.full_name?.charAt(0)}
-                </div>
-                <div>
-                  <h3 className="font-semibold">{child.full_name}</h3>
-                  <p className="text-sm text-muted-foreground">{cls?.name || "No class assigned"}</p>
-                </div>
-              </div>
-              <h4 className="text-sm font-semibold text-muted-foreground mb-2">Recent Grades</h4>
-              {cGrades.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No grades yet</p>
-              ) : (
-                <div className="space-y-2">
-                  {cGrades.map((g) => (
-                    <div key={g.id} className="flex items-center justify-between py-1.5">
-                      <span className="text-sm">{g.subject}</span>
-                      <Badge className={g.score >= 80 ? "bg-emerald-50 text-emerald-600" : g.score >= 60 ? "bg-amber-50 text-amber-600" : "bg-red-50 text-red-600"}>
-                        {g.score}%
-                      </Badge>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </Card>
+            <ChildSummaryCard
+              key={child.id}
+              child={child}
+              className={cls?.name}
+              schoolId={schoolId}
+              currentYear={currentYear}
+              activeTerm={activeTerm}
+            />
           );
         })}
       </div>
