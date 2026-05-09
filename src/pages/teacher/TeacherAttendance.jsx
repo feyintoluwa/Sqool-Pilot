@@ -11,7 +11,7 @@ import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, Exter
 import { toast } from "sonner";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 
-// Haversine distance in meters
+// Haversine distance in meters (internal use only)
 function getDistanceMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
   const dLat = ((lat2 - lat1) * Math.PI) / 180;
@@ -21,6 +21,8 @@ function getDistanceMeters(lat1, lng1, lat2, lng2) {
     Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
+
+const metersToFeet = (m) => Math.round(m * 3.28084);
 
 function timeToMinutes(hhmm) {
   if (!hhmm) return null;
@@ -49,7 +51,7 @@ export default function TeacherAttendancePage() {
 
   const [gpsStatus, setGpsStatus] = useState("idle"); // idle | locating | ok | error
   const [gpsCoords, setGpsCoords] = useState(null);
-  const [gpsDistance, setGpsDistance] = useState(null);
+  const [gpsDistance, setGpsDistance] = useState(null); // stored in feet for display
   const [actionLoading, setActionLoading] = useState(false);
   const [showFaceModal, setShowFaceModal] = useState(false);
 
@@ -88,7 +90,7 @@ export default function TeacherAttendancePage() {
         setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
         if (config?.latitude && config?.longitude) {
           const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, config.latitude, config.longitude);
-          setGpsDistance(Math.round(dist));
+          setGpsDistance(metersToFeet(dist));
         }
         setGpsStatus("ok");
       },
@@ -115,7 +117,7 @@ export default function TeacherAttendancePage() {
   useEffect(() => {
     if (gpsCoords && config?.latitude && config?.longitude) {
       const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
-      setGpsDistance(Math.round(dist));
+      setGpsDistance(metersToFeet(dist));
     }
   }, [config, gpsCoords]);
 
@@ -256,8 +258,8 @@ export default function TeacherAttendancePage() {
             </div>
             {gpsStatus === "ok" && gpsDistance !== null && (
               <p className="text-xs text-muted-foreground">
-                {gpsDistance}m from school center
-                {config ? ` · limit: ${config.radius_meters ?? 200}m (${Math.round((config.radius_meters ?? 200) * 3.28084)}ft)` : ""}
+                {gpsDistance} ft from school
+                {config ? ` · limit: ${metersToFeet(config.radius_meters ?? 200)} ft` : ""}
               </p>
             )}
             {gpsStatus === "error" && (
