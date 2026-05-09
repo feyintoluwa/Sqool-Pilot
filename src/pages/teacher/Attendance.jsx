@@ -100,9 +100,7 @@ export default function TeacherAttendance() {
       const user = await base44.auth.me();
       const submittedAt = new Date().toISOString();
       const isBackdated = date !== today;
-      for (const record of existingAttendance) {
-        await base44.entities.Attendance.delete(record.id);
-      }
+
       const records = classStudents.map((s) => ({
         student_id: s.id,
         class_id: selectedClass,
@@ -114,9 +112,20 @@ export default function TeacherAttendance() {
         submitted_at: submittedAt,
         is_backdated: isBackdated,
       }));
-      if (records.length > 0) await base44.entities.Attendance.bulkCreate(records);
 
-      // Notify parents — don't let a failure here block the save
+      // Use backend function (service role) to reliably save — bypasses RLS timing issues
+      const res = await base44.functions.invoke("saveAttendance", {
+        school_id: school.id,
+        class_id: selectedClass,
+        date,
+        records,
+      });
+
+      if (!res.data?.success) {
+        throw new Error(res.data?.error || "Failed to save attendance");
+      }
+
+      // Notify parents of absences — don't let failure block success
       try {
         await base44.functions.invoke("notifyAbsentParents", {
           school_id: school.id,
