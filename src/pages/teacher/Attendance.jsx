@@ -114,17 +114,14 @@ export default function TeacherAttendance() {
       }));
       if (records.length > 0) await base44.entities.Attendance.bulkCreate(records);
 
-      // Notify parents of absent students via email
-      const absentStudents = classStudents.filter((s) => attendanceMap[s.id] === "absent");
-      for (const student of absentStudents) {
-        if (student.parent_email) {
-          await base44.integrations.Core.SendEmail({
-            to: student.parent_email,
-            subject: `Absence Notification – ${student.full_name}`,
-            body: `Dear ${student.parent_name || "Parent/Guardian"},\n\nThis is to inform you that ${student.full_name} was marked absent on ${format(parseISO(date), "EEEE, MMMM d, yyyy")}.\n\nPlease contact the school if this was unexpected.\n\nRegards,\n${school?.name || "The School"}`,
-          });
-        }
-      }
+      // Notify parents of absent students via backend function
+      await base44.functions.invoke("notifyAbsentParents", {
+        school_id: school.id,
+        class_id: selectedClass,
+        date,
+        school_name: school?.name,
+        attendance_records: records.map((r) => ({ student_id: r.student_id, status: r.status })),
+      });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["attendance"] });
