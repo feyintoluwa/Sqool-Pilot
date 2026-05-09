@@ -59,6 +59,8 @@ export default function TeacherAttendancePage() {
     queryKey: ["attendance-config", school?.id],
     queryFn: () => base44.entities.AttendanceConfig.filter({ school_id: school.id }),
     enabled: !!school,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const { data: todayRecords = [], isLoading: recordsLoading } = useQuery({
