@@ -3,11 +3,21 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 // Calls AWS Rekognition to compare a live selfie with the teacher's reference photo.
 // Both images are fetched as base64 from their URLs and sent to CompareFaces.
 
-async function fetchImageAsBase64(url) {
+async function fetchImageAsUint8Array(url) {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch image: ${url}`);
   const arrayBuffer = await res.arrayBuffer();
   return new Uint8Array(arrayBuffer);
+}
+
+function uint8ArrayToBase64(bytes) {
+  let binary = '';
+  const chunkSize = 8192;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    const chunk = bytes.subarray(i, i + chunkSize);
+    binary += String.fromCharCode(...chunk);
+  }
+  return btoa(binary);
 }
 
 async function rekognitionCompareFaces(sourceBytes, targetBytes, region, accessKeyId, secretAccessKey) {
@@ -16,8 +26,8 @@ async function rekognitionCompareFaces(sourceBytes, targetBytes, region, accessK
   const endpoint = `https://${host}/`;
 
   const body = JSON.stringify({
-    SourceImage: { Bytes: btoa(String.fromCharCode(...sourceBytes)) },
-    TargetImage: { Bytes: btoa(String.fromCharCode(...targetBytes)) },
+    SourceImage: { Bytes: uint8ArrayToBase64(sourceBytes) },
+    TargetImage: { Bytes: uint8ArrayToBase64(targetBytes) },
     SimilarityThreshold: 80,
   });
 
@@ -115,8 +125,8 @@ Deno.serve(async (req) => {
 
     // Fetch both images
     const [referenceBytes, selfieBytes] = await Promise.all([
-      fetchImageAsBase64(teacher.reference_photo_url),
-      fetchImageAsBase64(selfie_url),
+      fetchImageAsUint8Array(teacher.reference_photo_url),
+      fetchImageAsUint8Array(selfie_url),
     ]);
 
     const result = await rekognitionCompareFaces(referenceBytes, selfieBytes, region, accessKeyId, secretAccessKey);
