@@ -255,7 +255,10 @@ export default function TeacherAttendancePage() {
               {gpsStatus === "error" && <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">GPS Error</Badge>}
             </div>
             {gpsStatus === "ok" && gpsDistance !== null && (
-              <p className="text-xs text-muted-foreground">{gpsDistance}m from school {config ? `(limit: ${config.radius_meters ?? 200}m)` : ""}</p>
+              <p className="text-xs text-muted-foreground">
+                {gpsDistance}m from school center
+                {config ? ` · limit: ${config.radius_meters ?? 200}m (${Math.round((config.radius_meters ?? 200) * 3.28084)}ft)` : ""}
+              </p>
             )}
             {gpsStatus === "error" && (
               <p className="text-xs text-red-600">Location access denied or unavailable. Tap "Refresh Location" and allow location permission when prompted.</p>

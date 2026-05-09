@@ -117,6 +117,10 @@ export default function TeacherAttendanceConfig() {
           <div>
             <Label>Geo-fence Radius (feet)</Label>
             <Input type="number" min={164} max={16404} value={form.radius_feet} onChange={(e) => setForm({ ...form, radius_feet: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
+            <p className="text-xs text-muted-foreground mt-1">
+              ≈ {feetToMeters(parseInt(form.radius_feet) || 0)}m
+              {config?.radius_meters ? ` · Currently saved in DB: ${config.radius_meters}m (${metersToFeet(config.radius_meters)}ft)` : ""}
+            </p>
           </div>
         </Card>
 
