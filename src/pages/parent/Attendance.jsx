@@ -6,8 +6,10 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isToday } 
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight, User } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import AppLoader from "@/components/shared/AppLoader";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLE = {
@@ -52,11 +54,7 @@ export default function ParentAttendance() {
   const lateCount = attendance.filter((a) => a.status === "late").length;
   const pct = total > 0 ? Math.round((presentCount / total) * 100) : 0;
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (loading) return <AppLoader />;
 
   if (linkedStudents.length === 0) {
     return (

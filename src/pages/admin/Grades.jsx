@@ -9,9 +9,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle, Search, Eye, EyeOff, ArrowDown } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
+import AppLoader from "@/components/shared/AppLoader";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import { toast } from "sonner";
 
@@ -205,7 +207,7 @@ export default function AdminGrades() {
     )},
   ];
 
-  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (schoolLoading) return <AppLoader />;
 
   return (
     <div>
@@ -396,7 +398,7 @@ export default function AdminGrades() {
             </div>
             {publishMutation.isPending && (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <div className="w-4 h-4 border-2 border-muted border-t-primary rounded-full animate-spin" />
+                <AppLoader className="h-auto" />
                 Publishing and notifying parents...
               </div>
             )}

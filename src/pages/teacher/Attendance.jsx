@@ -9,7 +9,9 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Save, Clock, AlertCircle, CheckCircle, Lock, CheckCircle2 } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
+import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 
 const STATUS_OPTIONS = [
@@ -159,7 +161,7 @@ export default function TeacherAttendance() {
     return acc;
   }, {});
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (loading) return <AppLoader />;
 
   return (
     <div>

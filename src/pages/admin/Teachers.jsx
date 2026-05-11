@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2 } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -11,6 +12,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
+import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 import { Link } from "react-router-dom";
 
@@ -100,7 +102,7 @@ export default function Teachers() {
     },
   ];
 
-  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (schoolLoading) return <AppLoader />;
 
   return (
     <div>

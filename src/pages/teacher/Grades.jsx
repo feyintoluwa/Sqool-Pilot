@@ -9,7 +9,9 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Save, Lock, MessageSquare } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
+import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 
 function computeTotal(entry, config) {
@@ -141,7 +143,7 @@ export default function TeacherGrades() {
     },
   });
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (loading) return <AppLoader />;
 
   const weights = {
     ca1: schoolConfig.ca1_weight || 20,

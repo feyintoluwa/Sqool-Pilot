@@ -5,8 +5,10 @@ import { GraduationCap, ClipboardCheck, Award, BookOpen } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import AppLoader from "@/components/shared/AppLoader";
 import ChildSummaryCard from "@/components/parent/ChildSummaryCard";
 import { parseISO, isWithinInterval } from "date-fns";
+import AppLoader from "@/components/shared/AppLoader";
 
 const TERM_LABELS = {
   term_1: { label: "1st Term", value: "term_1" },
@@ -61,11 +63,7 @@ export default function ParentDashboard() {
   const currentYear = academicYears.find((y) => y.is_current) || academicYears[0] || null;
   const activeTerm = currentYear ? resolveActiveTerm(currentYear) : null;
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (loading) return <AppLoader />;
 
   if (linkedStudents.length === 0) {
     return (

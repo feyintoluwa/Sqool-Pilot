@@ -5,6 +5,8 @@ import StatsCard from "@/components/shared/StatsCard";
 import PageHeader from "@/components/shared/PageHeader";
 import { format, subDays } from "date-fns";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import AppLoader from "@/components/shared/AppLoader";
+import AppLoader from "@/components/shared/AppLoader";
 import EnrollmentByClass from "@/components/dashboard/EnrollmentByClass";
 import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
 import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
@@ -52,11 +54,7 @@ export default function AdminDashboard() {
   const activeStudents = students.filter((s) => s.status !== "inactive" && s.status !== "transferred" && s.status !== "graduated").length;
   const activeTeachers = teachers.filter((t) => t.status !== "inactive").length;
 
-  if (schoolLoading) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (schoolLoading) return <AppLoader />;
 
   return (
     <div>

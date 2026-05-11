@@ -10,7 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { CheckCircle2, Clock, AlertTriangle, Flag, Receipt } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import EmptyState from "@/components/shared/EmptyState";
+import AppLoader from "@/components/shared/AppLoader";
 
 const STATUS_COLORS = {
   paid: "bg-emerald-100 text-emerald-700",
@@ -61,11 +63,7 @@ export default function ParentFees() {
   const totalBalance = totalDue - totalPaid;
   const paymentsForRecord = (recordId) => payments.filter(p => p.fee_record_id === recordId);
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (loading) return <AppLoader />;
 
   if (linkedStudents.length === 0) {
     return (

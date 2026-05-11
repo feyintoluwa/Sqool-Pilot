@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, ExternalLink } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 
@@ -200,7 +201,7 @@ export default function TeacherAttendancePage() {
     clockOutMutation.mutate({ id: todayRecord.id, lat: gpsCoords.lat, lng: gpsCoords.lng });
   };
 
-  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (schoolLoading) return <AppLoader />;
 
   if (!teacher) {
     return (

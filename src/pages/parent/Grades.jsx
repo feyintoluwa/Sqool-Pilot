@@ -7,8 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Award, MessageSquare, Trophy } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import AppLoader from "@/components/shared/AppLoader";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 
 const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
@@ -38,11 +40,7 @@ export default function ParentGrades() {
   const avgTotal = childGrades.length > 0 ? Math.round(childGrades.reduce((s, g) => s + (g.total || 0), 0) / childGrades.length) : 0;
   const bestSubject = childGrades.length > 0 ? childGrades.reduce((best, g) => (g.total || 0) > (best.total || 0) ? g : best, childGrades[0]) : null;
 
-  if (loading) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (loading) return <AppLoader />;
 
   if (linkedStudents.length === 0) {
     return (

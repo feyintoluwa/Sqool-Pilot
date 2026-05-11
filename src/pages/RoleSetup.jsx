@@ -5,7 +5,8 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { School, Shield, BookOpen, Users, ArrowRight } from "lucide-react";
+import { Shield, BookOpen, Users, ArrowRight } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import { motion } from "framer-motion";
 
 const roles = [
@@ -51,7 +52,7 @@ export default function RoleSetup() {
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center">
-        <div className="w-8 h-8 border-4 border-muted border-t-primary rounded-full animate-spin" />
+        <AppLoader className="h-auto" />
       </div>
     );
   }
@@ -65,7 +66,7 @@ export default function RoleSetup() {
       >
         <div className="text-center mb-8">
           <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold">Welcome to Skool Pilot</h1>
           <p className="text-muted-foreground mt-2">Let's set up your account</p>

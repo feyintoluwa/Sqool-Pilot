@@ -10,8 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2, Unlock, Trash2, CalendarClock } from "lucide-react";
+import AppLoader from "@/components/shared/AppLoader";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
+import AppLoader from "@/components/shared/AppLoader";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
@@ -168,7 +170,7 @@ export default function AdminAttendance() {
     },
   ];
 
-  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (schoolLoading) return <AppLoader />;
 
   return (
     <div>
