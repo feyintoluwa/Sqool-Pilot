@@ -8,7 +8,6 @@ import EmptyState from "@/components/shared/EmptyState";
 import AppLoader from "@/components/shared/AppLoader";
 import ChildSummaryCard from "@/components/parent/ChildSummaryCard";
 import { parseISO, isWithinInterval } from "date-fns";
-import AppLoader from "@/components/shared/AppLoader";
 
 const TERM_LABELS = {
   term_1: { label: "1st Term", value: "term_1" },

@@ -9,7 +9,6 @@ import { ChevronLeft, ChevronRight, User } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
-import AppLoader from "@/components/shared/AppLoader";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLE = {

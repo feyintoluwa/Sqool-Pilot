@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
-import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 import StudentForm from "@/components/students/StudentForm";
 import StudentProfileModal from "@/components/students/StudentProfileModal";

@@ -13,7 +13,6 @@ import AppLoader from "@/components/shared/AppLoader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
-import AppLoader from "@/components/shared/AppLoader";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import { toast } from "sonner";
 

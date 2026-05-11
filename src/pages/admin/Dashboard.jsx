@@ -6,7 +6,6 @@ import PageHeader from "@/components/shared/PageHeader";
 import { format, subDays } from "date-fns";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import AppLoader from "@/components/shared/AppLoader";
-import AppLoader from "@/components/shared/AppLoader";
 import EnrollmentByClass from "@/components/dashboard/EnrollmentByClass";
 import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
 import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";

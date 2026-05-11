@@ -13,7 +13,6 @@ import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2, Unlock, Trash
 import AppLoader from "@/components/shared/AppLoader";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
-import AppLoader from "@/components/shared/AppLoader";
 import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 

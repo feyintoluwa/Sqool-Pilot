@@ -11,7 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, Lock, MessageSquare } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
-import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 
 function computeTotal(entry, config) {

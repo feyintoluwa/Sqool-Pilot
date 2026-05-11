@@ -10,7 +10,6 @@ import { Award, MessageSquare, Trophy } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
-import AppLoader from "@/components/shared/AppLoader";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 
 const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";

@@ -11,7 +11,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, Clock, AlertCircle, CheckCircle, Lock, CheckCircle2 } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
-import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 
 const STATUS_OPTIONS = [

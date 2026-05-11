@@ -12,7 +12,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CheckCircle2, Clock, AlertTriangle, Flag, Receipt } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import EmptyState from "@/components/shared/EmptyState";
-import AppLoader from "@/components/shared/AppLoader";
 
 const STATUS_COLORS = {
   paid: "bg-emerald-100 text-emerald-700",
