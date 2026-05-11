@@ -24,6 +24,23 @@
         "type": "string"
       },
       "description": "Link to Student entities if role is parent"
+    },
+    "has_completed_onboarding": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the user has completed the onboarding tour"
+    },
+    "onboarding_steps_completed": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of completed onboarding step IDs"
     }
-  }
+  },
+  "required": [
+    "school_name",
+    "teacher_id",
+    "student_ids"
+  ]
 }

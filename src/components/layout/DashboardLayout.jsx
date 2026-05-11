@@ -3,9 +3,13 @@ import { Outlet } from "react-router-dom";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
+import PilotAIPanel from "@/components/pilot/PilotAIPanel";
+import PilotAIButton from "@/components/pilot/PilotAIButton";
+import { usePilotAI } from "@/components/pilot/usePilotAI";
 
 export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { user, isOpen, hasChecked, openAssistant, closeAssistant, markStepComplete, completeOnboarding } = usePilotAI();
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -39,6 +43,21 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
           <Outlet />
         </main>
       </div>
+
+      {/* Pilot AI — floating button + panel */}
+      {hasChecked && (
+        <>
+          <PilotAIButton onClick={openAssistant} hasUnread={!user?.has_completed_onboarding} />
+          <PilotAIPanel
+            user={user}
+            isOpen={isOpen}
+            onClose={closeAssistant}
+            onComplete={completeOnboarding}
+            markStepComplete={markStepComplete}
+            schoolName={schoolName}
+          />
+        </>
+      )}
     </div>
   );
 }
