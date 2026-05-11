@@ -80,7 +80,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
         <div className="p-4 flex items-center justify-between border-b border-border">
           <div className="flex items-center gap-3 min-w-0 flex-1">
             <div className="h-10 w-10 rounded-xl overflow-hidden flex items-center justify-center shrink-0 bg-primary/10">
-              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
+              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="font-bold text-sm leading-tight truncate">{schoolName || "School"}</h2>
