@@ -35,6 +35,7 @@ import TeacherAttendanceConfig from "./pages/admin/TeacherAttendanceConfig";
 import ParentLinks from "./pages/admin/ParentLinks";
 import AdminManagement from "./pages/admin/AdminManagement";
 import AdminSubscription from "./pages/admin/Subscription";
+import PlatformSubscriptions from "./pages/admin/PlatformSubscriptions";
 
 // Teacher
 import TeacherAttendancePage from "./pages/teacher/TeacherAttendance";
@@ -60,6 +61,7 @@ function RoleRouter() {
   const [userEmail, setUserEmail] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [schoolName, setSchoolName] = useState("");
+  const [isPlatformOwner, setIsPlatformOwner] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -74,6 +76,7 @@ function RoleRouter() {
       setRole(appRole);
       setUserName(user?.full_name || "");
       setUserEmail(user?.email || "");
+      setIsPlatformOwner(user?.role === "admin"); // Base44 platform-level admin
 
       // Fetch role-specific display name and school name
       if (appRole === "admin" && user?.school_id) {
@@ -125,7 +128,7 @@ function RoleRouter() {
       <Route path="/teacher-register" element={<TeacherRegister />} />
 
       {/* Admin routes */}
-      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} />}>
+      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} />}>
         <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
         <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
         <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
@@ -145,6 +148,7 @@ function RoleRouter() {
         <Route path="/admin/parent-links" element={role === "admin" ? <ParentLinks /> : <Navigate to="/" />} />
         <Route path="/admin/admin-management" element={role === "admin" ? <AdminManagement /> : <Navigate to="/" />} />
         <Route path="/admin/subscription" element={role === "admin" ? <AdminSubscription /> : <Navigate to="/" />} />
+        <Route path="/admin/platform-subscriptions" element={role === "admin" ? <PlatformSubscriptions /> : <Navigate to="/" />} />
       </Route>
 
       {/* Teacher routes */}

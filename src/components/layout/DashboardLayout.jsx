@@ -7,7 +7,7 @@ import PilotAIPanel from "@/components/pilot/PilotAIPanel";
 import PilotAIButton from "@/components/pilot/PilotAIButton";
 import { usePilotAI } from "@/components/pilot/usePilotAI";
 
-export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName }) {
+export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, isOpen, hasChecked, openAssistant, closeAssistant, markStepComplete, completeOnboarding } = usePilotAI();
 
@@ -21,6 +21,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         userEmail={userEmail}
         displayName={displayName}
         schoolName={schoolName}
+        isPlatformOwner={isPlatformOwner}
       />
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile header */}

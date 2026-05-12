@@ -28,6 +28,7 @@ const roleNavItems = {
     { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management" },
     { label: "Invite Codes", icon: Key, path: "/admin/invite-codes" },
     { label: "Subscription", icon: CreditCard, path: "/admin/subscription" },
+    { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true },
     { label: "Settings", icon: Settings, path: "/admin/settings" },
   ],
   teacher: [
@@ -55,9 +56,11 @@ const pathToNotifType = {
   "/parent/fees": "fee",
 };
 
-export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName }) {
+export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
   const location = useLocation();
-  const navItems = roleNavItems[role] || [];
+  const navItems = (roleNavItems[role] || []).filter(
+    (item) => !item.platformOnly || isPlatformOwner
+  );
   const { countByType, markRead } = useNotifications();
 
   const handleLogout = () => {
