@@ -91,10 +91,10 @@ export default function SchoolRegister() {
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold">Register Your School</h1>
-          <p className="text-muted-foreground mt-2">Create a Skool Pilot account for your school</p>
+          <p className="text-muted-foreground mt-2">Create a Sqool Pilot account for your school</p>
         </div>
 
         <Card className="p-6 border-0 shadow-lg space-y-5">
