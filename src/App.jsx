@@ -34,6 +34,7 @@ import AdminTeacherAttendance from "./pages/admin/TeacherAttendance";
 import TeacherAttendanceConfig from "./pages/admin/TeacherAttendanceConfig";
 import ParentLinks from "./pages/admin/ParentLinks";
 import AdminManagement from "./pages/admin/AdminManagement";
+import AdminSubscription from "./pages/admin/Subscription";
 
 // Teacher
 import TeacherAttendancePage from "./pages/teacher/TeacherAttendance";
@@ -143,6 +144,7 @@ function RoleRouter() {
         <Route path="/admin/teacher-attendance-config" element={role === "admin" ? <TeacherAttendanceConfig /> : <Navigate to="/" />} />
         <Route path="/admin/parent-links" element={role === "admin" ? <ParentLinks /> : <Navigate to="/" />} />
         <Route path="/admin/admin-management" element={role === "admin" ? <AdminManagement /> : <Navigate to="/" />} />
+        <Route path="/admin/subscription" element={role === "admin" ? <AdminSubscription /> : <Navigate to="/" />} />
       </Route>
 
       {/* Teacher routes */}

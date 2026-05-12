@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardCheck,
   Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School, Key,
-  CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt, UserCheck, Link2, ShieldCheck
+  CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt, UserCheck, Link2, ShieldCheck, CreditCard
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
@@ -27,6 +27,7 @@ const roleNavItems = {
     { label: "Parent Links", icon: Link2, path: "/admin/parent-links" },
     { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management" },
     { label: "Invite Codes", icon: Key, path: "/admin/invite-codes" },
+    { label: "Subscription", icon: CreditCard, path: "/admin/subscription" },
     { label: "Settings", icon: Settings, path: "/admin/settings" },
   ],
   teacher: [

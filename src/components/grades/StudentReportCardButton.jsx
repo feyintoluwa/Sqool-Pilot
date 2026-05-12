@@ -1,13 +1,17 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { FileText, Loader2 } from "lucide-react";
+import { FileText, Loader2, Lock } from "lucide-react";
 import ReportCardView from "./ReportCardView";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
+import { canUseFeature } from "@/lib/subscriptionConfig";
 import { toast } from "sonner";
 
-export default function StudentReportCardButton({ studentId, classId, schoolId, term, academicYearId, label = "Report Card" }) {
+export default function StudentReportCardButton({ studentId, classId, schoolId, term, academicYearId, label = "Report Card", subscription }) {
   const [loading, setLoading] = useState(false);
   const [reportCard, setReportCard] = useState(null);
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const isLocked = !canUseFeature(subscription, "reportCardPdfExport");
 
   const handleGenerate = async () => {
     setLoading(true);
@@ -39,13 +43,15 @@ export default function StudentReportCardButton({ studentId, classId, schoolId, 
         size="sm"
         variant="outline"
         className="rounded-lg gap-1.5"
-        onClick={handleGenerate}
-        disabled={loading}
+        onClick={isLocked ? () => setShowUpgrade(true) : handleGenerate}
+        disabled={loading && !isLocked}
+        title={isLocked ? "Upgrade to export Report Cards" : label}
       >
-        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileText className="h-3.5 w-3.5" />}
+        {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : isLocked ? <Lock className="h-3.5 w-3.5 text-muted-foreground" /> : <FileText className="h-3.5 w-3.5" />}
         {label}
       </Button>
       {reportCard && <ReportCardView reportCard={reportCard} onClose={() => setReportCard(null)} />}
+      <UpgradeModal open={showUpgrade} onClose={() => setShowUpgrade(false)} featureKey="reportCardPdfExport" currentPlan={subscription?.current_plan} />
     </>
   );
 }

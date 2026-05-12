@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import { checkSubAdminLimit } from "@/components/subscription/LimitGuard";
+import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import { useAdminPermissions } from "@/hooks/useAdminPermissions";
 import { logAuditAction } from "@/lib/auditLog";
 import { Card } from "@/components/ui/card";
@@ -18,12 +21,14 @@ import { toast } from "sonner";
 
 export default function AdminManagement() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription } = useSubscription(school?.id);
   const { adminRecord, isOwner, can, loading: permLoading } = useAdminPermissions(school?.id);
   const qc = useQueryClient();
 
   const [showAdd, setShowAdd] = useState(false);
   const [editAdmin, setEditAdmin] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [limitModal, setLimitModal] = useState(null);
 
   const { data: admins = [] } = useQuery({
     queryKey: ["school-admins", school?.id],
@@ -137,7 +142,12 @@ export default function AdminManagement() {
         description="Manage sub-admins and their permissions"
         actions={
           isOwner && (
-            <Button onClick={() => setShowAdd(true)} className="rounded-xl">
+            <Button onClick={() => {
+              const subAdminCount = admins.filter(a => !a.is_owner).length;
+              const check = checkSubAdminLimit(subscription, subAdminCount);
+              if (check) { setLimitModal(check.message); return; }
+              setShowAdd(true);
+            }} className="rounded-xl">
               <UserPlus className="h-4 w-4 mr-2" />Add Sub-Admin
             </Button>
           )
@@ -247,6 +257,7 @@ export default function AdminManagement() {
 
       <AdminFormDialog open={showAdd} onOpenChange={setShowAdd} onSubmit={handleAddAdmin} saving={saving} />
       <EditPermissionsDialog open={!!editAdmin} onOpenChange={(o) => { if (!o) setEditAdmin(null); }} admin={editAdmin} onSave={handleSavePermissions} saving={saving} />
+      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} />
     </div>
   );
 }

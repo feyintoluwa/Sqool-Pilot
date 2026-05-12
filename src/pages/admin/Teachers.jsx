@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import { checkStaffLimit } from "@/components/subscription/LimitGuard";
+import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2 } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
@@ -17,12 +20,14 @@ import { Link } from "react-router-dom";
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "" });
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(null);
-  const [photoTeacher, setPhotoTeacher] = useState(null); // teacher being updated with reference photo
+  const [photoTeacher, setPhotoTeacher] = useState(null);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [limitModal, setLimitModal] = useState(null);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
@@ -113,7 +118,11 @@ export default function Teachers() {
             <Button variant="outline" asChild className="rounded-xl">
               <Link to="/admin/invite-codes"><Key className="h-4 w-4 mr-2" />Invite Codes</Link>
             </Button>
-            <Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Teacher</Button>
+            <Button onClick={() => {
+              const check = checkStaffLimit(subscription, teachers.length);
+              if (check) { setLimitModal(check.message); return; }
+              setOpen(true);
+            }} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Teacher</Button>
           </div>
         }
       />
@@ -150,6 +159,8 @@ export default function Teachers() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">

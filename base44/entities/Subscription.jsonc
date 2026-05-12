@@ -1,0 +1,75 @@
+{
+  "name": "Subscription",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "current_plan": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "pro"
+      ],
+      "default": "basic"
+    },
+    "subscription_status": {
+      "type": "string",
+      "enum": [
+        "trial",
+        "active",
+        "pending_payment",
+        "expired",
+        "suspended"
+      ],
+      "default": "trial"
+    },
+    "start_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "expiry_date": {
+      "type": "string",
+      "format": "date"
+    },
+    "billing_mode": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "termly",
+        "annual"
+      ],
+      "default": "monthly"
+    },
+    "approved_by": {
+      "type": "string"
+    },
+    "payment_proof_url": {
+      "type": "string"
+    },
+    "payment_reference": {
+      "type": "string"
+    },
+    "requested_plan": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "pro"
+      ]
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "school_id",
+    "current_plan",
+    "subscription_status"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

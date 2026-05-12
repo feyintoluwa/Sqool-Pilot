@@ -2,6 +2,9 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import { checkStudentLimit } from "@/components/subscription/LimitGuard";
+import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import { Button } from "@/components/ui/button";
@@ -28,11 +31,13 @@ function getCompletionRate(data) {
 
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
   const [editStudent, setEditStudent] = useState(null);
   const [viewStudent, setViewStudent] = useState(null);
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
+  const [limitModal, setLimitModal] = useState(null);
   const qc = useQueryClient();
 
   const { data: students = [], isLoading } = useQuery({
@@ -164,7 +169,11 @@ export default function Students() {
       <PageHeader
         title="Students"
         description={`${filtered.length} student${filtered.length !== 1 ? "s" : ""} at ${school?.name || "your school"}`}
-        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Enroll Student</Button>}
+        actions={<Button onClick={() => {
+          const check = checkStudentLimit(subscription, students.length);
+          if (check) { setLimitModal(check.message); return; }
+          setOpen(true);
+        }} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Enroll Student</Button>}
       />
 
       {/* Filters */}
@@ -210,6 +219,8 @@ export default function Students() {
       {viewStudent && (
         <StudentProfileModal student={viewStudent} classes={classes} onClose={() => setViewStudent(null)} />
       )}
+
+      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} />
     </div>
   );
 }

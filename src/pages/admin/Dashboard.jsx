@@ -5,14 +5,17 @@ import StatsCard from "@/components/shared/StatsCard";
 import PageHeader from "@/components/shared/PageHeader";
 import { format, subDays } from "date-fns";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import AppLoader from "@/components/shared/AppLoader";
 import EnrollmentByClass from "@/components/dashboard/EnrollmentByClass";
 import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
 import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
 import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
+import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 
 export default function AdminDashboard() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription } = useSubscription(school?.id);
 
   const { data: students = [] } = useQuery({
     queryKey: ["students", school?.id],
@@ -58,6 +61,7 @@ export default function AdminDashboard() {
   return (
     <div>
       <PageHeader title="Dashboard" description={`School overview · ${format(new Date(), "EEEE, MMMM d yyyy")}`} />
+      <SubscriptionBanner subscription={subscription} />
 
       {/* Top KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

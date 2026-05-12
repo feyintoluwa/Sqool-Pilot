@@ -2,6 +2,7 @@ import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,6 +27,7 @@ const DEFAULT_SCALE = [
 
 export default function AdminGrades() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription } = useSubscription(school?.id);
   const [termFilter, setTermFilter] = useState("term_1");
   const [selectedClass, setSelectedClass] = useState("all");
   const [view, setView] = useState("grades"); // grades | config
@@ -324,6 +326,7 @@ export default function AdminGrades() {
                         schoolId={school?.id}
                         term={termFilter}
                         label="Preview"
+                        subscription={subscription}
                       />
                       <Button
                         size="sm"

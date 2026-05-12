@@ -31,7 +31,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
           {/* Left: school branding */}
           <div className="flex-1 min-w-0">
             <p className="font-bold text-sm leading-tight truncate">{schoolName || "School"}</p>
-            <p className="text-[10px] text-muted-foreground leading-tight">Skool Pilot</p>
+            <p className="text-[10px] text-muted-foreground leading-tight">Sqool Pilot</p>
           </div>
           {/* Right: user info */}
           <div className="text-right shrink-0">

@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, CalendarCheck, Trash2, ChevronLeft, ChevronRight } from "lucide-react";
+import { useSubscription } from "@/hooks/useSubscription";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
+import { Plus, CalendarCheck, Trash2, ChevronLeft, ChevronRight, Lock } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -26,6 +28,9 @@ const EVENT_TYPES = {
 
 export default function SchoolCalendar() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const isCalendarLocked = !canUse("schoolCalendar");
+  const [showUpgrade, setShowUpgrade] = useState(false);
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -69,7 +74,15 @@ export default function SchoolCalendar() {
       <PageHeader
         title="School Calendar"
         description="Manage holidays, exams, events, and important dates"
-        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Event</Button>}
+        actions={
+          <Button
+            onClick={() => isCalendarLocked ? setShowUpgrade(true) : setOpen(true)}
+            className="rounded-xl"
+          >
+            {isCalendarLocked ? <Lock className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
+            {isCalendarLocked ? "Upgrade to Add Events" : "Add Event"}
+          </Button>
+        }
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -181,6 +194,12 @@ export default function SchoolCalendar() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      <UpgradeModal
+        open={showUpgrade}
+        onClose={() => setShowUpgrade(false)}
+        featureKey="schoolCalendar"
+        currentPlan={subscription?.current_plan}
+      />
     </div>
   );
 }
