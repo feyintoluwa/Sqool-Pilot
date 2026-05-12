@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
-import { X, ChevronRight, CheckCircle2, Circle, Sparkles, MessageCircle, HelpCircle } from "lucide-react";
+import { X, ChevronRight, CheckCircle2, Circle, Sparkles, MessageCircle, HelpCircle, PhoneCall } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { ONBOARDING_STEPS, PAGE_CONTEXT_HELP, getGreeting } from "./onboardingConfig";
@@ -127,11 +127,52 @@ function HelpTab({ currentPath }) {
   );
 }
 
+const WHATSAPP_NUMBER = "2349120363518";
+const CANT_ANSWER_PHRASES = [
+  "i'm not sure",
+  "i don't know",
+  "i cannot help",
+  "i can't help",
+  "contact support",
+  "i don't have",
+  "i'm unable",
+  "beyond my knowledge",
+  "not able to answer",
+  "please reach out",
+];
+
+function isUncertainResponse(text) {
+  const lower = (text || "").toLowerCase();
+  return CANT_ANSWER_PHRASES.some((p) => lower.includes(p));
+}
+
+function WhatsAppHandover() {
+  const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I need help with Sqool Pilot.")}`;
+  return (
+    <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-start gap-3">
+      <PhoneCall className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+      <div className="flex-1 min-w-0">
+        <p className="text-xs font-semibold text-emerald-800 mb-1">Need human support?</p>
+        <p className="text-xs text-emerald-700 mb-2">Our support team is available on WhatsApp to help you.</p>
+        <a
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
+        >
+          <PhoneCall className="h-3 w-3" /> Chat on WhatsApp
+        </a>
+      </div>
+    </div>
+  );
+}
+
 function ChatTab({ user, currentPath }) {
   const [conversation, setConversation] = useState(null);
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
+  const [showHandover, setShowHandover] = useState(false);
 
   useEffect(() => {
     const init = async () => {
@@ -142,7 +183,6 @@ function ChatTab({ user, currentPath }) {
         metadata: { name: "Pilot AI Session" },
       });
       setConversation(conv);
-      // Inject context message
       const greeting = `Hi ${name}! I'm Pilot AI 👋 I'm here to help.${pathHelp} What would you like to know?`;
       setMessages([{ role: "assistant", content: greeting }]);
     };
@@ -152,8 +192,14 @@ function ChatTab({ user, currentPath }) {
   useEffect(() => {
     if (!conversation?.id) return;
     const unsub = base44.agents.subscribeToConversation(conversation.id, (data) => {
-      setMessages(data.messages || []);
+      const msgs = data.messages || [];
+      setMessages(msgs);
       setSending(false);
+      // Check last assistant message for uncertainty
+      const lastAssistant = [...msgs].reverse().find((m) => m.role === "assistant");
+      if (lastAssistant && isUncertainResponse(lastAssistant.content)) {
+        setShowHandover(true);
+      }
     });
     return unsub;
   }, [conversation?.id]);
@@ -161,6 +207,7 @@ function ChatTab({ user, currentPath }) {
   const send = async () => {
     if (!input.trim() || !conversation || sending) return;
     setSending(true);
+    setShowHandover(false);
     const msg = input.trim();
     setInput("");
     await base44.agents.addMessage(conversation, { role: "user", content: msg });
@@ -168,7 +215,7 @@ function ChatTab({ user, currentPath }) {
 
   return (
     <div className="flex flex-col h-full">
-      <div className="flex-1 overflow-y-auto space-y-3 mb-3 max-h-64 pr-1">
+      <div className="flex-1 overflow-y-auto space-y-3 mb-3 max-h-56 pr-1">
         {messages.map((m, i) => (
           <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
             <div className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm ${
@@ -194,6 +241,7 @@ function ChatTab({ user, currentPath }) {
             </div>
           </div>
         )}
+        {showHandover && <WhatsAppHandover />}
       </div>
       <div className="flex gap-2">
         <input
