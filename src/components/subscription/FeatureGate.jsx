@@ -7,7 +7,7 @@ import UpgradeModal from "./UpgradeModal";
  * FeatureGate — wraps any action or element.
  * If the feature is locked, shows a lock overlay and upgrade modal on click.
  */
-export default function FeatureGate({ featureKey, subscription, children, className = "" }) {
+export default function FeatureGate({ featureKey, subscription, children, className = "", userRole = "admin" }) {
   const [showModal, setShowModal] = useState(false);
   const plan = subscription?.current_plan || "basic";
   const isLocked = !canUseFeature(subscription, featureKey);
@@ -34,6 +34,7 @@ export default function FeatureGate({ featureKey, subscription, children, classN
         onClose={() => setShowModal(false)}
         featureKey={featureKey}
         currentPlan={plan}
+        userRole={userRole}
       />
     </>
   );

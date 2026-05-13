@@ -20,7 +20,7 @@ import { Link } from "react-router-dom";
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
-  const { subscription } = useSubscription(school?.id);
+  const { subscription, userRole } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "" });
   const qc = useQueryClient();
@@ -160,7 +160,7 @@ export default function Teachers() {
         </DialogContent>
       </Dialog>
 
-      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} />
+      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} userRole={userRole} />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">

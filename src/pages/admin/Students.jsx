@@ -31,7 +31,7 @@ function getCompletionRate(data) {
 
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
-  const { subscription } = useSubscription(school?.id);
+  const { subscription, userRole } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
   const [editStudent, setEditStudent] = useState(null);
   const [viewStudent, setViewStudent] = useState(null);
@@ -220,7 +220,7 @@ export default function Students() {
         <StudentProfileModal student={viewStudent} classes={classes} onClose={() => setViewStudent(null)} />
       )}
 
-      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} />
+      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} userRole={userRole} />
     </div>
   );
 }

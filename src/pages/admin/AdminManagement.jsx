@@ -21,7 +21,7 @@ import { toast } from "sonner";
 
 export default function AdminManagement() {
   const { school, loading: schoolLoading } = useSchoolContext();
-  const { subscription } = useSubscription(school?.id);
+  const { subscription, userRole } = useSubscription(school?.id);
   const { adminRecord, isOwner, can, loading: permLoading } = useAdminPermissions(school?.id);
   const qc = useQueryClient();
 
@@ -257,7 +257,7 @@ export default function AdminManagement() {
 
       <AdminFormDialog open={showAdd} onOpenChange={setShowAdd} onSubmit={handleAddAdmin} saving={saving} />
       <EditPermissionsDialog open={!!editAdmin} onOpenChange={(o) => { if (!o) setEditAdmin(null); }} admin={editAdmin} onSave={handleSavePermissions} saving={saving} />
-      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} />
+      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} userRole={userRole} />
     </div>
   );
 }

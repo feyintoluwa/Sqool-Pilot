@@ -5,10 +5,19 @@ import { canUseFeature, isWithinLimit, getPlanLimit, isSubscriptionActive } from
 /**
  * useSubscription — loads and exposes the school's subscription.
  * Pass schoolId to load. Returns helpers for feature/limit checks.
+ * Also exposes userRole so components can show role-appropriate upgrade messages.
  */
 export function useSubscription(schoolId) {
   const [subscription, setSubscription] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [userRole, setUserRole] = useState("admin");
+
+  useEffect(() => {
+    // Get current user's app_role
+    base44.auth.me().then((u) => {
+      if (u?.app_role) setUserRole(u.app_role);
+    }).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!schoolId) { setLoading(false); return; }
@@ -35,6 +44,7 @@ export function useSubscription(schoolId) {
     subscription,
     loading,
     refresh,
+    userRole,
     isActive: isSubscriptionActive(subscription),
     canUse: (featureKey) => canUseFeature(subscription, featureKey),
     withinLimit: (limitKey, count) => isWithinLimit(subscription, limitKey, count),
