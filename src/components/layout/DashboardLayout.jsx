@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
-import { Menu } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
 import PilotAIPanel from "@/components/pilot/PilotAIPanel";
@@ -16,7 +16,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       <Sidebar
         role={role}
         isOpen={sidebarOpen}
-        onToggle={() => setSidebarOpen(!sidebarOpen)}
+        onToggle={() => setSidebarOpen(false)}
         userName={userName}
         userEmail={userEmail}
         displayName={displayName}
@@ -26,8 +26,14 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile header */}
         <header className="lg:hidden sticky top-0 z-30 bg-card/80 backdrop-blur-lg border-b border-border px-4 py-3 flex items-center gap-3">
-          <Button variant="ghost" size="icon" onClick={() => setSidebarOpen(true)}>
-            <Menu className="h-5 w-5" />
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => setSidebarOpen((prev) => !prev)}
+            className={`transition-all duration-200 active:scale-90 ${sidebarOpen ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
+            aria-label={sidebarOpen ? "Close menu" : "Open menu"}
+          >
+            {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </Button>
           {/* Left: school branding */}
           <div className="flex-1 min-w-0">
