@@ -7,7 +7,7 @@ export const PLANS = {
   basic: {
     id: "basic",
     name: "Basic",
-    price: { monthly: 15000, termly: 40000, annual: 150000 },
+    price: { monthly: 8000, termly: 22000, annual: 60000 },
     currency: "₦",
     color: "blue",
     limits: {
@@ -34,7 +34,7 @@ export const PLANS = {
   pro: {
     id: "pro",
     name: "Pro",
-    price: { monthly: 35000, termly: 95000, annual: 350000 },
+    price: { monthly: 20000, termly: 55000, annual: 150000 },
     currency: "₦",
     color: "violet",
     recommended: true,

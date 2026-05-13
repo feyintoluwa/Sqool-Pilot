@@ -44,6 +44,7 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
       proofUrl = file_url;
     }
     const today = new Date().toISOString().split("T")[0];
+    let subId = subscription?.id;
     if (subscription) {
       await base44.entities.Subscription.update(subscription.id, {
         requested_plan: selectedPlan,
@@ -53,7 +54,7 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
         billing_mode: billingMode,
       });
     } else {
-      await base44.entities.Subscription.create({
+      const created = await base44.entities.Subscription.create({
         school_id: schoolId,
         current_plan: "basic",
         requested_plan: selectedPlan,
@@ -63,7 +64,15 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
         payment_reference: reference,
         payment_proof_url: proofUrl,
       });
+      subId = created?.id;
     }
+
+    // Notify platform owner in background
+    if (subId) {
+      base44.functions.invoke("notifyPaymentSubmitted", { subscription_id: subId }).catch(() => {});
+    }
+
+    toast.success("Payment submitted for verification! Your subscription will unlock shortly.", { duration: 6000 });
     setSubmitting(false);
     onSubmitted?.();
   };
