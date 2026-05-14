@@ -47,12 +47,12 @@
       "data.school_id": "{{user.school_id}}"
     },
     "read": {
-      "data.school_id": "{{user.school_id}}",
       "$or": [
         {
           "user_condition": {
             "app_role": "admin"
-          }
+          },
+          "data.school_id": "{{user.school_id}}"
         },
         {
           "user_condition": {
