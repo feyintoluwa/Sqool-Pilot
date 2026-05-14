@@ -53,23 +53,23 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
         payment_proof_url: proofUrl,
         billing_mode: billingMode,
       });
-    } else {
-      const created = await base44.entities.Subscription.create({
-        school_id: schoolId,
-        current_plan: "basic",
-        requested_plan: selectedPlan,
-        subscription_status: "pending_payment",
-        start_date: today,
-        billing_mode: billingMode,
-        payment_reference: reference,
-        payment_proof_url: proofUrl,
-      });
-      subId = created?.id;
-    }
-
-    // Notify platform owner in background
-    if (subId) {
+      // Notify platform owner in background
       base44.functions.invoke("notifyPaymentSubmitted", { subscription_id: subId }).catch(() => {});
+    } else {
+      // Create via backend function (service role) to bypass RLS, which also sends the notification
+      const res = await base44.functions.invoke("notifyPaymentSubmitted", {
+        create_data: {
+          school_id: schoolId,
+          current_plan: "basic",
+          requested_plan: selectedPlan,
+          subscription_status: "pending_payment",
+          start_date: today,
+          billing_mode: billingMode,
+          payment_reference: reference,
+          payment_proof_url: proofUrl,
+        },
+      });
+      subId = res.data?.subscription_id;
     }
 
     toast.success("Payment submitted for verification! Your subscription will unlock shortly.", { duration: 6000 });
