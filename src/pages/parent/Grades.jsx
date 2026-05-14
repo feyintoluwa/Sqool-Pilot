@@ -81,6 +81,7 @@ export default function ParentGrades() {
             schoolId={schoolId}
             term={termFilter}
             label="Download Report Card"
+            userRole="parent"
           />
         )}
       </div>

@@ -7,7 +7,7 @@ import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { canUseFeature } from "@/lib/subscriptionConfig";
 import { toast } from "sonner";
 
-export default function StudentReportCardButton({ studentId, classId, schoolId, term, academicYearId, label = "Report Card", subscription }) {
+export default function StudentReportCardButton({ studentId, classId, schoolId, term, academicYearId, label = "Report Card", subscription, userRole = "admin" }) {
   const [loading, setLoading] = useState(false);
   const [reportCard, setReportCard] = useState(null);
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -51,7 +51,7 @@ export default function StudentReportCardButton({ studentId, classId, schoolId, 
         {label}
       </Button>
       {reportCard && <ReportCardView reportCard={reportCard} onClose={() => setReportCard(null)} />}
-      <UpgradeModal open={showUpgrade} onClose={() => setShowUpgrade(false)} featureKey="reportCardPdfExport" currentPlan={subscription?.current_plan} />
+      <UpgradeModal open={showUpgrade} onClose={() => setShowUpgrade(false)} featureKey="reportCardPdfExport" currentPlan={subscription?.current_plan} userRole={userRole} />
     </>
   );
 }
