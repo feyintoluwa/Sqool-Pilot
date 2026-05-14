@@ -25,29 +25,31 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       />
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile header */}
-        <header className="lg:hidden sticky top-0 z-30 bg-card/95 backdrop-blur-lg border-b border-border shadow-sm px-4 py-3 flex items-center gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => setSidebarOpen((prev) => !prev)}
-            className={`transition-all duration-200 active:scale-90 shrink-0 ${sidebarOpen ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
-            aria-label={sidebarOpen ? "Close menu" : "Open menu"}
-          >
-            {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-          </Button>
-          {/* Left: school branding */}
-          <div className="flex-1 min-w-0">
-            <p className="font-extrabold text-base leading-tight truncate tracking-tight text-foreground">{schoolName || "School"}</p>
-            <p className="text-[11px] text-primary font-medium leading-tight">Sqool Pilot</p>
-          </div>
-          {/* Right: user info */}
-          <div className="shrink-0 flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-sm">
-              {(displayName || userName || "U").charAt(0).toUpperCase()}
+        <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 pb-1 bg-background">
+          <div className="bg-card rounded-2xl shadow-md border border-border px-4 py-3 flex items-center gap-3">
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={() => setSidebarOpen((prev) => !prev)}
+              className={`transition-all duration-200 active:scale-90 shrink-0 ${sidebarOpen ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
+              aria-label={sidebarOpen ? "Close menu" : "Open menu"}
+            >
+              {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </Button>
+            {/* Left: school branding */}
+            <div className="flex-1 min-w-0">
+              <p className="font-extrabold text-lg leading-tight truncate tracking-tight text-foreground">{schoolName || "School"}</p>
+              <p className="text-xs text-primary font-semibold leading-tight">Sqool Pilot</p>
             </div>
-            <div className="text-right">
-              <p className="font-semibold text-sm leading-tight text-foreground">{displayName || userName || "User"}</p>
-              <p className="text-[11px] text-muted-foreground capitalize leading-tight font-medium">{role}</p>
+            {/* Right: user info */}
+            <div className="shrink-0 flex items-center gap-2.5 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
+              <div className="h-8 w-8 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center text-primary font-bold text-sm shrink-0">
+                {(displayName || userName || "U").charAt(0).toUpperCase()}
+              </div>
+              <div>
+                <p className="font-semibold text-sm leading-tight text-foreground">{displayName || userName || "User"}</p>
+                <p className="text-[11px] text-muted-foreground capitalize leading-tight font-medium">{role}</p>
+              </div>
             </div>
           </div>
         </header>
