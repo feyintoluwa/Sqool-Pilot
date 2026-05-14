@@ -81,19 +81,19 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
         isOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         {/* Header */}
-        <div className="p-4 flex items-center justify-between border-b border-border">
-          <div className="flex items-center gap-3 min-w-0 flex-1">
+        <div className="p-3 border-b border-border bg-card">
+          <div className="flex items-center gap-3 bg-card rounded-2xl px-3 py-2.5">
             <div className="h-10 w-10 rounded-xl overflow-hidden flex items-center justify-center shrink-0 bg-primary/10">
               <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="font-bold text-sm leading-tight truncate">{schoolName || "School"}</h2>
-              <p className="text-[11px] text-muted-foreground leading-tight">Sqool Pilot</p>
+              <h2 className="font-extrabold text-base leading-tight truncate tracking-tight text-foreground">{schoolName || "School"}</h2>
+              <p className="text-xs text-primary font-semibold leading-tight">Sqool Pilot</p>
             </div>
+            <Button variant="ghost" size="icon" className="lg:hidden shrink-0 hover:bg-muted" onClick={onToggle}>
+              <X className="h-5 w-5" />
+            </Button>
           </div>
-          <Button variant="ghost" size="icon" className="lg:hidden shrink-0" onClick={onToggle}>
-            <X className="h-5 w-5" />
-          </Button>
         </div>
 
         {/* Nav */}
