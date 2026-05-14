@@ -42,9 +42,26 @@
     "school_id"
   ],
   "rls": {
-    "create": {},
-    "read": {},
-    "update": {},
-    "delete": {}
+    "create": {
+      "data.school_id": "{{user.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
+    },
+    "read": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
+    },
+    "delete": {
+      "data.school_id": "{{user.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
+    }
   }
 }
