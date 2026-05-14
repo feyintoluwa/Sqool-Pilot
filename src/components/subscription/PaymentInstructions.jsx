@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { base44 } from "@/api/base44Client";
-import { Copy, Upload, Send, ArrowLeft, CheckCircle, Building2, CreditCard, Hash } from "lucide-react";
+import { Copy, Upload, Send, ArrowLeft, CheckCircle, Building2, CreditCard, Hash, Clock, Sparkles } from "lucide-react";
 import { PLANS, PAYMENT_INFO } from "@/lib/subscriptionConfig";
 import { toast } from "sonner";
 
@@ -16,6 +16,7 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
   const [proofFile, setProofFile] = useState(null);
   const [proofPreview, setProofPreview] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [submitted, setSubmitted] = useState(false);
   const fileRef = useRef(null);
 
   const copy = (text) => {
@@ -72,10 +73,54 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
       subId = res.data?.subscription_id;
     }
 
-    toast.success("Payment submitted for verification! Your subscription will unlock shortly.", { duration: 6000 });
     setSubmitting(false);
+    setSubmitted(true);
     onSubmitted?.();
   };
+
+  if (submitted) {
+    return (
+      <div className="max-w-lg mx-auto">
+        <Card className="border-0 shadow-lg p-8 text-center space-y-5">
+          <div className="flex justify-center">
+            <div className="h-16 w-16 rounded-full bg-green-100 flex items-center justify-center">
+              <CheckCircle className="h-8 w-8 text-green-600" />
+            </div>
+          </div>
+          <div>
+            <h2 className="text-xl font-bold text-foreground">Payment Submitted!</h2>
+            <p className="text-sm text-muted-foreground mt-1">
+              Your payment proof has been received and is under review.
+            </p>
+          </div>
+          <div className="rounded-xl bg-violet-50 border border-violet-200 p-4 text-left space-y-3">
+            <div className="flex items-start gap-3">
+              <Clock className="h-5 w-5 text-violet-600 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-violet-800">What happens next?</p>
+                <p className="text-xs text-violet-700 mt-0.5">
+                  Our team will verify your payment within <strong>24 hours</strong>. Once approved, your{" "}
+                  <strong className="capitalize">{plan?.name}</strong> plan features will be unlocked automatically.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3">
+              <Sparkles className="h-5 w-5 text-violet-600 mt-0.5 shrink-0" />
+              <div>
+                <p className="text-sm font-semibold text-violet-800">Features coming your way</p>
+                <p className="text-xs text-violet-700 mt-0.5">
+                  All <strong className="capitalize">{plan?.name}</strong> plan features will be available as soon as your subscription is activated. No action needed on your end.
+                </p>
+              </div>
+            </div>
+          </div>
+          <Button variant="outline" className="rounded-xl w-full" onClick={onBack}>
+            <ArrowLeft className="h-4 w-4 mr-2" /> Back to Subscription
+          </Button>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-lg mx-auto">

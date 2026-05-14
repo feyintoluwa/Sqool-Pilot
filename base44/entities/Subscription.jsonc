@@ -67,12 +67,7 @@
     "subscription_status"
   ],
   "rls": {
-    "create": {
-      "data.school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    },
+    "create": {},
     "read": {
       "$or": [
         {
