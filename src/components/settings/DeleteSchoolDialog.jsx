@@ -9,7 +9,7 @@ import { toast } from "sonner";
 
 export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteType }) {
   // deleteType: "data" | "account"
-  const [step, setStep] = useState(1); // 1 = type phrase, 2 = enter code
+  const [step, setStep] = useState(0); // 0 = are you sure, 1 = type phrase, 2 = enter code
   const [phraseInput, setPhraseInput] = useState("");
   const [codeInput, setCodeInput] = useState("");
   const [sentEmail, setSentEmail] = useState("");
@@ -19,7 +19,7 @@ export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteT
   const actionLabel = deleteType === "data" ? "Delete School Data" : "Delete School Account";
 
   const handleClose = () => {
-    setStep(1);
+    setStep(0);
     setPhraseInput("");
     setCodeInput("");
     setSentEmail("");
@@ -80,6 +80,22 @@ export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteT
           </DialogTitle>
         </DialogHeader>
 
+        {step === 0 && (
+          <div className="space-y-4 py-2">
+            <div className="flex items-start gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/30">
+              <AlertTriangle className="h-5 w-5 text-destructive shrink-0 mt-0.5" />
+              <div>
+                <p className="font-semibold text-destructive text-sm">Are you absolutely sure?</p>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {deleteType === "data"
+                    ? "This will permanently delete all students, teachers, parents, grades, attendance, fees, and every linked user account under this school. This cannot be undone."
+                    : "This will permanently delete the entire school account, all its data, and all associated user accounts (teachers, admins, parents). Everyone will lose access and need to create new accounts."}
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         {step === 1 && (
           <div className="space-y-4 py-2">
             <div className="flex items-start gap-3 p-4 rounded-xl bg-destructive/10 border border-destructive/30">
@@ -137,7 +153,15 @@ export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteT
           <Button variant="outline" onClick={handleClose} disabled={loading} className="rounded-xl">
             Cancel
           </Button>
-          {step === 1 ? (
+          {step === 0 ? (
+            <Button
+              variant="destructive"
+              className="rounded-xl"
+              onClick={() => setStep(1)}
+            >
+              Yes, proceed
+            </Button>
+          ) : step === 1 ? (
             <Button
               variant="destructive"
               className="rounded-xl"

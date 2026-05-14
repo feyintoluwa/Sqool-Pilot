@@ -52,12 +52,44 @@ Deno.serve(async (req) => {
       }
     }
 
+    // Collect all user IDs linked to this school (teachers, admins, parents)
+    const userIdsToDelete = new Set();
+
+    try {
+      const teachers = await base44.asServiceRole.entities.Teacher.filter({ school_id });
+      teachers.forEach(t => { if (t.user_id) userIdsToDelete.add(t.user_id); });
+    } catch (_) {}
+
+    try {
+      const admins = await base44.asServiceRole.entities.SchoolAdmin.filter({ school_id });
+      admins.forEach(a => { if (a.user_id) userIdsToDelete.add(a.user_id); });
+    } catch (_) {}
+
+    try {
+      const parentLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id });
+      // For parents, find their user records by email
+      const parentEmails = [...new Set(parentLinks.map(p => p.parent_email).filter(Boolean))];
+      for (const email of parentEmails) {
+        try {
+          const users = await base44.asServiceRole.entities.User.filter({ email });
+          users.forEach(u => userIdsToDelete.add(u.id));
+        } catch (_) {}
+      }
+    } catch (_) {}
+
+    // Delete all associated user accounts
+    for (const userId of userIdsToDelete) {
+      try {
+        await base44.asServiceRole.entities.User.delete(userId);
+      } catch (_) {}
+    }
+
     // If deleting the full account, also delete the school itself
     if (delete_type === 'account') {
       await base44.asServiceRole.entities.School.delete(school.id);
     }
 
-    return Response.json({ success: true, delete_type });
+    return Response.json({ success: true, delete_type, users_deleted: userIdsToDelete.size });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }
