@@ -11,8 +11,21 @@
       ],
       "default": "parent"
     },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school this user belongs to \u2014 used for RLS"
+    },
     "school_name": {
       "type": "string"
+    },
+    "app_role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "teacher",
+        "parent"
+      ],
+      "description": "Role within the Sqool Pilot app"
     },
     "teacher_id": {
       "type": "string",
@@ -37,10 +50,5 @@
       },
       "description": "List of completed onboarding step IDs"
     }
-  },
-  "required": [
-    "school_name",
-    "teacher_id",
-    "student_ids"
-  ]
+  }
 }

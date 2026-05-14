@@ -44,8 +44,14 @@ export default function RoleSetup() {
       navigate("/teacher-register");
       return;
     }
-    // Parent: set role directly
-    await base44.auth.updateMe({ app_role: "parent" });
+    // Parent: set role and look up their school_id from ParentStudentLink
+    const user = await base44.auth.me();
+    let parentSchoolId = "";
+    const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
+    if (links.length > 0) {
+      parentSchoolId = links[0].school_id || "";
+    }
+    await base44.auth.updateMe({ app_role: "parent", school_id: parentSchoolId });
     navigate("/parent");
   };
 

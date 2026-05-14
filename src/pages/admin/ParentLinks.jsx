@@ -48,7 +48,7 @@ export default function ParentLinks() {
 
       const student = students.find((s) => s.id === data.student_id);
 
-      return base44.entities.ParentStudentLink.create({
+      const link = await base44.entities.ParentStudentLink.create({
         school_id: school.id,
         parent_id: data.parent_email, // used as identifier until parent logs in
         parent_email: data.parent_email,
@@ -56,6 +56,16 @@ export default function ParentLinks() {
         student_name: student?.full_name || "",
         relationship: data.relationship,
       });
+
+      // If the parent already has a User account, update their school_id for RLS
+      try {
+        const parentUsers = await base44.entities.User.filter({ email: data.parent_email });
+        if (parentUsers.length > 0 && !parentUsers[0].school_id) {
+          await base44.entities.User.update(parentUsers[0].id, { school_id: school.id, app_role: "parent" });
+        }
+      } catch (_) {}
+
+      return link;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["parent-links"] });
