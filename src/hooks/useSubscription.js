@@ -31,18 +31,7 @@ export function useSubscription(schoolId) {
       }
     };
     load();
-
-    // Real-time listener — picks up changes made by platform admin (e.g. approval)
-    const unsubscribe = base44.entities.Subscription.subscribe((event) => {
-      if (event.data?.school_id === schoolId || event.type === "update") {
-        load();
-      }
-    });
-
-    return () => {
-      cancelled = true;
-      unsubscribe();
-    };
+    return () => { cancelled = true; };
   }, [schoolId]);
 
   const refresh = async () => {

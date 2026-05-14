@@ -48,61 +48,9 @@
     "school_id"
   ],
   "rls": {
-    "create": {
-      "data.school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    },
-    "read": {
-      "data.school_id": "{{user.school_id}}",
-      "$or": [
-        {
-          "user_condition": {
-            "app_role": "admin"
-          }
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "teacher"
-              }
-            },
-            {
-              "id": "{{user.teacher_id}}"
-            }
-          ]
-        }
-      ]
-    },
-    "update": {
-      "data.school_id": "{{user.school_id}}",
-      "$or": [
-        {
-          "user_condition": {
-            "app_role": "admin"
-          }
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "app_role": "teacher"
-              }
-            },
-            {
-              "id": "{{user.teacher_id}}"
-            }
-          ]
-        }
-      ]
-    },
-    "delete": {
-      "data.school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    }
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
   }
 }

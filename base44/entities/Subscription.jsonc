@@ -67,42 +67,26 @@
     "subscription_status"
   ],
   "rls": {
-    "create": {},
+    "create": {
+      "school_id": "{{user.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
+    },
     "read": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.school_id": "{{user.school_id}}"
-        }
-      ]
+      "school_id": "{{user.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
     },
     "update": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        },
-        {
-          "data.school_id": "{{user.school_id}}",
-          "user_condition": {
-            "app_role": "admin"
-          }
-        }
-      ]
+      "school_id": "{{user.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
     },
     "delete": {
-      "$or": [
-        {
-          "user_condition": {
-            "role": "admin"
-          }
-        }
-      ]
+      "_id": null
     }
   }
 }
