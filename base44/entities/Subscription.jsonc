@@ -68,25 +68,46 @@
   ],
   "rls": {
     "create": {
-      "school_id": "{{user.school_id}}",
+      "data.school_id": "{{user.school_id}}",
       "user_condition": {
         "app_role": "admin"
       }
     },
     "read": {
-      "school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.school_id": "{{user.school_id}}"
+        }
+      ]
     },
     "update": {
-      "school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.school_id": "{{user.school_id}}",
+          "user_condition": {
+            "app_role": "admin"
+          }
+        }
+      ]
     },
     "delete": {
-      "_id": null
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
     }
   }
 }
