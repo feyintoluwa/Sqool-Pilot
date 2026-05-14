@@ -50,16 +50,96 @@
   ],
   "rls": {
     "create": {
-      "data.school_id": "{{user.school_id}}"
+      "data.school_id": "{{user.school_id}}",
+      "$or": [
+        {
+          "user_condition": {
+            "app_role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "teacher"
+              }
+            },
+            {
+              "data.class_id": {
+                "$in": "{{user.my_class_ids}}"
+              }
+            }
+          ]
+        }
+      ]
     },
     "read": {
-      "data.school_id": "{{user.school_id}}"
+      "data.school_id": "{{user.school_id}}",
+      "$or": [
+        {
+          "user_condition": {
+            "app_role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "teacher"
+              }
+            },
+            {
+              "data.class_id": {
+                "$in": "{{user.my_class_ids}}"
+              }
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "parent"
+              }
+            },
+            {
+              "data.student_id": {
+                "$in": "{{user.student_ids}}"
+              }
+            }
+          ]
+        }
+      ]
     },
     "update": {
-      "data.school_id": "{{user.school_id}}"
+      "data.school_id": "{{user.school_id}}",
+      "$or": [
+        {
+          "user_condition": {
+            "app_role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "app_role": "teacher"
+              }
+            },
+            {
+              "data.class_id": {
+                "$in": "{{user.my_class_ids}}"
+              }
+            }
+          ]
+        }
+      ]
     },
     "delete": {
-      "data.school_id": "{{user.school_id}}"
+      "data.school_id": "{{user.school_id}}",
+      "user_condition": {
+        "app_role": "admin"
+      }
     }
   }
 }
