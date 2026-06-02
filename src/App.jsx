@@ -8,6 +8,7 @@ import UserNotRegisteredError from "@/components/UserNotRegisteredError";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
 import { base44 } from "@/api/base44Client";
+import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
 
 // Pages
 import Landing from "./pages/Landing";
@@ -212,6 +213,7 @@ function App() {
           <AuthenticatedApp />
         </Router>
         <Toaster />
+        <NetworkStatusToast />
       </QueryClientProvider>
     </AuthProvider>
   );
