@@ -38,7 +38,9 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
             </Button>
             {/* Left: school branding */}
             <div className="flex-1 min-w-0">
-              <p className="font-extrabold text-lg leading-tight truncate tracking-tight text-foreground">{schoolName || "School"}</p>
+              <p className={`font-extrabold leading-tight tracking-tight text-foreground ${
+                schoolName?.length > 25 ? "text-sm" : schoolName?.length > 15 ? "text-base" : "text-lg"
+              }`}>{schoolName || "School"}</p>
               <p className="text-xs text-primary font-semibold leading-tight">Sqool Pilot</p>
             </div>
             {/* Right: user info */}
