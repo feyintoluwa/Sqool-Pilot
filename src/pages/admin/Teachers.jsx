@@ -24,6 +24,7 @@ export default function Teachers() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "" });
   const qc = useQueryClient();
+  const [levelFilter, setLevelFilter] = useState("all");
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [photoTeacher, setPhotoTeacher] = useState(null);
   const [photoUploading, setPhotoUploading] = useState(false);
@@ -53,6 +54,11 @@ export default function Teachers() {
 
   const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "" });
   const getAssignedClass = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.name || "—";
+  const getTeacherLevel = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.level || null;
+
+  const filteredTeachers = levelFilter === "all"
+    ? teachers
+    : teachers.filter((t) => getTeacherLevel(t.id) === levelFilter);
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files[0];
@@ -126,7 +132,22 @@ export default function Teachers() {
           </div>
         }
       />
-      <DataTable columns={columns} data={teachers} isLoading={isLoading} emptyMessage="No teachers yet. Use invite codes to let teachers register themselves." />
+      <div className="flex gap-2 mb-4">
+        {["all", "primary", "secondary"].map((lvl) => (
+          <button
+            key={lvl}
+            onClick={() => setLevelFilter(lvl)}
+            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
+              levelFilter === lvl
+                ? "bg-primary text-primary-foreground"
+                : "bg-muted text-muted-foreground hover:bg-accent"
+            }`}
+          >
+            {lvl === "all" ? `All (${teachers.length})` : `${lvl.charAt(0).toUpperCase() + lvl.slice(1)} (${teachers.filter((t) => getTeacherLevel(t.id) === lvl).length})`}
+          </button>
+        ))}
+      </div>
+      <DataTable columns={columns} data={filteredTeachers} isLoading={isLoading} emptyMessage="No teachers found for this category." />
       <ConfirmDeleteDialog
         open={!!confirmDelete}
         onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
