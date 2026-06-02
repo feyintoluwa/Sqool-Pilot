@@ -6,6 +6,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { checkStaffLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2 } from "lucide-react";
+import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import AppLoader from "@/components/shared/AppLoader";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
@@ -29,6 +30,7 @@ export default function Teachers() {
   const [photoTeacher, setPhotoTeacher] = useState(null);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [limitModal, setLimitModal] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
@@ -53,6 +55,23 @@ export default function Teachers() {
   });
 
   const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "" });
+
+  const handleTeacherImport = async (rows) => {
+    let success = 0;
+    let failed = 0;
+    const errors = [];
+    for (const row of rows) {
+      const name = row.full_name || row.name || "";
+      const email = row.email || "";
+      if (!name || !email) { failed++; errors.push(`Row skipped: missing full_name or email (${name || email || "unknown"})`); continue; }
+      const payload = { full_name: name, email, school_id: school.id, status: "active", subject: row.subject || undefined, phone: row.phone || undefined };
+      Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
+      await base44.entities.Teacher.create(payload);
+      success++;
+    }
+    qc.invalidateQueries({ queryKey: ["teachers"] });
+    return { success, failed, errors };
+  };
   const getAssignedClass = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.name || "—";
   const getTeacherLevel = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.level || null;
 
@@ -124,6 +143,9 @@ export default function Teachers() {
             <Button variant="outline" asChild className="rounded-xl">
               <Link to="/admin/invite-codes"><Key className="h-4 w-4 mr-2" />Invite Codes</Link>
             </Button>
+            <Button variant="outline" onClick={() => setImportOpen(true)} className="rounded-xl">
+              <Upload className="h-4 w-4 mr-2" />Import CSV
+            </Button>
             <Button onClick={() => {
               const check = checkStaffLimit(subscription, teachers.length);
               if (check) { setLimitModal(check.message); return; }
@@ -182,6 +204,16 @@ export default function Teachers() {
       </Dialog>
 
       <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} userRole={userRole} />
+
+      <BulkImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Teachers"
+        templateHeaders={["full_name","email","subject","phone"]}
+        templateRows={[["John Smith","john@school.com","Mathematics","08012345678"]]}
+        requiredFields={[{ csvKey: "full_name", label: "full_name" }, { csvKey: "email", label: "email" }]}
+        onImport={handleTeacherImport}
+      />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">

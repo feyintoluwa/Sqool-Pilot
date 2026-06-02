@@ -5,7 +5,8 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStudentLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
-import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil } from "lucide-react";
+import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil, Upload } from "lucide-react";
+import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import AppLoader from "@/components/shared/AppLoader";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -38,6 +39,7 @@ export default function Students() {
   const [search, setSearch] = useState("");
   const [filterClass, setFilterClass] = useState("all");
   const [limitModal, setLimitModal] = useState(null);
+  const [importOpen, setImportOpen] = useState(false);
   const qc = useQueryClient();
 
   const { data: students = [], isLoading } = useQuery({
@@ -107,6 +109,39 @@ export default function Students() {
     },
   });
 
+  const handleStudentImport = async (rows) => {
+    let success = 0;
+    let failed = 0;
+    const errors = [];
+    for (const row of rows) {
+      const name = row.full_name || row.name || "";
+      if (!name) { failed++; errors.push(`Row skipped: missing full_name`); continue; }
+      // Resolve class name to id
+      const matchedClass = classes.find((c) => c.name?.toLowerCase() === (row.class_name || row.class || "").toLowerCase());
+      const payload = {
+        full_name: name,
+        school_id: school.id,
+        status: "active",
+        gender: row.gender || undefined,
+        admission_number: row.admission_number || undefined,
+        date_of_birth: row.date_of_birth || undefined,
+        parent_name: row.parent_name || undefined,
+        parent_email: row.parent_email || undefined,
+        parent_phone: row.parent_phone || undefined,
+        address: row.address || undefined,
+        class_id: matchedClass?.id || undefined,
+      };
+      // Remove undefined keys
+      Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
+      const student = await base44.entities.Student.create(payload);
+      if (payload.parent_email) await ensureParentLink(student.id, name, payload.parent_email, payload.parent_name);
+      success++;
+    }
+    qc.invalidateQueries({ queryKey: ["students"] });
+    qc.invalidateQueries({ queryKey: ["parent-links"] });
+    return { success, failed, errors };
+  };
+
   const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "—";
 
   const statusColors = {
@@ -169,11 +204,18 @@ export default function Students() {
       <PageHeader
         title="Students"
         description={`${filtered.length} student${filtered.length !== 1 ? "s" : ""} at ${school?.name || "your school"}`}
-        actions={<Button onClick={() => {
-          const check = checkStudentLimit(subscription, students.length);
-          if (check) { setLimitModal(check.message); return; }
-          setOpen(true);
-        }} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Enroll Student</Button>}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Button variant="outline" onClick={() => setImportOpen(true)} className="rounded-xl">
+              <Upload className="h-4 w-4 mr-2" />Import CSV
+            </Button>
+            <Button onClick={() => {
+              const check = checkStudentLimit(subscription, students.length);
+              if (check) { setLimitModal(check.message); return; }
+              setOpen(true);
+            }} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Enroll Student</Button>
+          </div>
+        }
       />
 
       {/* Filters */}
@@ -221,6 +263,16 @@ export default function Students() {
       )}
 
       <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} userRole={userRole} />
+
+      <BulkImportDialog
+        open={importOpen}
+        onOpenChange={setImportOpen}
+        title="Import Students"
+        templateHeaders={["full_name","gender","date_of_birth","admission_number","class_name","parent_name","parent_email","parent_phone","address"]}
+        templateRows={[["Jane Doe","female","2010-05-14","ADM001","JSS1","Mary Doe","mary@email.com","08012345678","123 Main St"]]}
+        requiredFields={[{ csvKey: "full_name", label: "full_name" }]}
+        onImport={handleStudentImport}
+      />
     </div>
   );
 }
