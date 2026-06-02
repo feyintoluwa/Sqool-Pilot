@@ -26,31 +26,31 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile header */}
         <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 pb-1 bg-background">
-          <div className="bg-card rounded-2xl shadow-md border border-border px-4 py-3 flex items-center gap-3">
+          <div className="bg-card rounded-2xl shadow-md border border-border px-3 py-2.5 flex items-center gap-2">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setSidebarOpen((prev) => !prev)}
-              className={`transition-all duration-200 active:scale-90 shrink-0 ${sidebarOpen ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
+              className={`transition-all duration-200 active:scale-90 shrink-0 h-8 w-8 ${sidebarOpen ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
               aria-label={sidebarOpen ? "Close menu" : "Open menu"}
             >
-              {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              {sidebarOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </Button>
-            {/* Left: school branding */}
-            <div className="flex-1 min-w-0">
-              <p className={`font-extrabold leading-tight tracking-tight text-foreground ${
-                schoolName?.length > 25 ? "text-sm" : schoolName?.length > 15 ? "text-base" : "text-lg"
-              }`}>{schoolName || "School"}</p>
-              <p className="text-xs text-primary font-semibold leading-tight">Sqool Pilot</p>
+            {/* Left: school branding — shrinks horizontally with container */}
+            <div className="flex-1 min-w-0 overflow-hidden">
+              <p className="font-extrabold text-base leading-tight tracking-tight text-foreground whitespace-nowrap overflow-hidden" style={{ fontSize: "clamp(0.7rem, 3.5vw, 1rem)" }}>
+                {schoolName || "School"}
+              </p>
+              <p className="text-[10px] text-primary font-semibold leading-tight">Sqool Pilot</p>
             </div>
-            {/* Right: user info */}
-            <div className="shrink-0 flex items-center gap-2.5 bg-amber-50 border border-amber-100 rounded-xl px-3 py-2">
-              <div className="h-8 w-8 rounded-full bg-primary/10 border-2 border-primary/20 flex items-center justify-center text-primary font-bold text-sm shrink-0">
+            {/* Right: compact user badge */}
+            <div className="shrink-0 flex items-center gap-1.5 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
+              <div className="h-6 w-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
                 {(displayName || userName || "U").charAt(0).toUpperCase()}
               </div>
-              <div>
-                <p className="font-semibold text-sm leading-tight text-foreground">{displayName || userName || "User"}</p>
-                <p className="text-[11px] text-muted-foreground capitalize leading-tight font-medium">{role}</p>
+              <div className="hidden xs:block">
+                <p className="font-semibold text-xs leading-tight text-foreground max-w-[80px] truncate">{displayName || userName || "User"}</p>
+                <p className="text-[10px] text-muted-foreground capitalize leading-tight">{role}</p>
               </div>
             </div>
           </div>
