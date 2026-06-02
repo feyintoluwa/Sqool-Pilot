@@ -11,6 +11,7 @@ import EnrollmentByClass from "@/components/dashboard/EnrollmentByClass";
 import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
 import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
 import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
+import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 
 export default function AdminDashboard() {
@@ -38,6 +39,12 @@ export default function AdminDashboard() {
   const { data: attendance = [] } = useQuery({
     queryKey: ["attendance-30d", school?.id],
     queryFn: () => base44.entities.Attendance.filter({ school_id: school.id }),
+    enabled: !!school,
+  });
+
+  const { data: gradeEntries = [] } = useQuery({
+    queryKey: ["grade-entries-dashboard", school?.id],
+    queryFn: () => base44.entities.GradeEntry.filter({ school_id: school.id }),
     enabled: !!school,
   });
 
@@ -78,10 +85,13 @@ export default function AdminDashboard() {
       </div>
 
       {/* Analytics Row 2 */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <EnrollmentByClass classes={classes} students={students} />
         <TeacherComplianceCard classes={classes} attendance={attendance} teachers={teachers} />
       </div>
+
+      {/* Teacher Activity */}
+      <TeacherActivityCard teachers={teachers} attendance={attendance} gradeEntries={gradeEntries} />
     </div>
   );
 }
