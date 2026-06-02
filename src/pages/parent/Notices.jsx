@@ -8,10 +8,11 @@ import { Badge } from "@/components/ui/badge";
 import { Megaphone } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import FeedbackForm from "@/components/parent/FeedbackForm";
 import { format } from "date-fns";
 
 export default function ParentNotices() {
-  const { schoolId } = useParentContext();
+  const { schoolId, user, linkedStudents } = useParentContext();
   const { markRead } = useNotifications();
 
   useEffect(() => { markRead("notice"); }, []);
@@ -52,6 +53,17 @@ export default function ParentNotices() {
               </p>
             </Card>
           ))}
+        </div>
+      )}
+
+      {schoolId && user && (
+        <div className="mt-8 max-w-xl">
+          <FeedbackForm
+            schoolId={schoolId}
+            parentEmail={user.email}
+            parentName={user.full_name}
+            studentNames={linkedStudents.map((s) => s.full_name)}
+          />
         </div>
       )}
     </div>

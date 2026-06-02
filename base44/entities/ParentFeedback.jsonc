@@ -1,0 +1,61 @@
+{
+  "name": "ParentFeedback",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "parent_email": {
+      "type": "string"
+    },
+    "parent_name": {
+      "type": "string"
+    },
+    "student_names": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Names of linked students auto-tagged to the message"
+    },
+    "subject": {
+      "type": "string"
+    },
+    "message": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "question",
+        "feedback",
+        "complaint",
+        "compliment"
+      ],
+      "default": "feedback"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "read",
+        "replied"
+      ],
+      "default": "new"
+    },
+    "admin_reply": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "school_id",
+    "parent_email",
+    "message"
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
+}

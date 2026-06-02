@@ -13,6 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Plus, Trash2, Users, Search, Link2 } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import EmptyState from "@/components/shared/EmptyState";
+import ParentFeedbackInbox from "@/components/admin/ParentFeedbackInbox";
 import { toast } from "sonner";
 
 export default function ParentLinks() {
@@ -168,6 +169,8 @@ export default function ParentLinks() {
           ))}
         </div>
       )}
+
+      <ParentFeedbackInbox schoolId={school?.id} />
 
       <ConfirmDeleteDialog
         open={!!confirmDelete}
