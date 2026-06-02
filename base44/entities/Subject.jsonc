@@ -25,5 +25,11 @@
     "name",
     "school_id",
     "class_id"
-  ]
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
 }

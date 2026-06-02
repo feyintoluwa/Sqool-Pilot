@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, BookOpen, Users, GraduationCap, Trash2, UserCog } from "lucide-react";
+import { Plus, BookOpen, Users, GraduationCap, Trash2, UserCog, ChevronDown } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,6 +14,70 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import { toast } from "sonner";
+
+function TeacherCombobox({ teachers, value, onChange, placeholder = "Search teacher..." }) {
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  const selected = teachers.find((t) => t.id === value);
+  const filtered = teachers.filter((t) =>
+    t.full_name.toLowerCase().includes(query.toLowerCase())
+  );
+
+  useEffect(() => {
+    const handleClick = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handleClick);
+    return () => document.removeEventListener("mousedown", handleClick);
+  }, []);
+
+  return (
+    <div className="relative" ref={ref}>
+      <div
+        className="flex items-center border border-input rounded-xl h-10 px-3 gap-2 cursor-pointer bg-background"
+        onClick={() => { setOpen((o) => !o); setQuery(""); }}
+      >
+        <span className="flex-1 text-sm truncate">{selected ? selected.full_name : <span className="text-muted-foreground">{placeholder}</span>}</span>
+        <ChevronDown className="h-4 w-4 text-muted-foreground shrink-0" />
+      </div>
+      {open && (
+        <div className="absolute z-50 mt-1 w-full bg-popover border border-border rounded-xl shadow-md overflow-hidden">
+          <div className="p-2 border-b border-border">
+            <Input
+              autoFocus
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Type to search..."
+              className="h-8 rounded-lg text-sm"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+          <div className="max-h-48 overflow-y-auto">
+            <div
+              className="px-3 py-2 text-sm cursor-pointer hover:bg-accent text-muted-foreground"
+              onMouseDown={() => { onChange(""); setOpen(false); }}
+            >
+              — Unassign —
+            </div>
+            {filtered.length === 0 ? (
+              <div className="px-3 py-2 text-sm text-muted-foreground">No teachers found</div>
+            ) : (
+              filtered.map((t) => (
+                <div
+                  key={t.id}
+                  className={`px-3 py-2 text-sm cursor-pointer hover:bg-accent ${value === t.id ? "bg-accent font-medium" : ""}`}
+                  onMouseDown={() => { onChange(t.id); setOpen(false); setQuery(""); }}
+                >
+                  {t.full_name}
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function Classes() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -120,19 +184,15 @@ export default function Classes() {
             <p className="text-sm text-muted-foreground">Select a new teacher for <strong>{reassignClass?.name}</strong>.</p>
             <div>
               <Label>Teacher</Label>
-              <Select value={newTeacherId} onValueChange={setNewTeacherId}>
-                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select teacher" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">— Unassign —</SelectItem>
-                  {teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
-                </SelectContent>
-              </Select>
+              <div className="mt-1.5">
+                <TeacherCombobox teachers={teachers} value={newTeacherId} onChange={setNewTeacherId} />
+              </div>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setReassignClass(null); setNewTeacherId(""); }} className="rounded-xl">Cancel</Button>
             <Button
-              onClick={() => reassignMutation.mutate({ classId: reassignClass.id, teacherId: newTeacherId === "none" ? "" : newTeacherId })}
+              onClick={() => reassignMutation.mutate({ classId: reassignClass.id, teacherId: newTeacherId })}
               disabled={reassignMutation.isPending}
               className="rounded-xl"
             >
@@ -161,10 +221,9 @@ export default function Classes() {
               </Select>
             </div>
             <div><Label>Assign Teacher</Label>
-              <Select value={form.teacher_id} onValueChange={(v) => setForm({ ...form, teacher_id: v })}>
-                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select teacher" /></SelectTrigger>
-                <SelectContent>{teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}</SelectContent>
-              </Select>
+              <div className="mt-1.5">
+                <TeacherCombobox teachers={teachers} value={form.teacher_id} onChange={(v) => setForm({ ...form, teacher_id: v })} placeholder="Search teacher..." />
+              </div>
             </div>
             <div><Label>Capacity</Label><Input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: parseInt(e.target.value) || 30 })} className="mt-1.5 h-10 rounded-xl" /></div>
           </div>

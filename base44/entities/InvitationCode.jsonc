@@ -32,5 +32,11 @@
     "code",
     "school_id",
     "school_username"
-  ]
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
 }

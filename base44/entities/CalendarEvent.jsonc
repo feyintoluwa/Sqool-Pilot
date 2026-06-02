@@ -35,5 +35,11 @@
     "title",
     "date",
     "school_id"
-  ]
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
 }

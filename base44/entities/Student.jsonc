@@ -96,5 +96,11 @@
   "required": [
     "full_name",
     "school_id"
-  ]
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
 }

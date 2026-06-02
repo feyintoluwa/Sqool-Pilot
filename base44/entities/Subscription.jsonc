@@ -67,24 +67,9 @@
     "subscription_status"
   ],
   "rls": {
-    "create": {
-      "school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    },
-    "read": {
-      "school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    },
-    "update": {
-      "school_id": "{{user.school_id}}",
-      "user_condition": {
-        "app_role": "admin"
-      }
-    },
+    "create": {},
+    "read": {},
+    "update": {},
     "delete": {
       "_id": null
     }

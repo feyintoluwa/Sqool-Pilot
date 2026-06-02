@@ -30,5 +30,11 @@
   "required": [
     "name",
     "school_id"
-  ]
+  ],
+  "rls": {
+    "create": {},
+    "read": {},
+    "update": {},
+    "delete": {}
+  }
 }

@@ -50,5 +50,13 @@
       },
       "description": "List of completed onboarding step IDs"
     }
-  }
+  },
+  "required": [
+    "school_id",
+    "school_name",
+    "app_role",
+    "teacher_id",
+    "student_ids",
+    "onboarding_steps_completed"
+  ]
 }
