@@ -12,6 +12,7 @@ import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
 import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
 import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
 import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
+import AuditTrailLog from "@/components/dashboard/AuditTrailLog";
 import TeacherAttendanceFrequencyChart from "@/components/dashboard/TeacherAttendanceFrequencyChart";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import AdminNotificationBell from "@/components/dashboard/AdminNotificationBell";
@@ -113,6 +114,12 @@ export default function AdminDashboard() {
 
       {/* Teacher Activity */}
       <TeacherActivityCard teachers={teachers} attendance={attendance} gradeEntries={gradeEntries} />
+
+      {/* Audit Trail Log */}
+      <div className="mt-6">
+        <p className="text-[11px] font-semibold uppercase tracking-widest text-muted-foreground mb-3">Audit Trail Log</p>
+        <AuditTrailLog />
+      </div>
     </div>
   );
 }
