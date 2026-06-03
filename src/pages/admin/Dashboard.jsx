@@ -12,6 +12,7 @@ import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
 import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
 import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
 import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
+import TeacherAttendanceFrequencyChart from "@/components/dashboard/TeacherAttendanceFrequencyChart";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import AdminNotificationBell from "@/components/dashboard/AdminNotificationBell";
 
@@ -103,6 +104,11 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <EnrollmentByClass classes={classes} students={students} />
         <TeacherComplianceCard classes={classes} attendance={attendance} teachers={teachers} />
+      </div>
+
+      {/* Teacher Attendance Frequency Chart */}
+      <div className="mb-6">
+        <TeacherAttendanceFrequencyChart teachers={teachers} attendance={attendance} />
       </div>
 
       {/* Teacher Activity */}
