@@ -13,6 +13,7 @@ import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
 import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
 import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
+import AdminNotificationBell from "@/components/dashboard/AdminNotificationBell";
 
 export default function AdminDashboard() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -67,7 +68,21 @@ export default function AdminDashboard() {
 
   return (
     <div>
-      <PageHeader title="Dashboard" description={`School overview · ${format(new Date(), "EEEE, MMMM d yyyy")}`} />
+      <div className="flex items-start justify-between gap-4 mb-6 sm:mb-8">
+        <div className="min-w-0">
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Dashboard</h1>
+          <p className="text-muted-foreground mt-0.5 text-sm sm:text-base">{`School overview · ${format(new Date(), "EEEE, MMMM d yyyy")}`}</p>
+        </div>
+        <div className="shrink-0 mt-1">
+          <AdminNotificationBell
+            students={students}
+            attendance={attendance}
+            feeRecords={feeRecords}
+            gradeEntries={gradeEntries}
+            classes={classes}
+          />
+        </div>
+      </div>
       <SubscriptionBanner subscription={subscription} />
 
       {/* Top KPI cards */}
