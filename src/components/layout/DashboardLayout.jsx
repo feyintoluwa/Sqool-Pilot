@@ -30,7 +30,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       />
       <div className="flex-1 flex flex-col min-w-0">
         {/* Mobile header */}
-        <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 pb-1 bg-background">
+        <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 pb-1 bg-background" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
           <div className="bg-card rounded-2xl shadow-md border border-border px-3 py-2.5 flex items-center gap-2">
             <Button
               variant="ghost"
@@ -70,10 +70,10 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
-              initial={{ opacity: 0, x: 10 }}
-              animate={{ opacity: 1, x: 0 }}
-              exit={{ opacity: 0, x: -10 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -6 }}
+              transition={{ duration: 0.15, ease: "easeOut" }}
             >
               <Outlet />
             </motion.div>

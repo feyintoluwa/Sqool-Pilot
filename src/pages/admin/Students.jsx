@@ -79,12 +79,29 @@ export default function Students() {
       await ensureParentLink(student.id, data.full_name, data.parent_email, data.parent_name);
       return student;
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); qc.invalidateQueries({ queryKey: ["parent-links"] }); setOpen(false); toast.success("Student enrolled"); },
+    onMutate: async (data) => {
+      await qc.cancelQueries({ queryKey: ["students", school?.id] });
+      const prev = qc.getQueryData(["students", school?.id]);
+      const optimistic = { id: `optimistic-${Date.now()}`, ...data, school_id: school.id, status: "active" };
+      qc.setQueryData(["students", school?.id], (old = []) => [...old, optimistic]);
+      return { prev };
+    },
+    onSuccess: () => { setOpen(false); toast.success("Student enrolled"); },
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Failed to enroll student"); },
+    onSettled: () => { qc.invalidateQueries({ queryKey: ["students"] }); qc.invalidateQueries({ queryKey: ["parent-links"] }); },
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Student.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); toast.success("Student removed"); },
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["students", school?.id] });
+      const prev = qc.getQueryData(["students", school?.id]);
+      qc.setQueryData(["students", school?.id], (old = []) => old.filter((s) => s.id !== id));
+      return { prev };
+    },
+    onSuccess: () => toast.success("Student removed"),
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Failed to remove student"); },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["students"] }),
   });
 
   const updateMutation = useMutation({

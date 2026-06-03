@@ -46,12 +46,29 @@ export default function Teachers() {
 
   const createMutation = useMutation({
     mutationFn: (data) => base44.entities.Teacher.create({ ...data, school_id: school.id, status: "active" }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["teachers"] }); setOpen(false); resetForm(); toast.success("Teacher added"); },
+    onMutate: async (data) => {
+      await qc.cancelQueries({ queryKey: ["teachers", school?.id] });
+      const prev = qc.getQueryData(["teachers", school?.id]);
+      const optimistic = { id: `optimistic-${Date.now()}`, ...data, school_id: school.id, status: "active" };
+      qc.setQueryData(["teachers", school?.id], (old = []) => [...old, optimistic]);
+      return { prev };
+    },
+    onSuccess: () => { setOpen(false); resetForm(); toast.success("Teacher added"); },
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Failed to add teacher"); },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Teacher.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["teachers"] }); toast.success("Teacher removed"); },
+    onMutate: async (id) => {
+      await qc.cancelQueries({ queryKey: ["teachers", school?.id] });
+      const prev = qc.getQueryData(["teachers", school?.id]);
+      qc.setQueryData(["teachers", school?.id], (old = []) => old.filter((t) => t.id !== id));
+      return { prev };
+    },
+    onSuccess: () => toast.success("Teacher removed"),
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Failed to remove teacher"); },
+    onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });
 
   const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "" });
@@ -219,10 +236,10 @@ export default function Teachers() {
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add Teacher Manually</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
-            <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="John Smith" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="john@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+1 234 567 890" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="John Smith" className="mt-1.5 h-11 rounded-xl" /></div>
+            <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="john@school.com" className="mt-1.5 h-11 rounded-xl" /></div>
+            <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-11 rounded-xl" /></div>
+            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+1 234 567 890" className="mt-1.5 h-11 rounded-xl" /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
