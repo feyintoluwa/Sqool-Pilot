@@ -12,6 +12,7 @@ import { Save, Clock, AlertCircle, CheckCircle, Lock, CheckCircle2 } from "lucid
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
+import { addToQueue, removeFromQueue } from "@/lib/offlineQueue";
 
 const STATUS_OPTIONS = [
   { value: "present", label: "Present", color: "bg-emerald-100 text-emerald-700 border-emerald-300" },
@@ -114,6 +115,16 @@ export default function TeacherAttendance() {
         is_backdated: isBackdated,
       }));
 
+      if (!navigator.onLine) {
+        const className = myClasses.find((c) => c.id === selectedClass)?.name || "Class";
+        addToQueue({
+          id: `attendance-${selectedClass}-${date}`,
+          label: `Attendance — ${className}`,
+          data: { school_id: school.id, class_id: selectedClass, date, records },
+        });
+        throw new Error("offline");
+      }
+
       // Use backend function (service role) to reliably save — bypasses RLS timing issues
       const res = await base44.functions.invoke("saveAttendance", {
         school_id: school.id,
@@ -125,6 +136,9 @@ export default function TeacherAttendance() {
       if (!res.data?.success) {
         throw new Error(res.data?.error || "Failed to save attendance");
       }
+
+      // Remove from offline queue if it was queued before
+      removeFromQueue(`attendance-${selectedClass}-${date}`);
 
       // Notify parents of absences — don't let failure block success
       try {
@@ -143,7 +157,11 @@ export default function TeacherAttendance() {
       setSubmitted(true);
     },
     onError: (err) => {
-      toast.error("Failed to save attendance: " + (err?.message || "Unknown error"));
+      if (err?.message === "offline") {
+        toast.warning("You're offline — attendance saved locally and will sync when reconnected.");
+      } else {
+        toast.error("Failed to save attendance: " + (err?.message || "Unknown error"));
+      }
     },
   });
 

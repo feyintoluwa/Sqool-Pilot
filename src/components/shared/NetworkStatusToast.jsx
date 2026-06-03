@@ -1,17 +1,20 @@
 import { useEffect, useState, useRef } from "react";
-import { Wifi, WifiOff, AlertTriangle } from "lucide-react";
+import { WifiOff, Wifi, AlertTriangle, RefreshCw } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { getQueue } from "@/lib/offlineQueue";
 
 export default function NetworkStatusToast() {
   const [status, setStatus] = useState(null); // null | "offline" | "slow" | "back-online"
+  const [queue, setQueue] = useState([]);
   const wasOffline = useRef(false);
   const slowTimer = useRef(null);
+
+  const refreshQueue = () => setQueue(getQueue());
 
   const checkSlowConnection = () => {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (!connection) return false;
-    const slowTypes = ["slow-2g", "2g"];
-    return slowTypes.includes(connection.effectiveType) || connection.downlink < 0.5;
+    return ["slow-2g", "2g"].includes(connection.effectiveType) || connection.downlink < 0.5;
   };
 
   const handleOnline = () => {
@@ -31,74 +34,124 @@ export default function NetworkStatusToast() {
     clearTimeout(slowTimer.current);
     wasOffline.current = true;
     setStatus("offline");
+    refreshQueue();
   };
 
   useEffect(() => {
-    // Initial check
     if (!navigator.onLine) {
       wasOffline.current = true;
       setStatus("offline");
+      refreshQueue();
     } else if (checkSlowConnection()) {
       setStatus("slow");
     }
 
     window.addEventListener("online", handleOnline);
     window.addEventListener("offline", handleOffline);
+    window.addEventListener("offline-queue-update", refreshQueue);
 
-    // Also listen to connection changes
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (connection) {
       connection.addEventListener("change", () => {
-        if (navigator.onLine && checkSlowConnection()) {
-          setStatus("slow");
-        } else if (navigator.onLine) {
-          setStatus(null);
-        }
+        if (navigator.onLine && checkSlowConnection()) setStatus("slow");
+        else if (navigator.onLine) setStatus(null);
       });
     }
 
     return () => {
       window.removeEventListener("online", handleOnline);
       window.removeEventListener("offline", handleOffline);
+      window.removeEventListener("offline-queue-update", refreshQueue);
       clearTimeout(slowTimer.current);
     };
   }, []);
 
-  const config = {
-    offline: {
-      icon: <WifiOff className="h-4 w-4" />,
-      text: "You're offline. Check your internet connection.",
-      bg: "bg-red-600",
-    },
-    slow: {
-      icon: <AlertTriangle className="h-4 w-4" />,
-      text: "Slow connection detected. Some features may be delayed.",
-      bg: "bg-amber-500",
-    },
-    "back-online": {
-      icon: <Wifi className="h-4 w-4" />,
-      text: "Back online!",
-      bg: "bg-emerald-600",
-    },
-  };
+  // Group queue by label for display
+  const grouped = queue.reduce((acc, item) => {
+    const key = item.label || "Pending changes";
+    if (!acc[key]) acc[key] = 0;
+    acc[key]++;
+    return acc;
+  }, {});
 
-  const current = config[status];
-
-  return (
-    <AnimatePresence>
-      {current && (
+  if (status === "back-online") {
+    return (
+      <AnimatePresence>
         <motion.div
-          key={status}
-          initial={{ y: -60, opacity: 0 }}
+          key="back-online"
+          initial={{ y: -40, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
-          exit={{ y: -60, opacity: 0 }}
+          exit={{ y: -40, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className={`fixed top-4 left-1/2 -translate-x-1/2 z-[9999] flex items-center gap-2 px-4 py-2.5 rounded-full text-white text-sm font-medium shadow-lg ${current.bg}`}
+          className="fixed top-0 left-0 right-0 z-[9999] bg-emerald-600 text-white text-sm font-medium flex items-center gap-2 px-4 py-2.5"
         >
-          {current.icon}
-          <span>{current.text}</span>
+          <Wifi className="h-4 w-4 shrink-0" />
+          <span>Back online — syncing changes…</span>
+          <RefreshCw className="h-3.5 w-3.5 ml-1 animate-spin" />
         </motion.div>
-      )}
-    </AnimatePresence>
-  );
+      </AnimatePresence>
+    );
+  }
+
+  if (status === "slow") {
+    return (
+      <AnimatePresence>
+        <motion.div
+          key="slow"
+          initial={{ y: -40, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -40, opacity: 0 }}
+          transition={{ type: "spring", stiffness: 300, damping: 30 }}
+          className="fixed top-0 left-0 right-0 z-[9999] bg-amber-500 text-white text-sm font-medium flex items-center gap-2 px-4 py-2.5"
+        >
+          <AlertTriangle className="h-4 w-4 shrink-0" />
+          <span>Slow connection — some features may be delayed</span>
+        </motion.div>
+      </AnimatePresence>
+    );
+  }
+
+  if (status === "offline") {
+    const totalPending = queue.length;
+    return (
+      <AnimatePresence>
+        <motion.div
+          key="offline"
+          initial={{ y: -80, opacity: 0 }}
+          animate={{ y: 0, opacity: 1 }}
+          exit={{ y: -80, opacity: 0 }}
+          transition={{ type: "spring", stiffness: 280, damping: 28 }}
+          className="fixed top-0 left-0 right-0 z-[9999] shadow-lg"
+        >
+          {/* Main offline bar */}
+          <div className="bg-red-600 text-white flex items-center justify-between px-4 py-2.5 gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <WifiOff className="h-4 w-4 shrink-0" />
+              <span className="text-sm font-semibold">You are offline — changes will sync when reconnected</span>
+            </div>
+            {totalPending > 0 && (
+              <span className="shrink-0 text-sm font-bold text-white/90">
+                {totalPending} pending
+              </span>
+            )}
+          </div>
+
+          {/* Queue detail rows */}
+          {Object.entries(grouped).map(([label, count]) => (
+            <div
+              key={label}
+              className="bg-card border-b border-border flex items-center justify-between px-4 py-2.5 gap-3"
+            >
+              <span className="text-sm font-semibold text-foreground">{label}</span>
+              <span className="shrink-0 text-xs font-semibold bg-secondary text-secondary-foreground rounded-full px-3 py-1 border border-border">
+                {count} unsynced
+              </span>
+            </div>
+          ))}
+        </motion.div>
+      </AnimatePresence>
+    );
+  }
+
+  return null;
 }
