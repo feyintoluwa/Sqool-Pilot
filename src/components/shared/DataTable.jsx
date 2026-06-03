@@ -27,9 +27,21 @@ export default function DataTable({ title, columns, data, isLoading, actions, on
           <TableBody>
             {isLoading ? (
               Array(5).fill(0).map((_, i) => (
-                <TableRow key={i}>
-                  {columns.map((col) => (
-                    <TableCell key={col.key}><Skeleton className="h-4 w-24" /></TableCell>
+                <TableRow key={i} className="hover:bg-transparent">
+                  {columns.map((col, ci) => (
+                    <TableCell key={col.key}>
+                      {ci === 0 ? (
+                        <div className="flex items-center gap-3">
+                          <Skeleton className="h-9 w-9 rounded-full shrink-0" />
+                          <div className="space-y-1.5">
+                            <Skeleton className="h-3.5 w-28" />
+                            <Skeleton className="h-3 w-20" />
+                          </div>
+                        </div>
+                      ) : (
+                        <Skeleton className="h-3.5 w-16" />
+                      )}
+                    </TableCell>
                   ))}
                 </TableRow>
               ))

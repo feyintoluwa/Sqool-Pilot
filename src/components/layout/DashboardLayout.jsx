@@ -1,11 +1,12 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
-import { Menu, X } from "lucide-react";
+import { Menu, X, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
 import PilotAIPanel from "@/components/pilot/PilotAIPanel";
 import PilotAIButton from "@/components/pilot/PilotAIButton";
 import { usePilotAI } from "@/components/pilot/usePilotAI";
+import GlobalSearch from "@/components/shared/GlobalSearch";
 
 export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -43,6 +44,8 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               </p>
               <p className="text-[10px] text-primary font-semibold leading-tight">Sqool Pilot</p>
             </div>
+            {/* Mobile search icon */}
+            <GlobalSearch />
             {/* Right: compact user badge */}
             <div className="shrink-0 flex items-center gap-1.5 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
               <div className="h-6 w-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
@@ -55,6 +58,10 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
             </div>
           </div>
         </header>
+        {/* Desktop search bar */}
+        <div className="hidden lg:flex items-center px-8 pt-6 pb-0">
+          <GlobalSearch />
+        </div>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
           <Outlet />
         </main>
