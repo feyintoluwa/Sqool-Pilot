@@ -274,16 +274,20 @@ export default function TeacherAttendance() {
                     {/* Mobile: select dropdown; Desktop: button row */}
                     <div className="flex-shrink-0">
                       <div className="sm:hidden">
-                        <select
+                        <Select
                           value={currentStatus}
                           disabled={!isWindowOpen}
-                          onChange={(e) => setStatus(s.id, e.target.value)}
-                          className={`h-9 rounded-lg border text-xs font-medium px-2 pr-6 appearance-none disabled:cursor-not-allowed ${STATUS_OPTIONS.find(o => o.value === currentStatus)?.color || ""}`}
+                          onValueChange={(val) => setStatus(s.id, val)}
                         >
-                          {STATUS_OPTIONS.map((opt) => (
-                            <option key={opt.value} value={opt.value}>{opt.label}</option>
-                          ))}
-                        </select>
+                          <SelectTrigger className={`h-11 min-h-[44px] rounded-lg border text-xs font-medium w-[110px] ${STATUS_OPTIONS.find(o => o.value === currentStatus)?.color || ""}`}>
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {STATUS_OPTIONS.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
                       </div>
                       <div className="hidden sm:flex gap-1.5">
                         {STATUS_OPTIONS.map((opt) => (

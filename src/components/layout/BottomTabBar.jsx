@@ -1,4 +1,4 @@
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, GraduationCap, Megaphone, BookOpen, ClipboardCheck, Award, Receipt,
@@ -38,6 +38,7 @@ const pathToNotifType = {
 
 export default function BottomTabBar({ role }) {
   const location = useLocation();
+  const navigate = useNavigate();
   const tabs = TAB_CONFIG[role] || [];
   const { countByType, markRead } = useNotifications();
 
@@ -47,7 +48,8 @@ export default function BottomTabBar({ role }) {
       style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
     >
       {tabs.map((tab) => {
-        const isActive = location.pathname === tab.path;
+        const isActive = location.pathname === tab.path || location.pathname.startsWith(tab.path + "/");
+        const isExactActive = location.pathname === tab.path;
         const notifType = pathToNotifType[tab.path];
         const unread = notifType ? (countByType[notifType] || 0) : 0;
 
@@ -55,7 +57,13 @@ export default function BottomTabBar({ role }) {
           <Link
             key={tab.path}
             to={tab.path}
-            onClick={() => { if (notifType && unread > 0) markRead(notifType); }}
+            onClick={(e) => {
+              if (notifType && unread > 0) markRead(notifType);
+              if (isExactActive) {
+                e.preventDefault();
+                navigate(tab.path, { replace: true });
+              }
+            }}
             className={cn(
               "flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 min-h-[56px] relative transition-colors",
               isActive ? "text-primary" : "text-muted-foreground"

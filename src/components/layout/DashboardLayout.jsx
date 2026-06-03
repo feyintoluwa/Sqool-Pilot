@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
+import { AnimatePresence, motion } from "framer-motion";
+
 import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
@@ -12,6 +14,7 @@ import GlobalSearch from "@/components/shared/GlobalSearch";
 export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { user, isOpen, hasChecked, openAssistant, closeAssistant, markStepComplete, completeOnboarding } = usePilotAI();
+  const location = useLocation();
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -64,7 +67,17 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
           <GlobalSearch />
         </div>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8">
-          <Outlet />
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={location.pathname}
+              initial={{ opacity: 0, x: 10 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -10 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+            >
+              <Outlet />
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 

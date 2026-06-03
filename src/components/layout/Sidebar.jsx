@@ -4,12 +4,14 @@ import {
   LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardCheck,
   Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School, Key,
   CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt, UserCheck, Link2, ShieldCheck, CreditCard,
-  Sun, Moon
+  Sun, Moon, UserX
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useTheme } from "@/lib/ThemeContext";
+import { useState } from "react";
+import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
 
 const roleNavItems = {
   admin: [
@@ -65,6 +67,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
   );
   const { countByType, markRead } = useNotifications();
   const { theme, toggleTheme } = useTheme();
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
   const handleLogout = () => {
     base44.auth.logout("/");
@@ -154,6 +157,13 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
             {theme === "dark" ? "Light Mode" : "Dark Mode"}
           </button>
           <button
+            onClick={() => setDeleteAccountOpen(true)}
+            className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors w-full"
+          >
+            <UserX className="h-[18px] w-[18px]" />
+            Delete My Account
+          </button>
+          <button
             onClick={handleLogout}
             className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors w-full"
           >
@@ -162,6 +172,8 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
           </button>
         </div>
       </aside>
+
+      <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
     </>
   );
 }

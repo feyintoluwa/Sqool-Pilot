@@ -6,6 +6,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { checkStudentLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil, Upload } from "lucide-react";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import AppLoader from "@/components/shared/AppLoader";
 import { Button } from "@/components/ui/button";
@@ -224,10 +225,13 @@ export default function Students() {
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
           <Input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search students..." className="pl-9 h-9 rounded-xl w-full" />
         </div>
-        <select value={filterClass} onChange={(e) => setFilterClass(e.target.value)} className="h-9 rounded-xl border border-input bg-transparent px-3 text-sm w-full sm:w-auto">
-          <option value="all">All Classes</option>
-          {classes.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
+        <Select value={filterClass} onValueChange={setFilterClass}>
+          <SelectTrigger className="h-9 rounded-xl w-full sm:w-40"><SelectValue placeholder="All Classes" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Classes</SelectItem>
+            {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+          </SelectContent>
+        </Select>
       </div>
 
       <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No students found" />
