@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import PullToRefresh from "@/components/shared/PullToRefresh";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -74,6 +75,7 @@ export default function AdminNotices() {
   const priorityColors = { low: "bg-secondary text-secondary-foreground", medium: "bg-amber-50 text-amber-600", high: "bg-red-50 text-red-600" };
 
   return (
+    <PullToRefresh onRefresh={() => qc.invalidateQueries({ queryKey: ["notices"] })}>
     <div>
       <PageHeader title="Notices" description="School announcements"
         actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />New Notice</Button>}
@@ -139,5 +141,6 @@ export default function AdminNotices() {
         </DialogContent>
       </Dialog>
     </div>
+    </PullToRefresh>
   );
 }

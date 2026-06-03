@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Users, GraduationCap, BookOpen, ClipboardCheck } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
@@ -16,10 +16,12 @@ import AuditTrailLog from "@/components/dashboard/AuditTrailLog";
 import TeacherAttendanceFrequencyChart from "@/components/dashboard/TeacherAttendanceFrequencyChart";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import AdminNotificationBell from "@/components/dashboard/AdminNotificationBell";
+import PullToRefresh from "@/components/shared/PullToRefresh";
 
 export default function AdminDashboard() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription } = useSubscription(school?.id);
+  const qc = useQueryClient();
 
   const { data: students = [] } = useQuery({
     queryKey: ["students", school?.id],
@@ -66,9 +68,12 @@ export default function AdminDashboard() {
   const activeStudents = students.filter((s) => s.status !== "inactive" && s.status !== "transferred" && s.status !== "graduated").length;
   const activeTeachers = teachers.filter((t) => t.status !== "inactive").length;
 
+  const handleRefresh = () => qc.invalidateQueries({ queryKey: ["students", school?.id, "teachers", school?.id, "attendance-30d", school?.id, "fee-records-dashboard", school?.id] });
+
   if (schoolLoading) return <AppLoader />;
 
   return (
+    <PullToRefresh onRefresh={handleRefresh}>
     <div>
       <div className="flex items-start justify-between gap-4 mb-6 sm:mb-8">
         <div className="min-w-0">
@@ -121,5 +126,6 @@ export default function AdminDashboard() {
         <AuditTrailLog />
       </div>
     </div>
+    </PullToRefresh>
   );
 }

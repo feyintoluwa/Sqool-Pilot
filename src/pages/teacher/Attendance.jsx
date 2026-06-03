@@ -98,6 +98,18 @@ export default function TeacherAttendance() {
   const [submitted, setSubmitted] = useState(false);
 
   const saveMutation = useMutation({
+    onMutate: async () => {
+      // Optimistic: mark as submitted immediately
+      setSubmitted(true);
+    },
+    onError: (err) => {
+      setSubmitted(false);
+      if (err?.message === "offline") {
+        toast.warning("You're offline — attendance saved locally and will sync when reconnected.");
+      } else {
+        toast.error("Failed to save attendance: " + (err?.message || "Unknown error"));
+      }
+    },
     mutationFn: async () => {
       const user = await base44.auth.me();
       const submittedAt = new Date().toISOString();
@@ -155,13 +167,6 @@ export default function TeacherAttendance() {
       qc.invalidateQueries({ queryKey: ["attendance"] });
       toast.success("Attendance submitted successfully!");
       setSubmitted(true);
-    },
-    onError: (err) => {
-      if (err?.message === "offline") {
-        toast.warning("You're offline — attendance saved locally and will sync when reconnected.");
-      } else {
-        toast.error("Failed to save attendance: " + (err?.message || "Unknown error"));
-      }
     },
   });
 

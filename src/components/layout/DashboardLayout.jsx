@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { Outlet } from "react-router-dom";
-import { Menu, X, Search } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
+import BottomTabBar from "./BottomTabBar";
 import PilotAIPanel from "@/components/pilot/PilotAIPanel";
 import PilotAIButton from "@/components/pilot/PilotAIButton";
 import { usePilotAI } from "@/components/pilot/usePilotAI";
@@ -62,10 +63,13 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         <div className="hidden lg:flex items-center px-8 pt-6 pb-0">
           <GlobalSearch />
         </div>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8">
           <Outlet />
         </main>
       </div>
+
+      {/* Bottom tab bar — mobile only */}
+      <BottomTabBar role={role} />
 
       {/* Pilot AI — floating button + panel */}
       {hasChecked && (
