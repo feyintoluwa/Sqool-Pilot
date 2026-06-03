@@ -1,8 +1,12 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
 import { format, subDays, eachDayOfInterval } from "date-fns";
 
+const PREVIEW = 4;
+
 export default function TeacherComplianceCard({ classes, attendance, teachers }) {
+  const [expanded, setExpanded] = useState(false);
   const today = format(new Date(), "yyyy-MM-dd");
   // School days in last 7 days (Mon–Fri only)
   const last7 = eachDayOfInterval({ start: subDays(new Date(), 6), end: new Date() })
@@ -52,7 +56,7 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
         {todayRows.length === 0 && (
           <p className="text-sm text-muted-foreground text-center py-3">No assigned classes</p>
         )}
-        {todayRows.map(({ cls, teacher, submitted }) => (
+        {(expanded ? todayRows : todayRows.slice(0, PREVIEW)).map(({ cls, teacher, submitted }) => (
           <div key={cls.id} className="flex items-center justify-between">
             <div className="min-w-0">
               <p className="text-sm font-medium truncate">{cls.name}</p>
@@ -63,6 +67,14 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
             </span>
           </div>
         ))}
+        {todayRows.length > PREVIEW && (
+          <button
+            onClick={() => setExpanded(!expanded)}
+            className="mt-2 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+          >
+            {expanded ? <><ChevronUp className="h-3.5 w-3.5" /> Show less</> : <><ChevronDown className="h-3.5 w-3.5" /> See full ({todayRows.length} classes)</>}
+          </button>
+        )}
       </div>
     </Card>
   );

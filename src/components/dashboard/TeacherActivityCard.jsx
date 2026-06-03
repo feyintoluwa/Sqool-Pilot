@@ -1,8 +1,8 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { formatDistanceToNow, parseISO } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ClipboardList } from "lucide-react";
+import { ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
 
 function timeAgo(isoString) {
   if (!isoString) return null;
@@ -23,7 +23,10 @@ function ActivityBadge({ label, time }) {
   );
 }
 
+const PREVIEW = 4;
+
 export default function TeacherActivityCard({ teachers, attendance, gradeEntries }) {
+  const [expanded, setExpanded] = useState(false);
   const rows = useMemo(() => {
     return teachers.map((teacher) => {
       // Last attendance marked by this teacher (marked_by = teacher email)
@@ -57,7 +60,7 @@ export default function TeacherActivityCard({ teachers, attendance, gradeEntries
           {rows.length === 0 && (
             <p className="text-sm text-muted-foreground text-center py-6">No teacher data available.</p>
           )}
-          {rows.map(({ teacher, lastAttendance, lastGrade }) => (
+          {(expanded ? rows : rows.slice(0, PREVIEW)).map(({ teacher, lastAttendance, lastGrade }) => (
             <div key={teacher.id} className="flex items-center justify-between px-6 py-3 hover:bg-muted/30 transition-colors">
               {/* Teacher Info */}
               <div className="flex items-center gap-3 min-w-0">
@@ -88,6 +91,16 @@ export default function TeacherActivityCard({ teachers, attendance, gradeEntries
             </div>
           ))}
         </div>
+        {rows.length > PREVIEW && (
+          <div className="px-6 py-3 border-t border-border">
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              {expanded ? <><ChevronUp className="h-3.5 w-3.5" /> Show less</> : <><ChevronDown className="h-3.5 w-3.5" /> See full ({rows.length} teachers)</>}
+            </button>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

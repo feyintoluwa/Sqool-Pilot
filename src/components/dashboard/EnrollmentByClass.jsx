@@ -1,13 +1,20 @@
+import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { Users } from "lucide-react";
+import { Users, ChevronDown, ChevronUp } from "lucide-react";
+
+const PREVIEW = 4;
 
 export default function EnrollmentByClass({ classes, students }) {
+  const [expanded, setExpanded] = useState(false);
+
   const data = classes.map((cls) => {
     const count = students.filter((s) => s.class_id === cls.id && s.status === "active").length;
     const capacity = cls.capacity || 30;
     const pct = Math.min(Math.round((count / capacity) * 100), 100);
     return { ...cls, count, capacity, pct };
   }).sort((a, b) => b.count - a.count);
+
+  const visible = expanded ? data : data.slice(0, PREVIEW);
 
   return (
     <Card className="border-0 shadow-sm p-6">
@@ -18,22 +25,32 @@ export default function EnrollmentByClass({ classes, students }) {
       {data.length === 0 ? (
         <p className="text-sm text-muted-foreground text-center py-6">No classes yet</p>
       ) : (
-        <div className="space-y-3">
-          {data.map((cls) => (
-            <div key={cls.id}>
-              <div className="flex items-center justify-between mb-1">
-                <span className="text-sm font-medium">{cls.name}</span>
-                <span className="text-xs text-muted-foreground">{cls.count} / {cls.capacity}</span>
+        <>
+          <div className="space-y-3">
+            {visible.map((cls) => (
+              <div key={cls.id}>
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-sm font-medium">{cls.name}</span>
+                  <span className="text-xs text-muted-foreground">{cls.count} / {cls.capacity}</span>
+                </div>
+                <div className="w-full bg-muted rounded-full h-2">
+                  <div
+                    className={`h-2 rounded-full transition-all ${cls.pct >= 90 ? "bg-red-400" : cls.pct >= 70 ? "bg-amber-400" : "bg-primary"}`}
+                    style={{ width: `${cls.pct}%` }}
+                  />
+                </div>
               </div>
-              <div className="w-full bg-muted rounded-full h-2">
-                <div
-                  className={`h-2 rounded-full transition-all ${cls.pct >= 90 ? "bg-red-400" : cls.pct >= 70 ? "bg-amber-400" : "bg-primary"}`}
-                  style={{ width: `${cls.pct}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+          {data.length > PREVIEW && (
+            <button
+              onClick={() => setExpanded(!expanded)}
+              className="mt-4 flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+            >
+              {expanded ? <><ChevronUp className="h-3.5 w-3.5" /> Show less</> : <><ChevronDown className="h-3.5 w-3.5" /> See full ({data.length} classes)</>}
+            </button>
+          )}
+        </>
       )}
     </Card>
   );
