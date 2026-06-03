@@ -3,11 +3,13 @@ import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardCheck,
   Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School, Key,
-  CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt, UserCheck, Link2, ShieldCheck, CreditCard
+  CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt, UserCheck, Link2, ShieldCheck, CreditCard,
+  Sun, Moon
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useTheme } from "@/lib/ThemeContext";
 
 const roleNavItems = {
   admin: [
@@ -62,6 +64,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
     (item) => !item.platformOnly || isPlatformOwner
   );
   const { countByType, markRead } = useNotifications();
+  const { theme, toggleTheme } = useTheme();
 
   const handleLogout = () => {
     base44.auth.logout("/");
@@ -143,6 +146,13 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
               <p className="text-xs text-muted-foreground truncate">{userEmail || role}</p>
             </div>
           </div>
+          <button
+            onClick={toggleTheme}
+            className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors w-full mb-1"
+          >
+            {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            {theme === "dark" ? "Light Mode" : "Dark Mode"}
+          </button>
           <button
             onClick={handleLogout}
             className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors w-full"

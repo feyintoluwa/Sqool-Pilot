@@ -6,13 +6,16 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Clock, Upload, X, AlertTriangle, Trash2 } from "lucide-react";
+import { Save, School, Clock, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
+import { useTheme } from "@/lib/ThemeContext";
+import { cn } from "@/lib/utils";
 
 export default function AdminSettings() {
   const { school, loading } = useSchoolContext();
+  const { theme, setTheme } = useTheme();
   const qc = useQueryClient();
   const [schoolName, setSchoolName] = useState("");
   const [deleteDialog, setDeleteDialog] = useState(null); // null | "data" | "account"
@@ -203,7 +206,7 @@ export default function AdminSettings() {
         {/* School Logo */}
         <Card className="border-0 shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-violet-50 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-950 flex items-center justify-center">
               <Upload className="h-5 w-5 text-violet-600" />
             </div>
             <div>
@@ -271,8 +274,8 @@ export default function AdminSettings() {
         {/* Principal Signature */}
         <Card className="border-0 shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-indigo-50 flex items-center justify-center">
-              <Upload className="h-5 w-5 text-indigo-600" />
+            <div className="h-10 w-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center">
+              <Upload className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             </div>
             <div>
               <h3 className="font-semibold">Principal's Signature</h3>
@@ -339,8 +342,8 @@ export default function AdminSettings() {
         {/* Attendance Window */}
         <Card className="border-0 shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-amber-50 flex items-center justify-center">
-              <Clock className="h-5 w-5 text-amber-600" />
+            <div className="h-10 w-10 rounded-xl bg-amber-100 dark:bg-amber-950 flex items-center justify-center">
+              <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400" />
             </div>
             <div>
               <h3 className="font-semibold">Attendance Submission Window</h3>
@@ -363,6 +366,39 @@ export default function AdminSettings() {
             <Save className="h-4 w-4 mr-2" />{savingWindow ? "Saving..." : "Save Window"}
           </Button>
         </Card>
+        {/* Appearance */}
+        <Card className="border-0 shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="h-10 w-10 rounded-xl bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center">
+              {theme === "dark" ? <Moon className="h-5 w-5 text-indigo-500" /> : <Sun className="h-5 w-5 text-indigo-600" />}
+            </div>
+            <div>
+              <h3 className="font-semibold">Appearance</h3>
+              <p className="text-sm text-muted-foreground">Choose your preferred display theme</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {[
+              { value: "light", icon: Sun, label: "Light Mode" },
+              { value: "dark", icon: Moon, label: "Dark Mode" },
+            ].map(({ value, icon: Icon, label }) => (
+              <button
+                key={value}
+                onClick={() => setTheme(value)}
+                className={cn(
+                  "flex flex-col items-center gap-2 p-4 rounded-xl border-2 transition-all",
+                  theme === value
+                    ? "border-primary bg-primary/5 text-primary"
+                    : "border-border text-muted-foreground hover:border-muted-foreground hover:bg-muted"
+                )}
+              >
+                <Icon className="h-5 w-5" />
+                <span className="text-sm font-medium">{label}</span>
+              </button>
+            ))}
+          </div>
+        </Card>
+
         {/* Danger Zone */}
         <Card className="border border-destructive/40 shadow-sm p-6">
           <div className="flex items-center gap-3 mb-4">
