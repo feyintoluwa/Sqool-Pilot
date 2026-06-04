@@ -53,10 +53,6 @@
   },
   "required": [
     "school_id",
-    "school_name",
-    "app_role",
-    "teacher_id",
-    "student_ids",
-    "onboarding_steps_completed"
+    "app_role"
   ]
 }
