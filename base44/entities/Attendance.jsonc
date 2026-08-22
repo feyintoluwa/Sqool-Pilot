@@ -41,6 +41,11 @@
       "type": "boolean",
       "default": false,
       "description": "True if attendance was submitted on a different day than the attendance date"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
     }
   },
   "required": [

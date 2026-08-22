@@ -25,6 +25,11 @@
     "expires_at": {
       "type": "string",
       "description": "ISO datetime after which this unlock expires"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
     }
   },
   "required": [

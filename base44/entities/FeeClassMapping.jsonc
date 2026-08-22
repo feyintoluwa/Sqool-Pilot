@@ -12,6 +12,11 @@
     },
     "school_id": {
       "type": "string"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
     }
   },
   "required": [
@@ -20,9 +25,17 @@
     "school_id"
   ],
   "rls": {
-    "create": {},
-    "read": {},
-    "update": {},
-    "delete": {}
+    "create": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.school_id}}"
+    }
   }
 }

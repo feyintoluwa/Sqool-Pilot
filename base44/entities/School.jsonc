@@ -37,6 +37,11 @@
     "_delete_type": {
       "type": "string",
       "description": "Type of deletion: data or account"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
     }
   },
   "required": [

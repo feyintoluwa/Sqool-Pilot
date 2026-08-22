@@ -91,6 +91,11 @@
     },
     "age": {
       "type": "number"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
     }
   },
   "required": [

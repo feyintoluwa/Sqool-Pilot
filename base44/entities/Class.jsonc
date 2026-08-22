@@ -25,6 +25,11 @@
     "capacity": {
       "type": "number",
       "default": 30
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
     }
   },
   "required": [

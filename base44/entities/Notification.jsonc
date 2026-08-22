@@ -45,6 +45,11 @@
     "link": {
       "type": "string",
       "description": "Frontend route to navigate to"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
     }
   },
   "required": [
@@ -54,9 +59,17 @@
     "title"
   ],
   "rls": {
-    "create": {},
-    "read": {},
-    "update": {},
-    "delete": {}
+    "create": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.school_id}}"
+    }
   }
 }
