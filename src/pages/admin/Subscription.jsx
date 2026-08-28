@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
+import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { Badge } from "@/components/ui/badge";
@@ -25,6 +26,14 @@ export default function Subscription() {
 
   const [billingMode, setBillingMode] = useState("monthly");
   const [selectedPlan, setSelectedPlan] = useState(null);
+
+  const prevStatusRef = useRef(status);
+  useEffect(() => {
+    if (prevStatusRef.current !== "active" && status === "active") {
+      base44.analytics.track({ eventName: "subscription_activated" });
+    }
+    prevStatusRef.current = status;
+  }, [status]);
 
   if (schoolLoading || subLoading) return <AppLoader />;
 

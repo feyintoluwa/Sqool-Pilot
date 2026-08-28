@@ -93,6 +93,8 @@ export default function SchoolRegister() {
       billing_mode: "monthly",
     });
 
+    base44.analytics.track({ eventName: "school_registered" });
+
     window.location.href = "/admin";
   };
 
