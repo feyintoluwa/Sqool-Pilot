@@ -124,7 +124,7 @@ function RoleRouter() {
 
   return (
     <Routes>
-      <Route path="/" element={<Landing />} />
+      <Route path="/" element={role ? <Navigate to={`/${role}`} /> : <Landing />} />
       <Route path="/setup" element={<RoleSetup />} />
       <Route path="/school-register" element={<SchoolRegister />} />
       <Route path="/teacher-register" element={<TeacherRegister />} />

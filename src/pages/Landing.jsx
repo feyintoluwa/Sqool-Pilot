@@ -2,8 +2,7 @@ import { Button } from "@/components/ui/button";
 import { School, ArrowRight, Users, GraduationCap, BookOpen, Shield, CheckCircle, Key, BarChart3, Bell } from "lucide-react";
 import { base44 } from "@/api/base44Client";
 import { motion } from "framer-motion";
-import { Link, useNavigate } from "react-router-dom";
-import { useEffect } from "react";
+import { Link } from "react-router-dom";
 
 const features = [
   { icon: Users, title: "Teacher Management", desc: "Manage staff, assign classes and track performance" },
@@ -20,23 +19,6 @@ const stats = [
 ];
 
 export default function Landing() {
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    const checkAuth = async () => {
-      const isAuth = await base44.auth.isAuthenticated();
-      if (isAuth) {
-        const user = await base44.auth.me();
-        if (user?.app_role) {
-          navigate(`/${user.app_role}`);
-        } else {
-          navigate("/setup");
-        }
-      }
-    };
-    checkAuth();
-  }, [navigate]);
-
   const handleLogin = () => {
     base44.auth.redirectToLogin("/setup");
   };
