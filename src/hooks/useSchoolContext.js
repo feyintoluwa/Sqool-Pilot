@@ -17,11 +17,21 @@ export function useSchoolContext() {
       if (!user) { setLoading(false); return; }
 
       if (user.app_role === "admin") {
-        // First try: owner (admin_user_id match)
-        let schools = await base44.entities.School.filter({ admin_user_id: user.id });
-        let s = schools[0] || null;
+        let s = null;
 
-        // Fallback: sub-admin (match by email in SchoolAdmin)
+        // 1. Prioritize the stored school_id (most reliable source of truth)
+        if (user.school_id) {
+          const byId = await base44.entities.School.filter({ id: user.school_id });
+          s = byId[0] || null;
+        }
+
+        // 2. Fallback: owner (admin_user_id match)
+        if (!s) {
+          const schools = await base44.entities.School.filter({ admin_user_id: user.id });
+          s = schools[0] || null;
+        }
+
+        // 3. Fallback: sub-admin (match by email in SchoolAdmin)
         if (!s) {
           const adminRecords = await base44.entities.SchoolAdmin.filter({ email: user.email });
           const subAdminRecord = adminRecords[0];

@@ -107,13 +107,18 @@ export default function Classes() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Class.create({ ...data, school_id: school.id }),
+    mutationFn: (data) => {
+      if (!school?.id) throw new Error("School not loaded");
+      return base44.entities.Class.create({ ...data, school_id: school.id });
+    },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); setOpen(false); setForm({ name: "", teacher_id: "", level: "primary", capacity: 30 }); toast.success("Class created"); },
+    onError: () => toast.error("Could not create class. Please reload and try again."),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Class.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); toast.success("Class deleted"); },
+    onError: () => toast.error("Could not delete class"),
   });
 
   const reassignMutation = useMutation({
@@ -124,6 +129,7 @@ export default function Classes() {
       setNewTeacherId("");
       toast.success("Teacher reassigned successfully");
     },
+    onError: () => toast.error("Could not reassign teacher"),
   });
 
   const getTeacherName = (id) => teachers.find((t) => t.id === id)?.full_name || "Unassigned";
