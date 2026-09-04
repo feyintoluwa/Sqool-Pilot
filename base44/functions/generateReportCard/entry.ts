@@ -33,6 +33,27 @@ Deno.serve(async (req) => {
       return Response.json({ error: "Missing required fields: student_id, class_id, school_id, term" }, { status: 400 });
     }
 
+    // Authorization: platform admin, school admin/teacher of this school, or the student's linked parent.
+    const userSchoolId = user.data?.school_id || user.school_id;
+    const appRole = user.data?.app_role || user.app_role;
+    const isPlatformAdmin = user.role === "admin";
+
+    let authorized = isPlatformAdmin;
+    if (!authorized && (appRole === "admin" || appRole === "teacher") && userSchoolId === school_id) {
+      authorized = true;
+    }
+    if (!authorized && appRole === "parent" && user.email) {
+      const links = await base44.asServiceRole.entities.ParentStudentLink.filter({
+        parent_email: user.email,
+        student_id,
+      });
+      authorized = links.length > 0;
+    }
+
+    if (!authorized) {
+      return Response.json({ error: "Forbidden: you do not have access to this student's report card" }, { status: 403 });
+    }
+
     // Fetch all data in parallel
     const [students, gradeEntries, schoolArr, configArr, subjectsList, classArr, teachersList, academicYears] = await Promise.all([
       base44.asServiceRole.entities.Student.filter({ id: student_id }),
