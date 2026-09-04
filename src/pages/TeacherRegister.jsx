@@ -1,12 +1,11 @@
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BookOpen, ArrowRight, AlertCircle } from "lucide-react";
-import { motion } from "framer-motion";
+import { ArrowRight } from "lucide-react";
+import AuthShell from "@/components/auth/AuthShell";
 
 export default function TeacherRegister() {
   const navigate = useNavigate();
@@ -91,68 +90,61 @@ export default function TeacherRegister() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
-          </div>
-          <h1 className="text-2xl font-bold">Teacher Registration</h1>
-          <p className="text-muted-foreground mt-2">Join your school using an invitation code</p>
+    <AuthShell
+      title="Teacher Registration"
+      subtitle="Join your school using an invitation code"
+    >
+      <div className="space-y-5">
+        <div>
+          <Label>Your Full Name</Label>
+          <Input
+            value={form.fullName}
+            onChange={(e) => { setForm((f) => ({ ...f, fullName: e.target.value })); setErrors((er) => ({ ...er, fullName: "" })); }}
+            placeholder="e.g. John Smith"
+            className="mt-1.5 h-10 rounded-xl"
+          />
+          {errors.fullName && <p className="text-destructive text-xs mt-1">{errors.fullName}</p>}
         </div>
 
-        <Card className="p-6 border-0 shadow-lg space-y-5">
-          <div>
-            <Label>Your Full Name</Label>
-            <Input
-              value={form.fullName}
-              onChange={(e) => { setForm((f) => ({ ...f, fullName: e.target.value })); setErrors((er) => ({ ...er, fullName: "" })); }}
-              placeholder="e.g. John Smith"
-              className="mt-1.5 h-10 rounded-xl"
-            />
-            {errors.fullName && <p className="text-destructive text-xs mt-1">{errors.fullName}</p>}
-          </div>
+        <div>
+          <Label>School Username</Label>
+          <p className="text-xs text-muted-foreground mb-1.5">The unique username of your school</p>
+          <Input
+            value={form.schoolUsername}
+            onChange={(e) => { setForm((f) => ({ ...f, schoolUsername: e.target.value.toLowerCase() })); setErrors((er) => ({ ...er, schoolUsername: "" })); }}
+            placeholder="e.g. springfieldacademy"
+            className="mt-0 h-10 rounded-xl font-mono"
+          />
+          {errors.schoolUsername && <p className="text-destructive text-xs mt-1">{errors.schoolUsername}</p>}
+        </div>
 
-          <div>
-            <Label>School Username</Label>
-            <p className="text-xs text-muted-foreground mb-1.5">The unique username of your school</p>
-            <Input
-              value={form.schoolUsername}
-              onChange={(e) => { setForm((f) => ({ ...f, schoolUsername: e.target.value.toLowerCase() })); setErrors((er) => ({ ...er, schoolUsername: "" })); }}
-              placeholder="e.g. springfieldacademy"
-              className="mt-0 h-10 rounded-xl font-mono"
-            />
-            {errors.schoolUsername && <p className="text-destructive text-xs mt-1">{errors.schoolUsername}</p>}
-          </div>
+        <div>
+          <Label>Invitation Code</Label>
+          <Input
+            value={form.inviteCode}
+            onChange={(e) => { setForm((f) => ({ ...f, inviteCode: e.target.value.toUpperCase() })); setErrors((er) => ({ ...er, inviteCode: "" })); }}
+            placeholder="e.g. XKQT-8821"
+            className="mt-1.5 h-10 rounded-xl font-mono tracking-widest"
+          />
+          {errors.inviteCode && <p className="text-destructive text-xs mt-1">{errors.inviteCode}</p>}
+        </div>
 
-          <div>
-            <Label>Invitation Code</Label>
-            <Input
-              value={form.inviteCode}
-              onChange={(e) => { setForm((f) => ({ ...f, inviteCode: e.target.value.toUpperCase() })); setErrors((er) => ({ ...er, inviteCode: "" })); }}
-              placeholder="e.g. XKQT-8821"
-              className="mt-1.5 h-10 rounded-xl font-mono tracking-widest"
-            />
-            {errors.inviteCode && <p className="text-destructive text-xs mt-1">{errors.inviteCode}</p>}
-          </div>
+        <Button
+          onClick={handleSubmit}
+          disabled={loading}
+          className="w-full h-11 rounded-full font-semibold"
+        >
+          {loading ? "Verifying..." : "Join School"}
+          <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>
 
-          <Button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="w-full h-11 rounded-xl font-semibold"
-          >
-            {loading ? "Verifying..." : "Join School"}
-            <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-
-          <p className="text-center text-sm text-muted-foreground">
-            Registering a new school?{" "}
-            <Link to="/school-register" className="text-primary font-medium hover:underline">
-              Register here
-            </Link>
-          </p>
-        </Card>
-      </motion.div>
-    </div>
+        <p className="text-center text-sm text-muted-foreground">
+          Registering a new school?{" "}
+          <Link to="/school-register" className="text-primary font-medium hover:underline">
+            Register here
+          </Link>
+        </p>
+      </div>
+    </AuthShell>
   );
 }
