@@ -10,6 +10,7 @@ import PilotAIPanel from "@/components/pilot/PilotAIPanel";
 import PilotAIButton from "@/components/pilot/PilotAIButton";
 import { usePilotAI } from "@/components/pilot/usePilotAI";
 import GlobalSearch from "@/components/shared/GlobalSearch";
+import AcademicYearSetupGate from "@/components/onboarding/AcademicYearSetupGate";
 
 export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -75,7 +76,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.15, ease: "easeOut" }}
             >
-              <Outlet />
+              {role === "admin" ? <AcademicYearSetupGate><Outlet /></AcademicYearSetupGate> : <Outlet />}
             </motion.div>
           </AnimatePresence>
         </main>

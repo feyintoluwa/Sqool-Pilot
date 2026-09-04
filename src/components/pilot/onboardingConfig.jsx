@@ -1,6 +1,14 @@
 export const ONBOARDING_STEPS = {
   admin: [
     {
+      id: "set_academic_year",
+      title: "Set your academic year",
+      description: "Create your school's academic year and terms. Attendance, fees, grades and report cards are all organized by it.",
+      icon: "📅",
+      route: "/admin/academic-years",
+      action: "Take me there",
+    },
+    {
       id: "school_profile",
       title: "Set up school profile",
       description: "Upload your school logo and confirm your school name.",
@@ -120,6 +128,7 @@ export const PAGE_CONTEXT_HELP = {
   "/admin/grades": "You're on the Grades page. View all grades, lock/unlock them, and publish report cards to parents.",
   "/admin/fee-structure": "You're on the Fee Structure page. Create fee types (e.g., Tuition, ICT) and set amounts per term.",
   "/admin/fee-records": "You're on Fee Records. Track which students have paid, owe, or have overdue fees.",
+  "/admin/academic-years": "You're on Academic Years. Create school years and terms, and set the current one — records are organized by academic year.",
   "/admin/settings": "You're on School Settings. Update your school name, logo, and other configuration.",
   "/teacher": "You're on your Teacher Dashboard. Get a quick overview of your class and pending tasks.",
   "/teacher/class": "You're viewing your assigned class. See your students and their details here.",
