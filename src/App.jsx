@@ -14,6 +14,7 @@ import { ThemeProvider } from "@/lib/ThemeContext";
 // Pages
 import Landing from "./pages/Landing";
 import SignIn from "./pages/SignIn";
+import CreateAccount from "./pages/CreateAccount";
 import RoleSetup from "./pages/RoleSetup";
 import SchoolRegister from "./pages/SchoolRegister";
 import TeacherRegister from "./pages/TeacherRegister";
@@ -127,6 +128,7 @@ function RoleRouter() {
     <Routes>
       <Route path="/" element={role ? <Navigate to={`/${role}`} /> : <Landing />} />
       <Route path="/signin" element={<SignIn />} />
+      <Route path="/create-account" element={<CreateAccount />} />
       <Route path="/setup" element={<RoleSetup />} />
       <Route path="/school-register" element={<SchoolRegister />} />
       <Route path="/teacher-register" element={<TeacherRegister />} />
