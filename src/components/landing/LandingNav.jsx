@@ -17,7 +17,7 @@ export default function LandingNav() {
   const navigate = useNavigate();
 
   const goToLogin = () => navigate("/signin");
-  const goToSignup = () => base44.auth.redirectToLogin("/setup");
+  const goToSignup = () => base44.auth.redirectToLogin("/school-register");
 
   return (
     <nav className="fixed top-0 inset-x-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
