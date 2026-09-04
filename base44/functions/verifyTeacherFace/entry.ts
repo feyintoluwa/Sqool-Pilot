@@ -3,7 +3,37 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 // Calls AWS Rekognition to compare a live selfie with the teacher's reference photo.
 // Both images are fetched as base64 from their URLs and sent to CompareFaces.
 
+// Validates an image URL to prevent SSRF: must be https, host on a trusted
+// storage domain, and not resolve to private/internal or metadata addresses.
+function validateImageUrl(url) {
+  let parsed;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('Invalid image URL');
+  }
+  if (parsed.protocol !== 'https:') {
+    throw new Error('Image URL must use https');
+  }
+  const host = parsed.hostname.toLowerCase();
+  // Block link-local metadata endpoint and loopback
+  if (host === '169.254.169.254' || host === 'metadata.google.internal' ||
+      host === '127.0.0.1' || host === 'localhost' || host === '0.0.0.0') {
+    throw new Error('Blocked image URL host');
+  }
+  // Block RFC 1918 private ranges
+  if (/^10\./.test(host) || /^192\.168\./.test(host) ||
+      /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)) {
+    throw new Error('Blocked image URL host');
+  }
+  // Restrict to trusted Base44 storage domains
+  if (host !== 'media.base44.com' && !host.endsWith('.base44.com')) {
+    throw new Error('Image URL host not allowed');
+  }
+}
+
 async function fetchImageAsUint8Array(url) {
+  validateImageUrl(url);
   const res = await fetch(url);
   if (!res.ok) throw new Error(`Failed to fetch image: ${url}`);
   const arrayBuffer = await res.arrayBuffer();
