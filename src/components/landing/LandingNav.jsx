@@ -1,7 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Menu, X } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 
 const navLinks = [
@@ -14,10 +13,9 @@ const navLinks = [
 
 export default function LandingNav() {
   const [open, setOpen] = useState(false);
-  const navigate = useNavigate();
 
-  const goToLogin = () => navigate("/signin");
-  const goToSignup = () => navigate("/create-account");
+  const goToLogin = () => base44.auth.redirectToLogin("/setup");
+  const goToSignup = () => base44.auth.redirectToLogin("/setup");
 
   return (
     <nav className="fixed top-0 inset-x-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
