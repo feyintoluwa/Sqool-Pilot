@@ -107,29 +107,29 @@ export default function AdminGrades() {
 
       await Promise.all(gradesToPublish.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: true })));
 
-      // Notify parents via email + in-app notification
+      // Collect unique students to notify (with parent email)
       const notified = new Set();
+      const toNotify = [];
       for (const g of gradesToPublish) {
         const student = students.find((s) => s.id === g.student_id);
         if (student?.parent_email && !notified.has(student.id)) {
           notified.add(student.id);
-          await base44.integrations.Core.SendEmail({
-            to: student.parent_email,
-            subject: `Report Card Available – ${student.full_name}`,
-            body: `Dear ${student.parent_name || "Parent/Guardian"},\n\nThe ${termFilter.replace("_", " ")} report card for ${student.full_name} is now available. Please log in to the parent portal to view it.\n\nRegards,\n${school?.name || "The School"}`,
-          });
-          await base44.entities.Notification.create({
-            school_id: school.id,
-            recipient_email: student.parent_email,
-            recipient_role: "parent",
-            type: "grade",
-            title: `Report card available – ${student.full_name}`,
-            message: `${termFilter.replace("_", " ")} results are now published.`,
-            ref_id: student.id,
-            link: "/parent/grades",
-            is_read: false,
+          toNotify.push({
+            student_id: student.id,
+            full_name: student.full_name,
+            parent_email: student.parent_email,
+            parent_name: student.parent_name,
           });
         }
+      }
+
+      if (toNotify.length > 0) {
+        await base44.functions.invoke("notifyReportCardPublished", {
+          school_id: school.id,
+          term: termFilter,
+          school_name: school?.name,
+          students: toNotify,
+        });
       }
       return gradesToPublish.length;
     },
@@ -151,21 +151,16 @@ export default function AdminGrades() {
       if (publish) {
         const student = students.find((s) => s.id === studentId);
         if (student?.parent_email) {
-          await base44.integrations.Core.SendEmail({
-            to: student.parent_email,
-            subject: `Report Card Available – ${student.full_name}`,
-            body: `Dear ${student.parent_name || "Parent/Guardian"},\n\nThe ${termFilter.replace("_", " ")} report card for ${student.full_name} is now available. Please log in to the parent portal to view it.\n\nRegards,\n${school?.name || "The School"}`,
-          });
-          await base44.entities.Notification.create({
+          await base44.functions.invoke("notifyReportCardPublished", {
             school_id: school.id,
-            recipient_email: student.parent_email,
-            recipient_role: "parent",
-            type: "grade",
-            title: `Report card available – ${student.full_name}`,
-            message: `${termFilter.replace("_", " ")} results are now published.`,
-            ref_id: student.id,
-            link: "/parent/grades",
-            is_read: false,
+            term: termFilter,
+            school_name: school?.name,
+            students: [{
+              student_id: student.id,
+              full_name: student.full_name,
+              parent_email: student.parent_email,
+              parent_name: student.parent_name,
+            }],
           });
         }
       }
