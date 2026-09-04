@@ -95,6 +95,16 @@ export default function SchoolRegister() {
 
     base44.analytics.track({ eventName: "school_registered" });
 
+    // Wait for the admin role to propagate before redirecting, so the user
+    // lands on the dashboard instead of being bounced back to the landing page.
+    let attempts = 0;
+    let me = await base44.auth.me();
+    while (me?.app_role !== "admin" && attempts < 5) {
+      await new Promise((r) => setTimeout(r, 400));
+      me = await base44.auth.me();
+      attempts++;
+    }
+
     window.location.href = "/admin";
   };
 
