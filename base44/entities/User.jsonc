@@ -6,10 +6,9 @@
       "type": "string",
       "enum": [
         "admin",
-        "teacher",
-        "parent"
+        "user"
       ],
-      "default": "parent"
+      "default": "user"
     },
     "school_id": {
       "type": "string",
@@ -51,8 +50,5 @@
       "description": "List of completed onboarding step IDs"
     }
   },
-  "required": [
-    "school_id",
-    "app_role"
-  ]
+  "required": []
 }
