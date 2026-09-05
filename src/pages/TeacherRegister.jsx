@@ -1,11 +1,11 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { BookOpen, ArrowRight, AlertCircle } from "lucide-react";
+import { BookOpen, ArrowRight, AlertCircle, CheckCircle2, Loader2, XCircle } from "lucide-react";
 import { motion } from "framer-motion";
 
 export default function TeacherRegister() {
@@ -13,6 +13,27 @@ export default function TeacherRegister() {
   const [form, setForm] = useState({ fullName: "", schoolUsername: "", inviteCode: "" });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
+  const [schoolLookup, setSchoolLookup] = useState({ status: "idle", name: "" });
+
+  // Debounced live lookup of the school by username as the teacher types
+  useEffect(() => {
+    const username = form.schoolUsername.trim().toLowerCase();
+    if (!username) { setSchoolLookup({ status: "idle", name: "" }); return; }
+    setSchoolLookup({ status: "searching", name: "" });
+    const t = setTimeout(async () => {
+      try {
+        const schools = await base44.entities.School.filter({ username });
+        if (schools.length > 0) {
+          setSchoolLookup({ status: "found", name: schools[0].name || "" });
+        } else {
+          setSchoolLookup({ status: "not_found", name: "" });
+        }
+      } catch {
+        setSchoolLookup({ status: "not_found", name: "" });
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [form.schoolUsername]);
 
   const validate = () => {
     const e = {};
@@ -122,6 +143,22 @@ export default function TeacherRegister() {
               placeholder="e.g. springfieldacademy"
               className="mt-0 h-10 rounded-xl font-mono"
             />
+            {schoolLookup.status === "searching" && (
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
+                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking school...
+              </div>
+            )}
+            {schoolLookup.status === "found" && (
+              <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-500 mt-1">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">Found: {schoolLookup.name}</span>
+              </div>
+            )}
+            {schoolLookup.status === "not_found" && !errors.schoolUsername && (
+              <div className="flex items-center gap-1.5 text-xs text-destructive mt-1">
+                <XCircle className="h-3.5 w-3.5 shrink-0" /> No school found with this username
+              </div>
+            )}
             {errors.schoolUsername && <p className="text-destructive text-xs mt-1">{errors.schoolUsername}</p>}
           </div>
 
