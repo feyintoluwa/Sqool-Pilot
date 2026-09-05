@@ -231,11 +231,11 @@ export default function Classes() {
                 <TeacherCombobox teachers={teachers} value={form.teacher_id} onChange={(v) => setForm({ ...form, teacher_id: v })} placeholder="Search teacher..." />
               </div>
             </div>
-            <div><Label>Capacity</Label><Input type="number" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: parseInt(e.target.value) || 30 })} className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Capacity</Label><Input type="number" min="1" value={form.capacity} onChange={(e) => setForm({ ...form, capacity: e.target.value === "" ? "" : parseInt(e.target.value) })} placeholder="30" className="mt-1.5 h-10 rounded-xl" /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} disabled={!form.name || createMutation.isPending} className="rounded-xl">
+            <Button onClick={() => createMutation.mutate({ ...form, capacity: form.capacity === "" || !form.capacity ? 30 : form.capacity })} disabled={!form.name || createMutation.isPending} className="rounded-xl">
               {createMutation.isPending ? "Creating..." : "Create Class"}
             </Button>
           </DialogFooter>
