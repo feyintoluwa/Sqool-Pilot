@@ -14,39 +14,32 @@ export function useParentContext() {
   const [links, setLinks] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    const load = async () => {
-      const me = await base44.auth.me();
-      if (!me) { setLoading(false); return; }
-      setUser(me);
+  const load = async () => {
+    setLoading(true);
+    const me = await base44.auth.me();
+    if (!me) { setLoading(false); return; }
+    setUser(me);
 
-      // Fetch links by email - try direct filter first
-      const parentLinks = await base44.entities.ParentStudentLink.filter({
-        parent_email: me.email.toLowerCase().trim(),
-      });
-      console.log("[ParentContext] email:", me.email, "links found:", parentLinks.length, parentLinks);
-      setLinks(parentLinks);
+    const parentLinks = await base44.entities.ParentStudentLink.filter({
+      parent_email: me.email.toLowerCase().trim(),
+    });
+    setLinks(parentLinks);
 
-      if (parentLinks.length === 0) { setLoading(false); return; }
+    if (parentLinks.length === 0) { setLinkedStudents([]); setLoading(false); return; }
 
-      // Derive schoolId from the first link
-      const derivedSchoolId = me.school_id || parentLinks[0]?.school_id;
-      setSchoolId(derivedSchoolId);
+    const derivedSchoolId = me.school_id || parentLinks[0]?.school_id;
+    setSchoolId(derivedSchoolId);
 
-      // Fetch each linked student directly by ID
-      const studentIds = parentLinks.map((l) => l.student_id);
-      console.log("[ParentContext] schoolId:", derivedSchoolId, "studentIds:", studentIds);
+    const studentIds = parentLinks.map((l) => l.student_id);
+    const studentPromises = studentIds.map((id) => base44.entities.Student.filter({ id }));
+    const studentResults = await Promise.all(studentPromises);
+    const validated = studentResults.flat().filter(Boolean);
 
-      const studentPromises = studentIds.map((id) => base44.entities.Student.filter({ id }));
-      const studentResults = await Promise.all(studentPromises);
-      const validated = studentResults.flat().filter(Boolean);
-      console.log("[ParentContext] validated students:", validated.length);
+    setLinkedStudents(validated);
+    setLoading(false);
+  };
 
-      setLinkedStudents(validated);
-      setLoading(false);
-    };
-    load();
-  }, []);
+  useEffect(() => { load(); }, []);
 
-  return { user, schoolId, linkedStudents, links, loading };
+  return { user, schoolId, linkedStudents, links, loading, reload: load };
 }

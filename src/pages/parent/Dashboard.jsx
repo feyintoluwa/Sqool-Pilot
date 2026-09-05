@@ -1,12 +1,15 @@
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
-import { GraduationCap, ClipboardCheck, Award, BookOpen } from "lucide-react";
+import { GraduationCap, ClipboardCheck, Award, BookOpen, UserPlus } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import AppLoader from "@/components/shared/AppLoader";
 import ChildSummaryCard from "@/components/parent/ChildSummaryCard";
+import ClaimChildCard from "@/components/parent/ClaimChildCard";
+import { Button } from "@/components/ui/button";
 import { parseISO, isWithinInterval } from "date-fns";
 
 const TERM_LABELS = {
@@ -45,7 +48,8 @@ function resolveActiveTerm(year) {
 }
 
 export default function ParentDashboard() {
-  const { linkedStudents, schoolId, loading } = useParentContext();
+  const { linkedStudents, schoolId, loading, reload } = useParentContext();
+  const [showAddChild, setShowAddChild] = useState(false);
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", schoolId],
@@ -67,8 +71,10 @@ export default function ParentDashboard() {
   if (linkedStudents.length === 0) {
     return (
       <div>
-        <PageHeader title="Parent Dashboard" />
-        <EmptyState icon={GraduationCap} title="No children linked" description="Ask the school admin to link your account to your child's profile." />
+        <PageHeader title="Parent Dashboard" description="Link your child to start tracking their progress" />
+        <div className="max-w-md mx-auto">
+          <ClaimChildCard onLinked={reload} />
+        </div>
       </div>
     );
   }
@@ -105,6 +111,24 @@ export default function ParentDashboard() {
           );
         })}
       </div>
+
+      {showAddChild ? (
+        <div className="max-w-md mt-6">
+          <ClaimChildCard
+            compact
+            onLinked={() => { setShowAddChild(false); reload(); }}
+          />
+        </div>
+      ) : (
+        <Button
+          variant="outline"
+          onClick={() => setShowAddChild(true)}
+          className="mt-6"
+        >
+          <UserPlus className="h-4 w-4 mr-2" />
+          Add another child
+        </Button>
+      )}
     </div>
   );
 }
