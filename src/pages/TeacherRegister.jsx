@@ -50,65 +50,32 @@ export default function TeacherRegister() {
     setLoading(true);
     setErrors({});
 
-    // 1. Find the school by username
-    const schools = await base44.entities.School.filter({ username: form.schoolUsername.toLowerCase() });
-    if (schools.length === 0) {
-      setErrors({ schoolUsername: "No school found with this username" });
+    try {
+      const res = await base44.functions.invoke("registerTeacher", {
+        fullName: form.fullName.trim(),
+        schoolUsername: form.schoolUsername.trim().toLowerCase(),
+        inviteCode: form.inviteCode.trim().toUpperCase(),
+      });
+      const data = res.data || res;
+
+      if (data && data.error) {
+        setErrors({ [data.field || "inviteCode"]: data.error });
+        setLoading(false);
+        return;
+      }
+
+      // Store app role, school_id, teacher_id in user data for RLS
+      await base44.auth.updateMe({
+        app_role: "teacher",
+        school_id: data.school_id,
+        teacher_id: data.teacher_id || "",
+      });
+
+      window.location.href = "/teacher";
+    } catch (err) {
+      setErrors({ inviteCode: "Something went wrong. Please try again." });
       setLoading(false);
-      return;
     }
-    const school = schools[0];
-
-    // 2. Validate the invitation code
-    const codes = await base44.entities.InvitationCode.filter({
-      code: form.inviteCode.trim().toUpperCase(),
-      school_id: school.id,
-      used: false,
-    });
-    if (codes.length === 0) {
-      setErrors({ inviteCode: "Invalid or already used invitation code" });
-      setLoading(false);
-      return;
-    }
-    const inviteCode = codes[0];
-
-    // 3. Get current user
-    const user = await base44.auth.me();
-
-    // 4. Check if teacher record already exists for this email in this school
-    const existingTeachers = await base44.entities.Teacher.filter({ email: user.email, school_id: school.id });
-    if (existingTeachers.length > 0) {
-      setErrors({ inviteCode: "You are already registered as a teacher in this school" });
-      setLoading(false);
-      return;
-    }
-
-    // 5. Create teacher record
-    await base44.entities.Teacher.create({
-      full_name: form.fullName.trim(),
-      email: user.email,
-      school_id: school.id,
-      user_id: user.id,
-      invitation_code: inviteCode.code,
-      status: "active",
-    });
-
-    // 6. Mark invite code as used
-    await base44.entities.InvitationCode.update(inviteCode.id, {
-      used: true,
-      used_by_email: user.email,
-    });
-
-    // 7. Store app role, school_id, teacher_id in user data for RLS
-    const newTeachers = await base44.entities.Teacher.filter({ email: user.email, school_id: school.id });
-    const newTeacher = newTeachers[0];
-    await base44.auth.updateMe({
-      app_role: "teacher",
-      school_id: school.id,
-      teacher_id: newTeacher?.id || "",
-    });
-
-    window.location.href = "/teacher";
   };
 
   return (
