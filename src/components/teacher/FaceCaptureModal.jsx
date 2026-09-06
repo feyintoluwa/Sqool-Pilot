@@ -90,25 +90,34 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
     setStep("verifying");
     setError(null);
 
-    // Upload selfie
-    const file = new File([capturedBlob], "selfie.jpg", { type: "image/jpeg" });
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
+    try {
+      // Upload selfie
+      const file = new File([capturedBlob], "selfie.jpg", { type: "image/jpeg" });
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
 
-    // Call verification backend
-    const res = await base44.functions.invoke("verifyTeacherFace", {
-      teacher_id: teacher.id,
-      selfie_url: file_url,
-    });
+      // Call verification backend with a 20s cap so it can't hang forever
+      const verifyPromise = base44.functions.invoke("verifyTeacherFace", {
+        teacher_id: teacher.id,
+        selfie_url: file_url,
+      });
+      const timeoutPromise = new Promise((_, reject) =>
+        setTimeout(() => reject(new Error("Verification timed out. Please check your connection and try again.")), 20000)
+      );
+      const res = await Promise.race([verifyPromise, timeoutPromise]);
 
-    if (res.data?.matched) {
-      toast.success(`Identity verified (${res.data.similarity}% match)`);
-      stopCamera();
-      onVerified();
-    } else if (res.data?.error) {
-      setError(res.data.error);
-      setStep("preview");
-    } else {
-      setError(`Face not recognized (${res.data?.similarity || 0}% match). Please try again.`);
+      if (res.data?.matched) {
+        toast.success(`Identity verified (${res.data.similarity}% match)`);
+        stopCamera();
+        onVerified();
+      } else if (res.data?.error) {
+        setError(res.data.error);
+        setStep("preview");
+      } else {
+        setError(`Face not recognized (${res.data?.similarity || 0}% match). Please try again in good lighting.`);
+        setStep("preview");
+      }
+    } catch (err) {
+      setError(err?.message || "Verification failed. Please try again.");
       setStep("preview");
     }
   };
@@ -192,9 +201,14 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
               </>
             )}
             {step === "verifying" && (
-              <Button disabled className="flex-1 rounded-xl">
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />Verifying…
-              </Button>
+              <>
+                <Button disabled className="flex-1 rounded-xl">
+                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />Verifying…
+                </Button>
+                <Button variant="outline" className="rounded-xl" onClick={retake}>
+                  Cancel
+                </Button>
+              </>
             )}
           </div>
         </div>
