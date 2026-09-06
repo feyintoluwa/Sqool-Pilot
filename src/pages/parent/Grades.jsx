@@ -88,16 +88,16 @@ export default function ParentGrades() {
 
       {childGrades.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-          <Card className="border-0 shadow-sm p-4 text-center">
+          <Card className="border shadow-sm p-4 text-center">
             <p className={`text-3xl font-bold ${getScoreColor(avgTotal).split(" ")[1]}`}>{avgTotal}</p>
             <p className="text-sm text-muted-foreground mt-1">Average score</p>
           </Card>
-          <Card className="border-0 shadow-sm p-4 text-center">
+          <Card className="border shadow-sm p-4 text-center">
             <p className="text-3xl font-bold text-primary">{childGrades.length}</p>
             <p className="text-sm text-muted-foreground mt-1">Subjects</p>
           </Card>
           {bestSubject && (
-            <Card className="border-0 shadow-sm p-4 text-center">
+            <Card className="border shadow-sm p-4 text-center">
               <div className="flex items-center justify-center gap-1 mb-1"><Trophy className="h-4 w-4 text-amber-500" /></div>
               <p className="text-sm font-semibold">{bestSubject.subject}</p>
               <p className="text-xs text-muted-foreground">Best subject — {bestSubject.total}pts</p>
@@ -111,7 +111,7 @@ export default function ParentGrades() {
       ) : (
         <div className="space-y-4">
           {Object.entries(subjectMap).map(([subject, g]) => (
-            <Card key={subject} className="border-0 shadow-sm p-5">
+            <Card key={subject} className="border shadow-sm p-5">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="font-semibold">{subject}</h3>
                 <div className="flex items-center gap-2">

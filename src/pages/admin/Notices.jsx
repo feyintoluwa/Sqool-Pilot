@@ -86,7 +86,7 @@ export default function AdminNotices() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {notices.map((n) => (
-            <Card key={n.id} className="p-6 border-0 shadow-sm group">
+            <Card key={n.id} className="p-6 border shadow-sm group">
               <div className="flex items-start justify-between mb-3">
                 <div className="flex gap-2">
                   <Badge className={priorityColors[n.priority]}>{n.priority}</Badge>

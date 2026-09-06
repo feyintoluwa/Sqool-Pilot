@@ -259,7 +259,7 @@ export default function TeacherAttendance() {
             </div>
           )}
 
-          <Card className="border-0 shadow-sm overflow-hidden">
+          <Card className="border shadow-sm overflow-hidden">
             <div className="divide-y divide-border">
               {classStudents.map((s) => {
                 const currentStatus = attendanceMap[s.id] || "present";
@@ -334,7 +334,7 @@ export default function TeacherAttendance() {
           </Card>
         </>
       ) : (
-        <Card className="border-0 shadow-sm p-12 text-center text-muted-foreground">
+        <Card className="border shadow-sm p-12 text-center text-muted-foreground">
           {selectedClass ? "No active students in this class" : "Select a class to mark attendance"}
         </Card>
       )}

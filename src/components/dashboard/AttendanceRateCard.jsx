@@ -35,7 +35,7 @@ export default function AttendanceRateCard({ attendance }) {
   const offset = rate !== null ? circumference - (rate / 100) * circumference : circumference;
 
   return (
-    <Card className="border-0 shadow-sm p-6">
+    <Card className="border shadow-sm p-6">
       <div className="flex items-center justify-between mb-4">
         <h3 className="font-semibold flex items-center gap-2">
           <ClipboardCheck className="h-4 w-4 text-muted-foreground" />
@@ -67,7 +67,7 @@ export default function AttendanceRateCard({ attendance }) {
           />
         </svg>
         <div>
-          <p className={`text-4xl font-bold ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
+          <p className={`text-3xl font-bold ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
           <p className="text-xs text-muted-foreground mt-1">{records.length} records</p>
           <div className="flex gap-3 mt-2">
             <div className="flex items-center gap-1 text-xs text-emerald-600"><span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />{present} present</div>

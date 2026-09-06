@@ -92,7 +92,7 @@ export default function Subjects() {
               <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">{getClassName(classId)}</h3>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
                 {subs.map((subject) => (
-                  <Card key={subject.id} className="p-4 border-0 shadow-sm flex items-center justify-between">
+                  <Card key={subject.id} className="p-4 border shadow-sm flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
                         <BookMarked className="h-4 w-4 text-primary" />

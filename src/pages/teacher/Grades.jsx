@@ -183,7 +183,7 @@ export default function TeacherGrades() {
        )}
 
       {selectedClass && subject && classStudents.length > 0 ? (
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <Card className="border shadow-sm overflow-hidden">
           <div className="overflow-x-auto">
             <div className="min-w-[640px]">
               {/* Header */}
@@ -250,7 +250,7 @@ export default function TeacherGrades() {
           </div>
         </Card>
       ) : (
-        <Card className="border-0 shadow-sm p-12 text-center text-muted-foreground">
+        <Card className="border shadow-sm p-12 text-center text-muted-foreground">
           {!selectedClass ? "Select a class" : !subject ? "Select a subject" : "No active students in this class"}
         </Card>
       )}

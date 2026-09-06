@@ -86,14 +86,14 @@ export default function ParentAttendance() {
           ["Absent", absentCount, "text-red-500"],
           ["Late", lateCount, "text-amber-600"],
         ].map(([label, val, color]) => (
-          <Card key={label} className="border-0 shadow-sm p-4 text-center">
+          <Card key={label} className="border shadow-sm p-4 text-center">
             <p className={`text-2xl font-bold ${color}`}>{val}</p>
             <p className="text-xs text-muted-foreground mt-1">{label}</p>
           </Card>
         ))}
       </div>
 
-      <Card className="border-0 shadow-sm p-3 sm:p-5">
+      <Card className="border shadow-sm p-3 sm:p-5">
         <div className="flex items-center justify-between mb-4">
           <Button variant="ghost" size="icon" onClick={() => setCurrentMonth((m) => new Date(m.getFullYear(), m.getMonth() - 1))}>
             <ChevronLeft className="h-4 w-4" />

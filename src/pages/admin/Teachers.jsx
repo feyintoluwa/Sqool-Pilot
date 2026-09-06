@@ -176,7 +176,7 @@ export default function Teachers() {
           <button
             key={lvl}
             onClick={() => setLevelFilter(lvl)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors capitalize ${
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors capitalize ${
               levelFilter === lvl
                 ? "bg-primary text-primary-foreground"
                 : "bg-muted text-muted-foreground hover:bg-accent"

@@ -15,7 +15,7 @@ export default function FeeCollectionCard({ feeRecords }) {
       : `₦${n}`;
 
   return (
-    <Card className="border-0 shadow-sm p-6">
+    <Card className="border shadow-sm p-6">
       <h3 className="font-semibold mb-4 flex items-center gap-2">
         <BadgeDollarSign className="h-4 w-4 text-muted-foreground" />
         Fee Collection

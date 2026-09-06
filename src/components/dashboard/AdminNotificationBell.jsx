@@ -79,10 +79,10 @@ function buildNotifications({ students, attendance, feeRecords, gradeEntries, cl
 }
 
 const iconMap = {
-  attendance: { Icon: AlertTriangle, bg: "bg-red-100", color: "text-red-500" },
-  fee: { Icon: CreditCard, bg: "bg-amber-100", color: "text-amber-600" },
-  grades: { Icon: ClipboardList, bg: "bg-blue-100", color: "text-blue-600" },
-  generic: { Icon: CheckCircle2, bg: "bg-green-100", color: "text-green-600" },
+  attendance: { Icon: AlertTriangle, bg: "bg-muted", color: "text-red-500" },
+  fee: { Icon: CreditCard, bg: "bg-muted", color: "text-amber-600" },
+  grades: { Icon: ClipboardList, bg: "bg-muted", color: "text-blue-600" },
+  generic: { Icon: CheckCircle2, bg: "bg-muted", color: "text-green-600" },
 };
 
 export default function AdminNotificationBell({ students = [], attendance = [], feeRecords = [], gradeEntries = [], classes = [] }) {
@@ -146,7 +146,7 @@ export default function AdminNotificationBell({ students = [], attendance = [], 
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: -8, scale: 0.97 }}
             transition={{ duration: 0.15 }}
-            className="absolute right-0 top-full mt-2 w-[340px] max-w-[92vw] bg-card border border-border rounded-2xl shadow-2xl z-[200] overflow-hidden"
+            className="absolute right-0 top-full mt-2 w-[340px] max-w-[92vw] bg-card border border-border rounded-lg shadow-lg z-[200] overflow-hidden"
           >
             {/* Header */}
             <div className="flex items-center justify-between px-4 py-3 border-b border-border">
@@ -180,7 +180,7 @@ export default function AdminNotificationBell({ students = [], attendance = [], 
                   const { Icon, bg, color } = iconMap[n.type] || iconMap.generic;
                   return (
                     <div key={n.id} className="flex items-start gap-3 px-4 py-3.5 hover:bg-muted/40 transition-colors group">
-                      <div className={`shrink-0 h-9 w-9 rounded-full ${bg} flex items-center justify-center mt-0.5`}>
+                      <div className={`shrink-0 h-9 w-9 rounded-md ${bg} flex items-center justify-center mt-0.5`}>
                         <Icon className={`h-4 w-4 ${color}`} />
                       </div>
                       <div className="flex-1 min-w-0">

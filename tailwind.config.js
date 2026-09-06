@@ -9,9 +9,11 @@ module.exports = {
   			mono: ['var(--font-mono)']
   		},
   		borderRadius: {
-  			lg: 'var(--radius)',
+  			sm: 'calc(var(--radius) - 4px)',
   			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			lg: 'var(--radius)',
+  			xl: 'var(--radius)',
+  			'2xl': 'var(--radius)'
   		},
   		colors: {
   			background: 'hsl(var(--background))',

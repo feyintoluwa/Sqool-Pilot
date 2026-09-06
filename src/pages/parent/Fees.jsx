@@ -108,7 +108,7 @@ export default function ParentFees() {
           { label: "Amount Paid", val: `₦${totalPaid.toLocaleString()}`, color: "text-emerald-600" },
           { label: "Outstanding Balance", val: `₦${totalBalance.toLocaleString()}`, color: totalBalance > 0 ? "text-orange-600" : "text-emerald-600" },
         ].map(s => (
-          <Card key={s.label} className="border-0 shadow-sm">
+          <Card key={s.label} className="border shadow-sm">
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{s.label}</p>
               <p className={`text-lg sm:text-xl font-bold mt-0.5 ${s.color || ""}`}>{s.val}</p>
@@ -134,7 +134,7 @@ export default function ParentFees() {
             const Icon = STATUS_ICONS[record.status] || Clock;
             const recPayments = paymentsForRecord(record.id);
             return (
-              <Card key={record.id} className="border-0 shadow-sm">
+              <Card key={record.id} className="border shadow-sm">
                 <CardHeader className="pb-2">
                   <div className="flex items-center justify-between gap-3 flex-wrap">
                     <div className="flex items-center gap-2.5">

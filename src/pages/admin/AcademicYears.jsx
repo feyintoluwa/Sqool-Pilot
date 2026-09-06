@@ -99,7 +99,7 @@ export default function AcademicYears() {
           {[...years].sort((a, b) => (b.is_current ? 1 : 0) - (a.is_current ? 1 : 0)).map((year) => {
             const active = activeTerms(year);
             return (
-              <Card key={year.id} className="border-0 shadow-sm overflow-hidden">
+              <Card key={year.id} className="border shadow-sm overflow-hidden">
                 {/* Year header row */}
                 <div className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="flex items-center gap-3">

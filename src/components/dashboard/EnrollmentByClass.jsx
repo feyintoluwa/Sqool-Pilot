@@ -17,7 +17,7 @@ export default function EnrollmentByClass({ classes, students }) {
   const visible = expanded ? data : data.slice(0, PREVIEW);
 
   return (
-    <Card className="border-0 shadow-sm p-6">
+    <Card className="border shadow-sm p-6">
       <h3 className="font-semibold mb-4 flex items-center gap-2">
         <Users className="h-4 w-4 text-muted-foreground" />
         Enrollment by Class

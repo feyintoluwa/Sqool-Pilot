@@ -52,7 +52,7 @@ export default function TeacherNotices() {
             .slice()
             .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
             .map((notice) => (
-              <Card key={notice.id} className="border-0 shadow-sm">
+              <Card key={notice.id} className="border shadow-sm">
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-3">
                     <CardTitle className="text-base font-semibold">{notice.title}</CardTitle>

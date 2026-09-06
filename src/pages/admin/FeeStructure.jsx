@@ -200,7 +200,7 @@ export default function FeeStructure() {
           <button
             key={t.value}
             onClick={() => setTermFilter(t.value)}
-            className={`px-4 py-1.5 rounded-full text-sm font-medium transition-colors ${termFilter === t.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
+            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${termFilter === t.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
           >
             {t.label}
           </button>
@@ -210,7 +210,7 @@ export default function FeeStructure() {
       {isLoading ? (
         <div className="text-muted-foreground text-sm">Loading...</div>
       ) : filtered.length === 0 ? (
-        <Card className="border-0 shadow-sm p-12 text-center">
+        <Card className="border shadow-sm p-12 text-center">
           <BookOpen className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
           <h3 className="font-semibold text-lg mb-1">No fees defined yet</h3>
           <p className="text-muted-foreground text-sm mb-4">Create fees for each term and assign them to classes.</p>
@@ -221,7 +221,7 @@ export default function FeeStructure() {
           {filtered.map((fee) => {
             const mappedClasses = getMappedClasses(fee.id);
             return (
-              <Card key={fee.id} className={`border-0 shadow-sm ${fee.is_published ? "ring-1 ring-emerald-200" : ""}`}>
+              <Card key={fee.id} className={`border shadow-sm ${fee.is_published ? "ring-1 ring-emerald-200" : ""}`}>
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">

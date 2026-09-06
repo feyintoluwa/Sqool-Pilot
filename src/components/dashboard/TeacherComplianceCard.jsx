@@ -39,7 +39,7 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
   });
 
   return (
-    <Card className="border-0 shadow-sm p-6">
+    <Card className="border shadow-sm p-6">
       <h3 className="font-semibold mb-1 flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-muted-foreground" />
         Teacher Submission Compliance
@@ -47,7 +47,7 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
       <p className="text-xs text-muted-foreground mb-4">Last 7 school days</p>
 
       <div className="flex items-end gap-3 mb-5">
-        <p className={`text-4xl font-bold ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
+        <p className={`text-3xl font-bold ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
         <p className="text-xs text-muted-foreground mb-1.5">{submittedCount} / {totalExpected} submissions</p>
       </div>
 
@@ -62,7 +62,7 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
               <p className="text-sm font-medium truncate">{cls.name}</p>
               <p className="text-xs text-muted-foreground truncate">{teacher?.full_name || "Unassigned"}</p>
             </div>
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${submitted ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${submitted ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
               {submitted ? "Submitted" : "Pending"}
             </span>
           </div>

@@ -98,7 +98,7 @@ export default function InviteCodes() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {codes.map((c) => (
-            <Card key={c.id} className={`p-5 border-0 shadow-sm ${c.used ? "opacity-60" : ""}`}>
+            <Card key={c.id} className={`p-5 border shadow-sm ${c.used ? "opacity-60" : ""}`}>
               <div className="flex items-start justify-between mb-3">
                 <Badge className={c.used ? "bg-muted text-muted-foreground" : "bg-emerald-50 text-emerald-700 border-emerald-200"}>
                   {c.used ? "Used" : "Active"}

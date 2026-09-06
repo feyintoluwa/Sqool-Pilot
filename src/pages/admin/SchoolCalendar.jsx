@@ -88,7 +88,7 @@ export default function SchoolCalendar() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Calendar Grid */}
         <div className="lg:col-span-2">
-          <Card className="border-0 shadow-sm p-5">
+          <Card className="border shadow-sm p-5">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold text-lg">{format(currentMonth, "MMMM yyyy")}</h3>
               <div className="flex gap-1">
@@ -124,7 +124,7 @@ export default function SchoolCalendar() {
 
         {/* Upcoming Events */}
         <div className="space-y-4">
-          <Card className="border-0 shadow-sm p-5">
+          <Card className="border shadow-sm p-5">
             <h3 className="font-semibold mb-4">Upcoming Events</h3>
             {upcomingEvents.length === 0 ? (
               <p className="text-sm text-muted-foreground">No upcoming events</p>
@@ -148,7 +148,7 @@ export default function SchoolCalendar() {
           </Card>
 
           {/* Legend */}
-          <Card className="border-0 shadow-sm p-5">
+          <Card className="border shadow-sm p-5">
             <h3 className="font-semibold mb-3 text-sm">Event Types</h3>
             <div className="space-y-2">
               {Object.entries(EVENT_TYPES).map(([key, val]) => (

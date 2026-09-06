@@ -173,7 +173,7 @@ export default function AdminSettings() {
       <PageHeader title="Settings" description="Manage your school settings" />
       <div className="space-y-5 max-w-lg">
         {/* School Info */}
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
               <School className="h-5 w-5 text-primary" />
@@ -204,9 +204,9 @@ export default function AdminSettings() {
         </Card>
 
         {/* School Logo */}
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-violet-100 dark:bg-violet-950 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
               <Upload className="h-5 w-5 text-violet-600" />
             </div>
             <div>
@@ -272,9 +272,9 @@ export default function AdminSettings() {
         </Card>
 
         {/* Principal Signature */}
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-indigo-100 dark:bg-indigo-950 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
               <Upload className="h-5 w-5 text-indigo-600 dark:text-indigo-400" />
             </div>
             <div>
@@ -340,9 +340,9 @@ export default function AdminSettings() {
         </Card>
 
         {/* Attendance Window */}
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-amber-100 dark:bg-amber-950 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
               <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400" />
             </div>
             <div>
@@ -367,9 +367,9 @@ export default function AdminSettings() {
           </Button>
         </Card>
         {/* Appearance */}
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-indigo-50 dark:bg-indigo-950 flex items-center justify-center">
+            <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
               {theme === "dark" ? <Moon className="h-5 w-5 text-indigo-500" /> : <Sun className="h-5 w-5 text-indigo-600" />}
             </div>
             <div>

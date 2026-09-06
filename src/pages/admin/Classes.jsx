@@ -148,7 +148,7 @@ export default function Classes() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {classes.map((cls) => (
-            <Card key={cls.id} className="p-6 border-0 shadow-sm hover:shadow-md transition-shadow">
+            <Card key={cls.id} className="p-6 border shadow-sm hover:shadow-sm transition-shadow">
               <div className="flex items-start justify-between mb-4">
                 <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
                   <BookOpen className="h-5 w-5 text-primary" />

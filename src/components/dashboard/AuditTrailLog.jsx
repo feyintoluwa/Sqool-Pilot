@@ -63,7 +63,7 @@ export default function AuditTrailLog() {
   const visible = showAll ? filtered : filtered.slice(0, 5);
 
   return (
-    <Card className="border-0 shadow-sm overflow-hidden">
+    <Card className="border shadow-sm overflow-hidden">
       {/* Header */}
       <div className="flex items-center justify-between px-5 py-4 border-b border-border">
         <h2 className="text-base font-semibold tracking-tight">Activity log</h2>
@@ -75,7 +75,7 @@ export default function AuditTrailLog() {
             <Filter className="h-4 w-4" />
           </button>
           {filterOpen && (
-            <div className="absolute right-0 top-7 z-20 bg-card border border-border rounded-xl shadow-lg py-1.5 min-w-[170px]">
+            <div className="absolute right-0 top-7 z-20 bg-card border border-border rounded-lg shadow-sm py-1.5 min-w-[170px]">
               {FILTER_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
@@ -146,7 +146,7 @@ export default function AuditTrailLog() {
             onClick={() => setShowAll((v) => !v)}
             className="flex items-center gap-1.5 text-xs text-muted-foreground hover:text-foreground transition-colors"
           >
-            <span className="h-6 w-6 rounded-full border border-border flex items-center justify-center">
+            <span className="h-6 w-6 rounded-md border border-border flex items-center justify-center">
               <ChevronDown className={`h-3.5 w-3.5 transition-transform ${showAll ? "rotate-180" : ""}`} />
             </span>
           </button>

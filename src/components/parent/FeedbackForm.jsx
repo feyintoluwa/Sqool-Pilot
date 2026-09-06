@@ -34,7 +34,7 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
 
   if (sent) {
     return (
-      <Card className="border-0 shadow-sm">
+      <Card className="border shadow-sm">
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
           <CheckCircle2 className="h-10 w-10 text-green-500" />
           <p className="font-semibold text-lg">Message sent</p>
@@ -50,7 +50,7 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
   }
 
   return (
-    <Card className="border-0 shadow-sm">
+    <Card className="border shadow-sm">
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <MessageSquarePlus className="h-4 w-4 text-primary" />

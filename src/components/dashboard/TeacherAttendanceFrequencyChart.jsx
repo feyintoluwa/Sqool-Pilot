@@ -7,7 +7,7 @@ const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;
   const d = payload[0].payload;
   return (
-    <div className="bg-card border border-border rounded-xl shadow-lg px-3 py-2 text-xs">
+    <div className="bg-card border border-border rounded-lg shadow-sm px-3 py-2 text-xs">
       <p className="font-semibold text-foreground mb-0.5">{d.name}</p>
       <p className="text-muted-foreground">{d.value} attendance logs (last 30 days)</p>
     </div>

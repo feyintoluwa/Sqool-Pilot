@@ -310,7 +310,7 @@ export default function FeeRecords() {
               { label: "Total Collected", val: `₦${totalPaid.toLocaleString()}`, green: true },
               { label: "Outstanding", val: `₦${(totalDue - totalPaid).toLocaleString()}`, warn: (totalDue - totalPaid) > 0 },
             ].map(s => (
-              <Card key={s.label} className="border-0 shadow-sm">
+              <Card key={s.label} className="border shadow-sm">
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground">{s.label}</p>
                   <p className={`text-xl font-bold mt-0.5 ${s.warn ? "text-orange-500" : s.green ? "text-emerald-600" : ""}`}>{s.val}</p>

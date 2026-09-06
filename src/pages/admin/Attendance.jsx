@@ -186,7 +186,7 @@ export default function AdminAttendance() {
 
       {/* Alerts */}
       {lowAttendance.length > 0 && (
-        <Card className="border-0 shadow-sm p-4 mb-6 bg-red-50 border border-red-200">
+        <Card className="border shadow-sm p-4 mb-6 bg-red-50 border border-red-200">
           <p className="font-semibold text-red-700 text-sm flex items-center gap-2 mb-2"><Users className="h-4 w-4" />{lowAttendance.length} student(s) below {threshold}% attendance</p>
           <div className="flex flex-wrap gap-2">
             {lowAttendance.map((s) => (
@@ -210,7 +210,7 @@ export default function AdminAttendance() {
           </div>
           <div className="grid grid-cols-4 gap-3 mb-5">
             {[["Present", presentCount, "text-emerald-600"], ["Absent", absentCount, "text-red-500"], ["Late", lateCount, "text-amber-600"], ["Excused", excusedCount, "text-blue-600"]].map(([label, count, color]) => (
-              <Card key={label} className="border-0 shadow-sm p-4 text-center">
+              <Card key={label} className="border shadow-sm p-4 text-center">
                 <p className={`text-2xl font-bold ${color}`}>{count}</p>
                 <p className="text-xs text-muted-foreground mt-1">{label}</p>
               </Card>
@@ -221,7 +221,7 @@ export default function AdminAttendance() {
       )}
 
       {view === "heatmap" && (
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-semibold">Last 30 Days — Attendance Rate</h3>
             <Select value={selectedClass} onValueChange={setSelectedClass}>
@@ -264,7 +264,7 @@ export default function AdminAttendance() {
       {view === "unlocks" && (
         <div className="space-y-6 max-w-2xl">
           {/* Create unlock */}
-          <Card className="border-0 shadow-sm p-6">
+          <Card className="border shadow-sm p-6">
             <h3 className="font-semibold mb-1 flex items-center gap-2"><Unlock className="h-4 w-4 text-primary" />Unlock a past date</h3>
             <p className="text-sm text-muted-foreground mb-4">Allow teachers to submit attendance for a past date. They'll be able to fill it once, and it will be marked as backdated.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
@@ -308,7 +308,7 @@ export default function AdminAttendance() {
           </Card>
 
           {/* Existing unlocks */}
-          <Card className="border-0 shadow-sm p-6">
+          <Card className="border shadow-sm p-6">
             <h3 className="font-semibold mb-4">Active Unlocks</h3>
             {unlocks.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-6">No unlocks granted</p>
