@@ -2,8 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Users, GraduationCap, BookOpen, ClipboardCheck } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
-import PageHeader from "@/components/shared/PageHeader";
-import { format, subDays } from "date-fns";
+import { format } from "date-fns";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import AppLoader from "@/components/shared/AppLoader";
@@ -13,7 +12,7 @@ import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
 import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
 import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
 import AuditTrailLog from "@/components/dashboard/AuditTrailLog";
-import TeacherAttendanceFrequencyChart from "@/components/dashboard/TeacherAttendanceFrequencyChart";
+import PendingActionsCard from "@/components/dashboard/PendingActionsCard";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import AdminNotificationBell from "@/components/dashboard/AdminNotificationBell";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -39,8 +38,6 @@ export default function AdminDashboard() {
     enabled: !!school,
   });
 
-  // Fetch last 30 days of attendance for multi-period rate card
-  const thirtyDaysAgo = format(subDays(new Date(), 29), "yyyy-MM-dd");
   const { data: attendance = [] } = useQuery({
     queryKey: ["attendance-30d", school?.id],
     queryFn: () => base44.entities.Attendance.filter({ school_id: school.id }),
@@ -53,7 +50,6 @@ export default function AdminDashboard() {
     enabled: !!school,
   });
 
-  // Current term fee records
   const { data: feeRecords = [] } = useQuery({
     queryKey: ["fee-records-dashboard", school?.id],
     queryFn: () => base44.entities.FeeRecord.filter({ school_id: school.id }),
@@ -63,10 +59,21 @@ export default function AdminDashboard() {
   const today = format(new Date(), "yyyy-MM-dd");
   const todayAttendance = attendance.filter((a) => a.date === today);
   const presentToday = todayAttendance.filter((a) => ["present", "late"].includes(a.status)).length;
-  const todayRate = todayAttendance.length > 0 ? Math.round((presentToday / todayAttendance.length) * 100) : 0;
+  const todayRate = todayAttendance.length > 0 ? Math.round((presentToday / todayAttendance.length) * 100) : null;
 
   const activeStudents = students.filter((s) => s.status !== "inactive" && s.status !== "transferred" && s.status !== "graduated").length;
   const activeTeachers = teachers.filter((t) => t.status !== "inactive").length;
+
+  // Recent registrations (last 7 days)
+  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
+  const recentStudents = students.filter((s) => s.created_date && s.created_date >= sevenDaysAgo).length;
+  const recentTeachers = teachers.filter((t) => t.created_date && t.created_date >= sevenDaysAgo).length;
+
+  // Attendance target context
+  const attendanceTarget = 90;
+  const attendanceSublabel = todayRate !== null
+    ? `${presentToday}/${todayAttendance.length} present · target ${attendanceTarget}%`
+    : "No attendance marked today";
 
   const handleRefresh = () => qc.invalidateQueries({ queryKey: ["students", school?.id, "teachers", school?.id, "attendance-30d", school?.id, "fee-records-dashboard", school?.id] });
 
@@ -92,29 +99,34 @@ export default function AdminDashboard() {
       </div>
       <SubscriptionBanner subscription={subscription} />
 
-      {/* Top KPI cards */}
+      {/* Pending actions — top operational priority */}
+      <div className="mb-6">
+        <PendingActionsCard
+          teachers={teachers}
+          classes={classes}
+          attendance={attendance}
+          feeRecords={feeRecords}
+        />
+      </div>
+
+      {/* Headline KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatsCard title="Active Students" value={activeStudents} icon={GraduationCap} iconBg="bg-primary/10" iconColor="text-primary" />
-        <StatsCard title="Active Teachers" value={activeTeachers} icon={Users} iconBg="bg-success/10" iconColor="text-success" />
-        <StatsCard title="Total Classes" value={classes.length} icon={BookOpen} iconBg="bg-warning/10" iconColor="text-warning" />
-        <StatsCard title="Attendance Today" value={todayAttendance.length > 0 ? `${todayRate}%` : "—"} icon={ClipboardCheck} iconBg="bg-primary/10" iconColor="text-primary" />
+        <StatsCard title="Active Students" value={activeStudents} icon={GraduationCap} sublabel={recentStudents > 0 ? `+${recentStudents} this week` : `${students.length} total enrolled`} />
+        <StatsCard title="Active Teachers" value={activeTeachers} icon={Users} sublabel={recentTeachers > 0 ? `+${recentTeachers} this week` : `${teachers.length} total`} />
+        <StatsCard title="Total Classes" value={classes.length} icon={BookOpen} sublabel={`${classes.filter((c) => c.teacher_id).length} with a teacher`} />
+        <StatsCard title="Attendance Today" value={todayRate !== null ? `${todayRate}%` : "—"} icon={ClipboardCheck} sublabel={attendanceSublabel} />
       </div>
 
-      {/* Analytics Row 1 */}
+      {/* Financial + Attendance */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <AttendanceRateCard attendance={attendance} />
         <FeeCollectionCard feeRecords={feeRecords} />
+        <AttendanceRateCard attendance={attendance} />
       </div>
 
-      {/* Analytics Row 2 */}
+      {/* Enrollment + Compliance */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <EnrollmentByClass classes={classes} students={students} />
         <TeacherComplianceCard classes={classes} attendance={attendance} teachers={teachers} />
-      </div>
-
-      {/* Teacher Attendance Frequency Chart */}
-      <div className="mb-6">
-        <TeacherAttendanceFrequencyChart teachers={teachers} attendance={attendance} />
       </div>
 
       {/* Teacher Activity */}

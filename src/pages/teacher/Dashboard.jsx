@@ -42,9 +42,9 @@ export default function TeacherDashboard() {
       <PageHeader title="Overview" description={teacherData ? `Welcome, ${teacherData.full_name}` : "Welcome"} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <StatsCard title="My Classes" value={myClasses.length} icon={BookOpen} iconBg="bg-primary/10" iconColor="text-primary" />
-        <StatsCard title="My Students" value={myStudents.length} icon={GraduationCap} iconBg="bg-success/10" iconColor="text-success" />
-        <StatsCard title="Attendance Rate" value={`${attendanceRate}%`} icon={ClipboardCheck} iconBg="bg-warning/10" iconColor="text-warning" />
+        <StatsCard title="My Classes" value={myClasses.length} icon={BookOpen} sublabel={`${myStudents.length} students`} />
+        <StatsCard title="My Students" value={myStudents.length} icon={GraduationCap} sublabel={`${myClasses.length} classes`} />
+        <StatsCard title="Attendance Rate" value={`${attendanceRate}%`} icon={ClipboardCheck} sublabel={`${presentCount}/${myAttendance.length} present today`} />
       </div>
 
       {teacherData && (
@@ -55,7 +55,7 @@ export default function TeacherDashboard() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <h3 className="font-semibold mb-4">My Classes</h3>
           {myClasses.length === 0 ? (
             <p className="text-sm text-muted-foreground text-center py-8">No classes assigned yet</p>
@@ -64,9 +64,7 @@ export default function TeacherDashboard() {
               {myClasses.map((cls) => (
                 <div key={cls.id} className="flex items-center justify-between p-3 rounded-xl bg-muted/50">
                   <div className="flex items-center gap-3">
-                    <div className="h-9 w-9 rounded-lg bg-primary/10 flex items-center justify-center">
-                      <BookOpen className="h-4 w-4 text-primary" />
-                    </div>
+                    <BookOpen className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">{cls.name}</span>
                   </div>
                   <Badge variant="secondary">{students.filter((s) => s.class_id === cls.id).length} students</Badge>
@@ -76,7 +74,7 @@ export default function TeacherDashboard() {
           )}
         </Card>
 
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="border shadow-sm p-6">
           <h3 className="font-semibold mb-4">Recent Students</h3>
           <div className="space-y-3">
             {myStudents.slice(0, 6).map((s) => (
