@@ -134,7 +134,7 @@ export default function AdminNotices() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} disabled={!form.title || !form.content || createMutation.isPending} className="rounded-xl">
+            <Button onClick={() => createMutation.mutate(form)} loading={createMutation.isPending} disabled={!form.title || !form.content} className="rounded-xl">
               {createMutation.isPending ? "Publishing..." : "Publish notice"}
             </Button>
           </DialogFooter>

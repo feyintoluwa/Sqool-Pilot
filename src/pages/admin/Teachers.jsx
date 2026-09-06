@@ -243,7 +243,7 @@ export default function Teachers() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} disabled={!form.full_name || !form.email || createMutation.isPending} className="rounded-xl">
+            <Button onClick={() => createMutation.mutate(form)} loading={createMutation.isPending} disabled={!form.full_name || !form.email} className="rounded-xl">
               {createMutation.isPending ? "Adding..." : "Add teacher"}
             </Button>
           </DialogFooter>

@@ -247,8 +247,8 @@ export default function FeeRecords() {
         title="Fee Records"
         description="Generate, manage, and report on student fee records"
         actions={
-          <Button onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
-            <Zap className="h-4 w-4 mr-1.5" />
+          <Button onClick={() => generateMutation.mutate()} loading={generateMutation.isPending}>
+            <Zap className="h-4 w-4" />
             {generateMutation.isPending ? "Generating..." : "Generate records"}
           </Button>
         }
@@ -403,7 +403,8 @@ export default function FeeRecords() {
             <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
             <Button
               onClick={() => recordPaymentMutation.mutate({ record: payDialog, payData: payForm })}
-              disabled={recordPaymentMutation.isPending || !payForm.amount || parseFloat(payForm.amount) <= 0}
+              loading={recordPaymentMutation.isPending}
+              disabled={!payForm.amount || parseFloat(payForm.amount) <= 0}
             >
               {recordPaymentMutation.isPending ? "Saving..." : "Record payment"}
             </Button>

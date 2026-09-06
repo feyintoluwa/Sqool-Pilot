@@ -158,12 +158,12 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
         {/* Submit */}
         <Button
           onClick={handleSubmit}
-          disabled={submitting || !reference.trim()}
+          loading={submitting}
+          disabled={!reference.trim()}
           className="w-full h-11 rounded-xl bg-violet-600 hover:bg-violet-700 font-semibold"
         >
-          {submitting ? "Submitting..." : (
-            <><Send className="h-4 w-4 mr-2" /> Submit for Verification</>
-          )}
+          <Send className="h-4 w-4" />
+          {submitting ? "Submitting..." : "Submit for Verification"}
         </Button>
       </Card>
     </div>

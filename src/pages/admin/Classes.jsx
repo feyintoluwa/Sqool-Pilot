@@ -199,7 +199,7 @@ export default function Classes() {
             <Button variant="outline" onClick={() => { setReassignClass(null); setNewTeacherId(""); }} className="rounded-xl">Cancel</Button>
             <Button
               onClick={() => reassignMutation.mutate({ classId: reassignClass.id, teacherId: newTeacherId })}
-              disabled={reassignMutation.isPending}
+              loading={reassignMutation.isPending}
               className="rounded-xl"
             >
               {reassignMutation.isPending ? "Saving..." : "Save"}
@@ -235,7 +235,7 @@ export default function Classes() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate({ ...form, capacity: form.capacity === "" || !form.capacity ? 30 : form.capacity })} disabled={!form.name || createMutation.isPending} className="rounded-xl">
+            <Button onClick={() => createMutation.mutate({ ...form, capacity: form.capacity === "" || !form.capacity ? 30 : form.capacity })} loading={createMutation.isPending} disabled={!form.name} className="rounded-xl">
               {createMutation.isPending ? "Creating..." : "Create Class"}
             </Button>
           </DialogFooter>

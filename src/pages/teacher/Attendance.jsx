@@ -321,14 +321,12 @@ export default function TeacherAttendance() {
               )}
               <Button
                 onClick={() => saveMutation.mutate()}
+                loading={saveMutation.isPending}
                 disabled={saveMutation.isPending || !isWindowOpen}
                 className="rounded-xl w-full sm:w-auto"
               >
-                {saveMutation.isPending ? (
-                  <><Save className="h-4 w-4 mr-2" />Submitting...</>
-                ) : (
-                  <><Save className="h-4 w-4 mr-2" />{alreadySubmitted ? "Update attendance" : "Submit attendance"}</>
-                )}
+                <Save className="h-4 w-4" />
+                {saveMutation.isPending ? "Submitting..." : alreadySubmitted ? "Update attendance" : "Submit attendance"}
               </Button>
             </div>
           </Card>

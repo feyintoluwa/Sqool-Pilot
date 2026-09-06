@@ -122,7 +122,7 @@ export default function ParentFeedbackInbox({ schoolId }) {
                           value={replyText[msg.id] || ""}
                           onChange={(e) => setReplyText((r) => ({ ...r, [msg.id]: e.target.value }))}
                         />
-                        <Button size="sm" onClick={() => handleReply(msg)} disabled={updateMutation.isPending}>
+                        <Button size="sm" onClick={() => handleReply(msg)} loading={updateMutation.isPending}>
                           {updateMutation.isPending ? "Saving…" : msg.admin_reply ? "Update Reply" : "Send Reply"}
                         </Button>
                       </div>

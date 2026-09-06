@@ -340,13 +340,13 @@ export default function TeacherAttendancePage() {
           {/* Action buttons */}
           <div className="flex gap-3">
             {!todayRecord && (
-              <Button className="flex-1 rounded-xl" onClick={handleClockIn} disabled={!canClockIn || clockInMutation.isPending}>
-                <LogIn className="h-4 w-4 mr-2" />{clockInMutation.isPending ? "Clocking in…" : "Clock In"}
+              <Button className="flex-1 rounded-xl" onClick={handleClockIn} loading={clockInMutation.isPending} disabled={!canClockIn}>
+                <LogIn className="h-4 w-4" />{clockInMutation.isPending ? "Clocking in…" : "Clock In"}
               </Button>
             )}
             {todayRecord && !todayRecord.clock_out_time && (
-              <Button variant="outline" className="flex-1 rounded-xl" onClick={handleClockOut} disabled={!canClockOut || clockOutMutation.isPending}>
-                <LogOut className="h-4 w-4 mr-2" />{clockOutMutation.isPending ? "Clocking out…" : "Clock Out"}
+              <Button variant="outline" className="flex-1 rounded-xl" onClick={handleClockOut} loading={clockOutMutation.isPending} disabled={!canClockOut}>
+                <LogOut className="h-4 w-4" />{clockOutMutation.isPending ? "Clocking out…" : "Clock Out"}
               </Button>
             )}
           </div>

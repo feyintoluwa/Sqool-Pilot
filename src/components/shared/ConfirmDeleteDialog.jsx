@@ -8,14 +8,19 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useState } from "react";
+import { AlertTriangle, Loader2 } from "lucide-react";
 
 export default function ConfirmDeleteDialog({ open, onOpenChange, onConfirm, loading }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete this record?</AlertDialogTitle>
+          <AlertDialogTitle className="flex items-center gap-2">
+            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-destructive/10 text-destructive shrink-0">
+              <AlertTriangle className="h-4 w-4" />
+            </span>
+            Delete this record?
+          </AlertDialogTitle>
           <AlertDialogDescription>
               This can't be undone.
           </AlertDialogDescription>
@@ -27,6 +32,7 @@ export default function ConfirmDeleteDialog({ open, onOpenChange, onConfirm, loa
             disabled={loading}
             className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
           >
+            {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? "Deleting..." : "Delete"}
           </AlertDialogAction>
         </AlertDialogFooter>
