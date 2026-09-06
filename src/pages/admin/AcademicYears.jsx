@@ -43,7 +43,7 @@ export default function AcademicYears() {
       setOpen(false);
       setForm({ name: "", terms: DEFAULT_TERMS.map((t) => ({ ...t })) });
       setExpandedId(created.id);
-      toast.success("Academic year created — configure term dates below");
+      toast.success("Academic year created. Configure term dates below.");
     },
   });
 
@@ -93,7 +93,7 @@ export default function AcademicYears() {
       </div>
 
       {years.length === 0 && !isLoading ? (
-        <EmptyState icon={CalendarDays} title="No academic years yet" description="Create your first academic year to get started" actionLabel="New Academic Year" onAction={() => setOpen(true)} />
+        <EmptyState icon={CalendarDays} title="No academic years yet" description="Create your first academic year to get started" actionLabel="New academic year" onAction={() => setOpen(true)} />
       ) : (
         <div className="space-y-4">
           {[...years].sort((a, b) => (b.is_current ? 1 : 0) - (a.is_current ? 1 : 0)).map((year) => {
@@ -122,7 +122,7 @@ export default function AcademicYears() {
                   <div className="flex items-center gap-2 flex-wrap">
                     {!year.is_current && (
                       <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setCurrentMutation.mutate(year.id)} disabled={setCurrentMutation.isPending}>
-                        <CheckCircle2 className="h-4 w-4 mr-1" />Set as Current
+                        <CheckCircle2 className="h-4 w-4 mr-1" />Set as current
                       </Button>
                     )}
                     <Button variant="ghost" size="icon" onClick={() => setExpandedId(expandedId === year.id ? null : year.id)}>
@@ -191,7 +191,7 @@ export default function AcademicYears() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={() => createMutation.mutate(form)} disabled={!form.name.trim() || createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Creating..." : "Create Year"}
+              {createMutation.isPending ? "Creating..." : "Create year"}
             </Button>
           </DialogFooter>
         </DialogContent>

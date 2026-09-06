@@ -87,7 +87,7 @@ export default function Students() {
       return { prev };
     },
     onSuccess: () => { setOpen(false); toast.success("Student enrolled"); },
-    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Failed to enroll student"); },
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Couldn't enroll student. Try again."); },
     onSettled: () => { qc.invalidateQueries({ queryKey: ["students"] }); qc.invalidateQueries({ queryKey: ["parent-links"] }); },
   });
 
@@ -100,7 +100,7 @@ export default function Students() {
       return { prev };
     },
     onSuccess: () => toast.success("Student removed"),
-    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Failed to remove student"); },
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Couldn't remove student. Try again."); },
     onSettled: () => qc.invalidateQueries({ queryKey: ["students"] }),
   });
 
@@ -251,12 +251,12 @@ export default function Students() {
         </Select>
       </div>
 
-      <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No students found" />
+      <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No students enrolled yet" />
 
       {/* Enroll dialog */}
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Enroll New Student</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Enroll student</DialogTitle></DialogHeader>
           <StudentForm classes={classes} onSubmit={(data) => createMutation.mutate(data)} onCancel={() => setOpen(false)} isPending={createMutation.isPending} />
         </DialogContent>
       </Dialog>
@@ -269,7 +269,7 @@ export default function Students() {
             <StudentForm
               classes={classes}
               initial={editStudent}
-              submitLabel="Save Changes"
+              submitLabel="Save changes"
               isPending={updateMutation.isPending}
               onCancel={() => { base44.analytics.track({ eventName: "student_record_edit_cancelled", properties: { initial_completion_rate: getCompletionRate(editStudent) } }); setEditStudent(null); }}
               onSubmit={(data) => updateMutation.mutate({ id: editStudent.id, data }, { onSuccess: () => setEditStudent(null) })}
@@ -290,7 +290,7 @@ export default function Students() {
         onOpenChange={setImportOpen}
         title="Import Students"
         templateHeaders={["full_name","gender","date_of_birth","admission_number","class_name","parent_name","parent_email","parent_phone","address"]}
-        templateRows={[["Jane Doe","female","2010-05-14","ADM001","JSS1","Mary Doe","mary@email.com","08012345678","123 Main St"]]}
+        templateRows={[["Chukwu Eze","male","2010-05-14","ADM001","JSS1","Ngozi Eze","ngozi@email.com","08012345678","12 Allen Avenue, Lagos"]]}
         requiredFields={[{ csvKey: "full_name", label: "full_name" }]}
         onImport={handleStudentImport}
       />

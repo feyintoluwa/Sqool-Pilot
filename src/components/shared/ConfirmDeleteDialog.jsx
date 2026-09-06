@@ -15,9 +15,9 @@ export default function ConfirmDeleteDialog({ open, onOpenChange, onConfirm, loa
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Confirm Deletion</AlertDialogTitle>
+          <AlertDialogTitle>Delete this record?</AlertDialogTitle>
           <AlertDialogDescription>
-            Are you sure you want to delete this information? This action cannot be undone.
+              This can't be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

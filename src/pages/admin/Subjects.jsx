@@ -84,7 +84,7 @@ export default function Subjects() {
       />
 
       {filteredSubjects.length === 0 && !isLoading ? (
-        <EmptyState icon={BookMarked} title="No subjects yet" description="Add subjects and assign teachers to each class" actionLabel="Add Subject" onAction={() => setOpen(true)} />
+        <EmptyState icon={BookMarked} title="No subjects yet" description="Add subjects and assign teachers to each class" actionLabel="Add subject" onAction={() => setOpen(true)} />
       ) : (
         <div className="space-y-6">
           {Object.entries(grouped).map(([classId, subs]) => (
@@ -139,7 +139,7 @@ export default function Subjects() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={() => createMutation.mutate(form)} disabled={!form.name || !form.class_id || createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Adding..." : "Add Subject"}
+              {createMutation.isPending ? "Adding..." : "Add subject"}
             </Button>
           </DialogFooter>
         </DialogContent>

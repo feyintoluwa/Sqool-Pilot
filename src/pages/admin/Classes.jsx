@@ -112,13 +112,13 @@ export default function Classes() {
       return base44.entities.Class.create({ ...data, school_id: school.id });
     },
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); setOpen(false); setForm({ name: "", teacher_id: "", level: "primary", capacity: 30 }); toast.success("Class created"); },
-    onError: () => toast.error("Could not create class. Please reload and try again."),
+    onError: () => toast.error("Couldn't create class. Reload and try again."),
   });
 
   const deleteMutation = useMutation({
     mutationFn: (id) => base44.entities.Class.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); toast.success("Class deleted"); },
-    onError: () => toast.error("Could not delete class"),
+    onError: () => toast.error("Couldn't delete class. Try again."),
   });
 
   const reassignMutation = useMutation({
@@ -127,9 +127,9 @@ export default function Classes() {
       qc.invalidateQueries({ queryKey: ["classes"] });
       setReassignClass(null);
       setNewTeacherId("");
-      toast.success("Teacher reassigned successfully");
+      toast.success("Teacher reassigned");
     },
-    onError: () => toast.error("Could not reassign teacher"),
+    onError: () => toast.error("Couldn't reassign teacher. Try again."),
   });
 
   const getTeacherName = (id) => teachers.find((t) => t.id === id)?.full_name || "Unassigned";
@@ -140,11 +140,11 @@ export default function Classes() {
   return (
     <div>
       <PageHeader title="Classes" description={`Classes at ${school?.name || "your school"}`}
-        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Class</Button>}
+        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add class</Button>}
       />
 
       {classes.length === 0 ? (
-        <EmptyState icon={BookOpen} title="No classes yet" description="Create your first class to get started" actionLabel="Add Class" onAction={() => setOpen(true)} />
+        <EmptyState icon={BookOpen} title="No classes yet" description="Create your first class to get started" actionLabel="Add class" onAction={() => setOpen(true)} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {classes.map((cls) => (
@@ -185,7 +185,7 @@ export default function Classes() {
       {/* Reassign Teacher Dialog */}
       <Dialog open={!!reassignClass} onOpenChange={(o) => { if (!o) { setReassignClass(null); setNewTeacherId(""); } }}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserCog className="h-5 w-5" />Reassign Teacher</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserCog className="h-5 w-5" />Reassign teacher</DialogTitle></DialogHeader>
           <div className="py-2 space-y-3">
             <p className="text-sm text-muted-foreground">Select a new teacher for <strong>{reassignClass?.name}</strong>.</p>
             <div>
@@ -217,7 +217,7 @@ export default function Classes() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Create Class</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Create class</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div><Label>Class Name</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. JSS1, SS2A" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Level</Label>

@@ -80,7 +80,7 @@ export default function SchoolCalendar() {
             className="rounded-xl"
           >
             {isCalendarLocked ? <Lock className="h-4 w-4 mr-2" /> : <Plus className="h-4 w-4 mr-2" />}
-            {isCalendarLocked ? "Upgrade to Add Events" : "Add Event"}
+            {isCalendarLocked ? "Upgrade to add events" : "Add event"}
           </Button>
         }
       />
@@ -170,7 +170,7 @@ export default function SchoolCalendar() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle>Add Calendar Event</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Add calendar event</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div><Label>Event Title</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Mid-term Exams" className="mt-1.5 h-10 rounded-xl" /></div>
             <div>

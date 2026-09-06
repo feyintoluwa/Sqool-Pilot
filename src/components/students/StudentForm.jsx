@@ -26,7 +26,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
       <section>
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Personal Information</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="Jane Doe" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="Chukwu Eze" className="mt-1.5 h-10 rounded-xl" /></div>
           <div>
             <Label>Gender</Label>
             <Select value={form.gender} onValueChange={(v) => set("gender", v)}>
@@ -88,7 +88,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} className="rounded-xl">Cancel</Button>
         <Button onClick={() => onSubmit(form)} disabled={!form.full_name || !form.class_id || isPending} className="rounded-xl">
-          {isPending ? "Saving..." : submitLabel || "Enroll Student"}
+          {isPending ? "Saving..." : submitLabel || "Enroll student"}
         </Button>
       </DialogFooter>
     </div>

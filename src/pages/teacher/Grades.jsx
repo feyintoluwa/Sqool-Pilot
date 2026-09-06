@@ -245,7 +245,7 @@ export default function TeacherGrades() {
               </div>
             )}
             <Button onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending} className="rounded-xl w-full sm:w-auto">
-              <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : saved ? "Save Changes" : "Save Grades"}
+              <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : saved ? "Save changes" : "Save grades"}
             </Button>
           </div>
         </Card>

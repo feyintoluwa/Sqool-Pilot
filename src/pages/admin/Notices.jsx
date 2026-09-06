@@ -78,11 +78,11 @@ export default function AdminNotices() {
     <PullToRefresh onRefresh={() => qc.invalidateQueries({ queryKey: ["notices"] })}>
     <div>
       <PageHeader title="Notices" description="School announcements"
-        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />New Notice</Button>}
+        actions={<Button onClick={() => setOpen(true)} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />New notice</Button>}
       />
 
       {notices.length === 0 ? (
-        <EmptyState icon={Megaphone} title="No notices" description="Publish your first school notice" actionLabel="Create Notice" onAction={() => setOpen(true)} />
+        <EmptyState icon={Megaphone} title="No notices yet" description="Publish your first school notice" actionLabel="Create notice" onAction={() => setOpen(true)} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {notices.map((n) => (
@@ -113,7 +113,7 @@ export default function AdminNotices() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-lg">
-          <DialogHeader><DialogTitle>New Notice</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>New notice</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div><Label>Title</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Notice title" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Content</Label><Textarea value={form.content} onChange={(e) => setForm({ ...form, content: e.target.value })} placeholder="Write your announcement..." className="mt-1.5 rounded-xl min-h-[100px]" /></div>
@@ -135,7 +135,7 @@ export default function AdminNotices() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={() => createMutation.mutate(form)} disabled={!form.title || !form.content || createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Publishing..." : "Publish Notice"}
+              {createMutation.isPending ? "Publishing..." : "Publish notice"}
             </Button>
           </DialogFooter>
         </DialogContent>

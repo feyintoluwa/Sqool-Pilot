@@ -63,7 +63,7 @@ export default function InviteCodes() {
 
   const copyCode = (code) => {
     navigator.clipboard.writeText(code);
-    toast.success("Code copied to clipboard");
+    toast.success("Code copied");
   };
 
   if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
@@ -94,7 +94,7 @@ export default function InviteCodes() {
       {isLoading ? (
         <div className="flex items-center justify-center h-32"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>
       ) : codes.length === 0 ? (
-        <EmptyState icon={Key} title="No codes yet" description="Generate invitation codes to allow teachers to register" actionLabel="Generate Code" onAction={() => { setGenerated(generateCode()); setOpen(true); }} />
+        <EmptyState icon={Key} title="No codes yet" description="Generate invitation codes to allow teachers to register" actionLabel="Generate code" onAction={() => { setGenerated(generateCode()); setOpen(true); }} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {codes.map((c) => (
@@ -141,13 +141,13 @@ export default function InviteCodes() {
             </div>
             <div>
               <Label>Label (optional)</Label>
-              <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. For Mr. Johnson" className="mt-1.5 h-10 rounded-xl" />
+              <Input value={label} onChange={(e) => setLabel(e.target.value)} placeholder="e.g. For Mr. Okafor" className="mt-1.5 h-10 rounded-xl" />
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={handleCreate} disabled={createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Saving..." : "Create Code"}
+              {createMutation.isPending ? "Saving..." : "Create code"}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -3,9 +3,9 @@ import { Button } from "@/components/ui/button";
 
 export default function EmptyState({ icon: Icon, title, description, actionLabel, onAction }) {
   return (
-    <Card className="border-0 shadow-sm p-12 flex flex-col items-center justify-center text-center">
+    <Card className="shadow-sm p-12 flex flex-col items-center justify-center text-center">
       {Icon && (
-        <div className="p-4 rounded-2xl bg-primary/10 mb-4">
+        <div className="p-4 rounded-lg bg-primary/10 mb-4">
           <Icon className="h-8 w-8 text-primary" />
         </div>
       )}

@@ -92,7 +92,7 @@ export default function BulkImportDialog({
     setResult(res);
     setLoading(false);
     if (res.success > 0) {
-      toast.success(`Imported ${res.success} record${res.success !== 1 ? "s" : ""} successfully.`);
+      toast.success(`Imported ${res.success} record${res.success !== 1 ? "s" : ""}`);
     }
   };
 
@@ -123,7 +123,7 @@ export default function BulkImportDialog({
           {/* Template download */}
           <div className="flex items-center justify-between rounded-xl bg-muted/50 px-4 py-3">
             <div>
-              <p className="text-sm font-medium">Download Template</p>
+              <p className="text-sm font-medium">Download template</p>
               <p className="text-xs text-muted-foreground">Use this CSV template to format your data correctly.</p>
             </div>
             <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={downloadTemplate}>
@@ -214,12 +214,12 @@ export default function BulkImportDialog({
               disabled={!preview?.rows?.length || loading}
               className="rounded-xl"
             >
-              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Importing…</> : `Import ${preview?.rows?.length || ""} Records`}
+              {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Importing…</> : `Import ${preview?.rows?.length || ""} records`}
             </Button>
           )}
           {result && (
             <Button onClick={reset} variant="outline" className="rounded-xl">
-              Import More
+              Import more
             </Button>
           )}
         </DialogFooter>

@@ -54,7 +54,7 @@ export default function Teachers() {
       return { prev };
     },
     onSuccess: () => { setOpen(false); resetForm(); toast.success("Teacher added"); },
-    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Failed to add teacher"); },
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Couldn't add teacher. Try again."); },
     onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });
 
@@ -67,7 +67,7 @@ export default function Teachers() {
       return { prev };
     },
     onSuccess: () => toast.success("Teacher removed"),
-    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Failed to remove teacher"); },
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Couldn't remove teacher. Try again."); },
     onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });
 
@@ -105,7 +105,7 @@ export default function Teachers() {
     qc.invalidateQueries({ queryKey: ["teachers"] });
     setPhotoUploading(false);
     setPhotoTeacher(null);
-    toast.success("Reference photo uploaded successfully!");
+    toast.success("Reference photo uploaded");
   };
 
   const columns = [
@@ -167,7 +167,7 @@ export default function Teachers() {
               const check = checkStaffLimit(subscription, teachers.length);
               if (check) { setLimitModal(check.message); return; }
               setOpen(true);
-            }} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add Teacher</Button>
+            }} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add teacher</Button>
           </div>
         }
       />
@@ -186,7 +186,7 @@ export default function Teachers() {
           </button>
         ))}
       </div>
-      <DataTable columns={columns} data={filteredTeachers} isLoading={isLoading} emptyMessage="No teachers found for this category." />
+      <DataTable columns={columns} data={filteredTeachers} isLoading={isLoading} emptyMessage="No teachers in this category" />
       <ConfirmDeleteDialog
         open={!!confirmDelete}
         onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
@@ -227,24 +227,24 @@ export default function Teachers() {
         onOpenChange={setImportOpen}
         title="Import Teachers"
         templateHeaders={["full_name","email","subject","phone"]}
-        templateRows={[["John Smith","john@school.com","Mathematics","08012345678"]]}
+        templateRows={[["Chukwu Eze","chukwu@school.com","Mathematics","08012345678"]]}
         requiredFields={[{ csvKey: "full_name", label: "full_name" }, { csvKey: "email", label: "email" }]}
         onImport={handleTeacherImport}
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add Teacher Manually</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add teacher</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
-            <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="John Smith" className="mt-1.5 h-11 rounded-xl" /></div>
-            <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="john@school.com" className="mt-1.5 h-11 rounded-xl" /></div>
+            <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Chukwu Eze" className="mt-1.5 h-11 rounded-xl" /></div>
+            <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="chukwu@school.com" className="mt-1.5 h-11 rounded-xl" /></div>
             <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-11 rounded-xl" /></div>
-            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+1 234 567 890" className="mt-1.5 h-11 rounded-xl" /></div>
+            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="08012345678" className="mt-1.5 h-11 rounded-xl" /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={() => createMutation.mutate(form)} disabled={!form.full_name || !form.email || createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Adding..." : "Add Teacher"}
+              {createMutation.isPending ? "Adding..." : "Add teacher"}
             </Button>
           </DialogFooter>
         </DialogContent>

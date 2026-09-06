@@ -16,7 +16,7 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
   const [sent, setSent] = useState(false);
 
   const handleSubmit = async () => {
-    if (!form.message.trim()) { toast.error("Please write a message."); return; }
+    if (!form.message.trim()) { toast.error("Write a message first"); return; }
     setLoading(true);
     await base44.entities.ParentFeedback.create({
       school_id: schoolId,
@@ -37,12 +37,12 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
       <Card className="border-0 shadow-sm">
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
           <CheckCircle2 className="h-10 w-10 text-green-500" />
-          <p className="font-semibold text-lg">Message Sent!</p>
+          <p className="font-semibold text-lg">Message sent</p>
           <p className="text-sm text-muted-foreground max-w-xs">
             Your message has been delivered to the school admin. They will get back to you soon.
           </p>
           <Button variant="outline" className="mt-2" onClick={() => { setSent(false); setForm({ type: "feedback", subject: "", message: "" }); }}>
-            Send Another
+            Send another
           </Button>
         </CardContent>
       </Card>
@@ -54,7 +54,7 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
           <MessageSquarePlus className="h-4 w-4 text-primary" />
-          Message the School
+          Message the school
         </CardTitle>
         <p className="text-xs text-muted-foreground">
           Send a question or feedback directly to the school admin.
@@ -109,7 +109,7 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
         </div>
 
         <Button className="w-full" onClick={handleSubmit} disabled={loading || !form.message.trim()}>
-          {loading ? "Sending…" : "Send Message"}
+          {loading ? "Sending…" : "Send message"}
         </Button>
       </CardContent>
     </Card>

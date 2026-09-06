@@ -97,7 +97,7 @@ export default function FeeRecords() {
   const generateMutation = useMutation({
     mutationFn: async () => {
       const publishedFees = fees.filter(f => f.is_published && f.term === termFilter);
-      if (publishedFees.length === 0) throw new Error("No published fees found for this term. Please publish fees in the Fee Structure page first.");
+      if (publishedFees.length === 0) throw new Error("No published fees for this term. Publish fees in Fee Structure first.");
 
       const activeStudents = students.filter(s => s.status === "active" && s.school_id === schoolId);
       const toCreate = [];
@@ -249,7 +249,7 @@ export default function FeeRecords() {
         actions={
           <Button onClick={() => generateMutation.mutate()} disabled={generateMutation.isPending}>
             <Zap className="h-4 w-4 mr-1.5" />
-            {generateMutation.isPending ? "Generating..." : "Generate Records"}
+            {generateMutation.isPending ? "Generating..." : "Generate records"}
           </Button>
         }
       />
@@ -338,11 +338,11 @@ export default function FeeRecords() {
           {flaggedCount > 0 && (
             <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm mb-4">
               <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{flaggedCount} student(s) flagged for overdue fees.</span>
+              <span>{flaggedCount} students flagged for overdue fees.</span>
             </div>
           )}
 
-          <DataTable columns={columns} data={filteredRecords} isLoading={isLoading} emptyMessage="No fee records. Click 'Generate Records' to create them for this term." />
+          <DataTable columns={columns} data={filteredRecords} isLoading={isLoading} emptyMessage="No fee records for this term. Click Generate records to create them." />
         </TabsContent>
 
         <TabsContent value="report">
@@ -361,7 +361,7 @@ export default function FeeRecords() {
       {/* Payment Dialog */}
       <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Record Payment</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Record payment</DialogTitle></DialogHeader>
           {payDialog && (
             <div className="space-y-4 py-2">
               <div className="p-3 rounded-xl bg-muted text-sm">
@@ -405,7 +405,7 @@ export default function FeeRecords() {
               onClick={() => recordPaymentMutation.mutate({ record: payDialog, payData: payForm })}
               disabled={recordPaymentMutation.isPending || !payForm.amount || parseFloat(payForm.amount) <= 0}
             >
-              {recordPaymentMutation.isPending ? "Saving..." : "Record Payment"}
+              {recordPaymentMutation.isPending ? "Saving..." : "Record payment"}
             </Button>
           </DialogFooter>
         </DialogContent>

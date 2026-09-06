@@ -126,7 +126,7 @@ export default function ParentFees() {
       {feesLoading ? (
         <div className="text-muted-foreground text-sm">Loading...</div>
       ) : feeRecords.length === 0 ? (
-        <EmptyState icon={Receipt} title="No fee records" description="No fees have been generated for this term yet. Please check back later." />
+        <EmptyState icon={Receipt} title="No fee records" description="No fees have been generated for this term yet. Check back later." />
       ) : (
         <div className="space-y-3">
           {feeRecords.map(record => {
@@ -181,7 +181,7 @@ export default function ParentFees() {
       {/* Receipt Dialog */}
       <Dialog open={!!receiptDialog} onOpenChange={() => setReceiptDialog(null)}>
         <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Payment Receipt</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Payment receipt</DialogTitle></DialogHeader>
           {receiptDialog && (
             <div className="space-y-3">
               <div className="p-4 rounded-xl bg-muted text-sm space-y-1">

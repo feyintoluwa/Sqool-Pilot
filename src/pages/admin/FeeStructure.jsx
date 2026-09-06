@@ -149,9 +149,9 @@ export default function FeeStructure() {
 
   const handleSave = () => {
     const feeName = form.name === "Other" ? form.custom_name : form.name;
-    if (!feeName) return toast.error("Fee name is required");
-    if (!form.term) return toast.error("Term is required");
-    if (!form.amount || isNaN(parseFloat(form.amount))) return toast.error("Valid amount is required");
+    if (!feeName) return toast.error("Enter a fee name");
+    if (!form.term) return toast.error("Select a term");
+    if (!form.amount || isNaN(parseFloat(form.amount))) return toast.error("Enter a valid amount");
     if (!form.apply_to_all_classes && form.class_ids.length === 0) return toast.error("Select at least one class");
 
     // Duplicate check (only for new fees)
@@ -191,7 +191,7 @@ export default function FeeStructure() {
       <PageHeader
         title="Fee Structure"
         description="Define fees per term, assign to classes, and publish when ready"
-        actions={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add Fee</Button>}
+        actions={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add fee</Button>}
       />
 
       {/* Term filter tabs */}
@@ -214,7 +214,7 @@ export default function FeeStructure() {
           <BookOpen className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
           <h3 className="font-semibold text-lg mb-1">No fees defined yet</h3>
           <p className="text-muted-foreground text-sm mb-4">Create fees for each term and assign them to classes.</p>
-          <Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add Fee</Button>
+          <Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add fee</Button>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -282,7 +282,7 @@ export default function FeeStructure() {
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
         <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editFee ? "Edit Fee" : "Add New Fee"}</DialogTitle>
+            <DialogTitle>{editFee ? "Edit fee" : "Add fee"}</DialogTitle>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div>
@@ -358,7 +358,7 @@ export default function FeeStructure() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
             <Button onClick={handleSave} disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving..." : "Save Fee"}
+              {saveMutation.isPending ? "Saving..." : "Save fee"}
             </Button>
           </DialogFooter>
         </DialogContent>

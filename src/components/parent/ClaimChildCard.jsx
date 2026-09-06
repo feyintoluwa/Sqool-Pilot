@@ -36,7 +36,7 @@ export default function ClaimChildCard({ onLinked, compact = false }) {
   const handleSubmit = async (e) => {
     e?.preventDefault();
     if (!schoolUsername.trim() || !admissionNumber.trim() || !dateOfBirth) {
-      toast({ variant: "destructive", title: "All fields are required" });
+      toast({ variant: "destructive", title: "Fill in all fields" });
       return;
     }
     setLoading(true);
@@ -48,7 +48,7 @@ export default function ClaimChildCard({ onLinked, compact = false }) {
       });
       const data = res.data || res;
       if (data && data.error) {
-        toast({ variant: "destructive", title: "Could not link child", description: data.error });
+        toast({ variant: "destructive", title: "Couldn't link child", description: data.error });
         return;
       }
       // Persist school_id on the user if not already set
@@ -64,7 +64,7 @@ export default function ClaimChildCard({ onLinked, compact = false }) {
       setDateOfBirth("");
       onLinked?.();
     } catch (err) {
-      toast({ variant: "destructive", title: "Linking failed", description: err?.message || "Please try again." });
+      toast({ variant: "destructive", title: "Couldn't link child", description: err?.message || "Try again." });
     } finally {
       setLoading(false);
     }
@@ -132,7 +132,7 @@ export default function ClaimChildCard({ onLinked, compact = false }) {
         </div>
 
         <Button type="submit" disabled={loading} className="w-full h-10 rounded-xl font-semibold">
-          {loading ? "Linking..." : "Link Child"}
+          {loading ? "Linking..." : "Link child"}
           <ArrowRight className="ml-2 h-4 w-4" />
         </Button>
       </form>

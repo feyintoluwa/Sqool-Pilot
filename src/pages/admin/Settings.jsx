@@ -81,7 +81,7 @@ export default function AdminSettings() {
     setPendingLogoPreview("");
     qc.invalidateQueries({ queryKey: ["school"] });
     setSavingLogo(false);
-    toast.success("Logo saved successfully");
+    toast.success("Logo saved");
   };
 
   const handleCancelLogo = () => {
@@ -125,7 +125,7 @@ export default function AdminSettings() {
     setPendingSignaturePreview("");
     qc.invalidateQueries({ queryKey: ["school"] });
     setSavingSignature(false);
-    toast.success("Signature saved successfully");
+    toast.success("Signature saved");
   };
 
   const handleCancelSignature = () => {
@@ -186,7 +186,7 @@ export default function AdminSettings() {
           <div className="space-y-4">
             <div>
               <Label>School Name</Label>
-              <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Springfield Academy" />
+              <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Gracefield Academy" />
             </div>
             <div>
               <Label>School Username</Label>
@@ -199,7 +199,7 @@ export default function AdminSettings() {
             </div>
           </div>
           <Button onClick={handleSaveSchool} disabled={saving || !schoolName.trim()} className="mt-6 rounded-xl">
-            <Save className="h-4 w-4 mr-2" />{saving ? "Saving..." : "Save Changes"}
+            <Save className="h-4 w-4 mr-2" />{saving ? "Saving..." : "Save changes"}
           </Button>
         </Card>
 
@@ -244,7 +244,7 @@ export default function AdminSettings() {
                 />
                 <Button variant="outline" className="rounded-xl w-full" onClick={() => fileInputRef.current?.click()}>
                   <Upload className="h-4 w-4 mr-2" />
-                  {pendingLogoFile ? "Change Selection" : logoUrl ? "Change Logo" : "Select Logo"}
+                  {pendingLogoFile ? "Change selection" : logoUrl ? "Change logo" : "Select logo"}
                 </Button>
                 <p className="text-xs text-muted-foreground">PNG or JPEG · Max 1MB</p>
               </div>
@@ -261,7 +261,7 @@ export default function AdminSettings() {
               <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/50 border border-border">
                 <span className="text-sm flex-1 truncate text-muted-foreground">{pendingLogoFile.name} ({(pendingLogoFile.size / 1024).toFixed(0)}KB)</span>
                 <Button size="sm" className="rounded-lg" onClick={handleSaveLogo} disabled={savingLogo}>
-                  <Save className="h-3.5 w-3.5 mr-1.5" />{savingLogo ? "Saving..." : "Save Logo"}
+                  <Save className="h-3.5 w-3.5 mr-1.5" />{savingLogo ? "Saving..." : "Save logo"}
                 </Button>
                 <Button size="sm" variant="ghost" className="rounded-lg" onClick={handleCancelLogo}>
                   <X className="h-3.5 w-3.5" />
@@ -312,7 +312,7 @@ export default function AdminSettings() {
                 />
                 <Button variant="outline" className="rounded-xl w-full" onClick={() => signatureInputRef.current?.click()}>
                   <Upload className="h-4 w-4 mr-2" />
-                  {pendingSignatureFile ? "Change Selection" : signatureUrl ? "Change Signature" : "Select Signature"}
+                  {pendingSignatureFile ? "Change selection" : signatureUrl ? "Change signature" : "Select signature"}
                 </Button>
                 <p className="text-xs text-muted-foreground">PNG or JPEG · Max 1MB</p>
               </div>
@@ -329,7 +329,7 @@ export default function AdminSettings() {
               <div className="flex items-center gap-2 p-3 rounded-xl bg-muted/50 border border-border">
                 <span className="text-sm flex-1 truncate text-muted-foreground">{pendingSignatureFile.name} ({(pendingSignatureFile.size / 1024).toFixed(0)}KB)</span>
                 <Button size="sm" className="rounded-lg" onClick={handleSaveSignature} disabled={savingSignature}>
-                  <Save className="h-3.5 w-3.5 mr-1.5" />{savingSignature ? "Saving..." : "Save Signature"}
+                  <Save className="h-3.5 w-3.5 mr-1.5" />{savingSignature ? "Saving..." : "Save signature"}
                 </Button>
                 <Button size="sm" variant="ghost" className="rounded-lg" onClick={handleCancelSignature}>
                   <X className="h-3.5 w-3.5" />
@@ -363,7 +363,7 @@ export default function AdminSettings() {
             </p>
           </div>
           <Button onClick={handleSaveWindow} disabled={savingWindow} className="mt-6 rounded-xl">
-            <Save className="h-4 w-4 mr-2" />{savingWindow ? "Saving..." : "Save Window"}
+            <Save className="h-4 w-4 mr-2" />{savingWindow ? "Saving..." : "Save window"}
           </Button>
         </Card>
         {/* Appearance */}
@@ -417,7 +417,7 @@ export default function AdminSettings() {
                 <p className="text-xs text-muted-foreground mt-0.5">Permanently delete all students, teachers, grades, attendance and fees. School account remains.</p>
               </div>
               <Button variant="outline" size="sm" className="rounded-xl border-destructive text-destructive hover:bg-destructive hover:text-white shrink-0 ml-4" onClick={() => setDeleteDialog("data")}>
-                <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete Data
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete data
               </Button>
             </div>
             <div className="flex items-center justify-between p-4 rounded-xl border border-destructive/20 bg-destructive/5">
@@ -426,7 +426,7 @@ export default function AdminSettings() {
                 <p className="text-xs text-muted-foreground mt-0.5">Permanently delete the school account and all associated data. This cannot be undone.</p>
               </div>
               <Button variant="destructive" size="sm" className="rounded-xl shrink-0 ml-4" onClick={() => setDeleteDialog("account")}>
-                <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete Account
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" />Delete account
               </Button>
             </div>
           </div>

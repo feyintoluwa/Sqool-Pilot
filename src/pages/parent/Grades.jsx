@@ -80,7 +80,7 @@ export default function ParentGrades() {
             classId={linkedStudents.find((s) => s.id === activeChildId)?.class_id}
             schoolId={schoolId}
             term={termFilter}
-            label="Download Report Card"
+            label="Download report card"
             userRole="parent"
           />
         )}
@@ -90,7 +90,7 @@ export default function ParentGrades() {
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <Card className="border-0 shadow-sm p-4 text-center">
             <p className={`text-3xl font-bold ${getScoreColor(avgTotal).split(" ")[1]}`}>{avgTotal}</p>
-            <p className="text-sm text-muted-foreground mt-1">Average Score</p>
+            <p className="text-sm text-muted-foreground mt-1">Average score</p>
           </Card>
           <Card className="border-0 shadow-sm p-4 text-center">
             <p className="text-3xl font-bold text-primary">{childGrades.length}</p>
@@ -100,7 +100,7 @@ export default function ParentGrades() {
             <Card className="border-0 shadow-sm p-4 text-center">
               <div className="flex items-center justify-center gap-1 mb-1"><Trophy className="h-4 w-4 text-amber-500" /></div>
               <p className="text-sm font-semibold">{bestSubject.subject}</p>
-              <p className="text-xs text-muted-foreground">Best Subject — {bestSubject.total}pts</p>
+              <p className="text-xs text-muted-foreground">Best subject — {bestSubject.total}pts</p>
             </Card>
           )}
         </div>
@@ -135,7 +135,7 @@ export default function ParentGrades() {
                 <div className="flex items-start gap-2 mt-3 p-3 rounded-lg bg-muted/50">
                   <MessageSquare className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
                   <div>
-                    <p className="text-xs text-muted-foreground mb-0.5">Teacher's Comment</p>
+                    <p className="text-xs text-muted-foreground mb-0.5">Teacher's comment</p>
                     <p className="text-sm">{g.teacher_comment}</p>
                   </div>
                 </div>

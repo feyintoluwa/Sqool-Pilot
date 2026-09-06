@@ -216,7 +216,7 @@ export default function AdminAttendance() {
               </Card>
             ))}
           </div>
-          <DataTable columns={columns} data={dailyAttendance} isLoading={isLoading} emptyMessage="No attendance records for this date" />
+          <DataTable columns={columns} data={dailyAttendance} isLoading={isLoading} emptyMessage="No attendance recorded for this date" />
         </>
       )}
 
@@ -258,14 +258,14 @@ export default function AdminAttendance() {
       )}
 
       {view === "students" && (
-        <DataTable columns={studentHistoryColumns} data={studentStats} isLoading={isLoading} emptyMessage="No attendance data" />
+        <DataTable columns={studentHistoryColumns} data={studentStats} isLoading={isLoading} emptyMessage="No attendance recorded yet" />
       )}
 
       {view === "unlocks" && (
         <div className="space-y-6 max-w-2xl">
           {/* Create unlock */}
           <Card className="border-0 shadow-sm p-6">
-            <h3 className="font-semibold mb-1 flex items-center gap-2"><Unlock className="h-4 w-4 text-primary" />Unlock a Past Date</h3>
+            <h3 className="font-semibold mb-1 flex items-center gap-2"><Unlock className="h-4 w-4 text-primary" />Unlock a past date</h3>
             <p className="text-sm text-muted-foreground mb-4">Allow teachers to submit attendance for a past date. They'll be able to fill it once, and it will be marked as backdated.</p>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
               <div>
@@ -303,7 +303,7 @@ export default function AdminAttendance() {
               disabled={createUnlockMutation.isPending || !unlockForm.date}
               className="rounded-xl"
             >
-              <Unlock className="h-4 w-4 mr-2" />{createUnlockMutation.isPending ? "Unlocking..." : "Grant Unlock"}
+              <Unlock className="h-4 w-4 mr-2" />{createUnlockMutation.isPending ? "Unlocking..." : "Grant unlock"}
             </Button>
           </Card>
 

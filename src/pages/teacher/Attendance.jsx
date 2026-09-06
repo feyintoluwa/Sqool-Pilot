@@ -107,7 +107,7 @@ export default function TeacherAttendance() {
       if (err?.message === "offline") {
         toast.warning("You're offline — attendance saved locally and will sync when reconnected.");
       } else {
-        toast.error("Failed to save attendance: " + (err?.message || "Unknown error"));
+        toast.error("Couldn't save attendance. " + (err?.message || "Try again."));
       }
     },
     mutationFn: async () => {
@@ -165,7 +165,7 @@ export default function TeacherAttendance() {
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["attendance"] });
-      toast.success("Attendance submitted successfully!");
+      toast.success("Attendance submitted");
       setSubmitted(true);
     },
   });
@@ -251,7 +251,7 @@ export default function TeacherAttendance() {
             <div className="flex items-center gap-3 p-4 mb-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
               <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
               <div>
-                <p className="font-semibold text-sm">Attendance saved successfully!</p>
+                <p className="font-semibold text-sm">Attendance saved</p>
                 <p className="text-xs text-emerald-700 mt-0.5">
                   {isWindowOpen ? "You can still edit and re-submit before the window closes at " + windowEnd + "." : "The submission window is now closed."}
                 </p>
@@ -327,7 +327,7 @@ export default function TeacherAttendance() {
                 {saveMutation.isPending ? (
                   <><Save className="h-4 w-4 mr-2" />Submitting...</>
                 ) : (
-                  <><Save className="h-4 w-4 mr-2" />{alreadySubmitted ? "Update Attendance" : "Submit Attendance"}</>
+                  <><Save className="h-4 w-4 mr-2" />{alreadySubmitted ? "Update attendance" : "Submit attendance"}</>
                 )}
               </Button>
             </div>
