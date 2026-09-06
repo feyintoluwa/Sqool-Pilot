@@ -67,7 +67,7 @@ export default function AdminTeacherAttendance() {
 
       {/* Config summary */}
       {config ? (
-        <Card className="border-0 shadow-sm p-4 mb-6 flex flex-wrap gap-4 text-sm">
+        <Card className="border shadow-sm p-4 mb-6 flex flex-wrap gap-4 text-sm">
           <div className="flex items-center gap-2 text-muted-foreground">
             <MapPin className="h-4 w-4 text-primary" />
             <span>Geo-fence: <strong className="text-foreground">{config.radius_meters ?? 200}m</strong> radius @ {config.latitude?.toFixed(5)}, {config.longitude?.toFixed(5)}</span>
@@ -78,7 +78,7 @@ export default function AdminTeacherAttendance() {
           </div>
         </Card>
       ) : (
-        <Card className="border-0 shadow-sm p-4 mb-6 text-sm text-amber-700 bg-amber-50 border border-amber-200">
+        <Card className="border shadow-sm p-4 mb-6 text-sm text-amber-700 bg-amber-50 border border-amber-200">
           Attendance not configured.{" "}
           <Link to="/admin/teacher-attendance-config" className="underline font-semibold">Set it up now →</Link>
         </Card>
@@ -101,7 +101,7 @@ export default function AdminTeacherAttendance() {
       </div>
 
       {/* Records table */}
-      <Card className="border-0 shadow-sm overflow-hidden mb-6">
+      <Card className="border shadow-sm overflow-hidden mb-6">
         <div className="p-4 border-b border-border">
           <h3 className="font-semibold">Clocked In ({records.length})</h3>
         </div>
@@ -147,7 +147,7 @@ export default function AdminTeacherAttendance() {
 
       {/* Absent teachers */}
       {absentTeachers.length > 0 && (
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <Card className="border shadow-sm overflow-hidden">
           <div className="p-4 border-b border-border">
             <h3 className="font-semibold text-red-600">Absent / Not Clocked In ({absentTeachers.length})</h3>
           </div>

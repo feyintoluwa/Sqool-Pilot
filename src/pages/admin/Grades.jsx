@@ -215,7 +215,7 @@ export default function AdminGrades() {
 
       {/* Grading Config Panel */}
       {showConfig && configForm && (
-        <Card className="border-0 shadow-sm p-6 mb-6">
+        <Card className="border shadow-sm p-6 mb-6">
           <h3 className="font-semibold mb-4">Grading Configuration</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
             {[["CA1 Max Marks", "ca1_weight"], ["CA2 Max Marks", "ca2_weight"], ["Exam Max Marks", "exam_weight"]].map(([label, field]) => (
@@ -277,7 +277,7 @@ export default function AdminGrades() {
       <DataTable columns={columns} data={filtered} isLoading={isLoading} paginate emptyMessage="No grades recorded for this term" />
 
       {/* Per-Student Publish / Unpublish */}
-      <Card ref={publishSectionRef} className="border-0 shadow-sm p-5 mt-6">
+      <Card ref={publishSectionRef} className="border shadow-sm p-5 mt-6">
         <h3 className="font-semibold mb-1">Publish / Unpublish by Student</h3>
         <p className="text-sm text-muted-foreground mb-4">Search for a student to publish or unpublish their report card individually.</p>
         <div className="relative mb-4">
