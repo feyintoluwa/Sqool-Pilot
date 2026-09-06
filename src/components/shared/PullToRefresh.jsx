@@ -10,30 +10,53 @@ export default function PullToRefresh({ onRefresh, children }) {
   const startY = useRef(null);
   const containerRef = useRef(null);
 
+  // Refs to avoid re-attaching listeners on every state change
+  const pullYRef = useRef(0);
+  const refreshingRef = useRef(false);
+  const onRefreshRef = useRef(onRefresh);
+
+  useEffect(() => { pullYRef.current = pullY; }, [pullY]);
+  useEffect(() => { refreshingRef.current = refreshing; }, [refreshing]);
+  useEffect(() => { onRefreshRef.current = onRefresh; });
+
   useEffect(() => {
     const el = containerRef.current;
     if (!el) return;
 
+    // Find the nearest scrollable ancestor — that's the real scroll container
+    // (e.g. the <main> in DashboardLayout), not this div.
+    let parent = el.parentElement;
+    while (parent && parent !== document.body) {
+      const style = window.getComputedStyle(parent);
+      const isScrollable =
+        (style.overflowY === "auto" || style.overflowY === "scroll") &&
+        parent.scrollHeight > parent.clientHeight;
+      if (isScrollable) break;
+      parent = parent.parentElement;
+    }
+    const scrollEl = parent && parent !== document.body ? parent : null;
+
     const onTouchStart = (e) => {
-      if (el.scrollTop === 0) {
+      if (!scrollEl || scrollEl.scrollTop === 0) {
         startY.current = e.touches[0].clientY;
       }
     };
 
     const onTouchMove = (e) => {
-      if (startY.current === null || refreshing) return;
+      if (startY.current === null || refreshingRef.current) return;
       const delta = e.touches[0].clientY - startY.current;
-      if (delta > 0 && el.scrollTop === 0) {
+      // Only intercept when the real scroll container is at the top
+      if (delta > 0 && (!scrollEl || scrollEl.scrollTop === 0)) {
         e.preventDefault();
         setPullY(Math.min(delta, MAX_PULL));
       }
     };
 
     const onTouchEnd = async () => {
-      if (pullY >= THRESHOLD && !refreshing) {
+      if (pullYRef.current >= THRESHOLD && !refreshingRef.current) {
         setRefreshing(true);
         setPullY(THRESHOLD);
-        await onRefresh?.();
+        await onRefreshRef.current?.();
         setRefreshing(false);
       }
       setPullY(0);
@@ -49,13 +72,13 @@ export default function PullToRefresh({ onRefresh, children }) {
       el.removeEventListener("touchmove", onTouchMove);
       el.removeEventListener("touchend", onTouchEnd);
     };
-  }, [pullY, refreshing, onRefresh]);
+  }, []);
 
   const progress = Math.min(pullY / THRESHOLD, 1);
   const showing = pullY > 4 || refreshing;
 
   return (
-    <div ref={containerRef} className="h-full overflow-y-auto overscroll-none">
+    <div ref={containerRef}>
       {/* Pull indicator */}
       <div
         className="flex items-center justify-center overflow-hidden transition-all duration-200"
