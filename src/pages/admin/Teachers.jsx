@@ -110,7 +110,7 @@ export default function Teachers() {
 
   const columns = [
     {
-      key: "full_name", label: "Name",
+      key: "full_name", label: "Name", sortable: true,
       render: (row) => (
         <div className="flex items-center gap-3">
           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
@@ -120,14 +120,14 @@ export default function Teachers() {
         </div>
       ),
     },
-    { key: "email", label: "Email" },
+    { key: "email", label: "Email", sortable: true },
     { key: "subject", label: "Subject", render: (row) => row.subject || "—" },
     { key: "class", label: "Assigned Class", render: (row) => <Badge variant="secondary">{getAssignedClass(row.id)}</Badge> },
-    { key: "status", label: "Status", render: (row) => <Badge className={row.status === "inactive" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}>{row.status || "active"}</Badge> },
+    { key: "status", label: "Status", sortable: true, align: "center", render: (row) => <Badge className={row.status === "inactive" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}>{row.status || "active"}</Badge> },
     {
-      key: "photo", label: "Face ID",
+      key: "photo", label: "Face ID", align: "center",
       render: (row) => (
-        <div className="flex items-center gap-2">
+        <div className="inline-flex items-center gap-2">
           {row.reference_photo_url
             ? <img src={row.reference_photo_url} alt="ref" className="h-8 w-8 rounded-full object-cover border border-border" />
             : <span className="text-xs text-muted-foreground">Not set</span>
@@ -139,7 +139,7 @@ export default function Teachers() {
       ),
     },
     {
-      key: "actions", label: "",
+      key: "actions", label: "", align: "center",
       render: (row) => (
         <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row.id); }}>
           <Trash2 className="h-4 w-4" />
@@ -186,7 +186,16 @@ export default function Teachers() {
           </button>
         ))}
       </div>
-      <DataTable columns={columns} data={filteredTeachers} isLoading={isLoading} emptyMessage="No teachers in this category" />
+      <DataTable
+        columns={columns}
+        data={filteredTeachers}
+        isLoading={isLoading}
+        paginate
+        emptyMessage="No teachers in this category"
+        emptyAction="Add teacher"
+        onEmptyAction={() => setOpen(true)}
+        onResetFilters={() => setLevelFilter("all")}
+      />
       <ConfirmDeleteDialog
         open={!!confirmDelete}
         onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}

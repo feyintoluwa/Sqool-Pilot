@@ -175,7 +175,7 @@ export default function Students() {
 
   const columns = [
     {
-      key: "full_name", label: "Student",
+      key: "full_name", label: "Student", sortable: true,
       render: (row) => (
         <div className="flex items-center gap-3">
           <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
@@ -191,11 +191,11 @@ export default function Students() {
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
     { key: "gender", label: "Gender", render: (row) => <span className="capitalize text-sm">{row.gender || "—"}</span> },
     { key: "parent", label: "Parent/Guardian", render: (row) => <div><p className="text-sm">{row.parent_name || "—"}</p><p className="text-xs text-muted-foreground">{row.parent_email || ""}</p></div> },
-    { key: "status", label: "Status", render: (row) => <Badge className={statusColors[row.status] || "bg-secondary"}>{row.status || "active"}</Badge> },
+    { key: "status", label: "Status", sortable: true, align: "center", render: (row) => <Badge className={statusColors[row.status] || "bg-secondary"}>{row.status || "active"}</Badge> },
     {
-      key: "actions", label: "",
+      key: "actions", label: "", align: "center",
       render: (row) => (
-        <div className="flex items-center gap-1">
+        <div className="inline-flex items-center gap-1">
           <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground" onClick={(e) => { e.stopPropagation(); setViewStudent(row); }}>
             <Eye className="h-4 w-4" />
           </Button>
@@ -251,7 +251,16 @@ export default function Students() {
         </Select>
       </div>
 
-      <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No students enrolled yet" />
+      <DataTable
+        columns={columns}
+        data={filtered}
+        isLoading={isLoading}
+        paginate
+        emptyMessage="No students enrolled yet"
+        emptyAction="Enroll student"
+        onEmptyAction={() => setOpen(true)}
+        onResetFilters={() => { setSearch(""); setFilterClass("all"); }}
+      />
 
       {/* Enroll dialog */}
       <Dialog open={open} onOpenChange={setOpen}>

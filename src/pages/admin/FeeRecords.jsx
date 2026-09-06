@@ -201,7 +201,7 @@ export default function FeeRecords() {
 
   const columns = [
     {
-      key: "student", label: "Student",
+      key: "student", label: "Student", sortable: true, sortAccessor: (r) => studentMap[r.student_id]?.full_name || "Unknown",
       render: (r) => {
         const s = studentMap[r.student_id];
         return (
@@ -213,26 +213,26 @@ export default function FeeRecords() {
       }
     },
     { key: "fee_name", label: "Fee", render: (r) => <span className="text-sm">{r.fee_name}</span> },
-    { key: "amount_due", label: "Amount Due", render: (r) => <span className="text-sm font-medium font-mono">₦{(r.amount_due || 0).toLocaleString()}</span> },
-    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-success font-medium font-mono">₦{(r.amount_paid || 0).toLocaleString()}</span> },
+    { key: "amount_due", label: "Amount Due", numeric: true, sortable: true, render: (r) => <span className="text-sm font-medium font-mono">₦{(r.amount_due || 0).toLocaleString()}</span> },
+    { key: "amount_paid", label: "Paid", numeric: true, render: (r) => <span className="text-sm text-success font-medium font-mono">₦{(r.amount_paid || 0).toLocaleString()}</span> },
     {
-      key: "balance", label: "Balance",
+      key: "balance", label: "Balance", numeric: true,
       render: (r) => {
         const bal = (r.amount_due || 0) - (r.amount_paid || 0);
         return <span className={`text-sm font-semibold font-mono ${bal > 0 ? "text-warning" : "text-success"}`}>₦{bal.toLocaleString()}</span>;
       }
     },
     {
-      key: "status", label: "Status",
+      key: "status", label: "Status", sortable: true, align: "center",
       render: (r) => (
-        <div className="flex items-center gap-1.5">
+        <div className="inline-flex items-center gap-1.5">
           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[r.status] || ""}`}>{r.status}</span>
           {r.flagged && <Flag className="h-3.5 w-3.5 text-destructive" />}
         </div>
       )
     },
     {
-      key: "actions", label: "",
+      key: "actions", label: "", align: "center",
       render: (r) => r.status !== "paid" && (
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openPayDialog(r)}>
           <CreditCard className="h-3 w-3 mr-1" />Pay
@@ -342,7 +342,14 @@ export default function FeeRecords() {
             </div>
           )}
 
-          <DataTable columns={columns} data={filteredRecords} isLoading={isLoading} emptyMessage="No fee records for this term. Click Generate records to create them." />
+          <DataTable
+            columns={columns}
+            data={filteredRecords}
+            isLoading={isLoading}
+            paginate
+            emptyMessage="No fee records for this term. Click Generate records to create them."
+            onResetFilters={() => { setClassFilter("all"); setStatusFilter("all"); }}
+          />
         </TabsContent>
 
         <TabsContent value="report">
