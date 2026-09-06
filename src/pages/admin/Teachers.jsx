@@ -141,7 +141,7 @@ export default function Teachers() {
     {
       key: "actions", label: "", align: "center",
       render: (row) => (
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row.id); }}>
+        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row); }}>
           <Trash2 className="h-4 w-4" />
         </Button>
       ),
@@ -199,8 +199,11 @@ export default function Teachers() {
       <ConfirmDeleteDialog
         open={!!confirmDelete}
         onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
-        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete.id); setConfirmDelete(null); }}
         loading={deleteMutation.isPending}
+        title={`Remove ${confirmDelete?.full_name || "this teacher"}?`}
+        description="This removes the teacher from your school staff. Their linked user account stays active. This can't be undone."
+        confirmLabel="Remove teacher"
       />
 
       {/* Reference photo upload dialog */}
@@ -245,10 +248,10 @@ export default function Teachers() {
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add teacher</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
-            <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Chukwu Eze" className="mt-1.5 h-11 rounded-xl" /></div>
-            <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="chukwu@school.com" className="mt-1.5 h-11 rounded-xl" /></div>
-            <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-11 rounded-xl" /></div>
-            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="08012345678" className="mt-1.5 h-11 rounded-xl" /></div>
+            <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Chukwu Eze" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="chukwu@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="08012345678" className="mt-1.5 h-10 rounded-xl" /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>

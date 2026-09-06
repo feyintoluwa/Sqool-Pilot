@@ -378,17 +378,17 @@ export default function FeeRecords() {
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <Label>Amount (₦)</Label>
-                  <Input className="mt-1.5" type="number" value={payForm.amount} onChange={e => setPayForm(f => ({ ...f, amount: e.target.value }))} />
+                  <Input className="mt-1.5 h-10 rounded-xl" type="number" value={payForm.amount} onChange={e => setPayForm(f => ({ ...f, amount: e.target.value }))} />
                 </div>
                 <div>
                   <Label>Payment Date</Label>
-                  <Input className="mt-1.5" type="date" value={payForm.payment_date} onChange={e => setPayForm(f => ({ ...f, payment_date: e.target.value }))} />
+                  <Input className="mt-1.5 h-10 rounded-xl" type="date" value={payForm.payment_date} onChange={e => setPayForm(f => ({ ...f, payment_date: e.target.value }))} />
                 </div>
               </div>
               <div>
                 <Label>Payment Method</Label>
                 <Select value={payForm.payment_method} onValueChange={v => setPayForm(f => ({ ...f, payment_method: v }))}>
-                  <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="cash">Cash</SelectItem>
                     <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
@@ -398,11 +398,11 @@ export default function FeeRecords() {
               </div>
               <div>
                 <Label>Reference Number</Label>
-                <Input className="mt-1.5" placeholder="e.g. TXN-12345" value={payForm.reference_number} onChange={e => setPayForm(f => ({ ...f, reference_number: e.target.value }))} />
+                                  <Input className="mt-1.5 h-10 rounded-xl" placeholder="e.g. TXN-12345" value={payForm.reference_number} onChange={e => setPayForm(f => ({ ...f, reference_number: e.target.value }))} />
               </div>
               <div>
                 <Label>Notes</Label>
-                <Textarea className="mt-1.5" rows={2} value={payForm.notes} onChange={e => setPayForm(f => ({ ...f, notes: e.target.value }))} />
+                                  <Textarea className="mt-1.5 rounded-xl" rows={2} value={payForm.notes} onChange={e => setPayForm(f => ({ ...f, notes: e.target.value }))} />
               </div>
             </div>
           )}
