@@ -78,6 +78,8 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
     setStep("camera");
   };
 
+  const isUpdate = !!(teacher?.reference_photo_url);
+
   const save = async () => {
     if (!capturedBlob || !teacher) return;
     setStep("saving");
@@ -85,13 +87,24 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
     try {
       const file = new File([capturedBlob], "reference.jpg", { type: "image/jpeg" });
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      await base44.entities.Teacher.update(teacher.id, { reference_photo_url: file_url });
-      toast.success("Face reference saved. You can now clock in with face verification.");
-      stopCamera();
-      onSaved?.(file_url);
-      onClose();
+      const res = await base44.functions.invoke("submitTeacherPhoto", {
+        teacher_id: teacher.id,
+        selfie_url: file_url,
+      });
+      if (res.data.status === "pending_approval") {
+        toast.success("Photo submitted. An admin will verify it before it can be used for clock-in.");
+        stopCamera();
+        onSaved?.({ status: "pending_approval" });
+        onClose();
+      } else if (res.data.status === "updated") {
+        toast.success("Reference photo updated successfully.");
+        stopCamera();
+        onSaved?.({ status: "updated", url: file_url });
+        onClose();
+      }
     } catch (err) {
-      setError(err?.message || "Could not save photo. Please try again.");
+      const msg = err?.response?.data?.error || err?.message || "Could not save photo. Please try again.";
+      setError(msg);
       setStep("preview");
     }
   };
@@ -105,8 +118,8 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Camera className="h-5 w-5" />Set Up Face Recognition</DialogTitle>
-          <DialogDescription>Take a clear selfie for attendance verification.</DialogDescription>
+          <DialogTitle className="flex items-center gap-2"><Camera className="h-5 w-5" />{isUpdate ? "Update Face Recognition" : "Set Up Face Recognition"}</DialogTitle>
+          <DialogDescription>{isUpdate ? "Take a new selfie. We'll verify it matches your current photo before updating." : "Take a clear selfie for attendance verification. An admin will approve it before use."}</DialogDescription>
         </DialogHeader>
 
         {/* Privacy assurance */}

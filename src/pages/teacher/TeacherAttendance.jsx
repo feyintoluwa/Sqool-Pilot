@@ -60,6 +60,7 @@ export default function TeacherAttendancePage() {
   const [showFaceModal, setShowFaceModal] = useState(false);
   const [showFaceSetup, setShowFaceSetup] = useState(false);
   const [referencePhotoUrl, setReferencePhotoUrl] = useState(teacher?.reference_photo_url || "");
+  const [photoStatus, setPhotoStatus] = useState(teacher?.photo_status || (teacher?.reference_photo_url ? "approved" : "none"));
   const [currentMinutes, setCurrentMinutes] = useState(nowMinutes());
 
   // Tick every 30 seconds so window/late status stays current
@@ -71,7 +72,8 @@ export default function TeacherAttendancePage() {
   // Keep reference photo status in sync with teacher record
   useEffect(() => {
     setReferencePhotoUrl(teacher?.reference_photo_url || "");
-  }, [teacher?.reference_photo_url]);
+    setPhotoStatus(teacher?.photo_status || (teacher?.reference_photo_url ? "approved" : "none"));
+  }, [teacher?.reference_photo_url, teacher?.photo_status]);
 
   const { data: configs = [] } = useQuery({
     queryKey: ["attendance-config", school?.id],
@@ -367,7 +369,17 @@ export default function TeacherAttendancePage() {
             <h3 className="font-semibold">Face Recognition</h3>
           </div>
 
-          {referencePhotoUrl ? (
+          {photoStatus === "pending_approval" ? (
+            <>
+              <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+                <Clock className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+                <div>
+                  <p className="font-medium">Awaiting admin approval</p>
+                  <p className="text-xs text-amber-700 mt-0.5">Your photo has been submitted. An admin must approve it before you can clock in with face verification.</p>
+                </div>
+              </div>
+            </>
+          ) : photoStatus === "approved" && referencePhotoUrl ? (
             <>
               <div className="flex items-start gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
                 <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
@@ -385,8 +397,8 @@ export default function TeacherAttendancePage() {
               <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
                 <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
                 <div>
-                  <p className="font-medium">Face recognition not set up</p>
-                  <p className="text-xs text-amber-700 mt-0.5">You need a reference photo to clock in. Set it up once — it takes a few seconds.</p>
+                  <p className="font-medium">{photoStatus === "rejected" ? "Photo was rejected" : "Face recognition not set up"}</p>
+                  <p className="text-xs text-amber-700 mt-0.5">{photoStatus === "rejected" ? "Your previous submission was not approved. Please submit a new photo." : "You need a reference photo to clock in. Set it up once — it takes a few seconds."}</p>
                 </div>
               </div>
               <div className="flex items-start gap-2 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
@@ -394,7 +406,7 @@ export default function TeacherAttendancePage() {
                 <p>Your photo is private and secure. It is never shared — only used to verify it's you when marking attendance.</p>
               </div>
               <Button className="w-full rounded-xl" onClick={() => setShowFaceSetup(true)}>
-                <ScanFace className="h-4 w-4 mr-2" />Set Up Face Recognition
+                <ScanFace className="h-4 w-4 mr-2" />{photoStatus === "rejected" ? "Submit New Photo" : "Set Up Face Recognition"}
               </Button>
             </>
           )}
@@ -404,7 +416,14 @@ export default function TeacherAttendancePage() {
           open={showFaceSetup}
           onClose={() => setShowFaceSetup(false)}
           teacher={teacher}
-          onSaved={(url) => setReferencePhotoUrl(url)}
+          onSaved={(result) => {
+            if (result.status === "pending_approval") {
+              setPhotoStatus("pending_approval");
+            } else if (result.status === "updated") {
+              setReferencePhotoUrl(result.url);
+              setPhotoStatus("approved");
+            }
+          }}
         />
 
         {/* History */}

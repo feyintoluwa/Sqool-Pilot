@@ -12,6 +12,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
 import { Settings2, MapPin, Clock } from "lucide-react";
+import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
+import PendingPhotoApprovals from "@/components/admin/PendingPhotoApprovals";
 
 const statusStyle = {
   on_time: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -41,6 +43,7 @@ export default function AdminTeacherAttendance() {
   });
 
   const config = configs[0];
+  const { pendingTeachers } = usePendingPhotoApprovals(!!school);
 
   if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
@@ -58,6 +61,9 @@ export default function AdminTeacherAttendance() {
           </Button>
         }
       />
+
+      {/* Pending photo approvals */}
+      <PendingPhotoApprovals teachers={pendingTeachers} />
 
       {/* Config summary */}
       {config ? (

@@ -12,6 +12,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useTheme } from "@/lib/ThemeContext";
 import { useState } from "react";
 import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
+import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 
 const roleNavItems = {
   admin: [
@@ -68,6 +69,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
   const { countByType, markRead } = useNotifications();
   const { theme, toggleTheme } = useTheme();
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const { count: pendingPhotoCount } = usePendingPhotoApprovals(role === "admin");
 
   const handleLogout = () => {
     base44.auth.logout("/");
@@ -108,6 +110,8 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
             const isActive = location.pathname === item.path;
             const notifType = pathToNotifType[item.path];
             const unread = notifType ? (countByType[notifType] || 0) : 0;
+            const photoBadge = item.path === "/admin/teacher-attendance" ? pendingPhotoCount : 0;
+            const totalBadge = unread + photoBadge;
             return (
               <Link
                 key={item.path}
@@ -125,12 +129,12 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
               >
                 <item.icon className="h-[18px] w-[18px] shrink-0" />
                 <span className="flex-1">{item.label}</span>
-                {unread > 0 && (
+                {totalBadge > 0 && (
                   <span className={cn(
                     "text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1",
                     isActive ? "bg-white/30 text-white" : "bg-primary text-primary-foreground"
                   )}>
-                    {unread > 99 ? "99+" : unread}
+                    {totalBadge > 99 ? "99+" : totalBadge}
                   </span>
                 )}
               </Link>
