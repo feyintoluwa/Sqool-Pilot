@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 
 export default function DataTable({ title, columns, data, isLoading, actions, onRowClick, emptyMessage = "No data found" }) {
   return (
-    <Card className="border-0 shadow-sm overflow-hidden">
+    <Card className="border shadow-sm overflow-hidden">
       {title && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-6 pb-4">
           <h3 className="text-base sm:text-lg font-semibold">{title}</h3>

@@ -152,7 +152,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
         {/* Header */}
         <div className="px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <div className="h-8 w-8 rounded-md overflow-hidden flex items-center justify-center shrink-0 bg-primary/5">
+            <div className="h-8 w-8 rounded-lg overflow-hidden flex items-center justify-center shrink-0 bg-primary/5">
               <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
             </div>
             <div className="min-w-0 flex-1">
@@ -186,7 +186,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
                         if (notifType && unread > 0) markRead(notifType);
                       }}
                       className={cn(
-                        "relative flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium transition-colors",
+                        "relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors",
                         isActive
                           ? "bg-primary/10 text-primary"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -226,21 +226,21 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
           </div>
           <button
             onClick={toggleTheme}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors w-full"
           >
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             {theme === "dark" ? "Light Mode" : "Dark Mode"}
           </button>
           <button
             onClick={() => setDeleteAccountOpen(true)}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
           >
             <UserX className="h-4 w-4" />
             Delete My Account
           </button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
           >
             <LogOut className="h-4 w-4" />
             Logout
