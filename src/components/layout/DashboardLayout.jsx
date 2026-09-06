@@ -20,7 +20,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const location = useLocation();
 
   return (
-    <div className="min-h-screen flex bg-background">
+    <div className="h-screen flex bg-background overflow-hidden">
       <Sidebar
         role={role}
         isOpen={sidebarOpen}
@@ -31,7 +31,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         schoolName={schoolName}
         isPlatformOwner={isPlatformOwner}
       />
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Mobile header */}
         <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 pb-1 bg-background" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
           <div className="bg-card rounded-2xl shadow-md border border-border px-3 py-2.5 flex items-center gap-2">
@@ -69,7 +69,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         <div className="hidden lg:flex items-center px-8 pt-6 pb-0">
           <GlobalSearch />
         </div>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}

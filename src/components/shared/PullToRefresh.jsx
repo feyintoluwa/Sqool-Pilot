@@ -36,8 +36,16 @@ export default function PullToRefresh({ onRefresh, children }) {
     }
     const scrollEl = parent && parent !== document.body ? parent : null;
 
+    // Unified scroll-top check that works whether the scroll container is
+    // the matched ancestor element OR the window/body (when no scrollable
+    // ancestor was found — e.g. the layout lets the body scroll).
+    const getScrollTop = () => {
+      if (scrollEl) return scrollEl.scrollTop;
+      return window.scrollY || document.documentElement.scrollTop || 0;
+    };
+
     const onTouchStart = (e) => {
-      if (!scrollEl || scrollEl.scrollTop === 0) {
+      if (getScrollTop() === 0) {
         startY.current = e.touches[0].clientY;
       }
     };
@@ -45,8 +53,8 @@ export default function PullToRefresh({ onRefresh, children }) {
     const onTouchMove = (e) => {
       if (startY.current === null || refreshingRef.current) return;
       const delta = e.touches[0].clientY - startY.current;
-      // Only intercept when the real scroll container is at the top
-      if (delta > 0 && (!scrollEl || scrollEl.scrollTop === 0)) {
+      // Only intercept when the page is actually at the top
+      if (delta > 0 && getScrollTop() === 0) {
         e.preventDefault();
         setPullY(Math.min(delta, MAX_PULL));
       }
