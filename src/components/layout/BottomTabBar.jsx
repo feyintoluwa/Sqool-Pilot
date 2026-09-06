@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
-  LayoutDashboard, GraduationCap, BookOpen, ClipboardCheck, Award, Receipt, Bell,
+  Gauge, GraduationCap, BookOpen, ClipboardCheck, Award, Receipt, Bell,
 } from "lucide-react";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useState } from "react";
@@ -9,19 +9,19 @@ import NotificationPanel from "@/components/shared/NotificationPanel";
 
 const TAB_CONFIG = {
   admin: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
+    { label: "Overview", icon: Gauge, path: "/admin" },
     { label: "Students", icon: GraduationCap, path: "/admin/students" },
     { label: "Attendance", icon: ClipboardCheck, path: "/admin/attendance" },
     { label: "Grades", icon: Award, path: "/admin/grades" },
   ],
   teacher: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/teacher" },
+    { label: "Overview", icon: Gauge, path: "/teacher" },
     { label: "My Class", icon: BookOpen, path: "/teacher/class" },
     { label: "Attendance", icon: ClipboardCheck, path: "/teacher/attendance" },
     { label: "Grades", icon: Award, path: "/teacher/grades" },
   ],
   parent: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/parent" },
+    { label: "Overview", icon: Gauge, path: "/parent" },
     { label: "Attendance", icon: ClipboardCheck, path: "/parent/attendance" },
     { label: "Grades", icon: Award, path: "/parent/grades" },
     { label: "Fees", icon: Receipt, path: "/parent/fees" },

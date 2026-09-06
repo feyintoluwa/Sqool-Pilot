@@ -39,7 +39,7 @@ export default function TeacherDashboard() {
 
   return (
     <div>
-      <PageHeader title="Teacher Dashboard" description={teacherData ? `Welcome, ${teacherData.full_name}` : "Welcome"} />
+      <PageHeader title="Overview" description={teacherData ? `Welcome, ${teacherData.full_name}` : "Welcome"} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
         <StatsCard title="My Classes" value={myClasses.length} icon={BookOpen} iconBg="bg-primary/10" iconColor="text-primary" />

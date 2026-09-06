@@ -120,7 +120,7 @@ export const ONBOARDING_STEPS = {
 };
 
 export const PAGE_CONTEXT_HELP = {
-  "/admin": "You're on the admin dashboard. Here you can see your school overview — students, teachers, attendance rate, and fee collection.",
+  "/admin": "You're on the admin overview. Here you can see your school at a glance — students, teachers, attendance rate, and fee collection.",
   "/admin/teachers": "You're on the Teachers page. You can add teachers manually or generate invite codes for them to self-register.",
   "/admin/students": "You're on the Students page. Enroll new students, edit profiles, and assign them to classes.",
   "/admin/classes": "You're on the Classes page. Create and manage class groups. Each class can be assigned to a teacher.",
@@ -130,11 +130,11 @@ export const PAGE_CONTEXT_HELP = {
   "/admin/fee-records": "You're on Fee Records. Track which students have paid, owe, or have overdue fees.",
   "/admin/academic-years": "You're on Academic Years. Create school years and terms, and set the current one — records are organized by academic year.",
   "/admin/settings": "You're on School Settings. Update your school name, logo, and other configuration.",
-  "/teacher": "You're on your Teacher Dashboard. Get a quick overview of your class and pending tasks.",
+  "/teacher": "You're on your Teacher Overview. Get a quick snapshot of your class and pending tasks.",
   "/teacher/class": "You're viewing your assigned class. See your students and their details here.",
   "/teacher/attendance": "You're on the Attendance page. Mark today's attendance for your students.",
   "/teacher/grades": "You're on the Grades page. Enter CA scores and exam marks for your subjects.",
-  "/parent": "You're on your Parent Dashboard. See a summary of your child's progress at a glance.",
+  "/parent": "You're on your Parent Overview. See a summary of your child's progress at a glance.",
   "/parent/attendance": "You're viewing attendance. This calendar shows your child's daily attendance record.",
   "/parent/grades": "You're on the Grades page. View your child's published report card here.",
   "/parent/fees": "You're on the Fee Statement page. Check how much is owed, paid, and outstanding.",

@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
-  LayoutDashboard, Users, GraduationCap, BookOpen, ClipboardCheck,
+  Gauge, Users, GraduationCap, BookOpen, ClipboardCheck,
   Award, Settings, LogOut, Calendar, Megaphone, Menu, X, School, Key,
   CalendarDays, BookMarked, CalendarCheck, DollarSign, Receipt, UserCheck, Link2, ShieldCheck, CreditCard,
   Sun, Moon, UserX
@@ -16,7 +16,7 @@ import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 
 const roleNavItems = {
   admin: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
+    { label: "Overview", icon: Gauge, path: "/admin" },
     { label: "Teachers", icon: Users, path: "/admin/teachers" },
     { label: "Students", icon: GraduationCap, path: "/admin/students" },
     { label: "Classes", icon: BookOpen, path: "/admin/classes" },
@@ -37,7 +37,7 @@ const roleNavItems = {
     { label: "Settings", icon: Settings, path: "/admin/settings" },
   ],
   teacher: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/teacher" },
+    { label: "Overview", icon: Gauge, path: "/teacher" },
     { label: "My Class", icon: BookOpen, path: "/teacher/class" },
     { label: "Attendance", icon: ClipboardCheck, path: "/teacher/attendance" },
     { label: "My Attendance", icon: UserCheck, path: "/teacher/my-attendance" },
@@ -45,7 +45,7 @@ const roleNavItems = {
     { label: "Notices", icon: Megaphone, path: "/teacher/notices" },
   ],
   parent: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/parent" },
+    { label: "Overview", icon: Gauge, path: "/parent" },
     { label: "Attendance", icon: Calendar, path: "/parent/attendance" },
     { label: "Grades", icon: Award, path: "/parent/grades" },
     { label: "Notices", icon: Megaphone, path: "/parent/notices" },
