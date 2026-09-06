@@ -95,9 +95,9 @@ export default function AdminDashboard() {
       {/* Top KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatsCard title="Active Students" value={activeStudents} icon={GraduationCap} iconBg="bg-primary/10" iconColor="text-primary" />
-        <StatsCard title="Active Teachers" value={activeTeachers} icon={Users} iconBg="bg-emerald-50" iconColor="text-emerald-600" />
-        <StatsCard title="Total Classes" value={classes.length} icon={BookOpen} iconBg="bg-amber-50" iconColor="text-amber-600" />
-        <StatsCard title="Attendance Today" value={todayAttendance.length > 0 ? `${todayRate}%` : "—"} icon={ClipboardCheck} iconBg="bg-violet-50" iconColor="text-violet-600" />
+        <StatsCard title="Active Teachers" value={activeTeachers} icon={Users} iconBg="bg-success/10" iconColor="text-success" />
+        <StatsCard title="Total Classes" value={classes.length} icon={BookOpen} iconBg="bg-warning/10" iconColor="text-warning" />
+        <StatsCard title="Attendance Today" value={todayAttendance.length > 0 ? `${todayRate}%` : "—"} icon={ClipboardCheck} iconBg="bg-primary/10" iconColor="text-primary" />
       </div>
 
       {/* Analytics Row 1 */}

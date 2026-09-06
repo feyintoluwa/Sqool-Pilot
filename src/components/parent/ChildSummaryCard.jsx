@@ -7,18 +7,18 @@ import { Award, ClipboardCheck, BookOpen, TrendingUp } from "lucide-react";
 import { format, parseISO } from "date-fns";
 
 const STATUS_STYLE = {
-  present: "bg-emerald-50 text-emerald-700 border-emerald-200",
-  absent:  "bg-red-50 text-red-700 border-red-200",
-  late:    "bg-amber-50 text-amber-700 border-amber-200",
-  excused: "bg-blue-50 text-blue-700 border-blue-200",
+  present: "bg-success/10 text-success border-success/20",
+  absent:  "bg-destructive/10 text-destructive border-destructive/20",
+  late:    "bg-warning/10 text-warning border-warning/20",
+  excused: "bg-primary/10 text-primary border-primary/20",
 };
 
 function gradeColor(total) {
-  if (total >= 70) return "bg-emerald-50 text-emerald-700";
-  if (total >= 60) return "bg-blue-50 text-blue-700";
-  if (total >= 50) return "bg-amber-50 text-amber-700";
-  if (total >= 40) return "bg-orange-50 text-orange-700";
-  return "bg-red-50 text-red-700";
+  if (total >= 70) return "bg-success/10 text-success";
+  if (total >= 60) return "bg-primary/10 text-primary";
+  if (total >= 50) return "bg-warning/10 text-warning";
+  if (total >= 40) return "bg-warning/10 text-warning";
+  return "bg-destructive/10 text-destructive";
 }
 
 export default function ChildSummaryCard({ child, className, schoolId, currentYear, activeTerm }) {

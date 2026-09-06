@@ -80,8 +80,8 @@ export default function TeacherActivityCard({ teachers, attendance, gradeEntries
                 <Badge
                   className={
                     !lastAttendance && !lastGrade
-                      ? "bg-red-50 text-red-600 border-red-200"
-                      : "bg-emerald-50 text-emerald-600 border-emerald-200"
+                      ? "bg-destructive/10 text-destructive border-destructive/20"
+                      : "bg-success/10 text-success border-success/20"
                   }
                   variant="outline"
                 >

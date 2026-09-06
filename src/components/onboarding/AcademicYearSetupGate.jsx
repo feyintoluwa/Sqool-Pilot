@@ -90,9 +90,9 @@ export default function AcademicYearSetupGate({ children }) {
           </p>
         </div>
 
-        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-amber-50 border border-amber-100 mb-5">
-          <Info className="h-4 w-4 text-amber-500 shrink-0 mt-0.5" />
-          <p className="text-xs text-amber-700">You need a current academic year before you can manage students, attendance, fees or results.</p>
+        <div className="flex items-start gap-2.5 p-3 rounded-xl bg-warning/10 border border-warning/20 mb-5">
+          <Info className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+          <p className="text-xs text-warning">You need a current academic year before you can manage students, attendance, fees or results.</p>
         </div>
 
         {years.length > 0 && (

@@ -29,7 +29,7 @@ export default function FeeCollectionCard({ feeRecords }) {
         </div>
         <div className="w-full bg-muted rounded-full h-3">
           <div
-            className={`h-3 rounded-full transition-all ${pct >= 75 ? "bg-emerald-500" : pct >= 50 ? "bg-amber-400" : "bg-red-400"}`}
+            className={`h-3 rounded-full transition-all ${pct >= 75 ? "bg-success" : pct >= 50 ? "bg-warning" : "bg-destructive"}`}
             style={{ width: `${pct}%` }}
           />
         </div>
@@ -38,7 +38,7 @@ export default function FeeCollectionCard({ feeRecords }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="p-3 rounded-xl bg-muted/50">
           <p className="text-xs text-muted-foreground">Collected</p>
-          <p className="text-lg font-bold text-emerald-600 mt-0.5 font-mono">{fmt(totalCollected)}</p>
+          <p className="text-lg font-bold text-success mt-0.5 font-mono">{fmt(totalCollected)}</p>
         </div>
         <div className="p-3 rounded-xl bg-muted/50">
           <p className="text-xs text-muted-foreground">Expected</p>
@@ -47,7 +47,7 @@ export default function FeeCollectionCard({ feeRecords }) {
       </div>
 
       {outstanding > 0 && (
-        <div className="flex items-center gap-2 mt-3 p-3 rounded-xl bg-red-50 text-red-700 text-sm">
+        <div className="flex items-center gap-2 mt-3 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span><strong>{outstanding}</strong> outstanding balance{outstanding !== 1 ? "s" : ""}</span>
         </div>

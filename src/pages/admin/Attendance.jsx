@@ -17,10 +17,10 @@ import { cn } from "@/lib/utils";
 import { toast } from "sonner";
 
 const STATUS_STYLE = {
-  present: "bg-emerald-100 text-emerald-700",
-  absent: "bg-red-100 text-red-700",
-  late: "bg-amber-100 text-amber-700",
-  excused: "bg-blue-100 text-blue-700",
+  present: "bg-success/15 text-success",
+  absent: "bg-destructive/15 text-destructive",
+  late: "bg-warning/15 text-warning",
+  excused: "bg-primary/15 text-primary",
 };
 
 export default function AdminAttendance() {
@@ -132,7 +132,7 @@ export default function AdminAttendance() {
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground">{format(new Date(row.submitted_at), "MMM d, yyyy HH:mm")}</span>
           {row.is_backdated && (
-            <Badge className="bg-amber-100 text-amber-700 text-[10px] px-1.5 py-0.5 flex items-center gap-1">
+            <Badge className="bg-warning/15 text-warning text-[10px] px-1.5 py-0.5 flex items-center gap-1">
               <CalendarClock className="h-3 w-3" />backdated
             </Badge>
           )}
@@ -155,15 +155,15 @@ export default function AdminAttendance() {
       ),
     },
     { key: "days", label: "Days Recorded", render: (row) => <span className="font-mono">{row.totalDays}</span> },
-    { key: "present", label: "Present", render: (row) => <span className="text-emerald-600 font-medium font-mono">{row.presentDays}</span> },
+    { key: "present", label: "Present", render: (row) => <span className="text-success font-medium font-mono">{row.presentDays}</span> },
     {
       key: "pct", label: "Attendance %",
       render: (row) => (
         <div className="flex items-center gap-2">
           <div className="flex-1 bg-muted rounded-full h-2 w-20">
-            <div className={`h-2 rounded-full ${row.pct >= threshold ? "bg-emerald-500" : "bg-red-500"}`} style={{ width: `${row.pct}%` }} />
+            <div className={`h-2 rounded-full ${row.pct >= threshold ? "bg-success" : "bg-destructive"}`} style={{ width: `${row.pct}%` }} />
           </div>
-          <span className={`text-sm font-semibold font-mono ${row.pct >= threshold ? "text-emerald-600" : "text-red-500"}`}>{row.pct}%</span>
+          <span className={`text-sm font-semibold font-mono ${row.pct >= threshold ? "text-success" : "text-destructive"}`}>{row.pct}%</span>
         </div>
       ),
     },
@@ -186,11 +186,11 @@ export default function AdminAttendance() {
 
       {/* Alerts */}
       {lowAttendance.length > 0 && (
-        <Card className="border shadow-sm p-4 mb-6 bg-red-50 border border-red-200">
-          <p className="font-semibold text-red-700 text-sm flex items-center gap-2 mb-2"><Users className="h-4 w-4" />{lowAttendance.length} student(s) below {threshold}% attendance</p>
+        <Card className="border shadow-sm p-4 mb-6 bg-destructive/10 border border-destructive/20">
+          <p className="font-semibold text-destructive text-sm flex items-center gap-2 mb-2"><Users className="h-4 w-4" />{lowAttendance.length} student(s) below {threshold}% attendance</p>
           <div className="flex flex-wrap gap-2">
             {lowAttendance.map((s) => (
-              <Badge key={s.id} className="bg-red-100 text-red-700">{s.full_name} — {s.pct}%</Badge>
+              <Badge key={s.id} className="bg-destructive/15 text-destructive">{s.full_name} — {s.pct}%</Badge>
             ))}
           </div>
         </Card>
@@ -209,7 +209,7 @@ export default function AdminAttendance() {
             </Select>
           </div>
           <div className="grid grid-cols-4 gap-3 mb-5">
-            {[["Present", presentCount, "text-emerald-600"], ["Absent", absentCount, "text-red-500"], ["Late", lateCount, "text-amber-600"], ["Excused", excusedCount, "text-blue-600"]].map(([label, count, color]) => (
+            {[["Present", presentCount, "text-success"], ["Absent", absentCount, "text-destructive"], ["Late", lateCount, "text-warning"], ["Excused", excusedCount, "text-primary"]].map(([label, count, color]) => (
               <Card key={label} className="border shadow-sm p-4 text-center">
                 <p className={`text-2xl font-bold font-mono ${color}`}>{count}</p>
                 <p className="text-xs text-muted-foreground mt-1">{label}</p>
@@ -237,10 +237,10 @@ export default function AdminAttendance() {
               <div key={d.date} title={`${d.date}: ${d.pct !== null ? d.pct + "%" : "No data"}`}
                 className={cn("aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-medium",
                   d.pct === null ? "bg-muted text-muted-foreground" :
-                  d.pct >= 90 ? "bg-emerald-500 text-white" :
-                  d.pct >= 75 ? "bg-emerald-200 text-emerald-800" :
-                  d.pct >= 50 ? "bg-amber-200 text-amber-800" :
-                  "bg-red-200 text-red-800"
+                  d.pct >= 90 ? "bg-success text-white" :
+                  d.pct >= 75 ? "bg-success/30 text-success" :
+                  d.pct >= 50 ? "bg-warning/30 text-warning" :
+                  "bg-destructive/30 text-destructive"
                 )}>
                 <span>{d.label}</span>
                 {d.pct !== null && <span className="text-[9px]">{d.pct}%</span>}
@@ -248,10 +248,10 @@ export default function AdminAttendance() {
             ))}
           </div>
           <div className="flex items-center gap-4 mt-4 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-emerald-500" />≥90%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-emerald-200" />75–89%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-amber-200" />50–74%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-red-200" />&lt;50%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-success" />≥90%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-success/30" />75–89%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-warning/30" />50–74%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-destructive/30" />&lt;50%</div>
             <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-muted" />No data</div>
           </div>
         </Card>
@@ -318,7 +318,7 @@ export default function AdminAttendance() {
                   <div key={u.id} className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/30">
                     <div>
                       <div className="flex items-center gap-2">
-                        <Badge className="bg-amber-100 text-amber-700">{u.date}</Badge>
+                        <Badge className="bg-warning/15 text-warning">{u.date}</Badge>
                         <Badge variant="secondary">{u.class_id === "all" ? "All Classes" : classes.find((c) => c.id === u.class_id)?.name || u.class_id}</Badge>
                       </div>
                       <p className="text-xs text-muted-foreground mt-1">

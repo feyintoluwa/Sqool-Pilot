@@ -7,11 +7,11 @@ import { format, isToday, isYesterday, parseISO } from "date-fns";
 import { useState } from "react";
 
 const ACTION_COLORS = {
-  grade: "bg-amber-400",
-  fee: "bg-emerald-500",
-  student: "bg-blue-500",
-  attendance: "bg-rose-400",
-  teacher: "bg-violet-500",
+  grade: "bg-warning",
+  fee: "bg-success",
+  student: "bg-primary",
+  attendance: "bg-destructive",
+  teacher: "bg-primary",
   default: "bg-muted-foreground",
 };
 

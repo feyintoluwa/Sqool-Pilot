@@ -72,7 +72,7 @@ export default function AdminNotices() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["notices"] }); toast.success("Notice deleted"); },
   });
 
-  const priorityColors = { low: "bg-secondary text-secondary-foreground", medium: "bg-amber-50 text-amber-600", high: "bg-red-50 text-red-600" };
+  const priorityColors = { low: "bg-secondary text-secondary-foreground", medium: "bg-warning/10 text-warning", high: "bg-destructive/10 text-destructive" };
 
   return (
     <PullToRefresh onRefresh={() => qc.invalidateQueries({ queryKey: ["notices"] })}>

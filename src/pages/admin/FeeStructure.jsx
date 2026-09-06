@@ -221,7 +221,7 @@ export default function FeeStructure() {
           {filtered.map((fee) => {
             const mappedClasses = getMappedClasses(fee.id);
             return (
-              <Card key={fee.id} className={`border shadow-sm ${fee.is_published ? "ring-1 ring-emerald-200" : ""}`}>
+              <Card key={fee.id} className={`border shadow-sm ${fee.is_published ? "ring-1 ring-success/30" : ""}`}>
                 <CardHeader className="pb-3">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex-1 min-w-0">
@@ -229,7 +229,7 @@ export default function FeeStructure() {
                       <div className="flex gap-2 mt-1.5 flex-wrap">
                         <Badge variant="outline" className="text-xs">{termLabel(fee.term)}</Badge>
                         {fee.is_published
-                          ? <Badge className="text-xs bg-emerald-100 text-emerald-700 border-0">Published</Badge>
+                          ? <Badge className="text-xs bg-success/15 text-success border-0">Published</Badge>
                           : <Badge variant="secondary" className="text-xs">Draft</Badge>}
                       </div>
                     </div>
@@ -239,7 +239,7 @@ export default function FeeStructure() {
                         title={fee.is_published ? "Unlock" : "Lock/Publish"}
                         onClick={() => publishMutation.mutate({ id: fee.id, is_published: !fee.is_published })}
                       >
-                        {fee.is_published ? <Unlock className="h-3.5 w-3.5 text-emerald-600" /> : <Lock className="h-3.5 w-3.5" />}
+                        {fee.is_published ? <Unlock className="h-3.5 w-3.5 text-success" /> : <Lock className="h-3.5 w-3.5" />}
                       </Button>
                       {!fee.is_published && (
                         <>

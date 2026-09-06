@@ -18,25 +18,25 @@ export default function SubscriptionBanner({ subscription }) {
 
   const configs = {
     pending_payment: {
-      bg: "bg-amber-50 border-amber-200",
+      bg: "bg-warning/10 border-warning/20",
       icon: Clock,
-      iconColor: "text-amber-600",
+      iconColor: "text-warning",
       title: "Payment Verification Pending",
       desc: "Your payment proof is under review. We'll activate your plan shortly.",
       cta: null,
     },
     expired: {
-      bg: "bg-red-50 border-red-200",
+      bg: "bg-destructive/10 border-destructive/20",
       icon: AlertTriangle,
-      iconColor: "text-red-600",
+      iconColor: "text-destructive",
       title: "Subscription Expired",
       desc: "Your plan has expired. Renew now to restore access to all features.",
       cta: "Renew Now",
     },
     suspended: {
-      bg: "bg-red-50 border-red-200",
+      bg: "bg-destructive/10 border-destructive/20",
       icon: AlertTriangle,
-      iconColor: "text-red-600",
+      iconColor: "text-destructive",
       title: "Subscription Suspended",
       desc: "Your account has been suspended. Please contact support.",
       cta: "View Plans",

@@ -14,11 +14,11 @@ import AppLoader from "@/components/shared/AppLoader";
 import EmptyState from "@/components/shared/EmptyState";
 
 const STATUS_COLORS = {
-  paid: "bg-emerald-100 text-emerald-700",
-  partial: "bg-yellow-100 text-yellow-700",
-  unpaid: "bg-gray-100 text-gray-600",
-  overdue: "bg-orange-100 text-orange-700",
-  flagged: "bg-red-100 text-red-700",
+  paid: "bg-success/15 text-success",
+  partial: "bg-warning/15 text-warning",
+  unpaid: "bg-muted text-muted-foreground",
+  overdue: "bg-warning/15 text-warning",
+  flagged: "bg-destructive/15 text-destructive",
 };
 
 const STATUS_ICONS = {
@@ -105,8 +105,8 @@ export default function ParentFees() {
       <div className="grid grid-cols-3 gap-3 mb-6">
         {[
           { label: "Total Fees", val: `₦${totalDue.toLocaleString()}` },
-          { label: "Amount Paid", val: `₦${totalPaid.toLocaleString()}`, color: "text-emerald-600" },
-          { label: "Outstanding Balance", val: `₦${totalBalance.toLocaleString()}`, color: totalBalance > 0 ? "text-orange-600" : "text-emerald-600" },
+          { label: "Amount Paid", val: `₦${totalPaid.toLocaleString()}`, color: "text-success" },
+          { label: "Outstanding Balance", val: `₦${totalBalance.toLocaleString()}`, color: totalBalance > 0 ? "text-warning" : "text-success" },
         ].map(s => (
           <Card key={s.label} className="border shadow-sm">
             <CardContent className="p-4">
@@ -163,12 +163,12 @@ export default function ParentFees() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Paid</span>
-                    <span className="font-medium text-emerald-600 font-mono">₦{(record.amount_paid || 0).toLocaleString()}</span>
+                    <span className="font-medium text-success font-mono">₦{(record.amount_paid || 0).toLocaleString()}</span>
                   </div>
                   {balance > 0 && (
                     <div className="flex justify-between font-semibold border-t pt-2 mt-1">
                       <span>Balance</span>
-                      <span className="text-orange-600 font-mono">₦{balance.toLocaleString()}</span>
+                      <span className="text-warning font-mono">₦{balance.toLocaleString()}</span>
                     </div>
                   )}
                 </CardContent>
@@ -192,7 +192,7 @@ export default function ParentFees() {
                 {paymentsForRecord(receiptDialog.id).map((p, i) => (
                   <div key={p.id || i} className="p-3 rounded-xl border text-sm">
                     <div className="flex justify-between">
-                      <span className="font-medium text-emerald-600 font-mono">₦{p.amount?.toLocaleString()}</span>
+                      <span className="font-medium text-success font-mono">₦{p.amount?.toLocaleString()}</span>
                       <span className="text-muted-foreground">{p.payment_date}</span>
                     </div>
                     <div className="flex justify-between text-xs text-muted-foreground mt-1">
@@ -204,7 +204,7 @@ export default function ParentFees() {
               </div>
               <div className="p-3 rounded-xl bg-muted flex justify-between text-sm font-semibold">
                 <span>Total Paid</span>
-                <span className="text-emerald-600 font-mono">₦{(receiptDialog.amount_paid || 0).toLocaleString()}</span>
+                <span className="text-success font-mono">₦{(receiptDialog.amount_paid || 0).toLocaleString()}</span>
               </div>
             </div>
           )}

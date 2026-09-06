@@ -10,7 +10,7 @@ export default function StatsCard({ title, value, icon: Icon, trend, trendLabel,
           <p className="text-xl sm:text-2xl font-bold tracking-tight font-mono">{value}</p>
           {trend !== undefined && (
             <div className="flex items-center gap-1 pt-1">
-              <span className={cn("text-xs font-semibold font-mono", trend >= 0 ? "text-emerald-600" : "text-red-500")}>
+              <span className={cn("text-xs font-semibold font-mono", trend >= 0 ? "text-success" : "text-destructive")}>
                 {trend >= 0 ? "+" : ""}{trend}%
               </span>
               {trendLabel && <span className="text-xs text-muted-foreground">{trendLabel}</span>}

@@ -8,11 +8,11 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { cn } from "@/lib/utils";
 
 const iconMap = {
-  notice: { Icon: Megaphone, bg: "bg-blue-100 dark:bg-blue-500/20", color: "text-blue-600 dark:text-blue-400" },
-  grade: { Icon: Award, bg: "bg-emerald-100 dark:bg-emerald-500/20", color: "text-emerald-600 dark:text-emerald-400" },
-  fee: { Icon: Receipt, bg: "bg-amber-100 dark:bg-amber-500/20", color: "text-amber-600 dark:text-amber-400" },
-  attendance: { Icon: ClipboardCheck, bg: "bg-purple-100 dark:bg-purple-500/20", color: "text-purple-600 dark:text-purple-400" },
-  photo: { Icon: Camera, bg: "bg-indigo-100 dark:bg-indigo-500/20", color: "text-indigo-600 dark:text-indigo-400" },
+  notice: { Icon: Megaphone, bg: "bg-primary/15 dark:bg-primary/20", color: "text-primary" },
+  grade: { Icon: Award, bg: "bg-success/15 dark:bg-success/20", color: "text-success" },
+  fee: { Icon: Receipt, bg: "bg-warning/15 dark:bg-warning/20", color: "text-warning" },
+  attendance: { Icon: ClipboardCheck, bg: "bg-primary/15 dark:bg-primary/20", color: "text-primary" },
+  photo: { Icon: Camera, bg: "bg-primary/15 dark:bg-primary/20", color: "text-primary" },
   generic: { Icon: Bell, bg: "bg-primary/10", color: "text-primary" },
 };
 

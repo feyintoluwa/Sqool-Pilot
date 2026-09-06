@@ -12,16 +12,16 @@ import EmptyState from "@/components/shared/EmptyState";
 import { cn } from "@/lib/utils";
 
 const STATUS_STYLE = {
-  present: "bg-emerald-50",
-  absent: "bg-red-50",
-  late: "bg-amber-50",
-  excused: "bg-blue-50",
+  present: "bg-success/10",
+  absent: "bg-destructive/10",
+  late: "bg-warning/10",
+  excused: "bg-primary/10",
 };
 const STATUS_DOT = {
-  present: "bg-emerald-500",
-  absent: "bg-red-500",
-  late: "bg-amber-500",
-  excused: "bg-blue-500",
+  present: "bg-success",
+  absent: "bg-destructive",
+  late: "bg-warning",
+  excused: "bg-primary",
 };
 
 export default function ParentAttendance() {
@@ -81,10 +81,10 @@ export default function ParentAttendance() {
 
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
         {[
-          ["Attendance Rate", `${pct}%`, pct >= 75 ? "text-emerald-600" : "text-red-500"],
-          ["Present / Excused", presentCount, "text-emerald-600"],
-          ["Absent", absentCount, "text-red-500"],
-          ["Late", lateCount, "text-amber-600"],
+          ["Attendance Rate", `${pct}%`, pct >= 75 ? "text-success" : "text-destructive"],
+          ["Present / Excused", presentCount, "text-success"],
+          ["Absent", absentCount, "text-destructive"],
+          ["Late", lateCount, "text-warning"],
         ].map(([label, val, color]) => (
           <Card key={label} className="border shadow-sm p-4 text-center">
             <p className={`text-2xl font-bold font-mono ${color}`}>{val}</p>

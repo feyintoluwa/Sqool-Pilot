@@ -29,8 +29,8 @@ export default function ParentNotices() {
 
   const priorityColors = {
     low: "bg-secondary text-secondary-foreground",
-    medium: "bg-amber-50 text-amber-600",
-    high: "bg-red-50 text-red-600",
+    medium: "bg-warning/10 text-warning",
+    high: "bg-destructive/10 text-destructive",
   };
 
   return (

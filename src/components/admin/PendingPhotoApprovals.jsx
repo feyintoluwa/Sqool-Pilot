@@ -29,7 +29,7 @@ export default function PendingPhotoApprovals({ teachers }) {
       <div className="p-4 border-b border-border flex items-center gap-2">
         <ScanFace className="h-5 w-5 text-primary" />
         <h3 className="font-semibold">Pending Photo Approvals</h3>
-        <Badge className="ml-auto bg-amber-50 text-amber-700 border-amber-200">{teachers.length}</Badge>
+        <Badge className="ml-auto bg-warning/10 text-warning border-warning/20">{teachers.length}</Badge>
       </div>
       <div className="divide-y divide-border">
         {teachers.map((t) => (

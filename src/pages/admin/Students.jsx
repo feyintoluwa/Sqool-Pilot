@@ -163,10 +163,10 @@ export default function Students() {
   const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "—";
 
   const statusColors = {
-    active: "bg-emerald-50 text-emerald-600",
-    inactive: "bg-red-50 text-red-600",
-    transferred: "bg-amber-50 text-amber-600",
-    graduated: "bg-violet-50 text-violet-600",
+    active: "bg-success/10 text-success",
+    inactive: "bg-destructive/10 text-destructive",
+    transferred: "bg-warning/10 text-warning",
+    graduated: "bg-primary/10 text-primary",
   };
 
   const filtered = students

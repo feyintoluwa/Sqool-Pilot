@@ -19,11 +19,11 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 
 const STATUS_COLORS = {
-  paid: "bg-emerald-100 text-emerald-700",
-  partial: "bg-yellow-100 text-yellow-700",
-  unpaid: "bg-gray-100 text-gray-600",
-  overdue: "bg-orange-100 text-orange-700",
-  flagged: "bg-red-100 text-red-700",
+  paid: "bg-success/15 text-success",
+  partial: "bg-warning/15 text-warning",
+  unpaid: "bg-muted text-muted-foreground",
+  overdue: "bg-warning/15 text-warning",
+  flagged: "bg-destructive/15 text-destructive",
 };
 
 const TERMS = [
@@ -214,12 +214,12 @@ export default function FeeRecords() {
     },
     { key: "fee_name", label: "Fee", render: (r) => <span className="text-sm">{r.fee_name}</span> },
     { key: "amount_due", label: "Amount Due", render: (r) => <span className="text-sm font-medium font-mono">₦{(r.amount_due || 0).toLocaleString()}</span> },
-    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-emerald-600 font-medium font-mono">₦{(r.amount_paid || 0).toLocaleString()}</span> },
+    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-success font-medium font-mono">₦{(r.amount_paid || 0).toLocaleString()}</span> },
     {
       key: "balance", label: "Balance",
       render: (r) => {
         const bal = (r.amount_due || 0) - (r.amount_paid || 0);
-        return <span className={`text-sm font-semibold font-mono ${bal > 0 ? "text-orange-600" : "text-emerald-600"}`}>₦{bal.toLocaleString()}</span>;
+        return <span className={`text-sm font-semibold font-mono ${bal > 0 ? "text-warning" : "text-success"}`}>₦{bal.toLocaleString()}</span>;
       }
     },
     {
@@ -227,7 +227,7 @@ export default function FeeRecords() {
       render: (r) => (
         <div className="flex items-center gap-1.5">
           <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[r.status] || ""}`}>{r.status}</span>
-          {r.flagged && <Flag className="h-3.5 w-3.5 text-red-500" />}
+          {r.flagged && <Flag className="h-3.5 w-3.5 text-destructive" />}
         </div>
       )
     },
@@ -262,7 +262,7 @@ export default function FeeRecords() {
 
         <TabsContent value="records">
           {publishedCount === 0 && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 text-sm mb-4">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-warning/10 border border-warning/20 text-warning text-sm mb-4">
               <Bell className="h-4 w-4 shrink-0" />
               <span>No published fees for this term. Go to <strong>Fee Structure</strong> to create and publish fees first.</span>
             </div>
@@ -313,7 +313,7 @@ export default function FeeRecords() {
               <Card key={s.label} className="border shadow-sm">
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground">{s.label}</p>
-                  <p className={`text-xl font-bold mt-0.5 font-mono ${s.warn ? "text-orange-500" : s.green ? "text-emerald-600" : ""}`}>{s.val}</p>
+                  <p className={`text-xl font-bold mt-0.5 font-mono ${s.warn ? "text-warning" : s.green ? "text-success" : ""}`}>{s.val}</p>
                 </CardContent>
               </Card>
             ))}
@@ -328,7 +328,7 @@ export default function FeeRecords() {
               </div>
               <div className="h-2.5 bg-muted rounded-full overflow-hidden">
                 <div
-                  className={`h-full rounded-full ${collectionRate >= 80 ? "bg-emerald-500" : collectionRate >= 50 ? "bg-yellow-500" : "bg-red-500"}`}
+                  className={`h-full rounded-full ${collectionRate >= 80 ? "bg-success" : collectionRate >= 50 ? "bg-warning" : "bg-destructive"}`}
                   style={{ width: `${Math.min(collectionRate, 100)}%` }}
                 />
               </div>
@@ -336,7 +336,7 @@ export default function FeeRecords() {
           )}
 
           {flaggedCount > 0 && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm mb-4">
+            <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm mb-4">
               <AlertTriangle className="h-4 w-4 shrink-0" />
               <span>{flaggedCount} students flagged for overdue fees.</span>
             </div>

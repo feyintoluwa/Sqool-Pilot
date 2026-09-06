@@ -27,8 +27,8 @@ export default function AttendanceRateCard({ attendance }) {
   const absent = records.filter((a) => a.status === "absent").length;
   const rate = records.length > 0 ? Math.round((present / records.length) * 100) : null;
 
-  const color = rate === null ? "text-muted-foreground" : rate >= 85 ? "text-emerald-600" : rate >= 70 ? "text-amber-600" : "text-red-500";
-  const ringColor = rate === null ? "stroke-muted" : rate >= 85 ? "stroke-emerald-500" : rate >= 70 ? "stroke-amber-400" : "stroke-red-400";
+  const color = rate === null ? "text-muted-foreground" : rate >= 85 ? "text-success" : rate >= 70 ? "text-warning" : "text-destructive";
+  const ringColor = rate === null ? "stroke-muted" : rate >= 85 ? "stroke-success" : rate >= 70 ? "stroke-warning" : "stroke-destructive";
 
   const radius = 36;
   const circumference = 2 * Math.PI * radius;
@@ -70,8 +70,8 @@ export default function AttendanceRateCard({ attendance }) {
           <p className={`text-3xl font-bold font-mono ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
           <p className="text-xs text-muted-foreground mt-1">{records.length} records</p>
           <div className="flex gap-3 mt-2">
-            <div className="flex items-center gap-1 text-xs text-emerald-600"><span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />{present} present</div>
-            <div className="flex items-center gap-1 text-xs text-red-500"><span className="h-2 w-2 rounded-full bg-red-400 inline-block" />{absent} absent</div>
+            <div className="flex items-center gap-1 text-xs text-success"><span className="h-2 w-2 rounded-full bg-success inline-block" />{present} present</div>
+            <div className="flex items-center gap-1 text-xs text-destructive"><span className="h-2 w-2 rounded-full bg-destructive inline-block" />{absent} absent</div>
           </div>
         </div>
       </div>

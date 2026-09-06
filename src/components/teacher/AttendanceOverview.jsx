@@ -8,9 +8,9 @@ import { AlertTriangle, Clock, Calendar, CheckCircle2, XCircle } from "lucide-re
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameMonth, parseISO, subMonths } from "date-fns";
 
 const STATUS_STYLES = {
-  on_time: { bg: "bg-emerald-500", label: "On Time", text: "text-emerald-700", light: "bg-emerald-50" },
-  late: { bg: "bg-amber-400", label: "Late", text: "text-amber-700", light: "bg-amber-50" },
-  absent: { bg: "bg-red-400", label: "Absent", text: "text-red-700", light: "bg-red-50" },
+  on_time: { bg: "bg-success", label: "On Time", text: "text-success", light: "bg-success/10" },
+  late: { bg: "bg-warning", label: "Late", text: "text-warning", light: "bg-warning/10" },
+  absent: { bg: "bg-destructive", label: "Absent", text: "text-destructive", light: "bg-destructive/10" },
 };
 
 function buildMonthOptions() {

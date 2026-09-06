@@ -85,7 +85,7 @@ export default function TeacherAttendanceFrequencyChart({ teachers = [], attenda
         {/* Legend */}
         <div className="flex items-center gap-4 mt-3 justify-center text-[11px] text-muted-foreground">
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-primary inline-block" /> Consistent (≥70%)</span>
-          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-amber-500 inline-block" /> Moderate</span>
+          <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-warning inline-block" /> Moderate</span>
           <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-destructive inline-block" /> Low / Inactive</span>
         </div>
       </CardContent>

@@ -12,8 +12,8 @@ import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 
-const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
-const getGradeColor = (grade) => grade === "A" ? "text-emerald-600" : grade === "B" ? "text-blue-600" : grade === "C" ? "text-amber-600" : "text-red-500";
+const getScoreColor = (score) => score >= 70 ? "bg-success/10 text-success" : score >= 50 ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive";
+const getGradeColor = (grade) => grade === "A" ? "text-success" : grade === "B" ? "text-primary" : grade === "C" ? "text-warning" : "text-destructive";
 
 export default function ParentGrades() {
   const { linkedStudents, schoolId, loading } = useParentContext();
@@ -98,7 +98,7 @@ export default function ParentGrades() {
           </Card>
           {bestSubject && (
             <Card className="border shadow-sm p-4 text-center">
-              <div className="flex items-center justify-center gap-1 mb-1"><Trophy className="h-4 w-4 text-amber-500" /></div>
+              <div className="flex items-center justify-center gap-1 mb-1"><Trophy className="h-4 w-4 text-warning" /></div>
               <p className="text-sm font-semibold">{bestSubject.subject}</p>
               <p className="text-xs text-muted-foreground">Best subject — {bestSubject.total}pts</p>
             </Card>
@@ -128,7 +128,7 @@ export default function ParentGrades() {
                 ))}
               </div>
               <div className="w-full bg-muted rounded-full h-2 mb-3">
-                <div className={`h-2 rounded-full transition-all ${(g.total || 0) >= 70 ? "bg-emerald-500" : (g.total || 0) >= 50 ? "bg-amber-500" : "bg-red-500"}`}
+                <div className={`h-2 rounded-full transition-all ${(g.total || 0) >= 70 ? "bg-success" : (g.total || 0) >= 50 ? "bg-warning" : "bg-destructive"}`}
                   style={{ width: `${g.total || 0}%` }} />
               </div>
               {g.teacher_comment && (

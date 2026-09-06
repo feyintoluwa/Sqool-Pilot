@@ -123,7 +123,7 @@ export default function Teachers() {
     { key: "email", label: "Email" },
     { key: "subject", label: "Subject", render: (row) => row.subject || "—" },
     { key: "class", label: "Assigned Class", render: (row) => <Badge variant="secondary">{getAssignedClass(row.id)}</Badge> },
-    { key: "status", label: "Status", render: (row) => <Badge className={row.status === "inactive" ? "bg-red-50 text-red-600" : "bg-emerald-50 text-emerald-600"}>{row.status || "active"}</Badge> },
+    { key: "status", label: "Status", render: (row) => <Badge className={row.status === "inactive" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}>{row.status || "active"}</Badge> },
     {
       key: "photo", label: "Face ID",
       render: (row) => (

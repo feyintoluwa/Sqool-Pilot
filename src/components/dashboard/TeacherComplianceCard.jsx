@@ -29,7 +29,7 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
   }).length;
 
   const rate = totalExpected > 0 ? Math.round((submittedCount / totalExpected) * 100) : null;
-  const color = rate === null ? "text-muted-foreground" : rate >= 90 ? "text-emerald-600" : rate >= 70 ? "text-amber-600" : "text-red-500";
+  const color = rate === null ? "text-muted-foreground" : rate >= 90 ? "text-success" : rate >= 70 ? "text-warning" : "text-destructive";
 
   // Today's compliance per teacher
   const todayRows = assignedClasses.map((cls) => {
@@ -62,7 +62,7 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
               <p className="text-sm font-medium truncate">{cls.name}</p>
               <p className="text-xs text-muted-foreground truncate">{teacher?.full_name || "Unassigned"}</p>
             </div>
-            <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${submitted ? "bg-emerald-100 text-emerald-700" : "bg-red-100 text-red-600"}`}>
+            <span className={`text-xs font-semibold px-2 py-0.5 rounded-md ${submitted ? "bg-success/15 text-success" : "bg-destructive/15 text-destructive"}`}>
               {submitted ? "Submitted" : "Pending"}
             </span>
           </div>

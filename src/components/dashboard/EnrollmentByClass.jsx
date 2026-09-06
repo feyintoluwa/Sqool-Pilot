@@ -35,7 +35,7 @@ export default function EnrollmentByClass({ classes, students }) {
                 </div>
                 <div className="w-full bg-muted rounded-full h-2">
                   <div
-                    className={`h-2 rounded-full transition-all ${cls.pct >= 90 ? "bg-red-400" : cls.pct >= 70 ? "bg-amber-400" : "bg-primary"}`}
+                    className={`h-2 rounded-full transition-all ${cls.pct >= 90 ? "bg-destructive" : cls.pct >= 70 ? "bg-warning" : "bg-primary"}`}
                     style={{ width: `${cls.pct}%` }}
                   />
                 </div>
