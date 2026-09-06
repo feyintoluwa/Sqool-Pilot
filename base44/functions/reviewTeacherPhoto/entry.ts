@@ -4,6 +4,15 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 // Approve moves pending_photo_url → reference_photo_url and sets status to "approved".
 // Reject clears pending_photo_url and sets status to "rejected".
 
+// Fire-and-forget email — never throws (a bad recipient won't break the flow)
+async function sendEmailSafe(base44, to, subject, body) {
+  try {
+    await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
+  } catch (e) {
+    console.warn(`Email to ${to} failed: ${e.message}`);
+  }
+}
+
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -34,12 +43,31 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'No pending photo to review' }, { status: 400 });
     }
 
+    // Fetch school name for the email
+    const schools = await base44.asServiceRole.entities.School.filter({ id: teacher.school_id });
+    const schoolName = schools[0]?.name || 'your school';
+
     if (action === 'approve') {
       await base44.asServiceRole.entities.Teacher.update(teacher.id, {
         reference_photo_url: teacher.pending_photo_url,
         pending_photo_url: null,
         photo_status: 'approved',
       });
+
+      // Notify the teacher their photo was approved
+      if (teacher.email) {
+        await sendEmailSafe(base44, teacher.email,
+          `Reference Photo Approved`,
+          [
+            `Hi ${teacher.full_name},`,
+            ``,
+            `Your face reference photo has been approved by ${schoolName}.`,
+            ``,
+            `You can now clock in for attendance using face recognition.`,
+            ``,
+            `— Sqool Pilot`,
+          ].join('\n'));
+      }
 
       await base44.asServiceRole.entities.AuditLog.create({
         school_id: teacher.school_id,
@@ -59,6 +87,21 @@ export default async function(req: Request): Promise<Response> {
         pending_photo_url: null,
         photo_status: 'rejected',
       });
+
+      // Notify the teacher their photo was rejected
+      if (teacher.email) {
+        await sendEmailSafe(base44, teacher.email,
+          `Reference Photo Rejected`,
+          [
+            `Hi ${teacher.full_name},`,
+            ``,
+            `Your face reference photo submission was not approved by ${schoolName}.`,
+            ``,
+            `Please submit a new, clear photo for verification. Make sure your face is well-lit, centered, and clearly visible.`,
+            ``,
+            `— Sqool Pilot`,
+          ].join('\n'));
+      }
 
       await base44.asServiceRole.entities.AuditLog.create({
         school_id: teacher.school_id,
