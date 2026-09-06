@@ -50,14 +50,9 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
                 alt="Sqool Pilot"
                 className="h-7 w-7 rounded-md object-cover shrink-0"
               />
-              <div className="min-w-0">
-                <p className="font-bold text-2xl leading-none text-primary truncate">
-                  Sqool Pilot
-                </p>
-                <p className="text-xs text-muted-foreground leading-tight truncate mt-0.5">
-                  {schoolName || "School"}
-                </p>
-              </div>
+              <p className="font-bold text-2xl leading-none text-primary truncate">
+                Sqool Pilot
+              </p>
             </div>
             <GlobalSearch />
             <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
@@ -73,10 +68,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               alt="Sqool Pilot"
               className="h-8 w-8 rounded-md object-cover shrink-0"
             />
-            <div>
-              <p className="font-bold text-2xl leading-none text-primary">Sqool Pilot</p>
-              <p className="text-xs text-muted-foreground leading-tight truncate mt-0.5">{schoolName || "School"}</p>
-            </div>
+            <p className="font-bold text-2xl leading-none text-primary">Sqool Pilot</p>
           </div>
           <div className="flex-1 max-w-md">
             <GlobalSearch />
