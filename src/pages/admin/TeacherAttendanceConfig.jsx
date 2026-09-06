@@ -121,7 +121,7 @@ export default function TeacherAttendanceConfig() {
       <PageHeader title="Attendance Configuration" description="Configure geo-fence and clock-in window for teacher attendance" />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
-        <Card className="border-0 shadow-sm p-6 space-y-4">
+        <Card className="border shadow-sm p-6 space-y-4">
           <div className="flex items-center gap-3 mb-2">
             <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center">
               <MapPin className="h-5 w-5 text-primary" />
@@ -149,7 +149,7 @@ export default function TeacherAttendanceConfig() {
           </div>
         </Card>
 
-        <Card className="border-0 shadow-sm p-6 space-y-4">
+        <Card className="border shadow-sm p-6 space-y-4">
           <div className="flex items-center gap-3 mb-2">
             <div className="h-9 w-9 rounded-xl bg-primary/10 flex items-center justify-center">
               <Clock className="h-5 w-5 text-primary" />

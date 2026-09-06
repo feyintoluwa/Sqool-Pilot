@@ -39,7 +39,14 @@ export default function StudentActionsMenu({ student, classes, onTransfer, onPro
         </DropdownMenuContent>
       </DropdownMenu>
 
-      <ConfirmDeleteDialog open={confirmOpen} onOpenChange={setConfirmOpen} onConfirm={() => { onDelete(); setConfirmOpen(false); }} />
+      <ConfirmDeleteDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        onConfirm={() => { onDelete(); setConfirmOpen(false); }}
+        title={`Delete ${student.full_name}?`}
+        description="This permanently removes the student record and unlinks associated attendance, grades, and fee records. This can't be undone."
+        confirmLabel="Delete student"
+      />
 
       <Dialog open={transferOpen} onOpenChange={setTransferOpen}>
         <DialogContent className="sm:max-w-sm">

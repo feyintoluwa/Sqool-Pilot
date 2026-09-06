@@ -188,13 +188,13 @@ export default function AdminGrades() {
   const columns = [
     { key: "student", label: "Student", render: (row) => <span className="font-medium">{getStudentName(row.student_id)}</span> },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
-    { key: "subject", label: "Subject" },
-    { key: "ca1", label: "CA1 /20", render: (row) => <span className="text-sm">{row.ca1 ?? "—"}</span> },
-    { key: "ca2", label: "CA2 /20", render: (row) => <span className="text-sm">{row.ca2 ?? "—"}</span> },
-    { key: "exam", label: "Exam /60", render: (row) => <span className="text-sm">{row.exam ?? "—"}</span> },
-    { key: "total", label: "Total", render: (row) => <Badge className={getScoreColor(row.total)}>{row.total ?? "—"}</Badge> },
-    { key: "grade", label: "Grade", render: (row) => <span className="font-bold">{row.grade || "—"}</span> },
-    { key: "pos", label: "Pos.", render: (row) => row.position ? `#${row.position}` : "—" },
+    { key: "subject", label: "Subject", sortable: true },
+    { key: "ca1", label: "CA1 /20", numeric: true, sortable: true, render: (row) => <span className="text-sm">{row.ca1 ?? "—"}</span> },
+    { key: "ca2", label: "CA2 /20", numeric: true, sortable: true, render: (row) => <span className="text-sm">{row.ca2 ?? "—"}</span> },
+    { key: "exam", label: "Exam /60", numeric: true, sortable: true, render: (row) => <span className="text-sm">{row.exam ?? "—"}</span> },
+    { key: "total", label: "Total", numeric: true, sortable: true, align: "center", render: (row) => <Badge className={getScoreColor(row.total)}>{row.total ?? "—"}</Badge> },
+    { key: "grade", label: "Grade", align: "center", sortable: true, render: (row) => <span className="font-bold">{row.grade || "—"}</span> },
+    { key: "pos", label: "Pos.", numeric: true, sortable: true, sortAccessor: (row) => row.position, render: (row) => row.position ? `#${row.position}` : "—" },
     { key: "status", label: "", render: (row) => (
       <div className="flex gap-1">
         {row.is_locked && <Badge className="bg-red-50 text-red-600"><Lock className="h-3 w-3 mr-1" />Locked</Badge>}
@@ -215,7 +215,7 @@ export default function AdminGrades() {
 
       {/* Grading Config Panel */}
       {showConfig && configForm && (
-        <Card className="border-0 shadow-sm p-6 mb-6">
+        <Card className="border shadow-sm p-6 mb-6">
           <h3 className="font-semibold mb-4">Grading Configuration</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
             {[["CA1 Max Marks", "ca1_weight"], ["CA2 Max Marks", "ca2_weight"], ["Exam Max Marks", "exam_weight"]].map(([label, field]) => (
@@ -274,10 +274,10 @@ export default function AdminGrades() {
         </div>
       </div>
 
-      <DataTable columns={columns} data={filtered} isLoading={isLoading} emptyMessage="No grades recorded for this term" />
+      <DataTable columns={columns} data={filtered} isLoading={isLoading} paginate emptyMessage="No grades recorded for this term" />
 
       {/* Per-Student Publish / Unpublish */}
-      <Card ref={publishSectionRef} className="border-0 shadow-sm p-5 mt-6">
+      <Card ref={publishSectionRef} className="border shadow-sm p-5 mt-6">
         <h3 className="font-semibold mb-1">Publish / Unpublish by Student</h3>
         <p className="text-sm text-muted-foreground mb-4">Search for a student to publish or unpublish their report card individually.</p>
         <div className="relative mb-4">

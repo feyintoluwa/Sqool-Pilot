@@ -91,9 +91,9 @@ export default function ParentDashboard() {
       />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <StatsCard title="Children" value={linkedStudents.length} icon={GraduationCap} iconBg="bg-primary/10" iconColor="text-primary" />
-        <StatsCard title="Academic Year" value={currentYear?.name || "—"} icon={BookOpen} iconBg="bg-violet-50" iconColor="text-violet-600" />
-        <StatsCard title="Current Term" value={activeTerm?.label || "—"} icon={ClipboardCheck} iconBg="bg-emerald-50" iconColor="text-emerald-600" />
+        <StatsCard title="Children" value={linkedStudents.length} icon={GraduationCap} sublabel="Linked to your account" />
+        <StatsCard title="Academic Year" value={currentYear?.name || "—"} icon={BookOpen} sublabel={`${currentYear?.terms?.length || 0} terms`} />
+        <StatsCard title="Current Term" value={activeTerm?.label || "—"} icon={ClipboardCheck} sublabel={activeTerm?.is_active ? "Active" : "In session"} />
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">

@@ -61,7 +61,7 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
   const avgScore = publishedGrades.length > 0 ? Math.round((totalScore / publishedGrades.length) * 10) / 10 : null;
 
   return (
-    <Card className="border-0 shadow-sm overflow-hidden">
+    <Card className="border shadow-sm overflow-hidden">
       {/* Child header */}
       <div className="p-5 flex items-center gap-4 border-b border-border bg-muted/20">
         <div className="h-12 w-12 rounded-full bg-primary flex items-center justify-center text-lg font-bold text-primary-foreground shrink-0">

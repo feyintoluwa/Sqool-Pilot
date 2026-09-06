@@ -136,7 +136,7 @@ export default function ParentLinks() {
       ) : (
         <div className="space-y-4">
           {Object.entries(grouped).map(([email, parentLinks]) => (
-            <Card key={email} className="border-0 shadow-sm p-5">
+            <Card key={email} className="border shadow-sm p-5">
               <div className="flex items-center gap-3 mb-3">
                 <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
                   {email.charAt(0).toUpperCase()}

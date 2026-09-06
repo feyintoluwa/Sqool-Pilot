@@ -163,7 +163,7 @@ export default function AdminManagement() {
         <TabsContent value="admins">
           <div className="space-y-3">
             {admins.map((admin) => (
-              <Card key={admin.id} className="border-0 shadow-sm p-4">
+              <Card key={admin.id} className="border shadow-sm p-4">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   {/* Avatar + Info */}
                   <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -216,7 +216,7 @@ export default function AdminManagement() {
               </Card>
             ))}
             {admins.length === 0 && (
-              <Card className="border-0 shadow-sm p-12 text-center text-muted-foreground">
+              <Card className="border shadow-sm p-12 text-center text-muted-foreground">
                 No admins found. Add a sub-admin to get started.
               </Card>
             )}
@@ -224,7 +224,7 @@ export default function AdminManagement() {
         </TabsContent>
 
         <TabsContent value="audit">
-          <Card className="border-0 shadow-sm">
+          <Card className="border shadow-sm">
             {sortedLogs.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground">No audit log entries yet</div>
             ) : (

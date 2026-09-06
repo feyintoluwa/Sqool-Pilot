@@ -124,10 +124,10 @@ export default function AdminAttendance() {
   const columns = [
     { key: "student", label: "Student", render: (row) => <span className="font-medium">{getStudentName(row.student_id)}</span> },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
-    { key: "status", label: "Status", render: (row) => <Badge className={STATUS_STYLE[row.status] || "bg-secondary"}>{row.status}</Badge> },
+    { key: "status", label: "Status", sortable: true, align: "center", render: (row) => <Badge className={STATUS_STYLE[row.status] || "bg-secondary"}>{row.status}</Badge> },
     { key: "marked_by", label: "Marked By", render: (row) => <span className="text-sm text-muted-foreground">{row.marked_by || "—"}</span> },
     {
-      key: "submitted_at", label: "Filled On",
+      key: "submitted_at", label: "Filled On", sortable: true,
       render: (row) => row.submitted_at ? (
         <div className="flex items-center gap-1.5">
           <span className="text-xs text-muted-foreground">{format(new Date(row.submitted_at), "MMM d, yyyy HH:mm")}</span>
@@ -143,7 +143,7 @@ export default function AdminAttendance() {
 
   const studentHistoryColumns = [
     {
-      key: "name", label: "Student",
+      key: "name", label: "Student", sortable: true, sortAccessor: (row) => row.full_name,
       render: (row) => (
         <div className="flex items-center gap-2">
           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">{row.full_name?.charAt(0)}</div>
@@ -154,10 +154,10 @@ export default function AdminAttendance() {
         </div>
       ),
     },
-    { key: "days", label: "Days Recorded", render: (row) => <span className="font-mono">{row.totalDays}</span> },
-    { key: "present", label: "Present", render: (row) => <span className="text-success font-medium font-mono">{row.presentDays}</span> },
+    { key: "days", label: "Days Recorded", numeric: true, sortable: true, sortAccessor: (row) => row.totalDays, render: (row) => <span className="font-mono">{row.totalDays}</span> },
+    { key: "present", label: "Present", numeric: true, sortable: true, sortAccessor: (row) => row.presentDays, render: (row) => <span className="text-success font-medium font-mono">{row.presentDays}</span> },
     {
-      key: "pct", label: "Attendance %",
+      key: "pct", label: "Attendance %", sortable: true, sortAccessor: (row) => row.pct,
       render: (row) => (
         <div className="flex items-center gap-2">
           <div className="flex-1 bg-muted rounded-full h-2 w-20">
@@ -258,7 +258,7 @@ export default function AdminAttendance() {
       )}
 
       {view === "students" && (
-        <DataTable columns={studentHistoryColumns} data={studentStats} isLoading={isLoading} emptyMessage="No attendance recorded yet" />
+        <DataTable columns={studentHistoryColumns} data={studentStats} isLoading={isLoading} paginate emptyMessage="No attendance recorded yet" />
       )}
 
       {view === "unlocks" && (

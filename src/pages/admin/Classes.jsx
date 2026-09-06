@@ -158,7 +158,7 @@ export default function Classes() {
                   <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" title="Reassign Teacher" onClick={() => { setReassignClass(cls); setNewTeacherId(cls.teacher_id || ""); }}>
                     <UserCog className="h-3.5 w-3.5" />
                   </Button>
-                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(cls.id)}>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-destructive" onClick={() => setConfirmDelete(cls)}>
                     <Trash2 className="h-3.5 w-3.5" />
                   </Button>
                 </div>
@@ -211,8 +211,11 @@ export default function Classes() {
       <ConfirmDeleteDialog
         open={!!confirmDelete}
         onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
-        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        onConfirm={() => { deleteMutation.mutate(confirmDelete.id); setConfirmDelete(null); }}
         loading={deleteMutation.isPending}
+        title={`Delete ${confirmDelete?.name || "this class"}?`}
+        description="Students in this class will remain enrolled but lose their class assignment. This can't be undone."
+        confirmLabel="Delete class"
       />
 
       <Dialog open={open} onOpenChange={setOpen}>
