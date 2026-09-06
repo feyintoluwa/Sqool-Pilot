@@ -15,6 +15,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
+import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
 import { toast } from "sonner";
 
 const DEFAULT_SCALE = [
@@ -28,6 +29,7 @@ const DEFAULT_SCALE = [
 export default function AdminGrades() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription } = useSubscription(school?.id);
+  const [academicYearId, setAcademicYearId] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
   const [selectedClass, setSelectedClass] = useState("all");
   const [view, setView] = useState("grades"); // grades | config
@@ -37,10 +39,11 @@ export default function AdminGrades() {
   const qc = useQueryClient();
 
   const { data: grades = [], isLoading } = useQuery({
-    queryKey: ["grade-entries", school?.id, termFilter, selectedClass],
+    queryKey: ["grade-entries", school?.id, termFilter, selectedClass, academicYearId],
     queryFn: () => {
       if (!school) return [];
       const filter = { school_id: school.id, term: termFilter };
+      if (academicYearId) filter.academic_year_id = academicYearId;
       if (selectedClass !== "all") filter.class_id = selectedClass;
       return base44.entities.GradeEntry.filter(filter);
     },
@@ -245,14 +248,13 @@ export default function AdminGrades() {
       {/* Filters & Actions */}
       <div className="flex flex-col gap-3 mb-5">
         <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
-          <Select value={termFilter} onValueChange={setTermFilter}>
-            <SelectTrigger className="w-full sm:w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="term_1">Term 1</SelectItem>
-              <SelectItem value="term_2">Term 2</SelectItem>
-              <SelectItem value="term_3">Term 3</SelectItem>
-            </SelectContent>
-          </Select>
+          <AcademicSessionTermFilter
+            schoolId={school?.id}
+            academicYearId={academicYearId}
+            onAcademicYearChange={setAcademicYearId}
+            term={termFilter}
+            onTermChange={setTermFilter}
+          />
           <Select value={selectedClass} onValueChange={setSelectedClass}>
             <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue /></SelectTrigger>
             <SelectContent>

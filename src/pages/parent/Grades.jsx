@@ -11,6 +11,7 @@ import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
+import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
 
 const getScoreColor = (score) => score >= 70 ? "bg-success/10 text-success" : score >= 50 ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive";
 const getGradeColor = (grade) => grade === "A" ? "text-success" : grade === "B" ? "text-primary" : grade === "C" ? "text-warning" : "text-destructive";
@@ -18,6 +19,7 @@ const getGradeColor = (grade) => grade === "A" ? "text-success" : grade === "B" 
 export default function ParentGrades() {
   const { linkedStudents, schoolId, loading } = useParentContext();
   const [selectedChild, setSelectedChild] = useState(null);
+  const [academicYearId, setAcademicYearId] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
   const { markRead } = useNotifications();
 
@@ -26,9 +28,9 @@ export default function ParentGrades() {
   const activeChildId = selectedChild || linkedStudents[0]?.id || null;
 
   const { data: grades = [] } = useQuery({
-    queryKey: ["grade-entries-parent", termFilter, activeChildId],
-    queryFn: () => base44.entities.GradeEntry.filter({ student_id: activeChildId, term: termFilter, school_id: schoolId }),
-    enabled: !!activeChildId && !!schoolId,
+    queryKey: ["grade-entries-parent", termFilter, activeChildId, academicYearId],
+    queryFn: () => base44.entities.GradeEntry.filter({ student_id: activeChildId, term: termFilter, school_id: schoolId, academic_year_id: academicYearId }),
+    enabled: !!activeChildId && !!schoolId && !!academicYearId,
   });
 
   const childGrades = grades.filter((g) => g.report_published);
@@ -66,14 +68,13 @@ export default function ParentGrades() {
       )}
 
       <div className="flex items-center gap-3 mb-6 flex-wrap">
-        <Select value={termFilter} onValueChange={setTermFilter}>
-          <SelectTrigger className="w-full sm:w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="term_1">Term 1</SelectItem>
-            <SelectItem value="term_2">Term 2</SelectItem>
-            <SelectItem value="term_3">Term 3</SelectItem>
-          </SelectContent>
-        </Select>
+        <AcademicSessionTermFilter
+          schoolId={schoolId}
+          academicYearId={academicYearId}
+          onAcademicYearChange={setAcademicYearId}
+          term={termFilter}
+          onTermChange={setTermFilter}
+        />
         {childGrades.length > 0 && (
           <StudentReportCardButton
             studentId={activeChildId}

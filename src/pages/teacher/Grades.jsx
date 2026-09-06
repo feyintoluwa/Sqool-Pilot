@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, Lock, MessageSquare } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
+import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
 import { toast } from "sonner";
 
 function computeTotal(entry, config) {
@@ -26,6 +27,7 @@ function getGrade(total, scale) {
 
 export default function TeacherGrades() {
   const { school, teacher, loading } = useSchoolContext();
+  const [academicYearId, setAcademicYearId] = useState("");
   const [selectedClass, setSelectedClass] = useState("");
   const [subject, setSubject] = useState("");
   const [term, setTerm] = useState("term_1");
@@ -59,9 +61,9 @@ export default function TeacherGrades() {
   });
 
   const { data: existingGrades = [] } = useQuery({
-    queryKey: ["grade-entries", selectedClass, subject, term],
-    queryFn: () => (selectedClass && subject) ? base44.entities.GradeEntry.filter({ class_id: selectedClass, subject, term }) : [],
-    enabled: !!(selectedClass && subject),
+    queryKey: ["grade-entries", selectedClass, subject, term, academicYearId],
+    queryFn: () => (selectedClass && subject && academicYearId) ? base44.entities.GradeEntry.filter({ class_id: selectedClass, subject, term, academic_year_id: academicYearId }) : [],
+    enabled: !!(selectedClass && subject && academicYearId),
   });
 
   const schoolConfig = config[0] || {};
@@ -113,6 +115,7 @@ export default function TeacherGrades() {
             class_id: selectedClass,
             school_id: school.id,
             subject, term,
+            academic_year_id: academicYearId,
             teacher_id: teacher?.id,
             ...numEntry,
             total,
@@ -163,14 +166,13 @@ export default function TeacherGrades() {
           <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue placeholder="Select subject" /></SelectTrigger>
           <SelectContent>{subjects.map((s) => <SelectItem key={s.id} value={s.name}>{s.name}</SelectItem>)}</SelectContent>
         </Select>
-        <Select value={term} onValueChange={setTerm}>
-          <SelectTrigger className="w-full sm:w-36 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-          <SelectContent>
-            <SelectItem value="term_1">Term 1</SelectItem>
-            <SelectItem value="term_2">Term 2</SelectItem>
-            <SelectItem value="term_3">Term 3</SelectItem>
-          </SelectContent>
-        </Select>
+        <AcademicSessionTermFilter
+          schoolId={school?.id}
+          academicYearId={academicYearId}
+          onAcademicYearChange={setAcademicYearId}
+          term={term}
+          onTermChange={setTerm}
+        />
       </div>
 
       {/* Component weights info */}
