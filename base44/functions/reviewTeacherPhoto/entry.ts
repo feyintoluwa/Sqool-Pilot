@@ -67,6 +67,19 @@ export default async function(req: Request): Promise<Response> {
             ``,
             `— Sqool Pilot`,
           ].join('\n'));
+
+        // In-app notification for the teacher
+        await base44.asServiceRole.entities.Notification.create({
+          school_id: teacher.school_id,
+          recipient_email: teacher.email,
+          recipient_role: 'teacher',
+          type: 'photo',
+          title: 'Reference photo approved',
+          message: 'Your face reference photo was approved. You can now clock in with face recognition.',
+          ref_id: teacher.id,
+          link: '/teacher/my-attendance',
+          is_read: false,
+        }).catch((e) => console.warn(`Notification create failed: ${e.message}`));
       }
 
       await base44.asServiceRole.entities.AuditLog.create({
@@ -101,6 +114,19 @@ export default async function(req: Request): Promise<Response> {
             ``,
             `— Sqool Pilot`,
           ].join('\n'));
+
+        // In-app notification for the teacher
+        await base44.asServiceRole.entities.Notification.create({
+          school_id: teacher.school_id,
+          recipient_email: teacher.email,
+          recipient_role: 'teacher',
+          type: 'photo',
+          title: 'Reference photo rejected',
+          message: 'Your face reference photo was not approved. Please submit a new, clear photo.',
+          ref_id: teacher.id,
+          link: '/teacher/my-attendance',
+          is_read: false,
+        }).catch((e) => console.warn(`Notification create failed: ${e.message}`));
       }
 
       await base44.asServiceRole.entities.AuditLog.create({

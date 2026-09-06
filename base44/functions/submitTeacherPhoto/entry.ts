@@ -90,6 +90,19 @@ export default async function(req: Request): Promise<Response> {
             ``,
             `— Sqool Pilot`,
           ].join('\n'));
+
+        // In-app notification for the admin
+        await base44.asServiceRole.entities.Notification.create({
+          school_id: teacher.school_id,
+          recipient_email: email,
+          recipient_role: 'admin',
+          type: 'photo',
+          title: 'New photo awaiting approval',
+          message: `${teacher.full_name} submitted a face reference photo for review.`,
+          ref_id: teacher.id,
+          link: '/admin/teacher-attendance',
+          is_read: false,
+        }).catch((e) => console.warn(`Notification create failed: ${e.message}`));
       }
 
       return Response.json({ status: 'pending_approval' });

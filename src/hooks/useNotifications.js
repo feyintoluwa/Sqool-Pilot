@@ -3,8 +3,9 @@ import { base44 } from "@/api/base44Client";
 import { useEffect, useState } from "react";
 
 /**
- * Hook to get unread notification counts for the current user.
- * Also provides a function to mark notifications as read by type/link.
+ * Hook to get notifications for the current user.
+ * Fetches all recent notifications (read + unread) for the panel,
+ * and derives unread counts by type for badges.
  */
 export function useNotifications() {
   const [user, setUser] = useState(null);
@@ -17,26 +18,51 @@ export function useNotifications() {
   const { data: notifications = [] } = useQuery({
     queryKey: ["notifications", user?.email],
     queryFn: () =>
-      base44.entities.Notification.filter({ recipient_email: user.email, is_read: false }),
+      base44.entities.Notification.filter({ recipient_email: user.email }, "-created_date", 50),
     enabled: !!user?.email,
     refetchInterval: 30000,
   });
 
+  const unreadNotifications = notifications.filter((n) => !n.is_read);
+  const totalUnread = unreadNotifications.length;
+
+  // Count unread by type
+  const countByType = unreadNotifications.reduce((acc, n) => {
+    acc[n.type] = (acc[n.type] || 0) + 1;
+    return acc;
+  }, {});
+
   const markReadMutation = useMutation({
     mutationFn: async (type) => {
-      const toMark = notifications.filter((n) => n.type === type && !n.is_read);
+      const toMark = unreadNotifications.filter((n) => n.type === type);
       await Promise.all(toMark.map((n) => base44.entities.Notification.update(n.id, { is_read: true })));
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications", user?.email] }),
   });
 
-  // Count unread by type
-  const countByType = notifications.reduce((acc, n) => {
-    acc[n.type] = (acc[n.type] || 0) + 1;
-    return acc;
-  }, {});
+  const markOneReadMutation = useMutation({
+    mutationFn: async (id) => {
+      await base44.entities.Notification.update(id, { is_read: true });
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications", user?.email] }),
+  });
 
-  const totalUnread = notifications.length;
+  const markAllReadMutation = useMutation({
+    mutationFn: async () => {
+      await Promise.all(
+        unreadNotifications.map((n) => base44.entities.Notification.update(n.id, { is_read: true }))
+      );
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["notifications", user?.email] }),
+  });
 
-  return { notifications, countByType, totalUnread, markRead: markReadMutation.mutate };
+  return {
+    notifications,
+    unreadNotifications,
+    countByType,
+    totalUnread,
+    markRead: markReadMutation.mutate,
+    markOneRead: markOneReadMutation.mutate,
+    markAllRead: markAllReadMutation.mutate,
+  };
 }
