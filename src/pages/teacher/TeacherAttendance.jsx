@@ -52,6 +52,7 @@ export default function TeacherAttendancePage() {
 
   const [gpsStatus, setGpsStatus] = useState("idle"); // idle | locating | ok | error
   const [gpsCoords, setGpsCoords] = useState(null);
+  const [gpsAccuracy, setGpsAccuracy] = useState(null); // GPS error radius in meters
   const [gpsDistance, setGpsDistance] = useState(null); // stored in feet for display
   const [actionLoading, setActionLoading] = useState(false);
   const [showFaceModal, setShowFaceModal] = useState(false);
@@ -98,6 +99,7 @@ export default function TeacherAttendancePage() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
+        setGpsAccuracy(pos.coords.accuracy ?? null);
         if (config?.latitude && config?.longitude) {
           const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, config.latitude, config.longitude);
           setGpsDistance(metersToFeet(dist));
@@ -159,7 +161,7 @@ export default function TeacherAttendancePage() {
     if (!gpsCoords) return toast.error("Unable to get GPS location.");
 
     const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
-    if (dist > (config.radius_meters ?? 200)) {
+    if (dist + (gpsAccuracy ?? 0) / 2 > (config.radius_meters ?? 200)) {
       return toast.error("You must be within school premises to clock in.");
     }
 
@@ -194,7 +196,7 @@ export default function TeacherAttendancePage() {
     if (!config) return toast.error("Attendance not configured.");
 
     const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
-    if (dist > (config.radius_meters ?? 200)) {
+    if (dist + (gpsAccuracy ?? 0) / 2 > (config.radius_meters ?? 200)) {
       return toast.error("You must be within school premises to clock out.");
     }
 
@@ -213,7 +215,7 @@ export default function TeacherAttendancePage() {
   }
 
   const inFence = gpsCoords && config
-    ? getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude) <= (config.radius_meters ?? 200)
+    ? getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude) + (gpsAccuracy ?? 0) / 2 <= (config.radius_meters ?? 200)
     : null;
 
   const inWindow = config
@@ -267,6 +269,7 @@ export default function TeacherAttendancePage() {
               <p className="text-xs text-muted-foreground">
                 {gpsDistance} ft from school
                 {config ? ` · limit: ${metersToFeet(config.radius_meters ?? 200)} ft` : ""}
+                {gpsAccuracy != null ? ` · ±${metersToFeet(gpsAccuracy)} ft accuracy` : ""}
               </p>
             )}
             {gpsStatus === "error" && (
