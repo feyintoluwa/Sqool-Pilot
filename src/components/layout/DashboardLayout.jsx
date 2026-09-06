@@ -45,10 +45,12 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               {sidebarOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </Button>
             <div className="flex-1 min-w-0 overflow-hidden">
-              <p className="font-semibold text-sm leading-tight text-foreground truncate">
+              <p className="font-bold text-sm leading-tight text-primary truncate">
+                Sqool Pilot
+              </p>
+              <p className="text-[10px] text-muted-foreground leading-tight truncate">
                 {schoolName || "School"}
               </p>
-              <p className="text-[10px] text-muted-foreground leading-tight">Sqool Pilot</p>
             </div>
             <GlobalSearch />
             <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
@@ -57,7 +59,11 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
           </div>
         </header>
         {/* Desktop header */}
-        <header className="hidden lg:flex items-center px-8 py-3 border-b border-border bg-card">
+        <header className="hidden lg:flex items-center px-8 py-3 border-b border-border bg-card gap-4">
+          <div className="shrink-0">
+            <p className="font-bold text-base leading-tight text-primary">Sqool Pilot</p>
+            <p className="text-xs text-muted-foreground leading-tight truncate">{schoolName || "School"}</p>
+          </div>
           <div className="flex-1 max-w-md">
             <GlobalSearch />
           </div>
