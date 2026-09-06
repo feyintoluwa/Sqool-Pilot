@@ -45,10 +45,10 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               {sidebarOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </Button>
             <div className="flex-1 min-w-0 overflow-hidden">
-              <p className="font-bold text-sm leading-tight text-primary truncate">
+              <p className="font-bold text-lg leading-tight text-primary truncate">
                 Sqool Pilot
               </p>
-              <p className="text-[10px] text-muted-foreground leading-tight truncate">
+              <p className="text-xs text-muted-foreground leading-tight truncate">
                 {schoolName || "School"}
               </p>
             </div>
