@@ -1,0 +1,77 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { base44 } from "@/api/base44Client";
+import { Card } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
+import { Check, X, Loader2, ScanFace } from "lucide-react";
+import { toast } from "sonner";
+
+export default function PendingPhotoApprovals({ teachers }) {
+  const qc = useQueryClient();
+
+  const reviewMutation = useMutation({
+    mutationFn: ({ teacherId, action }) =>
+      base44.functions.invoke("reviewTeacherPhoto", { teacher_id: teacherId, action }),
+    onSuccess: (_data, vars) => {
+      toast.success(vars.action === "approve" ? "Photo approved" : "Photo rejected");
+      qc.invalidateQueries({ queryKey: ["pending-photo-approvals"] });
+      qc.invalidateQueries({ queryKey: ["teachers"] });
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.error || "Failed to review photo");
+    },
+  });
+
+  if (!teachers || teachers.length === 0) return null;
+
+  return (
+    <Card className="border-0 shadow-sm overflow-hidden mb-6">
+      <div className="p-4 border-b border-border flex items-center gap-2">
+        <ScanFace className="h-5 w-5 text-primary" />
+        <h3 className="font-semibold">Pending Photo Approvals</h3>
+        <Badge className="ml-auto bg-amber-50 text-amber-700 border-amber-200">{teachers.length}</Badge>
+      </div>
+      <div className="divide-y divide-border">
+        {teachers.map((t) => (
+          <div key={t.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+            <div className="flex items-center gap-3 flex-1 min-w-0">
+              <img
+                src={t.pending_photo_url}
+                alt={t.full_name}
+                className="h-16 w-16 rounded-xl object-cover border border-border shrink-0"
+              />
+              <div className="min-w-0">
+                <p className="font-medium truncate">{t.full_name}</p>
+                <p className="text-xs text-muted-foreground truncate">{t.email}</p>
+              </div>
+            </div>
+            <div className="flex gap-2 shrink-0">
+              <Button
+                size="sm"
+                className="rounded-lg bg-emerald-600 hover:bg-emerald-700"
+                disabled={reviewMutation.isPending}
+                onClick={() => reviewMutation.mutate({ teacherId: t.id, action: "approve" })}
+              >
+                <Check className="h-4 w-4 mr-1" />Approve
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="rounded-lg"
+                disabled={reviewMutation.isPending}
+                onClick={() => reviewMutation.mutate({ teacherId: t.id, action: "reject" })}
+              >
+                <X className="h-4 w-4 mr-1" />Reject
+              </Button>
+            </div>
+          </div>
+        ))}
+      </div>
+      {reviewMutation.isPending && (
+        <div className="p-2 flex items-center justify-center gap-2 text-sm text-muted-foreground border-t border-border">
+          <Loader2 className="h-4 w-4 animate-spin" />Processing…
+        </div>
+      )}
+    </Card>
+  );
+}
