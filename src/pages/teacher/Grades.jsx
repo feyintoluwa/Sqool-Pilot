@@ -216,7 +216,7 @@ export default function TeacherGrades() {
                           return <Input key={field} type="number" min={0} max={maxVal} value={e[field] ?? ""} onChange={(ev) => updateField(s.id, field, ev.target.value)} placeholder="—" className="h-8 rounded-lg text-center px-1 text-sm" disabled={locked} />;
                         })}
                         <div className="text-center">
-                          <span className={`text-sm font-bold ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.ca1 || e.ca2 || e.exam) ? total : "—"}</span>
+                          <span className={`text-sm font-bold font-mono ${total >= 70 ? "text-emerald-600" : total >= 50 ? "text-amber-600" : "text-red-500"}`}>{(e.ca1 || e.ca2 || e.exam) ? total : "—"}</span>
                         </div>
                         <div className="text-center">
                           <Badge className={total >= 70 ? "bg-emerald-50 text-emerald-700" : total >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700"}>

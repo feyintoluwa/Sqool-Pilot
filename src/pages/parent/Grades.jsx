@@ -89,11 +89,11 @@ export default function ParentGrades() {
       {childGrades.length > 0 && (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
           <Card className="border shadow-sm p-4 text-center">
-            <p className={`text-3xl font-bold ${getScoreColor(avgTotal).split(" ")[1]}`}>{avgTotal}</p>
+            <p className={`text-3xl font-bold font-mono ${getScoreColor(avgTotal).split(" ")[1]}`}>{avgTotal}</p>
             <p className="text-sm text-muted-foreground mt-1">Average score</p>
           </Card>
           <Card className="border shadow-sm p-4 text-center">
-            <p className="text-3xl font-bold text-primary">{childGrades.length}</p>
+            <p className="text-3xl font-bold text-primary font-mono">{childGrades.length}</p>
             <p className="text-sm text-muted-foreground mt-1">Subjects</p>
           </Card>
           {bestSubject && (
@@ -116,14 +116,14 @@ export default function ParentGrades() {
                 <h3 className="font-semibold">{subject}</h3>
                 <div className="flex items-center gap-2">
                   <span className={`text-2xl font-black ${getGradeColor(g.grade)}`}>{g.grade || "—"}</span>
-                  <Badge className={getScoreColor(g.total || 0)}>{g.total ?? "—"} pts</Badge>
+                  <Badge className={`font-mono ${getScoreColor(g.total || 0)}`}>{g.total ?? "—"} pts</Badge>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-3 mb-3">
                 {[["CA1 /20", g.ca1], ["CA2 /20", g.ca2], ["Exam /60", g.exam]].map(([label, val]) => (
                   <div key={label} className="bg-muted/50 rounded-lg p-3 text-center">
                     <p className="text-xs text-muted-foreground">{label}</p>
-                    <p className="text-lg font-bold mt-0.5">{val ?? "—"}</p>
+                    <p className="text-lg font-bold mt-0.5 font-mono">{val ?? "—"}</p>
                   </div>
                 ))}
               </div>

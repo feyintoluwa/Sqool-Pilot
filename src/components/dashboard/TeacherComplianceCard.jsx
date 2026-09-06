@@ -47,7 +47,7 @@ export default function TeacherComplianceCard({ classes, attendance, teachers })
       <p className="text-xs text-muted-foreground mb-4">Last 7 school days</p>
 
       <div className="flex items-end gap-3 mb-5">
-        <p className={`text-3xl font-bold ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
+        <p className={`text-3xl font-bold font-mono ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
         <p className="text-xs text-muted-foreground mb-1.5">{submittedCount} / {totalExpected} submissions</p>
       </div>
 

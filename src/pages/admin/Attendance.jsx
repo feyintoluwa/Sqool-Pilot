@@ -154,8 +154,8 @@ export default function AdminAttendance() {
         </div>
       ),
     },
-    { key: "days", label: "Days Recorded", render: (row) => row.totalDays },
-    { key: "present", label: "Present", render: (row) => <span className="text-emerald-600 font-medium">{row.presentDays}</span> },
+    { key: "days", label: "Days Recorded", render: (row) => <span className="font-mono">{row.totalDays}</span> },
+    { key: "present", label: "Present", render: (row) => <span className="text-emerald-600 font-medium font-mono">{row.presentDays}</span> },
     {
       key: "pct", label: "Attendance %",
       render: (row) => (
@@ -163,7 +163,7 @@ export default function AdminAttendance() {
           <div className="flex-1 bg-muted rounded-full h-2 w-20">
             <div className={`h-2 rounded-full ${row.pct >= threshold ? "bg-emerald-500" : "bg-red-500"}`} style={{ width: `${row.pct}%` }} />
           </div>
-          <span className={`text-sm font-semibold ${row.pct >= threshold ? "text-emerald-600" : "text-red-500"}`}>{row.pct}%</span>
+          <span className={`text-sm font-semibold font-mono ${row.pct >= threshold ? "text-emerald-600" : "text-red-500"}`}>{row.pct}%</span>
         </div>
       ),
     },
@@ -211,7 +211,7 @@ export default function AdminAttendance() {
           <div className="grid grid-cols-4 gap-3 mb-5">
             {[["Present", presentCount, "text-emerald-600"], ["Absent", absentCount, "text-red-500"], ["Late", lateCount, "text-amber-600"], ["Excused", excusedCount, "text-blue-600"]].map(([label, count, color]) => (
               <Card key={label} className="border shadow-sm p-4 text-center">
-                <p className={`text-2xl font-bold ${color}`}>{count}</p>
+                <p className={`text-2xl font-bold font-mono ${color}`}>{count}</p>
                 <p className="text-xs text-muted-foreground mt-1">{label}</p>
               </Card>
             ))}

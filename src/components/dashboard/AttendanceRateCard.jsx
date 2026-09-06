@@ -67,7 +67,7 @@ export default function AttendanceRateCard({ attendance }) {
           />
         </svg>
         <div>
-          <p className={`text-3xl font-bold ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
+          <p className={`text-3xl font-bold font-mono ${color}`}>{rate !== null ? `${rate}%` : "—"}</p>
           <p className="text-xs text-muted-foreground mt-1">{records.length} records</p>
           <div className="flex gap-3 mt-2">
             <div className="flex items-center gap-1 text-xs text-emerald-600"><span className="h-2 w-2 rounded-full bg-emerald-500 inline-block" />{present} present</div>

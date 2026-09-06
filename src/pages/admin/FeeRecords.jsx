@@ -213,13 +213,13 @@ export default function FeeRecords() {
       }
     },
     { key: "fee_name", label: "Fee", render: (r) => <span className="text-sm">{r.fee_name}</span> },
-    { key: "amount_due", label: "Amount Due", render: (r) => <span className="text-sm font-medium">₦{(r.amount_due || 0).toLocaleString()}</span> },
-    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-emerald-600 font-medium">₦{(r.amount_paid || 0).toLocaleString()}</span> },
+    { key: "amount_due", label: "Amount Due", render: (r) => <span className="text-sm font-medium font-mono">₦{(r.amount_due || 0).toLocaleString()}</span> },
+    { key: "amount_paid", label: "Paid", render: (r) => <span className="text-sm text-emerald-600 font-medium font-mono">₦{(r.amount_paid || 0).toLocaleString()}</span> },
     {
       key: "balance", label: "Balance",
       render: (r) => {
         const bal = (r.amount_due || 0) - (r.amount_paid || 0);
-        return <span className={`text-sm font-semibold ${bal > 0 ? "text-orange-600" : "text-emerald-600"}`}>₦{bal.toLocaleString()}</span>;
+        return <span className={`text-sm font-semibold font-mono ${bal > 0 ? "text-orange-600" : "text-emerald-600"}`}>₦{bal.toLocaleString()}</span>;
       }
     },
     {
@@ -313,7 +313,7 @@ export default function FeeRecords() {
               <Card key={s.label} className="border shadow-sm">
                 <CardContent className="p-4">
                   <p className="text-xs text-muted-foreground">{s.label}</p>
-                  <p className={`text-xl font-bold mt-0.5 ${s.warn ? "text-orange-500" : s.green ? "text-emerald-600" : ""}`}>{s.val}</p>
+                  <p className={`text-xl font-bold mt-0.5 font-mono ${s.warn ? "text-orange-500" : s.green ? "text-emerald-600" : ""}`}>{s.val}</p>
                 </CardContent>
               </Card>
             ))}

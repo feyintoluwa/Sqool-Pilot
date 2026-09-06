@@ -171,7 +171,7 @@ export default function Classes() {
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground flex items-center gap-2"><GraduationCap className="h-3.5 w-3.5" />Students</span>
-                  <span className="font-medium">{getStudentCount(cls.id)} / {cls.capacity || 30}</span>
+                  <span className="font-medium font-mono">{getStudentCount(cls.id)} / {cls.capacity || 30}</span>
                 </div>
               </div>
               <div className="mt-4 w-full bg-muted rounded-full h-1.5">

@@ -183,7 +183,7 @@ export default function Students() {
           </div>
           <div>
             <p className="font-medium">{row.full_name}</p>
-            {row.admission_number && <p className="text-xs text-muted-foreground">Adm: {row.admission_number}</p>}
+            {row.admission_number && <p className="text-xs text-muted-foreground font-mono">Adm: {row.admission_number}</p>}
           </div>
         </div>
       ),

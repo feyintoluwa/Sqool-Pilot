@@ -111,7 +111,7 @@ export default function ParentFees() {
           <Card key={s.label} className="border shadow-sm">
             <CardContent className="p-4">
               <p className="text-xs text-muted-foreground">{s.label}</p>
-              <p className={`text-lg sm:text-xl font-bold mt-0.5 ${s.color || ""}`}>{s.val}</p>
+              <p className={`text-lg sm:text-xl font-bold mt-0.5 font-mono ${s.color || ""}`}>{s.val}</p>
             </CardContent>
           </Card>
         ))}
@@ -159,16 +159,16 @@ export default function ParentFees() {
                 <CardContent className="pt-0 space-y-1 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Charged</span>
-                    <span className="font-medium">₦{(record.amount_due || 0).toLocaleString()}</span>
+                    <span className="font-medium font-mono">₦{(record.amount_due || 0).toLocaleString()}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Paid</span>
-                    <span className="font-medium text-emerald-600">₦{(record.amount_paid || 0).toLocaleString()}</span>
+                    <span className="font-medium text-emerald-600 font-mono">₦{(record.amount_paid || 0).toLocaleString()}</span>
                   </div>
                   {balance > 0 && (
                     <div className="flex justify-between font-semibold border-t pt-2 mt-1">
                       <span>Balance</span>
-                      <span className="text-orange-600">₦{balance.toLocaleString()}</span>
+                      <span className="text-orange-600 font-mono">₦{balance.toLocaleString()}</span>
                     </div>
                   )}
                 </CardContent>
@@ -192,7 +192,7 @@ export default function ParentFees() {
                 {paymentsForRecord(receiptDialog.id).map((p, i) => (
                   <div key={p.id || i} className="p-3 rounded-xl border text-sm">
                     <div className="flex justify-between">
-                      <span className="font-medium text-emerald-600">₦{p.amount?.toLocaleString()}</span>
+                      <span className="font-medium text-emerald-600 font-mono">₦{p.amount?.toLocaleString()}</span>
                       <span className="text-muted-foreground">{p.payment_date}</span>
                     </div>
                     <div className="flex justify-between text-xs text-muted-foreground mt-1">
@@ -204,7 +204,7 @@ export default function ParentFees() {
               </div>
               <div className="p-3 rounded-xl bg-muted flex justify-between text-sm font-semibold">
                 <span>Total Paid</span>
-                <span className="text-emerald-600">₦{(receiptDialog.amount_paid || 0).toLocaleString()}</span>
+                <span className="text-emerald-600 font-mono">₦{(receiptDialog.amount_paid || 0).toLocaleString()}</span>
               </div>
             </div>
           )}

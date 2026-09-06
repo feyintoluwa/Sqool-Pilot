@@ -255,7 +255,7 @@ export default function FeeStructure() {
                   </div>
                 </CardHeader>
                 <CardContent className="pt-0 space-y-2 text-sm">
-                  <p className="text-2xl font-bold text-primary">₦{fee.amount?.toLocaleString()}</p>
+                  <p className="text-2xl font-bold text-primary font-mono">₦{fee.amount?.toLocaleString()}</p>
                   <div className="flex items-center gap-1.5 text-muted-foreground">
                     <School className="h-3.5 w-3.5" />
                     {fee.apply_to_all_classes ? (

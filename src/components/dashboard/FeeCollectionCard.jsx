@@ -38,11 +38,11 @@ export default function FeeCollectionCard({ feeRecords }) {
       <div className="grid grid-cols-2 gap-3">
         <div className="p-3 rounded-xl bg-muted/50">
           <p className="text-xs text-muted-foreground">Collected</p>
-          <p className="text-lg font-bold text-emerald-600 mt-0.5">{fmt(totalCollected)}</p>
+          <p className="text-lg font-bold text-emerald-600 mt-0.5 font-mono">{fmt(totalCollected)}</p>
         </div>
         <div className="p-3 rounded-xl bg-muted/50">
           <p className="text-xs text-muted-foreground">Expected</p>
-          <p className="text-lg font-bold mt-0.5">{fmt(totalExpected)}</p>
+          <p className="text-lg font-bold mt-0.5 font-mono">{fmt(totalExpected)}</p>
         </div>
       </div>
 
