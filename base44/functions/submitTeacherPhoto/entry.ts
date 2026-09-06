@@ -1,6 +1,15 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { validateImageUrl, verifyFaceMatch } from "../../shared/faceVerification.ts";
 
+// Fire-and-forget email — never throws (a bad recipient won't break the flow)
+async function sendEmailSafe(base44, to, subject, body) {
+  try {
+    await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
+  } catch (e) {
+    console.warn(`Email to ${to} failed: ${e.message}`);
+  }
+}
+
 // Handles teacher reference photo submission with two flows:
 // 1. INITIAL (no reference_photo_url yet): stores as pending_photo_url and
 //    sets photo_status to "pending_approval" — admin must approve before use.
@@ -31,12 +40,57 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Not authorized to update this teacher' }, { status: 403 });
     }
 
+    // Fetch school + admin emails once (used by both flows)
+    const schools = await base44.asServiceRole.entities.School.filter({ id: teacher.school_id });
+    const school = schools[0];
+    const schoolName = school?.name || 'your school';
+
+    const admins = await base44.asServiceRole.entities.SchoolAdmin.filter({
+      school_id: teacher.school_id,
+      status: 'active',
+    });
+    const adminEmails = admins.map((a) => a.email).filter(Boolean);
+    // Fallback: if no SchoolAdmin records, use the school's registered admin email
+    if (adminEmails.length === 0 && school?.admin_email) {
+      adminEmails.push(school.admin_email);
+    }
+
     if (!teacher.reference_photo_url) {
       // ── INITIAL submission — goes to pending approval ──
       await base44.asServiceRole.entities.Teacher.update(teacher.id, {
         pending_photo_url: selfie_url,
         photo_status: 'pending_approval',
       });
+
+      // Notify the teacher that their photo is pending admin verification
+      if (teacher.email) {
+        await sendEmailSafe(base44, teacher.email,
+          `Reference Photo Submitted — Pending Verification`,
+          [
+            `Hi ${teacher.full_name},`,
+            ``,
+            `Your face reference photo has been submitted to ${schoolName} for verification.`,
+            ``,
+            `A school administrator will review and approve it shortly. You will be able to clock in with face recognition once it is approved.`,
+            ``,
+            `— Sqool Pilot`,
+          ].join('\n'));
+      }
+
+      // Notify school admin(s) that a photo is awaiting review
+      for (const email of adminEmails) {
+        await sendEmailSafe(base44, email,
+          `New Reference Photo Awaiting Approval — ${teacher.full_name}`,
+          [
+            `Hi,`,
+            ``,
+            `${teacher.full_name} has submitted a face reference photo for approval on ${schoolName}'s Sqool Pilot account.`,
+            ``,
+            `Please review and approve it in the Teacher Attendance page so they can start clocking in with face recognition.`,
+            ``,
+            `— Sqool Pilot`,
+          ].join('\n'));
+      }
 
       return Response.json({ status: 'pending_approval' });
     }
@@ -70,34 +124,21 @@ export default async function(req: Request): Promise<Response> {
       details: JSON.stringify({ similarity: result.similarity }),
     });
 
-    // Email school admins about the change (fire-and-forget)
-    const admins = await base44.asServiceRole.entities.SchoolAdmin.filter({
-      school_id: teacher.school_id,
-      status: 'active',
-    });
-    const adminEmails = admins.map((a) => a.email).filter(Boolean);
-
-    if (adminEmails.length > 0) {
-      const schools = await base44.asServiceRole.entities.School.filter({ id: teacher.school_id });
-      const schoolName = schools[0]?.name || 'your school';
-
-      for (const email of adminEmails) {
-        await base44.asServiceRole.integrations.Core.SendEmail({
-          to: email,
-          subject: `Face Reference Photo Updated — ${teacher.full_name}`,
-          body: [
-            `Hi,`,
-            ``,
-            `This is to notify you that ${teacher.full_name} has updated their face reference photo on ${schoolName}'s Sqool Pilot account.`,
-            ``,
-            `The new photo was automatically verified against their previous photo with ${result.similarity}% confidence before the change was applied.`,
-            ``,
-            `If you did not expect this change, please contact the teacher to confirm.`,
-            ``,
-            `— Sqool Pilot`,
-          ].join('\n'),
-        });
-      }
+    // Email school admins about the change
+    for (const email of adminEmails) {
+      await sendEmailSafe(base44, email,
+        `Face Reference Photo Updated — ${teacher.full_name}`,
+        [
+          `Hi,`,
+          ``,
+          `This is to notify you that ${teacher.full_name} has updated their face reference photo on ${schoolName}'s Sqool Pilot account.`,
+          ``,
+          `The new photo was automatically verified against their previous photo with ${result.similarity}% confidence before the change was applied.`,
+          ``,
+          `If you did not expect this change, please contact the teacher to confirm.`,
+          ``,
+          `— Sqool Pilot`,
+        ].join('\n'));
     }
 
     return Response.json({ status: 'updated', similarity: result.similarity });
