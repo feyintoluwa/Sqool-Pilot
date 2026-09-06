@@ -27,8 +27,13 @@ function validateImageUrl(url) {
       /^172\.(1[6-9]|2[0-9]|3[0-1])\./.test(host)) {
     throw new Error('Blocked image URL host');
   }
-  // Restrict to trusted Base44 storage domains
-  if (host !== 'media.base44.com' && !host.endsWith('.base44.com')) {
+  // Restrict to trusted Base44 storage domains (file uploads are served
+  // from base44.app; generated/public images live on media.base44.com)
+  const trusted = host === 'media.base44.com' ||
+                   host.endsWith('.base44.com') ||
+                   host === 'base44.app' ||
+                   host.endsWith('.base44.app');
+  if (!trusted) {
     throw new Error('Image URL host not allowed');
   }
 }
