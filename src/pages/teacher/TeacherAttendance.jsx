@@ -11,6 +11,8 @@ import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, Exter
 import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
+import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModal";
+import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "lucide-react";
 
 // Haversine distance in meters (internal use only)
 function getDistanceMeters(lat1, lng1, lat2, lng2) {
@@ -56,6 +58,8 @@ export default function TeacherAttendancePage() {
   const [gpsDistance, setGpsDistance] = useState(null); // stored in feet for display
   const [actionLoading, setActionLoading] = useState(false);
   const [showFaceModal, setShowFaceModal] = useState(false);
+  const [showFaceSetup, setShowFaceSetup] = useState(false);
+  const [referencePhotoUrl, setReferencePhotoUrl] = useState(teacher?.reference_photo_url || "");
   const [currentMinutes, setCurrentMinutes] = useState(nowMinutes());
 
   // Tick every 30 seconds so window/late status stays current
@@ -63,6 +67,11 @@ export default function TeacherAttendancePage() {
     const interval = setInterval(() => setCurrentMinutes(nowMinutes()), 30000);
     return () => clearInterval(interval);
   }, []);
+
+  // Keep reference photo status in sync with teacher record
+  useEffect(() => {
+    setReferencePhotoUrl(teacher?.reference_photo_url || "");
+  }, [teacher?.reference_photo_url]);
 
   const { data: configs = [] } = useQuery({
     queryKey: ["attendance-config", school?.id],
@@ -349,6 +358,53 @@ export default function TeacherAttendancePage() {
             setShowFaceModal(false);
             doClockIn();
           }}
+        />
+
+        {/* Face recognition setup card */}
+        <Card className="border-0 shadow-sm p-6 space-y-4">
+          <div className="flex items-center gap-2">
+            <ScanFace className="h-5 w-5 text-primary" />
+            <h3 className="font-semibold">Face Recognition</h3>
+          </div>
+
+          {referencePhotoUrl ? (
+            <>
+              <div className="flex items-start gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
+                <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
+                <div>
+                  <p className="font-medium">Face recognition is set up</p>
+                  <p className="text-xs text-emerald-700 mt-0.5">Your stored photo is private and used only to verify your identity when clocking in.</p>
+                </div>
+              </div>
+              <Button variant="outline" className="w-full rounded-xl" onClick={() => setShowFaceSetup(true)}>
+                <RefreshCw className="h-4 w-4 mr-2" />Update Reference Photo
+              </Button>
+            </>
+          ) : (
+            <>
+              <div className="flex items-start gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+                <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5 text-amber-600" />
+                <div>
+                  <p className="font-medium">Face recognition not set up</p>
+                  <p className="text-xs text-amber-700 mt-0.5">You need a reference photo to clock in. Set it up once — it takes a few seconds.</p>
+                </div>
+              </div>
+              <div className="flex items-start gap-2 rounded-xl bg-muted/50 p-3 text-xs text-muted-foreground">
+                <ShieldCheck className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+                <p>Your photo is private and secure. It is never shared — only used to verify it's you when marking attendance.</p>
+              </div>
+              <Button className="w-full rounded-xl" onClick={() => setShowFaceSetup(true)}>
+                <ScanFace className="h-4 w-4 mr-2" />Set Up Face Recognition
+              </Button>
+            </>
+          )}
+        </Card>
+
+        <SetupFaceReferenceModal
+          open={showFaceSetup}
+          onClose={() => setShowFaceSetup(false)}
+          teacher={teacher}
+          onSaved={(url) => setReferencePhotoUrl(url)}
         />
 
         {/* History */}
