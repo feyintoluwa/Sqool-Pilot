@@ -33,17 +33,17 @@ export default function PilotAIButton({ onClick, hasUnread }) {
         setTimeout(() => { dragged.current = false; }, 50);
       }}
       style={{ y }}
-      className="fixed bottom-5 right-4 sm:right-6 z-50 flex items-center gap-2 bg-primary text-primary-foreground pl-3 pr-4 py-2.5 rounded-full shadow-lg hover:bg-primary/90 transition-colors touch-none cursor-grab active:cursor-grabbing"
-      whileHover={{ scale: 1.05 }}
-      whileTap={{ scale: 0.97 }}
+      className="fixed bottom-5 right-4 sm:right-6 z-50 flex items-center gap-1.5 bg-card border border-border text-muted-foreground hover:text-primary hover:border-primary/40 pl-2.5 pr-3.5 py-2 rounded-lg shadow-sm transition-all touch-none cursor-grab active:cursor-grabbing"
+      whileHover={{ scale: 1.02 }}
+      whileTap={{ scale: 0.98 }}
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       transition={{ delay: 0.3 }}
     >
-      <Sparkles className="h-4 w-4" />
-      <span className="text-sm font-medium">Pilot AI</span>
+      <Sparkles className="h-3.5 w-3.5" />
+      <span className="text-[13px] font-medium">Ask Pilot</span>
       {hasUnread && (
-        <span className="absolute -top-1 -right-1 h-3 w-3 rounded-full bg-amber-400 border-2 border-white" />
+        <span className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full bg-primary border-2 border-card" />
       )}
     </motion.button>
   );

@@ -33,42 +33,35 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       />
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Mobile header */}
-        <header className="lg:hidden sticky top-0 z-30 px-3 pt-3 pb-1 bg-background" style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}>
-          <div className="bg-card rounded-2xl shadow-md border border-border px-3 py-2.5 flex items-center gap-2">
+        <header className="lg:hidden sticky top-0 z-30 bg-card border-b border-border" style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))", paddingBottom: "0.625rem" }}>
+          <div className="flex items-center gap-2 px-3">
             <Button
               variant="ghost"
               size="icon"
               onClick={() => setSidebarOpen((prev) => !prev)}
-              className={`transition-all duration-200 active:scale-90 shrink-0 h-8 w-8 ${sidebarOpen ? "bg-primary/10 text-primary" : "hover:bg-muted"}`}
+              className={`transition-colors shrink-0 h-8 w-8 ${sidebarOpen ? "text-primary" : "hover:bg-muted"}`}
               aria-label={sidebarOpen ? "Close menu" : "Open menu"}
             >
               {sidebarOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
             </Button>
-            {/* Left: school branding — shrinks horizontally with container */}
             <div className="flex-1 min-w-0 overflow-hidden">
-              <p className="font-extrabold text-base leading-tight tracking-tight text-foreground whitespace-nowrap overflow-hidden" style={{ fontSize: "clamp(0.7rem, 3.5vw, 1rem)" }}>
+              <p className="font-semibold text-sm leading-tight text-foreground truncate">
                 {schoolName || "School"}
               </p>
-              <p className="text-[10px] text-primary font-semibold leading-tight">Sqool Pilot</p>
+              <p className="text-[10px] text-muted-foreground leading-tight">Sqool Pilot</p>
             </div>
-            {/* Mobile search icon */}
             <GlobalSearch />
-            {/* Right: compact user badge */}
-            <div className="shrink-0 flex items-center gap-1.5 bg-amber-50 border border-amber-100 rounded-lg px-2 py-1">
-              <div className="h-6 w-6 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center text-primary font-bold text-xs shrink-0">
-                {(displayName || userName || "U").charAt(0).toUpperCase()}
-              </div>
-              <div className="hidden xs:block">
-                <p className="font-semibold text-xs leading-tight text-foreground max-w-[80px] truncate">{displayName || userName || "User"}</p>
-                <p className="text-[10px] text-muted-foreground capitalize leading-tight">{role}</p>
-              </div>
+            <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
+              {(displayName || userName || "U").charAt(0).toUpperCase()}
             </div>
           </div>
         </header>
-        {/* Desktop search bar */}
-        <div className="hidden lg:flex items-center px-8 pt-6 pb-0">
-          <GlobalSearch />
-        </div>
+        {/* Desktop header */}
+        <header className="hidden lg:flex items-center px-8 py-3 border-b border-border bg-card">
+          <div className="flex-1 max-w-md">
+            <GlobalSearch />
+          </div>
+        </header>
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div

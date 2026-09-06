@@ -14,42 +14,102 @@ import { useState } from "react";
 import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 
-const roleNavItems = {
+const roleNavSections = {
   admin: [
-    { label: "Overview", icon: Gauge, path: "/admin" },
-    { label: "Teachers", icon: Users, path: "/admin/teachers" },
-    { label: "Students", icon: GraduationCap, path: "/admin/students" },
-    { label: "Classes", icon: BookCopy, path: "/admin/classes" },
-    { label: "Attendance", icon: ClipboardList, path: "/admin/attendance" },
-    { label: "Teacher Attendance", icon: Timer, path: "/admin/teacher-attendance" },
-    { label: "Grades", icon: Trophy, path: "/admin/grades" },
-    { label: "Notices", icon: Newspaper, path: "/admin/notices" },
-    { label: "Academic Years", icon: CalendarRange, path: "/admin/academic-years" },
-    { label: "Subjects", icon: Library, path: "/admin/subjects" },
-    { label: "School Calendar", icon: CalendarClock, path: "/admin/calendar" },
-    { label: "Fee Structure", icon: Wallet, path: "/admin/fee-structure" },
-    { label: "Fee Records", icon: Receipt, path: "/admin/fee-records" },
-    { label: "Parent Links", icon: Link2, path: "/admin/parent-links" },
-    { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management" },
-    { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes" },
-    { label: "Subscription", icon: CreditCard, path: "/admin/subscription" },
-    { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true },
-    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" },
+    {
+      section: "School",
+      items: [
+        { label: "Overview", icon: Gauge, path: "/admin" },
+        { label: "Teachers", icon: Users, path: "/admin/teachers" },
+        { label: "Students", icon: GraduationCap, path: "/admin/students" },
+        { label: "Classes", icon: BookCopy, path: "/admin/classes" },
+      ],
+    },
+    {
+      section: "Academics",
+      items: [
+        { label: "Attendance", icon: ClipboardList, path: "/admin/attendance" },
+        { label: "Teacher Attendance", icon: Timer, path: "/admin/teacher-attendance" },
+        { label: "Grades", icon: Trophy, path: "/admin/grades" },
+        { label: "Academic Years", icon: CalendarRange, path: "/admin/academic-years" },
+        { label: "Subjects", icon: Library, path: "/admin/subjects" },
+        { label: "School Calendar", icon: CalendarClock, path: "/admin/calendar" },
+      ],
+    },
+    {
+      section: "Finance",
+      items: [
+        { label: "Fee Structure", icon: Wallet, path: "/admin/fee-structure" },
+        { label: "Fee Records", icon: Receipt, path: "/admin/fee-records" },
+        { label: "Subscription", icon: CreditCard, path: "/admin/subscription" },
+      ],
+    },
+    {
+      section: "Communication",
+      items: [
+        { label: "Notices", icon: Newspaper, path: "/admin/notices" },
+        { label: "Parent Links", icon: Link2, path: "/admin/parent-links" },
+      ],
+    },
+    {
+      section: "System",
+      items: [
+        { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management" },
+        { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes" },
+        { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" },
+        { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true },
+      ],
+    },
   ],
   teacher: [
-    { label: "Overview", icon: Gauge, path: "/teacher" },
-    { label: "My Class", icon: BookCopy, path: "/teacher/class" },
-    { label: "Attendance", icon: ClipboardList, path: "/teacher/attendance" },
-    { label: "My Attendance", icon: Timer, path: "/teacher/my-attendance" },
-    { label: "Grades", icon: Trophy, path: "/teacher/grades" },
-    { label: "Notices", icon: Newspaper, path: "/teacher/notices" },
+    {
+      section: "School",
+      items: [
+        { label: "Overview", icon: Gauge, path: "/teacher" },
+        { label: "My Class", icon: BookCopy, path: "/teacher/class" },
+      ],
+    },
+    {
+      section: "Academics",
+      items: [
+        { label: "Attendance", icon: ClipboardList, path: "/teacher/attendance" },
+        { label: "My Attendance", icon: Timer, path: "/teacher/my-attendance" },
+        { label: "Grades", icon: Trophy, path: "/teacher/grades" },
+      ],
+    },
+    {
+      section: "Communication",
+      items: [
+        { label: "Notices", icon: Newspaper, path: "/teacher/notices" },
+      ],
+    },
   ],
   parent: [
-    { label: "Overview", icon: Gauge, path: "/parent" },
-    { label: "Attendance", icon: CalendarCheck, path: "/parent/attendance" },
-    { label: "Grades", icon: Trophy, path: "/parent/grades" },
-    { label: "Notices", icon: Newspaper, path: "/parent/notices" },
-    { label: "Fee Statement", icon: Receipt, path: "/parent/fees" },
+    {
+      section: "School",
+      items: [
+        { label: "Overview", icon: Gauge, path: "/parent" },
+      ],
+    },
+    {
+      section: "Academics",
+      items: [
+        { label: "Attendance", icon: CalendarCheck, path: "/parent/attendance" },
+        { label: "Grades", icon: Trophy, path: "/parent/grades" },
+      ],
+    },
+    {
+      section: "Communication",
+      items: [
+        { label: "Notices", icon: Newspaper, path: "/parent/notices" },
+      ],
+    },
+    {
+      section: "Finance",
+      items: [
+        { label: "Fee Statement", icon: Receipt, path: "/parent/fees" },
+      ],
+    },
   ],
 };
 
@@ -63,9 +123,10 @@ const pathToNotifType = {
 
 export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
   const location = useLocation();
-  const navItems = (roleNavItems[role] || []).filter(
-    (item) => !item.platformOnly || isPlatformOwner
-  );
+  const navSections = (roleNavSections[role] || []).map(section => ({
+    ...section,
+    items: section.items.filter(item => !item.platformOnly || isPlatformOwner)
+  }));
   const { countByType, markRead } = useNotifications();
   const { theme, toggleTheme } = useTheme();
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
@@ -89,89 +150,99 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
         isOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         {/* Header */}
-        <div className="p-3 border-b border-border bg-card">
-          <div className="flex items-center gap-3 bg-card rounded-2xl px-3 py-2.5">
-            <div className="h-10 w-10 rounded-xl overflow-hidden flex items-center justify-center shrink-0 bg-primary/10">
+        <div className="px-4 py-3 border-b border-border">
+          <div className="flex items-center gap-2.5">
+            <div className="h-8 w-8 rounded-md overflow-hidden flex items-center justify-center shrink-0 bg-primary/5">
               <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
             </div>
             <div className="min-w-0 flex-1">
-              <h2 className="font-extrabold text-base leading-tight truncate tracking-tight text-foreground">{schoolName || "School"}</h2>
-              <p className="text-xs text-primary font-semibold leading-tight">Sqool Pilot</p>
+              <h2 className="font-semibold text-sm leading-tight truncate text-foreground">{schoolName || "School"}</h2>
+              <p className="text-[11px] text-muted-foreground leading-tight">Sqool Pilot</p>
             </div>
-            <Button variant="ghost" size="icon" className="lg:hidden shrink-0 hover:bg-muted" onClick={onToggle}>
-              <X className="h-5 w-5" />
+            <Button variant="ghost" size="icon" className="lg:hidden shrink-0 h-7 w-7 hover:bg-muted" onClick={onToggle}>
+              <X className="h-4 w-4" />
             </Button>
           </div>
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 p-4 space-y-1 overflow-y-auto scrollbar-thin">
-          {navItems.map((item) => {
-            const isActive = location.pathname === item.path;
-            const notifType = pathToNotifType[item.path];
-            const unread = notifType ? (countByType[notifType] || 0) : 0;
-            const photoBadge = item.path === "/admin/teacher-attendance" ? pendingPhotoCount : 0;
-            const totalBadge = unread + photoBadge;
-            return (
-              <Link
-                key={item.path}
-                to={item.path}
-                onClick={() => {
-                  if (window.innerWidth < 1024) onToggle();
-                  if (notifType && unread > 0) markRead(notifType);
-                }}
-                className={cn(
-                  "flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium transition-all duration-200",
-                  isActive
-                    ? "bg-primary text-primary-foreground shadow-md shadow-primary/20"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                )}
-              >
-                <item.icon className="h-[18px] w-[18px] shrink-0" />
-                <span className="flex-1">{item.label}</span>
-                {totalBadge > 0 && (
-                  <span className={cn(
-                    "text-[10px] font-bold rounded-full h-5 min-w-5 flex items-center justify-center px-1",
-                    isActive ? "bg-white/30 text-white" : "bg-primary text-primary-foreground"
-                  )}>
-                    {totalBadge > 99 ? "99+" : totalBadge}
-                  </span>
-                )}
-              </Link>
-            );
-          })}
+        <nav className="flex-1 px-3 py-4 overflow-y-auto scrollbar-thin">
+          {navSections.map((section) => (
+            <div key={section.section} className="mb-4">
+              <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">{section.section}</p>
+              <div className="space-y-0.5">
+                {section.items.map((item) => {
+                  const isActive = location.pathname === item.path;
+                  const notifType = pathToNotifType[item.path];
+                  const unread = notifType ? (countByType[notifType] || 0) : 0;
+                  const photoBadge = item.path === "/admin/teacher-attendance" ? pendingPhotoCount : 0;
+                  const totalBadge = unread + photoBadge;
+                  return (
+                    <Link
+                      key={item.path}
+                      to={item.path}
+                      onClick={() => {
+                        if (window.innerWidth < 1024) onToggle();
+                        if (notifType && unread > 0) markRead(notifType);
+                      }}
+                      className={cn(
+                        "relative flex items-center gap-2.5 px-3 py-2 rounded-md text-[13px] font-medium transition-colors",
+                        isActive
+                          ? "bg-primary/10 text-primary"
+                          : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                      )}
+                    >
+                      {isActive && (
+                        <span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] bg-primary rounded-r-full" />
+                      )}
+                      <item.icon className="h-4 w-4 shrink-0" />
+                      <span className="flex-1">{item.label}</span>
+                      {totalBadge > 0 && (
+                        <span className={cn(
+                          "text-[10px] font-bold rounded h-4 min-w-4 flex items-center justify-center px-1 font-mono",
+                          isActive ? "bg-primary/20 text-primary" : "bg-primary text-primary-foreground"
+                        )}>
+                          {totalBadge > 99 ? "99+" : totalBadge}
+                        </span>
+                      )}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </nav>
 
         {/* Footer */}
-        <div className="p-4 border-t border-border">
-          <div className="flex items-center gap-3 px-4 py-2.5 mb-2 rounded-xl bg-muted/50">
-            <div className="h-8 w-8 rounded-full bg-primary flex items-center justify-center text-sm font-bold text-primary-foreground shrink-0">
+        <div className="px-3 py-3 border-t border-border">
+          <div className="flex items-center gap-2.5 px-2 py-2 mb-1">
+            <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary shrink-0">
               {(displayName || userName)?.charAt(0)?.toUpperCase() || "U"}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold truncate">{displayName || userName || "User"}</p>
-              <p className="text-xs text-muted-foreground truncate">{userEmail || role}</p>
+              <p className="text-[13px] font-medium truncate">{displayName || userName || "User"}</p>
+              <p className="text-[11px] text-muted-foreground truncate">{userEmail || role}</p>
             </div>
           </div>
           <button
             onClick={toggleTheme}
-            className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors w-full mb-1"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors w-full"
           >
-            {theme === "dark" ? <Sun className="h-[18px] w-[18px]" /> : <Moon className="h-[18px] w-[18px]" />}
+            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             {theme === "dark" ? "Light Mode" : "Dark Mode"}
           </button>
           <button
             onClick={() => setDeleteAccountOpen(true)}
-            className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
           >
-            <UserX className="h-[18px] w-[18px]" />
+            <UserX className="h-4 w-4" />
             Delete My Account
           </button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-3 px-4 py-2.5 rounded-xl text-sm font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-md text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
           >
-            <LogOut className="h-[18px] w-[18px]" />
+            <LogOut className="h-4 w-4" />
             Logout
           </button>
         </div>
