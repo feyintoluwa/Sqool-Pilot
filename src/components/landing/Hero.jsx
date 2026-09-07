@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight, CheckCircle, BarChart3, Bell } from "lucide-react";
 import { motion } from "framer-motion";
-import { base44 } from "@/api/base44Client";
+import { useNavigate } from "react-router-dom";
 
 const stats = [
   { label: "Students", val: "1,247" },
@@ -11,8 +11,9 @@ const stats = [
 ];
 
 export default function Hero() {
-  const start = () => base44.auth.redirectToLogin("/setup");
-  const login = () => base44.auth.redirectToLogin("/setup");
+  const navigate = useNavigate();
+  const start = () => navigate("/login?returnTo=/setup");
+  const login = () => navigate("/login?returnTo=/setup");
 
   return (
     <section id="home" className="relative pt-28 pb-16 px-4 sm:px-8 overflow-hidden bg-gradient-to-br from-primary/10 via-background to-primary/5">

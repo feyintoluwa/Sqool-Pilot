@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Check, Lock, Crown, Sparkles, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
-import { base44 } from "@/api/base44Client";
+import { useNavigate } from "react-router-dom";
 import { PLANS, FEATURE_LABELS } from "@/lib/subscriptionConfig";
 
 const cycles = [
@@ -22,7 +22,8 @@ const planOrder = ["basic", "pro"];
 
 export default function Pricing() {
   const [cycle, setCycle] = useState("monthly");
-  const start = () => base44.auth.redirectToLogin("/setup");
+  const navigate = useNavigate();
+  const start = () => navigate("/login?returnTo=/setup");
 
   return (
     <section id="pricing" className="py-16 px-4 sm:px-8 bg-muted/40">

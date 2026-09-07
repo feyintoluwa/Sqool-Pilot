@@ -1,9 +1,10 @@
 import { Button } from "@/components/ui/button";
 import { ArrowRight } from "lucide-react";
-import { base44 } from "@/api/base44Client";
+import { useNavigate } from "react-router-dom";
 
 export default function FinalCTA() {
-  const start = () => base44.auth.redirectToLogin("/setup");
+  const navigate = useNavigate();
+  const start = () => navigate("/login?returnTo=/setup");
   return (
     <section className="py-16 px-4 sm:px-8 bg-primary text-primary-foreground">
       <div className="max-w-3xl mx-auto text-center">
