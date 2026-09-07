@@ -34,21 +34,29 @@ const TERMS = [
 export default function ParentFees() {
   const { linkedStudents, schoolId, loading } = useParentContext();
   const [selectedStudentId, setSelectedStudentId] = useState(null);
-  const [termFilter, setTermFilter] = useState("term_1");
+  const [academicYearFilter, setAcademicYearFilter] = useState("");
+  const [termFilter, setTermFilter] = useState("");
   const [receiptDialog, setReceiptDialog] = useState(null);
 
   const activeStudentId = selectedStudentId || linkedStudents[0]?.id || null;
   const selectedStudent = linkedStudents.find(s => s.id === activeStudentId);
 
+  const { data: academicYears = [] } = useQuery({
+    queryKey: ["academic_years", schoolId],
+    queryFn: () => base44.entities.AcademicYear.filter({ school_id: schoolId }),
+    enabled: !!schoolId,
+  });
+
   // Fetch ONLY this student's fee records for this school — scoped by student_id + school_id
   const { data: feeRecords = [], isLoading: feesLoading } = useQuery({
-    queryKey: ["fee_records_parent", activeStudentId, termFilter, schoolId],
+    queryKey: ["fee_records_parent", activeStudentId, academicYearFilter, termFilter, schoolId],
     queryFn: () => base44.entities.FeeRecord.filter({
       student_id: activeStudentId,
+      academic_year_id: academicYearFilter,
       term: termFilter,
       school_id: schoolId,
     }),
-    enabled: !!activeStudentId && !!schoolId,
+    enabled: !!activeStudentId && !!schoolId && !!academicYearFilter && !!termFilter,
   });
 
   const { data: payments = [] } = useQuery({
@@ -91,9 +99,18 @@ export default function ParentFees() {
           </div>
         )}
         <div className="flex items-center gap-2">
+          <Label className="shrink-0 text-sm">Year:</Label>
+          <Select value={academicYearFilter} onValueChange={(v) => { setAcademicYearFilter(v); setTermFilter(""); }}>
+            <SelectTrigger className="w-40"><SelectValue placeholder="Select year" /></SelectTrigger>
+            <SelectContent>
+              {academicYears.map(y => <SelectItem key={y.id} value={y.id}>{y.name}{y.is_current ? " (Current)" : ""}</SelectItem>)}
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="flex items-center gap-2">
           <Label className="shrink-0 text-sm">Term:</Label>
-          <Select value={termFilter} onValueChange={setTermFilter}>
-            <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
+          <Select value={termFilter} onValueChange={setTermFilter} disabled={!academicYearFilter}>
+            <SelectTrigger className="w-36"><SelectValue placeholder={academicYearFilter ? "Select term" : "Select year first"} /></SelectTrigger>
             <SelectContent>
               {TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
             </SelectContent>
@@ -117,14 +134,16 @@ export default function ParentFees() {
         ))}
       </div>
 
-      {selectedStudent && (
+      {selectedStudent && academicYearFilter && termFilter && (
         <p className="text-sm text-muted-foreground mb-4">
-          Showing fees for <strong>{selectedStudent.full_name}</strong> — {TERMS.find(t => t.value === termFilter)?.label}
+          Showing fees for <strong>{selectedStudent.full_name}</strong> — {academicYears.find(y => y.id === academicYearFilter)?.name}, {TERMS.find(t => t.value === termFilter)?.label}
         </p>
       )}
 
       {feesLoading ? (
         <div className="text-muted-foreground text-sm">Loading...</div>
+      ) : !academicYearFilter || !termFilter ? (
+        <EmptyState icon={Receipt} title="Select academic year and term" description="Choose an academic year and term to view fee records." />
       ) : feeRecords.length === 0 ? (
         <EmptyState icon={Receipt} title="No fee records" description="No fees have been generated for this term yet. Check back later." />
       ) : (

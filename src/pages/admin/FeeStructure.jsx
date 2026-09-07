@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toastCompat";
 
 const TERMS = [
   { value: "term_1", label: "1st Term" },
@@ -118,11 +118,64 @@ export default function FeeStructure() {
   });
 
   const publishMutation = useMutation({
-    mutationFn: ({ id, is_published }) => base44.entities.Fee.update(id, { is_published }),
+    mutationFn: async ({ id, is_published }) => {
+      await base44.entities.Fee.update(id, { is_published });
+
+      if (is_published) {
+        const fee = fees.find(f => f.id === id);
+        if (!fee) return;
+
+        // Determine affected classes
+        const affectedClassIds = fee.apply_to_all_classes
+          ? classes.map(c => c.id)
+          : mappings.filter(m => m.fee_id === id).map(m => m.class_id);
+
+        if (affectedClassIds.length === 0) return;
+
+        // Find students in affected classes
+        const students = await base44.entities.Student.filter({ school_id: schoolId });
+        const affectedStudentIds = students
+          .filter(s => affectedClassIds.includes(s.class_id))
+          .map(s => s.id);
+
+        if (affectedStudentIds.length === 0) return;
+
+        // Find parent links for those students
+        const parentLinks = await base44.entities.ParentStudentLink.filter({ school_id: schoolId });
+        const parentEmails = [...new Set(
+          parentLinks
+            .filter(l => affectedStudentIds.includes(l.student_id))
+            .map(l => l.parent_email)
+            .filter(Boolean)
+        )];
+
+        if (parentEmails.length === 0) return;
+
+        const termLabel = TERMS.find(t => t.value === fee.term)?.label || fee.term;
+        const title = `New fee published: ${fee.name}`;
+        const message = `A fee of ₦${fee.amount?.toLocaleString()} for ${fee.name} (${termLabel}) has been published for your child. Tap to view.`;
+
+        await base44.entities.Notification.bulkCreate(
+          parentEmails.map(email => ({
+            school_id: schoolId,
+            recipient_email: email,
+            recipient_role: "parent",
+            type: "fee",
+            title,
+            message,
+            ref_id: id,
+            link: "/parent/fees",
+            is_read: false,
+          }))
+        );
+      }
+    },
     onSuccess: (_, { is_published }) => {
       qc.invalidateQueries({ queryKey: ["fees"] });
+      qc.invalidateQueries({ queryKey: ["notifications"] });
       toast.success(is_published ? "Fee published and locked" : "Fee unlocked for editing");
     },
+    onError: (e) => toast.error(e.message),
   });
 
   const openCreate = () => {
@@ -240,6 +293,7 @@ export default function FeeStructure() {
                         size="icon" variant="ghost" className="h-8 w-8"
                         title={fee.is_published ? "Unlock" : "Lock/Publish"}
                         onClick={() => publishMutation.mutate({ id: fee.id, is_published: !fee.is_published })}
+                        loading={publishMutation.isPending}
                       >
                         {fee.is_published ? <Unlock className="h-3.5 w-3.5 text-success" /> : <Lock className="h-3.5 w-3.5" />}
                       </Button>
