@@ -380,9 +380,7 @@ export default function FeeStructure() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
-            <Button onClick={handleSave} disabled={saveMutation.isPending}>
-              {saveMutation.isPending ? "Saving..." : "Save fee"}
-            </Button>
+            <Button onClick={handleSave} loading={saveMutation.isPending}>Save fee</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
