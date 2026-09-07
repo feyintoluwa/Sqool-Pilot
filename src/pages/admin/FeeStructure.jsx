@@ -13,7 +13,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
-import { toast } from "sonner";
+import { toast } from "@/lib/toastCompat";
 
 const TERMS = [
   { value: "term_1", label: "1st Term" },
