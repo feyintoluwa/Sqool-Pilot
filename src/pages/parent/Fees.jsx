@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
@@ -46,6 +46,18 @@ export default function ParentFees() {
     queryFn: () => base44.entities.AcademicYear.filter({ school_id: schoolId }),
     enabled: !!schoolId,
   });
+
+  // Auto-select current academic year and active term on first load
+  useEffect(() => {
+    if (academicYearFilter || academicYears.length === 0) return;
+    const currentYr = academicYears.find(y => y.is_current) || academicYears[0];
+    if (!currentYr) return;
+    setAcademicYearFilter(currentYr.id);
+    // Pick the active term from the year, fallback to term_1
+    const activeTerm = currentYr.terms?.find(t => t.is_active);
+    const termMap = { "First Term": "term_1", "Second Term": "term_2", "Third Term": "term_3" };
+    setTermFilter(activeTerm ? (termMap[activeTerm.name] || "term_1") : "term_1");
+  }, [academicYears]);
 
   // Fetch ONLY this student's fee records for this school — scoped by student_id + school_id
   const { data: feeRecords = [], isLoading: feesLoading } = useQuery({

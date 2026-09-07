@@ -132,15 +132,47 @@ export default function FeeStructure() {
 
         if (affectedClassIds.length === 0) return;
 
-        // Find students in affected classes
+        // Find active students in affected classes
         const students = await base44.entities.Student.filter({ school_id: schoolId });
-        const affectedStudentIds = students
-          .filter(s => affectedClassIds.includes(s.class_id))
-          .map(s => s.id);
+        const affectedStudents = students.filter(s =>
+          s.status === "active" && affectedClassIds.includes(s.class_id)
+        );
 
-        if (affectedStudentIds.length === 0) return;
+        if (affectedStudents.length === 0) return;
 
-        // Find parent links for those students
+        // Generate FeeRecord entries for each eligible student (skip duplicates)
+        const existingRecords = await base44.entities.FeeRecord.filter({
+          school_id: schoolId,
+          fee_id: id,
+          term: fee.term,
+        });
+        const existingStudentIds = new Set(existingRecords.map(r => r.student_id));
+
+        const dueDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+        const recordsToCreate = affectedStudents
+          .filter(s => !existingStudentIds.has(s.id))
+          .map(s => ({
+            student_id: s.id,
+            class_id: s.class_id || "",
+            school_id: schoolId,
+            fee_id: id,
+            fee_name: fee.name,
+            term: fee.term,
+            academic_year_id: fee.academic_year_id || currentYear?.id || "",
+            amount_due: fee.amount,
+            amount_paid: 0,
+            status: "unpaid",
+            due_date: dueDate,
+            parent_email: s.parent_email || "",
+            parent_name: s.parent_name || "",
+          }));
+
+        if (recordsToCreate.length > 0) {
+          await base44.entities.FeeRecord.bulkCreate(recordsToCreate);
+        }
+
+        // Notify parents of affected students
+        const affectedStudentIds = affectedStudents.map(s => s.id);
         const parentLinks = await base44.entities.ParentStudentLink.filter({ school_id: schoolId });
         const parentEmails = [...new Set(
           parentLinks
@@ -173,7 +205,10 @@ export default function FeeStructure() {
     onSuccess: (_, { is_published }) => {
       qc.invalidateQueries({ queryKey: ["fees"] });
       qc.invalidateQueries({ queryKey: ["notifications"] });
-      toast.success(is_published ? "Fee published and locked" : "Fee unlocked for editing");
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      toast.success(is_published ? "Fee published and records generated" : "Fee unlocked for editing");
     },
     onError: (e) => toast.error(e.message),
   });
