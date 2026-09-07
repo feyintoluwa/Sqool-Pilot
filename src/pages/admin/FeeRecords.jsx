@@ -14,7 +14,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import DataTable from "@/components/shared/DataTable";
 import FeeReportPanel from "@/components/fees/FeeReportPanel";
-import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2 } from "lucide-react";
+import PaymentApprovalsQueue from "@/components/fees/PaymentApprovalsQueue";
+import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2, CheckCircle2 } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -165,6 +166,9 @@ export default function FeeRecords() {
         reference_number: payData.reference_number,
         recorded_by: user.email,
         notes: payData.notes,
+        verification_status: "approved",
+        verified_by: user.email,
+        verified_at: new Date().toISOString(),
       });
 
       await base44.entities.FeeRecord.update(record.id, { amount_paid: newPaid, status: newStatus });
@@ -257,6 +261,7 @@ export default function FeeRecords() {
       <Tabs defaultValue="records">
         <TabsList className="mb-5">
           <TabsTrigger value="records">Fee Records</TabsTrigger>
+          <TabsTrigger value="approvals"><CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />Payment Approvals</TabsTrigger>
           <TabsTrigger value="report"><BarChart2 className="h-3.5 w-3.5 mr-1.5" />Fee Reports & PDF</TabsTrigger>
         </TabsList>
 
@@ -350,6 +355,10 @@ export default function FeeRecords() {
             emptyMessage="No fee records for this term. Click Generate records to create them."
             onResetFilters={() => { setClassFilter("all"); setStatusFilter("all"); }}
           />
+        </TabsContent>
+
+        <TabsContent value="approvals">
+          <PaymentApprovalsQueue />
         </TabsContent>
 
         <TabsContent value="report">
