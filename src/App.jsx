@@ -40,6 +40,12 @@ import AdminManagement from "./pages/admin/AdminManagement";
 import AdminSubscription from "./pages/admin/Subscription";
 import PlatformSubscriptions from "./pages/admin/PlatformSubscriptions";
 
+// Auth
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+
 // Teacher
 import TeacherAttendancePage from "./pages/teacher/TeacherAttendance";
 import TeacherDashboard from "./pages/teacher/Dashboard";
@@ -126,6 +132,10 @@ function RoleRouter() {
   return (
     <Routes>
       <Route path="/" element={role ? <Navigate to={`/${role}`} /> : <Landing />} />
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/forgot-password" element={<ForgotPassword />} />
+      <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/setup" element={<RoleSetup />} />
       <Route path="/school-register" element={<SchoolRegister />} />
       <Route path="/teacher-register" element={<TeacherRegister />} />
