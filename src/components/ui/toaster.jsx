@@ -23,11 +23,11 @@ export function Toaster() {
               )}
             </div>
             {action}
-            <ToastClose onClick={() => onOpenChange?.(false)} />
+            <ToastClose onClick={(e) => { e.stopPropagation(); onOpenChange?.(false); }} />
           </Toast>
         );
       })}
-      <ToastViewport />
+      <ToastViewport onPointerDown={(e) => e.stopPropagation()} />
     </ToastProvider>
   );
 }
