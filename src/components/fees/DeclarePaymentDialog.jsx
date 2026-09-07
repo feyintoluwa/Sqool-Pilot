@@ -1,0 +1,198 @@
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Upload, X, ImageIcon } from "lucide-react";
+import { base44 } from "@/api/base44Client";
+import { toast } from "sonner";
+import { format } from "date-fns";
+
+export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, student, parentEmail, onSuccess }) {
+  const [amount, setAmount] = useState("");
+  const [paymentDate, setPaymentDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [method, setMethod] = useState("bank_transfer");
+  const [reference, setReference] = useState("");
+  const [receiptUrl, setReceiptUrl] = useState("");
+  const [uploading, setUploading] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+
+  const balance = feeRecord ? (feeRecord.amount_due || 0) - (feeRecord.amount_paid || 0) : 0;
+
+  const resetForm = () => {
+    setAmount("");
+    setPaymentDate(format(new Date(), "yyyy-MM-dd"));
+    setMethod("bank_transfer");
+    setReference("");
+    setReceiptUrl("");
+  };
+
+  const handleClose = () => {
+    resetForm();
+    onOpenChange(false);
+  };
+
+  const handleUpload = async (file) => {
+    if (!file) return;
+    setUploading(true);
+    try {
+      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      setReceiptUrl(file_url);
+      toast.success("Receipt uploaded");
+    } catch (e) {
+      toast.error("Upload failed. Please try again.");
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const handleSubmit = async () => {
+    const amt = parseFloat(amount);
+    if (!amt || amt <= 0) {
+      toast.error("Enter a valid amount");
+      return;
+    }
+    if (amt > balance) {
+      toast.error("Amount cannot exceed the outstanding balance");
+      return;
+    }
+    if (!receiptUrl) {
+      toast.error("Please upload a receipt or proof of payment");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      await base44.entities.FeePayment.create({
+        fee_record_id: feeRecord.id,
+        student_id: feeRecord.student_id,
+        school_id: feeRecord.school_id,
+        amount: amt,
+        payment_date: paymentDate,
+        payment_method: method,
+        reference_number: reference,
+        receipt_url: receiptUrl,
+        submitted_by_email: parentEmail,
+        verification_status: "pending",
+      });
+      toast.success("Payment submitted for verification");
+      resetForm();
+      onSuccess?.();
+      onOpenChange(false);
+    } catch (e) {
+      toast.error("Failed to submit payment. Please try again.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Dialog open={open} onOpenChange={handleClose}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Declare payment</DialogTitle>
+        </DialogHeader>
+        {feeRecord && (
+          <div className="space-y-4 py-2">
+            <div className="p-3 rounded-xl bg-muted text-sm">
+              <p className="font-medium">{student?.full_name || "Student"}</p>
+              <p className="text-muted-foreground">{feeRecord.fee_name}</p>
+              <p className="text-muted-foreground mt-1">Outstanding balance: <span className="font-semibold font-mono text-warning">₦{balance.toLocaleString()}</span></p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <Label>Amount (₦)</Label>
+                <Input
+                  className="mt-1.5 h-10 rounded-xl"
+                  type="number"
+                  placeholder={balance.toString()}
+                  value={amount}
+                  onChange={e => setAmount(e.target.value)}
+                />
+              </div>
+              <div>
+                <Label>Payment Date</Label>
+                <Input
+                  className="mt-1.5 h-10 rounded-xl"
+                  type="date"
+                  value={paymentDate}
+                  onChange={e => setPaymentDate(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div>
+              <Label>Payment Method</Label>
+              <Select value={method} onValueChange={setMethod}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
+                  <SelectItem value="cash">Cash</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div>
+              <Label>Reference Number (optional)</Label>
+              <Input
+                className="mt-1.5 h-10 rounded-xl"
+                placeholder="e.g. TXN-12345"
+                value={reference}
+                onChange={e => setReference(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <Label>Receipt / Proof of Payment</Label>
+              {!receiptUrl ? (
+                <label className="mt-1.5 flex flex-col items-center justify-center gap-2 h-28 rounded-xl border-2 border-dashed border-border cursor-pointer hover:bg-muted/50 transition-colors">
+                  {uploading ? (
+                    <div className="text-sm text-muted-foreground">Uploading...</div>
+                  ) : (
+                    <>
+                      <Upload className="h-5 w-5 text-muted-foreground" />
+                      <span className="text-sm text-muted-foreground">Tap to upload receipt</span>
+                    </>
+                  )}
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    disabled={uploading}
+                    onChange={e => handleUpload(e.target.files?.[0])}
+                  />
+                </label>
+              ) : (
+                <div className="mt-1.5 relative rounded-xl border overflow-hidden">
+                  <img src={receiptUrl} alt="Receipt" className="w-full h-28 object-cover" />
+                  <button
+                    onClick={() => setReceiptUrl("")}
+                    className="absolute top-1.5 right-1.5 h-7 w-7 rounded-lg bg-background/90 flex items-center justify-center hover:bg-background"
+                    aria-label="Remove receipt"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                  <div className="absolute bottom-1.5 left-1.5 flex items-center gap-1 px-2 py-0.5 rounded-md bg-background/90 text-xs text-muted-foreground">
+                    <ImageIcon className="h-3 w-3" /> Receipt attached
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={handleClose}>Cancel</Button>
+          <Button
+            onClick={handleSubmit}
+            loading={submitting}
+            disabled={!amount || parseFloat(amount) <= 0 || !receiptUrl || uploading}
+          >
+            {submitting ? "Submitting..." : "Submit for verification"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}

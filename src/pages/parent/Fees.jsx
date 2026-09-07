@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useState, useEffect } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
 import PageHeader from "@/components/shared/PageHeader";
@@ -12,6 +12,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CheckCircle2, Clock, AlertTriangle, Flag, Receipt } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import EmptyState from "@/components/shared/EmptyState";
+import DeclarePaymentDialog from "@/components/fees/DeclarePaymentDialog";
 
 const STATUS_COLORS = {
   paid: "bg-success/15 text-success",
@@ -32,11 +33,13 @@ const TERMS = [
 ];
 
 export default function ParentFees() {
-  const { linkedStudents, schoolId, loading } = useParentContext();
+  const { user, linkedStudents, schoolId, loading } = useParentContext();
+  const qc = useQueryClient();
   const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [academicYearFilter, setAcademicYearFilter] = useState("");
   const [termFilter, setTermFilter] = useState("");
   const [receiptDialog, setReceiptDialog] = useState(null);
+  const [declareDialog, setDeclareDialog] = useState(null);
 
   const activeStudentId = selectedStudentId || linkedStudents[0]?.id || null;
   const selectedStudent = linkedStudents.find(s => s.id === activeStudentId);
@@ -46,6 +49,18 @@ export default function ParentFees() {
     queryFn: () => base44.entities.AcademicYear.filter({ school_id: schoolId }),
     enabled: !!schoolId,
   });
+
+  // Auto-select current academic year and active term on first load
+  useEffect(() => {
+    if (academicYearFilter || academicYears.length === 0) return;
+    const currentYr = academicYears.find(y => y.is_current) || academicYears[0];
+    if (!currentYr) return;
+    setAcademicYearFilter(currentYr.id);
+    // Pick the active term from the year, fallback to term_1
+    const activeTerm = currentYr.terms?.find(t => t.is_active);
+    const termMap = { "First Term": "term_1", "Second Term": "term_2", "Third Term": "term_3" };
+    setTermFilter(activeTerm ? (termMap[activeTerm.name] || "term_1") : "term_1");
+  }, [academicYears]);
 
   // Fetch ONLY this student's fee records for this school — scoped by student_id + school_id
   const { data: feeRecords = [], isLoading: feesLoading } = useQuery({
@@ -165,11 +180,22 @@ export default function ParentFees() {
                         <p className="text-xs text-muted-foreground">Due: {record.due_date || "—"}</p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
                       <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[record.status]}`}>{record.status}</span>
+                      {recPayments.some(p => p.verification_status === "pending") && (
+                        <span className="text-xs px-2 py-1 rounded-full font-medium bg-warning/15 text-warning">Pending verification</span>
+                      )}
+                      {recPayments.some(p => p.verification_status === "rejected") && (
+                        <span className="text-xs px-2 py-1 rounded-full font-medium bg-destructive/15 text-destructive">Rejected</span>
+                      )}
                       {recPayments.length > 0 && (
                         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setReceiptDialog(record)}>
                           <Receipt className="h-3 w-3 mr-1" />Receipt
+                        </Button>
+                      )}
+                      {balance > 0 && (
+                        <Button size="sm" className="h-7 text-xs" onClick={() => setDeclareDialog(record)}>
+                          Declare payment
                         </Button>
                       )}
                     </div>
@@ -229,6 +255,16 @@ export default function ParentFees() {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Declare Payment Dialog */}
+      <DeclarePaymentDialog
+        open={!!declareDialog}
+        onOpenChange={() => setDeclareDialog(null)}
+        feeRecord={declareDialog}
+        student={selectedStudent}
+        parentEmail={user?.email}
+        onSuccess={() => qc.invalidateQueries({ queryKey: ["fee_payments_parent"] })}
+      />
     </div>
   );
 }

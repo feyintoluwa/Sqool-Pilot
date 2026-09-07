@@ -36,6 +36,36 @@
     },
     "notes": {
       "type": "string"
+    },
+    "verification_status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "default": "pending",
+      "description": "Approval state for parent-declared payments. Admin-recorded payments are auto-approved."
+    },
+    "receipt_url": {
+      "type": "string",
+      "description": "URL of the uploaded receipt/proof of payment image"
+    },
+    "submitted_by_email": {
+      "type": "string",
+      "description": "Email of the parent who submitted this payment declaration"
+    },
+    "verified_by": {
+      "type": "string",
+      "description": "Admin email who approved or rejected this payment"
+    },
+    "verified_at": {
+      "type": "string",
+      "description": "ISO datetime when the payment was approved or rejected"
+    },
+    "rejection_reason": {
+      "type": "string",
+      "description": "Reason given by admin when rejecting a parent-declared payment"
     }
   },
   "required": [
