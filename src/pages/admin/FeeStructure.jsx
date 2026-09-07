@@ -32,7 +32,7 @@ export default function FeeStructure() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [termFilter, setTermFilter] = useState("all");
 
-  const emptyForm = { name: "", custom_name: "", term: "term_1", amount: "", apply_to_all_classes: true, class_ids: [], description: "" };
+  const emptyForm = { name: "", custom_name: "", academic_year_id: "", term: "", amount: "", apply_to_all_classes: true, class_ids: [], description: "" };
   const [form, setForm] = useState(emptyForm);
 
   const { data: fees = [], isLoading } = useQuery({
@@ -138,6 +138,7 @@ export default function FeeStructure() {
     setForm({
       name: fee.name,
       custom_name: "",
+      academic_year_id: fee.academic_year_id || "",
       term: fee.term,
       amount: fee.amount?.toString() || "",
       apply_to_all_classes: fee.apply_to_all_classes !== false,
@@ -150,13 +151,14 @@ export default function FeeStructure() {
   const handleSave = () => {
     const feeName = form.name === "Other" ? form.custom_name : form.name;
     if (!feeName) return toast.error("Enter a fee name");
+    if (!form.academic_year_id) return toast.error("Select an academic year");
     if (!form.term) return toast.error("Select a term");
     if (!form.amount || isNaN(parseFloat(form.amount))) return toast.error("Enter a valid amount");
     if (!form.apply_to_all_classes && form.class_ids.length === 0) return toast.error("Select at least one class");
 
     // Duplicate check (only for new fees)
     if (!editFee) {
-      const dup = fees.find(f => f.name === feeName && f.term === form.term);
+      const dup = fees.find(f => f.name === feeName && f.term === form.term && f.academic_year_id === form.academic_year_id);
       if (dup) return toast.error("A fee with this name already exists for this term");
     }
 
@@ -167,7 +169,7 @@ export default function FeeStructure() {
       apply_to_all_classes: form.apply_to_all_classes,
       class_ids: form.class_ids,
       school_id: schoolId,
-      academic_year_id: currentYear?.id || "",
+      academic_year_id: form.academic_year_id,
       description: form.description,
       is_published: false,
     });
@@ -297,11 +299,32 @@ export default function FeeStructure() {
                 <Input className="mt-2" placeholder="Enter custom fee name" value={form.custom_name} onChange={e => setForm(f => ({ ...f, custom_name: e.target.value }))} />
               )}
             </div>
+            <div>
+              <Label>Academic Year *</Label>
+              <Select
+                value={form.academic_year_id}
+                onValueChange={v => setForm(f => ({ ...f, academic_year_id: v, term: "" }))}
+              >
+                <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select academic year" /></SelectTrigger>
+                <SelectContent>
+                  {academicYears.map(y => <SelectItem key={y.id} value={y.id}>{y.name}{y.is_current ? " (Current)" : ""}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {academicYears.length === 0 && (
+                <p className="text-xs text-destructive mt-1">No academic years found. Create one first in Academic Years.</p>
+              )}
+            </div>
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label>Term *</Label>
-                <Select value={form.term} onValueChange={v => setForm(f => ({ ...f, term: v }))}>
-                  <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
+                <Select
+                  value={form.term}
+                  onValueChange={v => setForm(f => ({ ...f, term: v }))}
+                  disabled={!form.academic_year_id}
+                >
+                  <SelectTrigger className="mt-1.5">
+                    <SelectValue placeholder={form.academic_year_id ? "Select term" : "Select year first"} />
+                  </SelectTrigger>
                   <SelectContent>
                     {TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
                   </SelectContent>
