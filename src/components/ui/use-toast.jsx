@@ -2,7 +2,7 @@
 import { useState, useEffect } from "react";
 
 const TOAST_LIMIT = 20;
-const TOAST_REMOVE_DELAY = 1000000;
+const TOAST_REMOVE_DELAY = 1000;
 
 const actionTypes = {
   ADD_TOAST: "ADD_TOAST",
@@ -122,6 +122,10 @@ function toast({ ...props }) {
   const dismiss = () =>
     dispatch({ type: actionTypes.DISMISS_TOAST, toastId: id });
 
+  // Auto-dismiss after duration (default 5s)
+  const duration = props.duration ?? 5000;
+  const autoDismissTimer = setTimeout(() => dismiss(), duration);
+
   dispatch({
     type: actionTypes.ADD_TOAST,
     toast: {
@@ -129,7 +133,10 @@ function toast({ ...props }) {
       id,
       open: true,
       onOpenChange: (open) => {
-        if (!open) dismiss();
+        if (!open) {
+          clearTimeout(autoDismissTimer);
+          dismiss();
+        }
       },
     },
   });
@@ -161,4 +168,4 @@ function useToast() {
   };
 }
 
-export { useToast, toast }; 
+export { useToast, toast };
