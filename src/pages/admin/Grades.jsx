@@ -110,12 +110,12 @@ export default function AdminGrades() {
 
       await Promise.all(gradesToPublish.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: true })));
 
-      // Collect unique students to notify (with parent email)
+      // Collect unique students to notify (backend resolves linked parents too)
       const notified = new Set();
       const toNotify = [];
       for (const g of gradesToPublish) {
         const student = students.find((s) => s.id === g.student_id);
-        if (student?.parent_email && !notified.has(student.id)) {
+        if (student && !notified.has(student.id)) {
           notified.add(student.id);
           toNotify.push({
             student_id: student.id,
@@ -153,7 +153,7 @@ export default function AdminGrades() {
       await Promise.all(studentGrades.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: publish })));
       if (publish) {
         const student = students.find((s) => s.id === studentId);
-        if (student?.parent_email) {
+        if (student) {
           await base44.functions.invoke("notifyReportCardPublished", {
             school_id: school.id,
             term: termFilter,

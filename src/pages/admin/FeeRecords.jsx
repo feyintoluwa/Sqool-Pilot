@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import DataTable from "@/components/shared/DataTable";
 import FeeReportPanel from "@/components/fees/FeeReportPanel";
 import PaymentApprovalsQueue from "@/components/fees/PaymentApprovalsQueue";
-import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2, CheckCircle2 } from "lucide-react";
+import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2, CheckCircle2, Receipt, Download } from "lucide-react";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -37,11 +37,15 @@ export default function FeeRecords() {
   const { school } = useSchoolContext();
   const schoolId = school?.id;
   const qc = useQueryClient();
+  const [academicYearFilter, setAcademicYearFilter] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
   const [classFilter, setClassFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [payDialog, setPayDialog] = useState(null);
   const [payForm, setPayForm] = useState({ amount: "", payment_date: format(new Date(), "yyyy-MM-dd"), payment_method: "cash", reference_number: "", notes: "" });
+  const [receiptFile, setReceiptFile] = useState(null);
+  const [receiptView, setReceiptView] = useState(null);
+  const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
   const { data: fees = [] } = useQuery({
     queryKey: ["fees", schoolId],
@@ -50,8 +54,14 @@ export default function FeeRecords() {
   });
 
   const { data: records = [], isLoading } = useQuery({
-    queryKey: ["fee_records", schoolId, termFilter],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId, term: termFilter }),
+    queryKey: ["fee_records", schoolId, termFilter, academicYearFilter],
+    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId, term: termFilter, ...(academicYearFilter && academicYearFilter !== "all" ? { academic_year_id: academicYearFilter } : {}) }),
+    enabled: !!schoolId,
+  });
+
+  const { data: payments = [] } = useQuery({
+    queryKey: ["fee_payments", schoolId],
+    queryFn: () => base44.entities.FeePayment.filter({ school_id: schoolId }),
     enabled: !!schoolId,
   });
 
@@ -89,6 +99,14 @@ export default function FeeRecords() {
   const currentYear = academicYears.find(y => y.is_current);
   const studentMap = Object.fromEntries(students.map(s => [s.id, s]));
   const classMap = Object.fromEntries(classes.map(c => [c.id, c]));
+  const paymentsByRecord = (recordId) => payments.filter(p => p.fee_record_id === recordId);
+
+  // Auto-select current academic year on first load
+  useEffect(() => {
+    if (academicYearFilter || academicYears.length === 0) return;
+    const yr = currentYear || academicYears[0];
+    if (yr) setAcademicYearFilter(yr.id);
+  }, [academicYears]);
 
   const getFeeClassIds = (fee) => {
     if (fee.apply_to_all_classes) return classes.map(c => c.id);
@@ -123,7 +141,7 @@ export default function FeeRecords() {
             fee_id: fee.id,
             fee_name: fee.name,
             term: termFilter,
-            academic_year_id: currentYear?.id || "",
+            academic_year_id: (academicYearFilter && academicYearFilter !== "all") ? academicYearFilter : (currentYear?.id || ""),
             amount_due: fee.amount,
             amount_paid: 0,
             status: "unpaid",
@@ -149,12 +167,20 @@ export default function FeeRecords() {
   });
 
   const recordPaymentMutation = useMutation({
-    mutationFn: async ({ record, payData }) => {
+    mutationFn: async ({ record, payData, receipt }) => {
       const user = await base44.auth.me();
       // Recalculate from record's amount_paid to avoid double-counting
       const newPaid = (record.amount_paid || 0) + parseFloat(payData.amount);
       const balance = record.amount_due - newPaid;
       const newStatus = balance <= 0 ? "paid" : newPaid > 0 ? "partial" : "unpaid";
+
+      let receiptUrl = "";
+      if (receipt) {
+        setUploadingReceipt(true);
+        const { file_url } = await base44.integrations.Core.UploadFile({ file: receipt });
+        receiptUrl = file_url;
+        setUploadingReceipt(false);
+      }
 
       await base44.entities.FeePayment.create({
         fee_record_id: record.id,
@@ -169,6 +195,7 @@ export default function FeeRecords() {
         verification_status: "approved",
         verified_by: user.email,
         verified_at: new Date().toISOString(),
+        receipt_url: receiptUrl,
       });
 
       await base44.entities.FeeRecord.update(record.id, { amount_paid: newPaid, status: newStatus });
@@ -176,13 +203,17 @@ export default function FeeRecords() {
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee_payments"] });
       setPayDialog(null);
+      setReceiptFile(null);
       toast.success("Payment recorded");
     },
+    onError: () => setUploadingReceipt(false),
   });
 
   const openPayDialog = (record) => {
     setPayDialog(record);
+    setReceiptFile(null);
     setPayForm({
       amount: ((record.amount_due || 0) - (record.amount_paid || 0)).toString(),
       payment_date: format(new Date(), "yyyy-MM-dd"),
@@ -236,6 +267,27 @@ export default function FeeRecords() {
       )
     },
     {
+      key: "receipt", label: "Receipt", align: "center",
+      render: (r) => {
+        const recPayments = paymentsByRecord(r.id).filter(p => p.receipt_url);
+        if (recPayments.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
+        return (
+          <div className="flex items-center justify-center gap-1">
+            {recPayments.map((p, i) => (
+              <button
+                key={p.id || i}
+                onClick={() => setReceiptView(p.receipt_url)}
+                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
+                title="View receipt"
+              >
+                <Receipt className="h-3.5 w-3.5" />
+              </button>
+            ))}
+          </div>
+        );
+      }
+    },
+    {
       key: "actions", label: "", align: "center",
       render: (r) => r.status !== "paid" && (
         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openPayDialog(r)}>
@@ -275,6 +327,16 @@ export default function FeeRecords() {
 
           {/* Filters */}
           <div className="flex flex-wrap gap-3 mb-5 items-center">
+            <div className="flex items-center gap-2">
+              <Label className="shrink-0 text-sm">Year:</Label>
+              <Select value={academicYearFilter} onValueChange={setAcademicYearFilter}>
+                <SelectTrigger className="w-40 h-8 text-sm"><SelectValue placeholder="All years" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Years</SelectItem>
+                  {academicYears.map(y => <SelectItem key={y.id} value={y.id}>{y.name}{y.is_current ? " (Current)" : ""}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
             <div className="flex items-center gap-2">
               <Label className="shrink-0 text-sm">Term:</Label>
               <Select value={termFilter} onValueChange={setTermFilter}>
@@ -411,20 +473,56 @@ export default function FeeRecords() {
               </div>
               <div>
                 <Label>Notes</Label>
-                                  <Textarea className="mt-1.5 rounded-xl" rows={2} value={payForm.notes} onChange={e => setPayForm(f => ({ ...f, notes: e.target.value }))} />
-              </div>
+                                   <Textarea className="mt-1.5 rounded-xl" rows={2} value={payForm.notes} onChange={e => setPayForm(f => ({ ...f, notes: e.target.value }))} />
+               </div>
+              <div>
+                <Label>Receipt / Proof of Payment (optional)</Label>
+                <Input
+                  type="file"
+                  accept="image/*,application/pdf"
+                  className="mt-1.5 h-10 rounded-xl cursor-pointer file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-primary file:text-primary-foreground"
+                  onChange={e => setReceiptFile(e.target.files?.[0] || null)}
+                />
+                {receiptFile && (
+                  <p className="text-xs text-muted-foreground mt-1">Selected: {receiptFile.name}</p>
+                )}
+               </div>
             </div>
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
             <Button
-              onClick={() => recordPaymentMutation.mutate({ record: payDialog, payData: payForm })}
-              loading={recordPaymentMutation.isPending}
+              onClick={() => recordPaymentMutation.mutate({ record: payDialog, payData: payForm, receipt: receiptFile })}
+              loading={recordPaymentMutation.isPending || uploadingReceipt}
               disabled={!payForm.amount || parseFloat(payForm.amount) <= 0}
             >
-              {recordPaymentMutation.isPending ? "Saving..." : "Record payment"}
+              {uploadingReceipt ? "Uploading receipt..." : recordPaymentMutation.isPending ? "Saving..." : "Record payment"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Receipt Viewer Dialog */}
+      <Dialog open={!!receiptView} onOpenChange={() => setReceiptView(null)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Payment Receipt</DialogTitle>
+          </DialogHeader>
+          {receiptView && (
+            <div className="space-y-3">
+              {receiptView.match(/\.(pdf)$/i) ? (
+                <iframe src={receiptView} className="w-full h-[60vh] rounded-xl border" title="Receipt" />
+              ) : (
+                <img src={receiptView} alt="Receipt" className="w-full rounded-xl border" />
+              )}
+              <a href={receiptView} download target="_blank" rel="noreferrer">
+                <Button variant="outline" className="w-full">
+                  <Download className="h-4 w-4" />
+                  Download receipt
+                </Button>
+              </a>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

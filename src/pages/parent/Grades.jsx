@@ -12,12 +12,14 @@ import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
+import { useSubscription } from "@/hooks/useSubscription";
 
 const getScoreColor = (score) => score >= 70 ? "bg-success/10 text-success" : score >= 50 ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive";
 const getGradeColor = (grade) => grade === "A" ? "text-success" : grade === "B" ? "text-primary" : grade === "C" ? "text-warning" : "text-destructive";
 
 export default function ParentGrades() {
   const { linkedStudents, schoolId, loading } = useParentContext();
+  const { subscription, userRole } = useSubscription(schoolId);
   const [selectedChild, setSelectedChild] = useState(null);
   const [academicYearId, setAcademicYearId] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
@@ -82,7 +84,8 @@ export default function ParentGrades() {
             schoolId={schoolId}
             term={termFilter}
             label="Download report card"
-            userRole="parent"
+            subscription={subscription}
+            userRole={userRole || "parent"}
           />
         )}
       </div>
