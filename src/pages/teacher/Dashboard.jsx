@@ -23,11 +23,13 @@ export default function TeacherDashboard() {
     loadTeacher();
   }, []);
 
-  const { data: classes = [] } = useQuery({ queryKey: ["classes"], queryFn: () => base44.entities.Class.list() });
-  const { data: students = [] } = useQuery({ queryKey: ["students"], queryFn: () => base44.entities.Student.list() });
+  const schoolId = teacherData?.school_id;
+  const { data: classes = [] } = useQuery({ queryKey: ["classes", schoolId], queryFn: () => schoolId ? base44.entities.Class.filter({ school_id: schoolId }) : [], enabled: !!schoolId });
+  const { data: students = [] } = useQuery({ queryKey: ["students", schoolId], queryFn: () => schoolId ? base44.entities.Student.filter({ school_id: schoolId }) : [], enabled: !!schoolId });
   const { data: todayAttendance = [] } = useQuery({
-    queryKey: ["attendance-today-teacher"],
-    queryFn: () => base44.entities.Attendance.filter({ date: format(new Date(), "yyyy-MM-dd") }),
+    queryKey: ["attendance-today-teacher", schoolId],
+    queryFn: () => schoolId ? base44.entities.Attendance.filter({ school_id: schoolId, date: format(new Date(), "yyyy-MM-dd") }) : [],
+    enabled: !!schoolId,
   });
 
   const myClasses = classes.filter((c) => c.teacher_id === teacherData?.id);
