@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, UserPlus, CheckCircle2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
 export default function Register() {
   const [email, setEmail] = useState("");
@@ -157,6 +158,7 @@ export default function Register() {
         <Button type="submit" className="w-full h-11" loading={loading}>
           Create account
         </Button>
+        <SocialAuthButtons returnTo="/setup" />
       </form>
     </AuthLayout>
   );

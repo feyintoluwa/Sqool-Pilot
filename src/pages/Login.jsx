@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, LogIn } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -87,6 +88,7 @@ export default function Login() {
         <Button type="submit" className="w-full h-11" loading={loading}>
           Sign in
         </Button>
+        <SocialAuthButtons returnTo={returnTo} />
       </form>
     </AuthLayout>
   );
