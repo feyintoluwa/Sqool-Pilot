@@ -13,6 +13,7 @@ import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 import { addToQueue, removeFromQueue } from "@/lib/offlineQueue";
+import { getActiveTermValue } from "@/lib/academicTerm";
 
 const STATUS_OPTIONS = [
   { value: "present", label: "Present", color: "bg-emerald-100 text-emerald-700 border-emerald-300" },
@@ -52,6 +53,14 @@ export default function TeacherAttendance() {
     queryFn: () => selectedClass ? base44.entities.Attendance.filter({ date, class_id: selectedClass }) : [],
     enabled: !!selectedClass,
   });
+
+  const { data: academicYears = [] } = useQuery({
+    queryKey: ["academic-years", school?.id],
+    queryFn: () => school ? base44.entities.AcademicYear.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+  const currentYear = academicYears.find((y) => y.is_current) || academicYears[0] || null;
+  const activeTermValue = getActiveTermValue(currentYear);
 
   // Fetch admin unlocks for the selected date/class
   const { data: unlocks = [] } = useQuery({
@@ -122,7 +131,7 @@ export default function TeacherAttendance() {
         date,
         status: attendanceMap[s.id] || "present",
         marked_by: user.email,
-        term: "term_1",
+        term: activeTermValue,
         submitted_at: submittedAt,
         is_backdated: isBackdated,
       }));
