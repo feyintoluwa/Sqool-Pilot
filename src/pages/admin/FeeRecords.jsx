@@ -153,9 +153,7 @@ export default function FeeRecords() {
       }
 
       if (toCreate.length === 0) return { count: 0 };
-      for (const rec of toCreate) {
-        await base44.entities.FeeRecord.create(rec);
-      }
+      await base44.entities.FeeRecord.bulkCreate(toCreate);
       return { count: toCreate.length };
     },
     onSuccess: (data) => {

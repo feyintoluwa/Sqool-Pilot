@@ -2,6 +2,7 @@ import { useEffect, useState, useRef } from "react";
 import { WifiOff, Wifi, AlertTriangle, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { getQueue } from "@/lib/offlineQueue";
+import { useOfflineSync } from "@/hooks/useOfflineSync";
 
 export default function NetworkStatusToast() {
   const [status, setStatus] = useState(null); // null | "offline" | "slow" | "back-online"
@@ -9,6 +10,8 @@ export default function NetworkStatusToast() {
   const [expanded, setExpanded] = useState(false);
   const wasOffline = useRef(false);
   const slowTimer = useRef(null);
+
+  useOfflineSync();
 
   const refreshQueue = () => setQueue(getQueue());
 

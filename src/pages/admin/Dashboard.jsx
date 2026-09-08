@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { Users, GraduationCap, BookOpen, ClipboardCheck } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
-import { format } from "date-fns";
+import { format, subDays } from "date-fns";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import AppLoader from "@/components/shared/AppLoader";
@@ -40,7 +40,7 @@ export default function AdminDashboard() {
 
   const { data: attendance = [] } = useQuery({
     queryKey: ["attendance-30d", school?.id],
-    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id }),
+    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id, date: { $gte: format(subDays(new Date(), 29), "yyyy-MM-dd") } }),
     enabled: !!school,
   });
 
