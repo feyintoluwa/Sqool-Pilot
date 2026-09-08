@@ -7,12 +7,10 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Top Brand Bar */}
-      <header className="w-full bg-primary">
-        <div className="h-20 flex items-center justify-center gap-3">
-          <div className="h-11 w-11 rounded-xl bg-primary-foreground/15 flex items-center justify-center shrink-0 ring-1 ring-primary-foreground/20">
-            <img src={SQOOL_LOGO} alt="" className="h-8 w-8 object-contain" />
-          </div>
-          <span className="font-bold text-primary-foreground text-xl tracking-tight">
+      <header className="w-full bg-background border-b border-border">
+        <div className="h-16 flex items-center justify-center gap-2.5 px-4">
+          <img src={SQOOL_LOGO} alt="Sqool Pilot" className="h-9 w-9 object-contain shrink-0" />
+          <span className="font-bold text-foreground text-xl tracking-tight">
             Sqool Pilot
           </span>
         </div>
