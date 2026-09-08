@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
@@ -13,6 +14,7 @@ export const AuthProvider = ({ children }) => {
   const [authError, setAuthError] = useState(null);
   const [authChecked, setAuthChecked] = useState(false);
   const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
+  const navigate = useNavigate();
 
   useEffect(() => {
     checkAppState();
@@ -128,9 +130,9 @@ export const AuthProvider = ({ children }) => {
   };
 
   const navigateToLogin = () => {
-    // Redirect to our custom login page with return URL
+    // Navigate to our custom login page with return URL (no full reload)
     const currentUrl = window.location.pathname + window.location.search;
-    window.location.href = `/login?returnTo=${encodeURIComponent(currentUrl)}`;
+    navigate(`/login?returnTo=${encodeURIComponent(currentUrl)}`);
   };
 
   return (

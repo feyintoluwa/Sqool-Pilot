@@ -220,16 +220,16 @@ const AuthenticatedApp = () => {
 function App() {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <QueryClientProvider client={queryClientInstance}>
-          <Router>
+      <Router>
+        <AuthProvider>
+          <QueryClientProvider client={queryClientInstance}>
             <AuthenticatedApp />
-          </Router>
-          <Toaster />
-          <SonnerToaster position="top-right" richColors closeButton />
-          <NetworkStatusToast />
-        </QueryClientProvider>
-      </AuthProvider>
+            <Toaster />
+            <SonnerToaster position="top-right" richColors closeButton />
+            <NetworkStatusToast />
+          </QueryClientProvider>
+        </AuthProvider>
+      </Router>
     </ThemeProvider>
   );
 }

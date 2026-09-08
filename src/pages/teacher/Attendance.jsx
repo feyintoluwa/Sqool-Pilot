@@ -16,10 +16,10 @@ import { addToQueue, removeFromQueue } from "@/lib/offlineQueue";
 import { getActiveTermValue } from "@/lib/academicTerm";
 
 const STATUS_OPTIONS = [
-  { value: "present", label: "Present", color: "bg-emerald-100 text-emerald-700 border-emerald-300" },
-  { value: "absent", label: "Absent", color: "bg-red-100 text-red-700 border-red-300" },
-  { value: "late", label: "Late", color: "bg-amber-100 text-amber-700 border-amber-300" },
-  { value: "excused", label: "Excused", color: "bg-blue-100 text-blue-700 border-blue-300" },
+  { value: "present", label: "Present", color: "bg-success/15 text-success border-success/20" },
+  { value: "absent", label: "Absent", color: "bg-destructive/10 text-destructive border-destructive/20" },
+  { value: "late", label: "Late", color: "bg-warning/15 text-warning border-warning/20" },
+  { value: "excused", label: "Excused", color: "bg-primary/10 text-primary border-primary/20" },
 ];
 
 export default function TeacherAttendance() {
@@ -200,31 +200,31 @@ export default function TeacherAttendance() {
 
       {/* Banners */}
       {isFutureDate && (
-        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-red-50 text-red-700 text-sm border border-red-200">
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-destructive/10 text-destructive text-sm border border-destructive/20">
           <Lock className="h-4 w-4 shrink-0" />
           You cannot take attendance for a future date.
         </div>
       )}
       {isPastDate && !isUnlocked && !isFutureDate && (
-        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-50 text-amber-700 text-sm border border-amber-200">
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-warning/15 text-warning text-sm border border-warning/20">
           <Lock className="h-4 w-4 shrink-0" />
           Past-date attendance is locked. Contact your admin to unlock this date.
         </div>
       )}
       {isPastDate && isUnlocked && (
-        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-blue-50 text-blue-700 text-sm border border-blue-200">
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-primary/10 text-primary text-sm border border-primary/20">
           <CheckCircle className="h-4 w-4 shrink-0" />
           Admin has unlocked this past date. Attendance submitted will be marked as backdated.
         </div>
       )}
       {windowClosed && (
-        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-amber-50 text-amber-700 text-sm border border-amber-200">
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-warning/15 text-warning text-sm border border-warning/20">
           <AlertCircle className="h-4 w-4 shrink-0" />
           Attendance window closed at <strong className="mx-1">{windowEnd}</strong>. Editing is disabled. Contact admin to unlock.
         </div>
       )}
       {alreadySubmitted && isWindowOpen && (
-        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-emerald-50 text-emerald-700 text-sm border border-emerald-200">
+        <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-success/15 text-success text-sm border border-success/20">
           <CheckCircle className="h-4 w-4 shrink-0" />
           Attendance already submitted for this date. You can re-submit to update.
         </div>
@@ -257,11 +257,11 @@ export default function TeacherAttendance() {
         <>
           {/* Success feedback banner */}
           {submitted && (
-            <div className="flex items-center gap-3 p-4 mb-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800">
-              <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+            <div className="flex items-center gap-3 p-4 mb-4 rounded-xl bg-success/15 border border-success/20 text-success">
+              <CheckCircle2 className="h-5 w-5 text-success shrink-0" />
               <div>
                 <p className="font-semibold text-sm">Attendance saved</p>
-                <p className="text-xs text-emerald-700 mt-0.5">
+                <p className="text-xs text-success mt-0.5">
                   {isWindowOpen ? "You can still edit and re-submit before the window closes at " + windowEnd + "." : "The submission window is now closed."}
                 </p>
               </div>

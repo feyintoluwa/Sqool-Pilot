@@ -44,7 +44,7 @@ function OnboardingTab({ user, steps, completedSteps, onStepComplete, onComplete
               key={step.id}
               layout
               className={`rounded-xl border p-3 transition-colors ${
-                isComplete ? "bg-emerald-50 border-emerald-200" : "bg-card border-border hover:border-primary/30"
+                isComplete ? "bg-success/15 border-success/20" : "bg-card border-border hover:border-primary/30"
               }`}
             >
               <div className="flex items-start gap-3">
@@ -52,7 +52,7 @@ function OnboardingTab({ user, steps, completedSteps, onStepComplete, onComplete
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2">
                     {isComplete
-                      ? <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                      ? <CheckCircle2 className="h-3.5 w-3.5 text-success shrink-0" />
                       : <Circle className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                     }
                     <p className={`text-sm font-medium ${isComplete ? "line-through text-muted-foreground" : ""}`}>
@@ -92,10 +92,10 @@ function OnboardingTab({ user, steps, completedSteps, onStepComplete, onComplete
         <motion.div
           initial={{ opacity: 0, y: 8 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-center"
+          className="rounded-xl bg-success/15 border border-success/20 p-4 text-center"
         >
-          <p className="text-emerald-700 font-semibold text-sm">🎉 You're all set!</p>
-          <p className="text-emerald-600 text-xs mt-1">You've completed your onboarding.</p>
+          <p className="text-success font-semibold text-sm">🎉 You're all set!</p>
+          <p className="text-success text-xs mt-1">You've completed your onboarding.</p>
           <Button size="sm" className="mt-3 rounded-lg" onClick={onComplete}>Done</Button>
         </motion.div>
       )}
@@ -149,16 +149,16 @@ function isUncertainResponse(text) {
 function WhatsAppHandover() {
   const url = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hi, I need help with Sqool Pilot.")}`;
   return (
-    <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 flex items-start gap-3">
-      <PhoneCall className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5" />
+    <div className="rounded-xl bg-success/15 border border-success/20 p-3 flex items-start gap-3">
+      <PhoneCall className="h-4 w-4 text-success shrink-0 mt-0.5" />
       <div className="flex-1 min-w-0">
-        <p className="text-xs font-semibold text-emerald-800 mb-1">Need human support?</p>
-        <p className="text-xs text-emerald-700 mb-2">Our support team is available on WhatsApp to help you.</p>
+        <p className="text-xs font-semibold text-success mb-1">Need human support?</p>
+        <p className="text-xs text-success mb-2">Our support team is available on WhatsApp to help you.</p>
         <a
           href={url}
           target="_blank"
           rel="noopener noreferrer"
-          className="inline-flex items-center gap-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
+          className="inline-flex items-center gap-1.5 bg-success hover:bg-success/90 text-white text-xs font-medium px-3 py-1.5 rounded-lg transition-colors"
         >
           <PhoneCall className="h-3 w-3" /> Chat on WhatsApp
         </a>
