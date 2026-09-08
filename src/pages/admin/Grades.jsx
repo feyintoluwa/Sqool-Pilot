@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -187,6 +187,30 @@ export default function AdminGrades() {
     : [];
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
   const publishSectionRef = useRef(null);
+  const rootRef = useRef(null);
+  const [showFab, setShowFab] = useState(false);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return;
+    let scroller = root.parentElement;
+    while (scroller && scroller !== document.body) {
+      const style = getComputedStyle(scroller);
+      if (/(auto|scroll)/.test(style.overflowY)) break;
+      scroller = scroller.parentElement;
+    }
+    if (!scroller || scroller === document.body) scroller = window;
+
+    const onScroll = () => {
+      const top = scroller === window ? window.scrollY : scroller.scrollTop;
+      const section = publishSectionRef.current;
+      const sectionVisible = section && section.getBoundingClientRect().top < window.innerHeight * 0.85;
+      setShowFab(top > 250 && !sectionVisible);
+    };
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    onScroll();
+    return () => scroller.removeEventListener("scroll", onScroll);
+  }, []);
 
   const getScoreColor = (score) => score >= 70 ? "bg-emerald-50 text-emerald-700" : score >= 50 ? "bg-amber-50 text-amber-700" : "bg-red-50 text-red-700";
 
@@ -211,7 +235,7 @@ export default function AdminGrades() {
   if (schoolLoading) return <AppLoader />;
 
   return (
-    <div>
+    <div ref={rootRef}>
       <PageHeader title="Grades & Assessments" description="Manage grades, locking, and report card publishing"
         actions={
           <Button variant="outline" onClick={openConfig} className="rounded-xl"><Settings className="h-4 w-4 mr-2" />Grading Config</Button>
@@ -352,10 +376,10 @@ export default function AdminGrades() {
         )}
       </Card>
 
-      {/* Floating scroll-to-publish button */}
+      {/* Floating scroll-to-publish button — appears on scroll, hides near the section */}
       <button
         onClick={() => publishSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        className="fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-all text-sm font-medium"
+        className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-all duration-300 text-sm font-medium ${showFab ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-4 pointer-events-none"}`}
         title="Jump to Publish / Unpublish"
       >
         <ArrowDown className="h-4 w-4" />
