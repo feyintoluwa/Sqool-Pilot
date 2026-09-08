@@ -25,6 +25,13 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const greeting = _hour < 5 ? "Good evening" : _hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening";
   const firstName = (displayName || userName || "").trim().split(/\s+/)[0] || "there";
   const todayStr = format(_now, "MMM d, yyyy");
+  const roleLabel = role === "admin" ? "Admin" : role === "teacher" ? "Teacher" : "Parent";
+  const rolePillClass =
+    role === "admin"
+      ? "bg-primary/10 text-primary"
+      : role === "teacher"
+      ? "bg-success/10 text-success"
+      : "bg-warning/15 text-warning";
 
   return (
     <div className="h-[100dvh] flex bg-background overflow-hidden">
@@ -60,6 +67,9 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               <p className="font-semibold text-base leading-none text-primary truncate">
                 Sqool Pilot
               </p>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none ${rolePillClass}`}>
+                {roleLabel} Portal
+              </span>
             </div>
             <GlobalSearch />
             <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
