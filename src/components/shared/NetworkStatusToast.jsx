@@ -30,6 +30,7 @@ export default function NetworkStatusToast() {
       slowTimer.current = setTimeout(() => setStatus(null), 3000);
     } else if (checkSlowConnection()) {
       setStatus("slow");
+      slowTimer.current = setTimeout(() => setStatus(null), 4000);
     } else {
       setStatus(null);
     }
@@ -49,6 +50,7 @@ export default function NetworkStatusToast() {
       refreshQueue();
     } else if (checkSlowConnection()) {
       setStatus("slow");
+      slowTimer.current = setTimeout(() => setStatus(null), 4000);
     }
 
     window.addEventListener("online", handleOnline);
@@ -58,8 +60,10 @@ export default function NetworkStatusToast() {
     const connection = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
     if (connection) {
       connection.addEventListener("change", () => {
-        if (navigator.onLine && checkSlowConnection()) setStatus("slow");
-        else if (navigator.onLine) setStatus(null);
+        if (navigator.onLine && checkSlowConnection()) {
+          setStatus("slow");
+          slowTimer.current = setTimeout(() => setStatus(null), 4000);
+        } else if (navigator.onLine) setStatus(null);
       });
     }
 
@@ -105,7 +109,8 @@ export default function NetworkStatusToast() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-amber-500 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-full shadow-xl"
+          onClick={() => setStatus(null)}
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-amber-500 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-full shadow-xl cursor-pointer touch-manipulation"
         >
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>Slow connection detected</span>
