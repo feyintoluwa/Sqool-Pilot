@@ -8,11 +8,11 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
     <div className="min-h-screen flex flex-col bg-background">
       {/* Top Brand Bar */}
       <header className="w-full bg-primary">
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center gap-2.5">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-center gap-2.5">
           <div className="h-8 w-8 rounded-md bg-primary-foreground/15 flex items-center justify-center shrink-0">
             <img src={SQOOL_LOGO} alt="" className="h-6 w-6 object-contain" />
           </div>
-          <span className="font-semibold text-primary-foreground text-[15px] tracking-tight">
+          <span className="font-bold text-primary-foreground text-[15px] tracking-tight">
             Sqool Pilot
           </span>
         </div>
