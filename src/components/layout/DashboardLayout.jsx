@@ -39,10 +39,10 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               variant="ghost"
               size="icon"
               onClick={() => setSidebarOpen((prev) => !prev)}
-              className={`transition-colors shrink-0 h-8 w-8 ${sidebarOpen ? "text-primary" : "hover:bg-muted"}`}
+              className={`transition-colors shrink-0 h-11 w-11 -ml-2 touch-manipulation active:scale-95 ${sidebarOpen ? "text-primary" : "hover:bg-muted"}`}
               aria-label={sidebarOpen ? "Close menu" : "Open menu"}
             >
-              {sidebarOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
             <div className="flex-1 min-w-0 overflow-hidden flex items-center gap-2">
               <img
