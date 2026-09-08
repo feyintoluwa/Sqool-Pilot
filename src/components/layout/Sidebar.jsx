@@ -28,7 +28,7 @@ const roleNavSections = {
     {
       section: "Academics",
       items: [
-        { label: "Attendance", icon: ClipboardList, path: "/admin/attendance" },
+        { label: "Student Attendance", icon: ClipboardList, path: "/admin/attendance" },
         { label: "Teacher Attendance", icon: Timer, path: "/admin/teacher-attendance" },
         { label: "Grades", icon: Trophy, path: "/admin/grades" },
         { label: "Academic Years", icon: CalendarRange, path: "/admin/academic-years" },

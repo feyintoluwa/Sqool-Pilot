@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Clock, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor } from "lucide-react";
+import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
@@ -20,20 +20,10 @@ export default function AdminSettings() {
   const [schoolName, setSchoolName] = useState("");
   const [deleteDialog, setDeleteDialog] = useState(null); // null | "data" | "account"
   const [saving, setSaving] = useState(false);
-  const [windowEnd, setWindowEnd] = useState("10:00");
-  const [savingWindow, setSavingWindow] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   const [signatureUrl, setSignatureUrl] = useState("");
   const fileInputRef = useRef(null);
   const signatureInputRef = useRef(null);
-
-  const { data: configs = [] } = useQuery({
-    queryKey: ["grading-config", school?.id],
-    queryFn: () => base44.entities.GradingConfig.filter({ school_id: school.id }),
-    enabled: !!school,
-  });
-
-  const gradingConfig = configs[0];
 
   useEffect(() => {
     if (school) {
@@ -141,29 +131,12 @@ export default function AdminSettings() {
     toast.success("Signature removed");
   };
 
-  useEffect(() => {
-    if (gradingConfig) setWindowEnd(gradingConfig.attendance_window_end || "10:00");
-  }, [gradingConfig]);
-
   const handleSaveSchool = async () => {
     if (!school?.id) return;
     setSaving(true);
     await base44.entities.School.update(school.id, { name: schoolName });
     setSaving(false);
     toast.success("School name updated");
-  };
-
-  const handleSaveWindow = async () => {
-    if (!school?.id) return;
-    setSavingWindow(true);
-    if (gradingConfig) {
-      await base44.entities.GradingConfig.update(gradingConfig.id, { attendance_window_end: windowEnd });
-    } else {
-      await base44.entities.GradingConfig.create({ school_id: school.id, attendance_window_end: windowEnd });
-    }
-    qc.invalidateQueries({ queryKey: ["grading-config"] });
-    setSavingWindow(false);
-    toast.success("Attendance window updated");
   };
 
   if (loading || !school) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
@@ -339,33 +312,6 @@ export default function AdminSettings() {
           </div>
         </Card>
 
-        {/* Attendance Window */}
-        <Card className="border shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
-              <Clock className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Attendance Submission Window</h3>
-              <p className="text-sm text-muted-foreground">Set the deadline for teachers to submit daily attendance</p>
-            </div>
-          </div>
-          <div>
-            <Label>Submission Deadline (Time)</Label>
-            <Input
-              type="time"
-              value={windowEnd}
-              onChange={(e) => setWindowEnd(e.target.value)}
-              className="mt-1.5 h-10 rounded-xl w-36"
-            />
-            <p className="text-xs text-muted-foreground mt-1">
-              Teachers will not be able to submit attendance after this time on the same day.
-            </p>
-          </div>
-          <Button onClick={handleSaveWindow} disabled={savingWindow} className="mt-6 rounded-xl">
-            <Save className="h-4 w-4 mr-2" />{savingWindow ? "Saving..." : "Save window"}
-          </Button>
-        </Card>
         {/* Appearance */}
         <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">

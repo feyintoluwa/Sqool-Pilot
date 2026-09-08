@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2, Unlock, Trash2, CalendarClock } from "lucide-react";
+import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2, Unlock, Trash2, CalendarClock, Save } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
@@ -31,6 +31,8 @@ export default function AdminAttendance() {
   const [selectedStudent, setSelectedStudent] = useState("all");
   const [selectedClass, setSelectedClass] = useState("all");
   const [unlockForm, setUnlockForm] = useState({ date: "", class_id: "all", note: "" });
+  const [windowEnd, setWindowEnd] = useState("10:00");
+  const [savingWindow, setSavingWindow] = useState(false);
 
   const { data: attendance = [], isLoading } = useQuery({
     queryKey: ["attendance-all", school?.id],
@@ -64,6 +66,8 @@ export default function AdminAttendance() {
 
   const threshold = config[0]?.attendance_threshold || 75;
 
+  useEffect(() => { if (config[0]) setWindowEnd(config[0].attendance_window_end || "10:00"); }, [config]);
+
   const createUnlockMutation = useMutation({
     mutationFn: async (data) => {
       const user = await base44.auth.me();
@@ -86,6 +90,19 @@ export default function AdminAttendance() {
     mutationFn: (id) => base44.entities.AttendanceUnlock.delete(id),
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance-unlocks"] }); toast.success("Unlock removed"); },
   });
+
+  const handleSaveWindow = async () => {
+    if (!school?.id) return;
+    setSavingWindow(true);
+    if (config[0]) {
+      await base44.entities.GradingConfig.update(config[0].id, { attendance_window_end: windowEnd });
+    } else {
+      await base44.entities.GradingConfig.create({ school_id: school.id, attendance_window_end: windowEnd });
+    }
+    qc.invalidateQueries({ queryKey: ["grading-config"] });
+    setSavingWindow(false);
+    toast.success("Attendance window updated");
+  };
 
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
@@ -177,7 +194,7 @@ export default function AdminAttendance() {
 
       {/* View tabs */}
       <div className="flex flex-wrap gap-2 mb-6">
-        {[["daily", "Daily View"], ["heatmap", "30-Day Heatmap"], ["students", "Student History"], ["unlocks", "Unlock Past Dates"]].map(([v, label]) => (
+        {[["daily", "Daily View"], ["heatmap", "30-Day Heatmap"], ["students", "Student History"], ["unlocks", "Unlock Past Dates"], ["window", "Submission Window"]].map(([v, label]) => (
           <button key={v} onClick={() => setView(v)} className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${view === v ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
             {label}
           </button>
@@ -341,6 +358,20 @@ export default function AdminAttendance() {
             )}
           </Card>
         </div>
+      )}
+
+      {view === "window" && (
+        <Card className="border shadow-sm p-6 max-w-lg">
+          <h3 className="font-semibold mb-1 flex items-center gap-2"><Clock className="h-4 w-4 text-primary" />Attendance Submission Window</h3>
+          <p className="text-sm text-muted-foreground mb-4">Set the daily deadline for teachers to submit attendance. After this time, teachers can no longer mark attendance for the day, and any class that has not submitted triggers a missed-attendance alert to you.</p>
+          <div>
+            <Label>Submission Deadline (Time)</Label>
+            <Input type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} className="mt-1.5 h-10 rounded-xl w-36" />
+          </div>
+          <Button onClick={handleSaveWindow} disabled={savingWindow} className="mt-6 rounded-xl">
+            <Save className="h-4 w-4 mr-2" />{savingWindow ? "Saving..." : "Save window"}
+          </Button>
+        </Card>
       )}
     </div>
   );

@@ -11,7 +11,7 @@ const TAB_CONFIG = {
   admin: [
     { label: "Overview", icon: Gauge, path: "/admin" },
     { label: "Students", icon: GraduationCap, path: "/admin/students" },
-    { label: "Attendance", icon: ClipboardList, path: "/admin/attendance" },
+    { label: "Student Attendance", icon: ClipboardList, path: "/admin/attendance" },
     { label: "Grades", icon: Trophy, path: "/admin/grades" },
   ],
   teacher: [

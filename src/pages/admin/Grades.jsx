@@ -230,15 +230,9 @@ export default function AdminGrades() {
               </div>
             ))}
           </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 sm:gap-4 mb-6">
-            <div>
-              <Label className="text-xs">Attendance Window End</Label>
-              <Input type="time" value={configForm.attendance_window_end || "10:00"} onChange={(e) => setConfigForm((f) => ({ ...f, attendance_window_end: e.target.value }))} className="mt-1 h-9 rounded-xl" />
-            </div>
-            <div>
-              <Label className="text-xs">Low Attendance Threshold (%)</Label>
-              <Input type="number" min={0} max={100} value={configForm.attendance_threshold || 75} onChange={(e) => setConfigForm((f) => ({ ...f, attendance_threshold: parseInt(e.target.value) || 75 }))} className="mt-1 h-9 rounded-xl" />
-            </div>
+          <div className="mb-6">
+            <Label className="text-xs">Low Attendance Threshold (%)</Label>
+            <Input type="number" min={0} max={100} value={configForm.attendance_threshold || 75} onChange={(e) => setConfigForm((f) => ({ ...f, attendance_threshold: parseInt(e.target.value) || 75 }))} className="mt-1 h-9 rounded-xl sm:max-w-xs" />
           </div>
           <div className="flex gap-2">
             <Button onClick={() => saveConfigMutation.mutate(configForm)} disabled={saveConfigMutation.isPending} className="rounded-xl">{saveConfigMutation.isPending ? "Saving..." : "Save Config"}</Button>
