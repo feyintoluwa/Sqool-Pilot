@@ -32,6 +32,7 @@ export default function AdminGrades() {
   const [academicYearId, setAcademicYearId] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
   const [selectedClass, setSelectedClass] = useState("all");
+  const [selectedSubject, setSelectedSubject] = useState("all");
   const [view, setView] = useState("grades"); // grades | config
   const [showConfig, setShowConfig] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
@@ -143,7 +144,8 @@ export default function AdminGrades() {
     },
   });
 
-  const filtered = grades;
+  const uniqueSubjects = [...new Set(grades.map((g) => g.subject).filter(Boolean))].sort();
+  const filtered = selectedSubject === "all" ? grades : grades.filter((g) => g.subject === selectedSubject);
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
 
   // Per-student publish toggle
@@ -260,6 +262,13 @@ export default function AdminGrades() {
             <SelectContent>
               <SelectItem value="all">All Classes</SelectItem>
               {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+            </SelectContent>
+          </Select>
+          <Select value={selectedSubject} onValueChange={setSelectedSubject}>
+            <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Subjects</SelectItem>
+              {uniqueSubjects.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
