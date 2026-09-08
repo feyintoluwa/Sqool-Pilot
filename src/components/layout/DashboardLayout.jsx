@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
-import { Menu, X } from "lucide-react";
+import { Menu, X, Calendar } from "lucide-react";
+import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";
 import BottomTabBar from "./BottomTabBar";
@@ -19,6 +20,12 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const { user, isOpen, hasChecked, openAssistant, closeAssistant, markStepComplete, completeOnboarding } = usePilotAI();
   const location = useLocation();
 
+  const _now = new Date();
+  const _hour = _now.getHours();
+  const greeting = _hour < 5 ? "Good evening" : _hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening";
+  const firstName = (displayName || userName || "").trim().split(/\s+/)[0] || "there";
+  const todayStr = format(_now, "MMM d, yyyy");
+
   return (
     <div className="h-[100dvh] flex bg-background overflow-hidden">
       <Sidebar
@@ -33,7 +40,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       />
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Mobile header */}
-        <header className="lg:hidden sticky top-0 z-30 bg-card border-b border-border" style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))", paddingBottom: "0.625rem" }}>
+        <header className="lg:hidden sticky top-0 z-30 bg-card border-b border-border" style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))", paddingBottom: "0.75rem" }}>
           <div className="flex items-center gap-2 px-3">
             <Button
               variant="ghost"
@@ -50,13 +57,22 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
                 alt="Sqool Pilot"
                 className="h-7 w-7 rounded-md object-cover shrink-0"
               />
-              <p className="font-bold text-2xl leading-none text-primary truncate">
+              <p className="font-semibold text-base leading-none text-primary truncate">
                 Sqool Pilot
               </p>
             </div>
             <GlobalSearch />
             <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-primary font-semibold text-xs shrink-0">
               {(displayName || userName || "U").charAt(0).toUpperCase()}
+            </div>
+          </div>
+          <div className="px-3 pt-2">
+            <p className="text-2xl font-bold leading-tight text-foreground truncate">
+              {greeting}, {firstName}
+            </p>
+            <div className="flex items-center gap-1.5 mt-1 text-sm text-muted-foreground">
+              <Calendar className="h-3.5 w-3.5 shrink-0" />
+              <span>Today, {todayStr}</span>
             </div>
           </div>
         </header>
