@@ -2,7 +2,7 @@ import { useState, useRef, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, BookOpen, Users, GraduationCap, Trash2, UserCog, ChevronDown } from "lucide-react";
+import { Plus, BookOpen, Users, GraduationCap, Trash2, UserCog, ChevronDown, Pencil } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -87,6 +87,8 @@ export default function Classes() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [reassignClass, setReassignClass] = useState(null); // class object
   const [newTeacherId, setNewTeacherId] = useState("");
+  const [editClass, setEditClass] = useState(null);
+  const [editForm, setEditForm] = useState({ name: "", level: "primary", capacity: 30 });
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -132,6 +134,16 @@ export default function Classes() {
     onError: () => toast.error("Couldn't reassign teacher. Try again."),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: ({ classId, data }) => base44.entities.Class.update(classId, data),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["classes"] });
+      setEditClass(null);
+      toast.success("Class updated");
+    },
+    onError: () => toast.error("Couldn't update class. Try again."),
+  });
+
   const getTeacherName = (id) => teachers.find((t) => t.id === id)?.full_name || "Unassigned";
   const getStudentCount = (classId) => students.filter((s) => s.class_id === classId).length;
 
@@ -155,6 +167,9 @@ export default function Classes() {
                 </div>
                 <div className="flex items-center gap-2">
                   <Badge variant="secondary" className="capitalize">{cls.level}</Badge>
+                  <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" title="Edit class" onClick={() => { setEditClass(cls); setEditForm({ name: cls.name, level: cls.level || "primary", capacity: cls.capacity || 30 }); }}>
+                    <Pencil className="h-3.5 w-3.5" />
+                  </Button>
                   <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground hover:text-primary" title="Reassign Teacher" onClick={() => { setReassignClass(cls); setNewTeacherId(cls.teacher_id || ""); }}>
                     <UserCog className="h-3.5 w-3.5" />
                   </Button>
@@ -203,6 +218,34 @@ export default function Classes() {
               className="rounded-xl"
             >
               {reassignMutation.isPending ? "Saving..." : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Class Dialog */}
+      <Dialog open={!!editClass} onOpenChange={(o) => { if (!o) setEditClass(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Edit class</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div><Label>Class Name</Label><Input value={editForm.name} onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} placeholder="e.g. JSS1, SS2A" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Level</Label>
+              <Select value={editForm.level} onValueChange={(v) => setEditForm({ ...editForm, level: v })}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
+                <SelectContent><SelectItem value="primary">Primary</SelectItem><SelectItem value="secondary">Secondary</SelectItem></SelectContent>
+              </Select>
+            </div>
+            <div><Label>Capacity</Label><Input type="number" min="1" value={editForm.capacity} onChange={(e) => setEditForm({ ...editForm, capacity: e.target.value === "" ? "" : parseInt(e.target.value) })} placeholder="30" className="mt-1.5 h-10 rounded-xl" /></div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditClass(null)} className="rounded-xl">Cancel</Button>
+            <Button
+              onClick={() => updateMutation.mutate({ classId: editClass.id, data: { name: editForm.name, level: editForm.level, capacity: editForm.capacity === "" || !editForm.capacity ? 30 : editForm.capacity } })}
+              loading={updateMutation.isPending}
+              disabled={!editForm.name}
+              className="rounded-xl"
+            >
+              {updateMutation.isPending ? "Saving..." : "Save changes"}
             </Button>
           </DialogFooter>
         </DialogContent>
