@@ -20,7 +20,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const location = useLocation();
 
   return (
-    <div className="h-screen flex bg-background overflow-hidden">
+    <div className="h-[100dvh] flex bg-background overflow-hidden">
       <Sidebar
         role={role}
         isOpen={sidebarOpen}
@@ -74,7 +74,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
             <GlobalSearch />
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden overscroll-y-contain pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden overscroll-y-none pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0 scrollbar-thin">
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
