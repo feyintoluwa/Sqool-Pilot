@@ -4,18 +4,17 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 const navLinks = [
-  { label: "Home", href: "#home" },
-  { label: "Features", href: "#features" },
+  { label: "Why", href: "#why" },
+  { label: "Product", href: "#product" },
+  { label: "Compare", href: "#compare" },
   { label: "Pricing", href: "#pricing" },
   { label: "FAQ", href: "#faq" },
-  { label: "Contact", href: "#contact" },
 ];
 
 export default function LandingNav() {
   const [open, setOpen] = useState(false);
   const navigate = useNavigate();
 
-  const goToLogin = () => navigate("/login?returnTo=/setup");
   const goToSignup = () => navigate("/login?returnTo=/setup");
 
   return (
@@ -37,9 +36,6 @@ export default function LandingNav() {
         </div>
 
         <div className="hidden md:flex items-center gap-3">
-          <Button variant="ghost" size="sm" onClick={goToLogin} className="rounded-xl">
-            Login
-          </Button>
           <Button size="sm" onClick={goToSignup} className="rounded-xl px-5">
             Get Started
           </Button>
@@ -57,10 +53,7 @@ export default function LandingNav() {
               {l.label}
             </a>
           ))}
-          <div className="flex gap-2 pt-2">
-            <Button variant="outline" size="sm" onClick={goToLogin} className="rounded-xl flex-1">Login</Button>
-            <Button size="sm" onClick={goToSignup} className="rounded-xl flex-1">Get Started</Button>
-          </div>
+          <Button size="sm" onClick={() => { setOpen(false); goToSignup(); }} className="rounded-xl w-full">Get Started</Button>
         </div>
       )}
     </nav>

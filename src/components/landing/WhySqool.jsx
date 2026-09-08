@@ -1,26 +1,31 @@
-import { Zap, Layers, Globe, ShieldCheck, School } from "lucide-react";
-
-const points = [
-  { icon: Zap, title: "Simple", desc: "Designed so school administrators don't need to be technology experts." },
-  { icon: Layers, title: "All-in-one", desc: "Manage multiple areas of your school from one platform." },
-  { icon: Globe, title: "Accessible", desc: "Access your school information from anywhere, on any device." },
-  { icon: ShieldCheck, title: "Secure", desc: "School information is protected with role-based access and appropriate security controls." },
-  { icon: School, title: "Built for schools", desc: "Designed around everyday school administration, not generic business management." },
+const pains = [
+  { n: "01", pain: "Chasing fees over WhatsApp at the end of every term", fix: "Fee records, balances and automatic reminders — parents see what they owe without you messaging them one by one." },
+  { n: "02", pain: "End-of-term result printing that takes days", fix: "Teachers enter CA and exam scores, Sqool Pilot generates printable report cards in minutes." },
+  { n: "03", pain: "Attendance registers that go missing or get faked", fix: "Geofenced clock-in and AI face verification for staff — attendance that can't be marked from home." },
+  { n: "04", pain: "Parents asking for updates you already sent", fix: "A parent portal where they see attendance, fees and grades themselves, anytime." },
+  { n: "05", pain: "Three different tools that don't talk to each other", fix: "One platform — students, teachers, parents, fees and results connected, not copy-pasted." },
 ];
 
 export default function WhySqool() {
   return (
-    <section className="py-16 px-4 sm:px-8 bg-background">
-      <div className="max-w-6xl mx-auto">
-        <h2 className="text-3xl font-extrabold tracking-tight text-center mb-12">Why Sqool Pilot?</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-          {points.map((p) => (
-            <div key={p.title} className="text-center">
-              <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
-                <p.icon className="h-6 w-6 text-primary" />
+    <section id="why" className="py-16 sm:py-20 px-4 sm:px-8 bg-background">
+      <div className="max-w-4xl mx-auto">
+        <p className="font-mono text-xs text-primary mb-3 tracking-wide">Why Sqool Pilot</p>
+        <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight leading-tight">
+          The problems every Nigerian school owner already lives with.
+        </h2>
+        <p className="mt-3 text-muted-foreground max-w-2xl">We built Sqool Pilot around the actual daily grind — not generic school management theory.</p>
+
+        <div className="mt-12 space-y-4">
+          {pains.map((p) => (
+            <div key={p.n} className="grid sm:grid-cols-12 gap-3 sm:gap-6 items-start rounded-xl border border-border bg-card p-5 sm:p-6">
+              <div className="sm:col-span-1 font-mono text-sm font-semibold text-primary pt-0.5">{p.n}</div>
+              <div className="sm:col-span-5">
+                <p className="font-semibold text-foreground leading-snug">{p.pain}</p>
               </div>
-              <h3 className="font-semibold mb-1.5">{p.title}</h3>
-              <p className="text-sm text-muted-foreground leading-relaxed">{p.desc}</p>
+              <div className="sm:col-span-6">
+                <p className="text-sm text-muted-foreground leading-relaxed">{p.fix}</p>
+              </div>
             </div>
           ))}
         </div>
