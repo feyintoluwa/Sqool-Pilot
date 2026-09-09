@@ -1,15 +1,27 @@
 import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 
 /**
  * Returns the current user's school context.
  * For admins: finds/creates their school record.
  * For teachers: finds their teacher record and linked school.
+ * Also exposes the current academic year via a shared React Query key
+ * so every page reads from one cache entry.
  */
 export function useSchoolContext() {
   const [school, setSchool] = useState(null);
   const [teacher, setTeacher] = useState(null);
   const [loading, setLoading] = useState(true);
+
+  const { data: currentYear } = useQuery({
+    queryKey: ["current-academic-year", school?.id],
+    queryFn: () =>
+      base44.entities.AcademicYear
+        .filter({ school_id: school.id, is_current: true })
+        .then((r) => r[0] || null),
+    enabled: !!school,
+  });
 
   useEffect(() => {
     const load = async () => {
@@ -81,5 +93,5 @@ export function useSchoolContext() {
     load();
   }, []);
 
-  return { school, teacher, loading };
+  return { school, teacher, loading, currentYear };
 }

@@ -93,6 +93,19 @@ export default function SchoolRegister() {
       billing_mode: "monthly",
     });
 
+    // Create a default current academic year so the admin lands ready to work
+    const yr = new Date().getFullYear();
+    await base44.entities.AcademicYear.create({
+      name: `${yr}/${yr + 1}`,
+      school_id: newSchool.id,
+      is_current: true,
+      terms: [
+        { name: "First Term", start_date: "", end_date: "", is_active: false },
+        { name: "Second Term", start_date: "", end_date: "", is_active: false },
+        { name: "Third Term", start_date: "", end_date: "", is_active: false },
+      ],
+    });
+
     base44.analytics.track({ eventName: "school_registered" });
 
     // Wait for the admin role to propagate before redirecting, so the user
