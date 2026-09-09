@@ -193,45 +193,48 @@ export default function AdminAttendance() {
       <PageHeader title="Attendance" description="School-wide attendance overview and reports" />
 
       {/* View tabs */}
-      <div className="flex flex-wrap gap-2 mb-6">
-        {[["daily", "Daily View"], ["heatmap", "30-Day Heatmap"], ["students", "Student History"], ["unlocks", "Unlock Past Dates"], ["window", "Submission Window"]].map(([v, label]) => (
-          <button key={v} onClick={() => setView(v)} className={`px-4 py-2 rounded-xl text-sm font-medium transition-colors ${view === v ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
-            {label}
+      <div className="flex flex-wrap gap-1.5 mb-3">
+        {[["daily", "Daily", FileCheck], ["heatmap", "Heatmap", BarChart2], ["students", "History", Users], ["unlocks", "Unlocks", Unlock], ["window", "Window", Clock]].map(([v, label, Icon]) => (
+          <button key={v} onClick={() => setView(v)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${view === v ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
+            <Icon className="h-3.5 w-3.5" />{label}
           </button>
         ))}
       </div>
 
       {/* Alerts */}
       {lowAttendance.length > 0 && (
-        <Card className="border shadow-sm p-4 mb-6 bg-destructive/10 border border-destructive/20">
-          <p className="font-semibold text-destructive text-sm flex items-center gap-2 mb-2"><Users className="h-4 w-4" />{lowAttendance.length} student(s) below {threshold}% attendance</p>
-          <div className="flex flex-wrap gap-2">
-            {lowAttendance.map((s) => (
-              <Badge key={s.id} className="bg-destructive/15 text-destructive">{s.full_name} — {s.pct}%</Badge>
+        <div className="flex flex-wrap items-center gap-2 mb-3 px-3 py-2 rounded-lg bg-destructive/10 border border-destructive/20">
+          <p className="font-semibold text-destructive text-xs flex items-center gap-1.5 whitespace-nowrap"><Users className="h-3.5 w-3.5" />{lowAttendance.length} below {threshold}%:</p>
+          <div className="flex flex-wrap gap-1.5">
+            {lowAttendance.slice(0, 6).map((s) => (
+              <Badge key={s.id} className="bg-destructive/15 text-destructive text-xs">{s.full_name} — {s.pct}%</Badge>
             ))}
+            {lowAttendance.length > 6 && <Badge className="bg-destructive/15 text-destructive text-xs">+{lowAttendance.length - 6} more</Badge>}
           </div>
-        </Card>
+        </div>
       )}
 
       {view === "daily" && (
         <>
-          <div className="flex flex-col sm:flex-row gap-3 mb-5">
-            <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-44 h-10 rounded-xl" />
-            <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger className="w-full sm:w-48 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Classes</SelectItem>
-                {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid grid-cols-4 gap-3 mb-5">
-            {[["Present", presentCount, "text-success"], ["Absent", absentCount, "text-destructive"], ["Late", lateCount, "text-warning"], ["Excused", excusedCount, "text-primary"]].map(([label, count, color]) => (
-              <Card key={label} className="border shadow-sm p-4 text-center">
-                <p className={`text-2xl font-bold font-mono ${color}`}>{count}</p>
-                <p className="text-xs text-muted-foreground mt-1">{label}</p>
-              </Card>
-            ))}
+          <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
+            <div className="flex gap-2">
+              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-40 h-9 rounded-lg" />
+              <Select value={selectedClass} onValueChange={setSelectedClass}>
+                <SelectTrigger className="w-full sm:w-40 h-9 rounded-lg"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Classes</SelectItem>
+                  {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex flex-wrap gap-2 lg:ml-auto">
+              {[["Present", presentCount, "bg-success/10 text-success"], ["Absent", absentCount, "bg-destructive/10 text-destructive"], ["Late", lateCount, "bg-warning/10 text-warning"], ["Excused", excusedCount, "bg-primary/10 text-primary"]].map(([label, count, color]) => (
+                <div key={label} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${color}`}>
+                  <span className="text-lg font-bold font-mono leading-none">{count}</span>
+                  <span className="text-xs font-medium">{label}</span>
+                </div>
+              ))}
+            </div>
           </div>
           <DataTable columns={columns} data={dailyAttendance} isLoading={isLoading} emptyMessage="No attendance recorded for this date" />
         </>
