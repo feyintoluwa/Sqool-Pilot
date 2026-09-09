@@ -8,7 +8,6 @@ import { Badge } from "@/components/ui/badge";
 import { Megaphone } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
-import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import FeedbackForm from "@/components/parent/FeedbackForm";
 import { format } from "date-fns";
 
@@ -39,7 +38,7 @@ export default function ParentNotices() {
       <PageHeader title="School Notices" description="Latest announcements from your school" />
 
       {visibleNotices.length === 0 ? (
-        <EmptyState illustration={ILLUSTRATED_ICONS.notices} title="No notices" description="There are no announcements at this time" />
+        <EmptyState icon={Megaphone} title="No notices" description="There are no announcements at this time" />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {visibleNotices.map((n) => (

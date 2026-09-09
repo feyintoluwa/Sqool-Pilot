@@ -1,7 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { Users, GraduationCap, BookOpen, ClipboardCheck } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
-import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import { format, subDays } from "date-fns";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -111,10 +111,10 @@ export default function AdminDashboard() {
 
       {/* Headline KPI cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatsCard title="Active Students" value={activeStudents} illustration={ILLUSTRATED_ICONS.students} sublabel={recentStudents > 0 ? `+${recentStudents} this week` : `${students.length} total enrolled`} />
-        <StatsCard title="Active Teachers" value={activeTeachers} illustration={ILLUSTRATED_ICONS.teachers} sublabel={recentTeachers > 0 ? `+${recentTeachers} this week` : `${teachers.length} total`} />
-        <StatsCard title="Total Classes" value={classes.length} illustration={ILLUSTRATED_ICONS.classes} sublabel={`${classes.filter((c) => c.teacher_id).length} with a teacher`} />
-        <StatsCard title="Attendance Today" value={todayRate !== null ? `${todayRate}%` : "—"} illustration={ILLUSTRATED_ICONS.attendance} sublabel={attendanceSublabel} />
+        <StatsCard title="Active Students" value={activeStudents} icon={GraduationCap} sublabel={recentStudents > 0 ? `+${recentStudents} this week` : `${students.length} total enrolled`} />
+        <StatsCard title="Active Teachers" value={activeTeachers} icon={Users} sublabel={recentTeachers > 0 ? `+${recentTeachers} this week` : `${teachers.length} total`} />
+        <StatsCard title="Total Classes" value={classes.length} icon={BookOpen} sublabel={`${classes.filter((c) => c.teacher_id).length} with a teacher`} />
+        <StatsCard title="Attendance Today" value={todayRate !== null ? `${todayRate}%` : "—"} icon={ClipboardCheck} sublabel={attendanceSublabel} />
       </div>
 
       {/* Financial + Attendance */}

@@ -7,7 +7,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { School, ArrowRight, AlertCircle, Info } from "lucide-react";
 import { motion } from "framer-motion";
-import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 
 export default function SchoolRegister() {
   const navigate = useNavigate();
@@ -124,10 +123,6 @@ export default function SchoolRegister() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
-      <div className="w-full max-w-4xl flex flex-col lg:flex-row gap-8 lg:gap-12 items-center">
-        <div className="hidden lg:flex flex-1 items-center justify-center">
-          <img src={ILLUSTRATED_ICONS.authHero} alt="" className="max-w-sm w-full object-contain" />
-        </div>
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
@@ -200,7 +195,6 @@ export default function SchoolRegister() {
           </p>
         </Card>
       </motion.div>
-      </div>
     </div>
   );
 }

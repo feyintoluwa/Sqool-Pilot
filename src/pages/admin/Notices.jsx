@@ -14,7 +14,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
-import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -83,7 +82,7 @@ export default function AdminNotices() {
       />
 
       {notices.length === 0 ? (
-        <EmptyState illustration={ILLUSTRATED_ICONS.notices} title="No notices yet" description="Publish your first school notice" actionLabel="Create notice" onAction={() => setOpen(true)} />
+        <EmptyState icon={Megaphone} title="No notices yet" description="Publish your first school notice" actionLabel="Create notice" onAction={() => setOpen(true)} />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {notices.map((n) => (

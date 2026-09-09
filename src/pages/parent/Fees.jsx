@@ -12,7 +12,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { CheckCircle2, Clock, AlertTriangle, Flag, Receipt } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import EmptyState from "@/components/shared/EmptyState";
-import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import DeclarePaymentDialog from "@/components/fees/DeclarePaymentDialog";
 
 const STATUS_COLORS = {
@@ -92,7 +91,7 @@ export default function ParentFees() {
     return (
       <div>
         <PageHeader title="Fee Statement" />
-        <EmptyState illustration={ILLUSTRATED_ICONS.parents} title="No students linked" description="No student accounts are linked to your profile." />
+        <EmptyState icon={Receipt} title="No students linked" description="No student accounts are linked to your profile." />
       </div>
     );
   }
@@ -161,7 +160,7 @@ export default function ParentFees() {
       ) : !academicYearFilter || !termFilter ? (
         <EmptyState icon={Receipt} title="Select academic year and term" description="Choose an academic year and term to view fee records." />
       ) : feeRecords.length === 0 ? (
-        <EmptyState illustration={ILLUSTRATED_ICONS.fees} title="No fee records" description="No fees have been generated for this term yet. Check back later." />
+        <EmptyState icon={Receipt} title="No fee records" description="No fees have been generated for this term yet. Check back later." />
       ) : (
         <div className="space-y-3">
           {feeRecords.map(record => {

@@ -1,7 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { BookOpen } from "lucide-react";
-import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
+import { GraduationCap, ClipboardCheck, BookOpen, TrendingUp } from "lucide-react";
 import StatsCard from "@/components/shared/StatsCard";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -45,9 +44,9 @@ export default function TeacherDashboard() {
       <PageHeader title="Dashboard" description={teacherData ? `Welcome, ${teacherData.full_name}` : "Welcome"} />
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <StatsCard title="My Classes" value={myClasses.length} illustration={ILLUSTRATED_ICONS.classes} sublabel={`${myStudents.length} students`} />
-        <StatsCard title="My Students" value={myStudents.length} illustration={ILLUSTRATED_ICONS.students} sublabel={`${myClasses.length} classes`} />
-        <StatsCard title="Attendance Rate" value={`${attendanceRate}%`} illustration={ILLUSTRATED_ICONS.attendance} sublabel={`${presentCount}/${myAttendance.length} present today`} />
+        <StatsCard title="My Classes" value={myClasses.length} icon={BookOpen} sublabel={`${myStudents.length} students`} />
+        <StatsCard title="My Students" value={myStudents.length} icon={GraduationCap} sublabel={`${myClasses.length} classes`} />
+        <StatsCard title="Attendance Rate" value={`${attendanceRate}%`} icon={ClipboardCheck} sublabel={`${presentCount}/${myAttendance.length} present today`} />
       </div>
 
       {teacherData && (
