@@ -95,12 +95,13 @@
   "selected_workspace_skill_ids": [
     "6a9deb45cf2d163dee09a5b1",
     "6a9dac0f3d58aeaff2777cf0",
-    "6a9dafa44d3ae93cbfd363a2"
+    "6a9dafa44d3ae93cbfd363a2",
+    "6a9da99c9f548ffa7743ab75"
   ],
   "model": "automatic",
   "whatsapp_greeting": "Welcome to Sqool Pilot! I'm Pilot AI, your personal guide. How can I help you today?",
   "telegram_greeting": "Welcome to Sqool Pilot! I'm Pilot AI, your personal guide. How can I help you today?",
-  "line_greeting": null,
+  "line_greeting": "",
   "memory_config": {
     "enabled": true,
     "scope": "both",
