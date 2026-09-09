@@ -101,7 +101,7 @@
   "model": "automatic",
   "whatsapp_greeting": "Welcome to Sqool Pilot! I'm Pilot AI, your personal guide. How can I help you today?",
   "telegram_greeting": "Welcome to Sqool Pilot! I'm Pilot AI, your personal guide. How can I help you today?",
-  "line_greeting": "",
+  "line_greeting": null,
   "memory_config": {
     "enabled": true,
     "scope": "both",
