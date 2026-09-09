@@ -16,7 +16,7 @@ import GeoFenceMap from "@/components/admin/GeoFenceMap";
 const DEFAULTS = {
   latitude: "",
   longitude: "",
-  radius_feet: 656,
+  radius_feet: 66,
   clock_in_start: "07:00",
   clock_in_end: "09:00",
   late_after: "08:00",
@@ -33,6 +33,7 @@ export default function TeacherAttendanceConfig() {
   const qc = useQueryClient();
   const [form, setForm] = useState(DEFAULTS);
   const [locating, setLocating] = useState(false);
+  const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [savedSnapshot, setSavedSnapshot] = useState(null);
 
   const { data: configs = [] } = useQuery({
@@ -81,11 +82,12 @@ export default function TeacherAttendanceConfig() {
     navigator.geolocation.getCurrentPosition(
       (pos) => {
         setForm((f) => ({ ...f, latitude: pos.coords.latitude.toFixed(6), longitude: pos.coords.longitude.toFixed(6) }));
+        setGpsAccuracy(Math.round(pos.coords.accuracy));
         setLocating(false);
         toast.success("Location detected");
       },
       () => { setLocating(false); toast.error("Could not get location"); },
-      { enableHighAccuracy: true }
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 }
     );
   };
 
@@ -139,6 +141,7 @@ export default function TeacherAttendanceConfig() {
             onLocate={handleGPS}
             locating={locating}
             onChange={(partial) => setForm((f) => ({ ...f, ...partial }))}
+            gpsAccuracyMeters={gpsAccuracy}
           />
           {config?.radius_meters ? (
             <p className="text-xs text-muted-foreground">Previously saved: {metersToFeet(config.radius_meters)} ft</p>
