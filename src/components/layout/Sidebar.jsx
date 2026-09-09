@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
-  Gauge, Users, GraduationCap, BookCopy, ClipboardList, Timer,
+  LayoutDashboard, Users, GraduationCap, BookCopy, ClipboardList, Timer,
   Trophy, Newspaper, CalendarRange, Library, CalendarClock, Wallet,
   Receipt, Link2, ShieldCheck, KeyRound, CreditCard, School,
   SlidersHorizontal, CalendarCheck, Sun, Moon, UserX, LogOut, Menu, X
@@ -19,7 +19,7 @@ const roleNavSections = {
     {
       section: "School",
       items: [
-        { label: "Overview", icon: Gauge, path: "/admin" },
+        { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
         { label: "Teachers", icon: Users, path: "/admin/teachers" },
         { label: "Students", icon: GraduationCap, path: "/admin/students" },
         { label: "Classes", icon: BookCopy, path: "/admin/classes" },
@@ -65,7 +65,7 @@ const roleNavSections = {
     {
       section: "School",
       items: [
-        { label: "Overview", icon: Gauge, path: "/teacher" },
+        { label: "Dashboard", icon: LayoutDashboard, path: "/teacher" },
         { label: "My Class", icon: BookCopy, path: "/teacher/class" },
       ],
     },
@@ -88,7 +88,7 @@ const roleNavSections = {
     {
       section: "School",
       items: [
-        { label: "Overview", icon: Gauge, path: "/parent" },
+        { label: "Dashboard", icon: LayoutDashboard, path: "/parent" },
       ],
     },
     {

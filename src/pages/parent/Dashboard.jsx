@@ -43,7 +43,7 @@ export default function ParentDashboard() {
   if (linkedStudents.length === 0) {
     return (
       <div>
-        <PageHeader title="Overview" description="Link your child to start tracking their progress" />
+        <PageHeader title="Dashboard" description="Link your child to start tracking their progress" />
         <div className="max-w-md mx-auto">
           <ClaimChildCard onLinked={reload} />
         </div>
@@ -54,7 +54,7 @@ export default function ParentDashboard() {
   return (
     <div>
       <PageHeader
-        title="Overview"
+        title="Dashboard"
         description={
           currentYear
             ? `${currentYear.name}${activeTerm ? ` · ${activeTerm.label}` : ""}`
