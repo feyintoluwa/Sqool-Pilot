@@ -13,19 +13,7 @@ import { toast } from "sonner";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModal";
 import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "lucide-react";
-
-// Haversine distance in meters (internal use only)
-function getDistanceMeters(lat1, lng1, lat2, lng2) {
-  const R = 6371000;
-  const dLat = ((lat2 - lat1) * Math.PI) / 180;
-  const dLng = ((lng2 - lng1) * Math.PI) / 180;
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos((lat1 * Math.PI) / 180) * Math.cos((lat2 * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
-  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-}
-
-const metersToFeet = (m) => Math.round(m * 3.28084);
+import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
 
 function timeToMinutes(hhmm) {
   if (!hhmm) return null;
@@ -52,10 +40,6 @@ export default function TeacherAttendancePage() {
   const today = format(new Date(), "yyyy-MM-dd");
   const inIframe = isInIframe();
 
-  const [gpsStatus, setGpsStatus] = useState("idle"); // idle | locating | ok | error
-  const [gpsCoords, setGpsCoords] = useState(null);
-  const [gpsAccuracy, setGpsAccuracy] = useState(null); // GPS error radius in meters
-  const [gpsDistance, setGpsDistance] = useState(null); // stored in feet for display
   const [actionLoading, setActionLoading] = useState(false);
   const [showFaceModal, setShowFaceModal] = useState(false);
   const [showFaceSetup, setShowFaceSetup] = useState(false);
@@ -98,51 +82,12 @@ export default function TeacherAttendancePage() {
   const config = configs[0];
   const todayRecord = todayRecords[0];
 
-  // Do NOT auto-locate — require explicit user tap to trigger browser permission prompt
-
-  const locateUser = () => {
-    if (!navigator.geolocation) {
-      setGpsStatus("error");
-      toast.error("GPS not supported by your browser.");
-      return;
-    }
-    setGpsStatus("locating");
-    navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        setGpsCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
-        setGpsAccuracy(pos.coords.accuracy ?? null);
-        if (config?.latitude && config?.longitude) {
-          const dist = getDistanceMeters(pos.coords.latitude, pos.coords.longitude, config.latitude, config.longitude);
-          setGpsDistance(metersToFeet(dist));
-        }
-        setGpsStatus("ok");
-      },
-      (err) => {
-        setGpsStatus("error");
-        if (err.code === 1) {
-          // PERMISSION_DENIED
-          toast.error("Location access denied. Please enable location permissions in your browser settings and try again.");
-        } else if (err.code === 2) {
-          // POSITION_UNAVAILABLE
-          toast.error("Location unavailable. Please check your GPS or network connection.");
-        } else if (err.code === 3) {
-          // TIMEOUT
-          toast.error("Location request timed out. Please try again.");
-        } else {
-          toast.error("Could not get your location. Please allow location access and try again.");
-        }
-      },
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
-  };
-
-  // Recalculate distance when config loads after coords
-  useEffect(() => {
-    if (gpsCoords && config?.latitude && config?.longitude) {
-      const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
-      setGpsDistance(metersToFeet(dist));
-    }
-  }, [config, gpsCoords]);
+  const fenceConfig = config
+    ? { latitude: config.latitude, longitude: config.longitude, radius_meters: config.radius_meters }
+    : null;
+  const { accuracy: gpsAccuracy, status: gpsStatus, errorMsg, distanceMeters, inFence, bestCoords, start: locateUser } =
+    useGeolocationWatch(fenceConfig);
+  const gpsDistance = distanceMeters != null ? metersToFeet(distanceMeters) : null;
 
   const clockInMutation = useMutation({
     mutationFn: (data) => base44.entities.TeacherAttendance.create(data),
@@ -169,12 +114,8 @@ export default function TeacherAttendancePage() {
 
   const handleClockIn = async () => {
     if (!config) return toast.error("Attendance not configured by admin.");
-    if (!gpsCoords) return toast.error("Unable to get GPS location.");
-
-    const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
-    if (dist > (config.radius_meters ?? 200) + (gpsAccuracy ?? 0)) {
-      return toast.error("You must be within school premises to clock in.");
-    }
+    if (gpsStatus !== "ok" || !bestCoords) return toast.error("Unable to get GPS location. Tap to refresh.");
+    if (inFence === false) return toast.error("You must be within school premises to clock in.");
 
     const start = timeToMinutes(config.clock_in_start);
     const end = timeToMinutes(config.clock_in_end);
@@ -182,7 +123,6 @@ export default function TeacherAttendancePage() {
       return toast.error("Clock-in window has closed.");
     }
 
-    // Open face verification modal before proceeding
     setShowFaceModal(true);
   };
 
@@ -196,22 +136,18 @@ export default function TeacherAttendancePage() {
       school_id: school.id,
       date: today,
       clock_in_time: nowTimeString(),
-      clock_in_lat: gpsCoords.lat,
-      clock_in_lng: gpsCoords.lng,
+      clock_in_lat: bestCoords?.lat ?? null,
+      clock_in_lng: bestCoords?.lng ?? null,
       status,
     });
   };
 
   const handleClockOut = () => {
-    if (!gpsCoords) return toast.error("Unable to get GPS location.");
+    if (!bestCoords) return toast.error("Unable to get GPS location. Tap to refresh.");
     if (!config) return toast.error("Attendance not configured.");
+    if (inFence === false) return toast.error("You must be within school premises to clock out.");
 
-    const dist = getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude);
-    if (dist > (config.radius_meters ?? 200) + (gpsAccuracy ?? 0)) {
-      return toast.error("You must be within school premises to clock out.");
-    }
-
-    clockOutMutation.mutate({ id: todayRecord.id, lat: gpsCoords.lat, lng: gpsCoords.lng });
+    clockOutMutation.mutate({ id: todayRecord.id, lat: bestCoords.lat, lng: bestCoords.lng });
   };
 
   if (schoolLoading) return <AppLoader />;
@@ -224,10 +160,6 @@ export default function TeacherAttendancePage() {
       </div>
     );
   }
-
-  const inFence = gpsCoords && config
-    ? getDistanceMeters(gpsCoords.lat, gpsCoords.lng, config.latitude, config.longitude) <= (config.radius_meters ?? 200) + (gpsAccuracy ?? 0)
-    : null;
 
   const inWindow = config
     ? (timeToMinutes(config.clock_in_start) === null || currentMinutes >= timeToMinutes(config.clock_in_start)) &&
@@ -270,7 +202,7 @@ export default function TeacherAttendancePage() {
             <div className="flex items-center justify-between">
               <span className="text-sm text-muted-foreground flex items-center gap-1.5"><MapPin className="h-4 w-4" />GPS Location</span>
               {gpsStatus === "idle" && <span className="text-xs text-muted-foreground">Tap button below</span>}
-              {gpsStatus === "locating" && <span className="text-xs flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Detecting…</span>}
+              {gpsStatus === "watching" && <span className="text-xs flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Detecting…</span>}
               {gpsStatus === "ok" && inFence === true && <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">Within Premises ✓</Badge>}
               {gpsStatus === "ok" && inFence === false && <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">Outside Premises</Badge>}
               {gpsStatus === "ok" && inFence === null && <Badge className="bg-secondary text-secondary-foreground text-xs">Location OK</Badge>}
@@ -284,16 +216,16 @@ export default function TeacherAttendancePage() {
               </p>
             )}
             {gpsStatus === "error" && (
-              <p className="text-xs text-red-600">Location access denied or unavailable. Tap "Refresh Location" and allow location permission when prompted.</p>
+              <p className="text-xs text-red-600">{errorMsg || "Location access denied or unavailable. Tap to refresh and allow location permission."}</p>
             )}
             <button
               type="button"
               onClick={locateUser}
-              disabled={gpsStatus === "locating"}
+              disabled={gpsStatus === "watching"}
               style={{ touchAction: "manipulation" }}
               className="w-full flex items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:pointer-events-none transition-colors"
             >
-              {gpsStatus === "locating"
+              {gpsStatus === "watching"
                 ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Detecting…</>
                 : <><MapPin className="h-3.5 w-3.5" />{gpsStatus === "idle" ? "Request Location Access" : "Refresh Location"}</>
               }

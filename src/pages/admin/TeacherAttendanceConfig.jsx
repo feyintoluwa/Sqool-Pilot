@@ -9,8 +9,9 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { MapPin, Clock, Save, Locate, CheckCircle2, Lock } from "lucide-react";
+import { MapPin, Clock, Save, CheckCircle2, Lock } from "lucide-react";
 import { toast } from "sonner";
+import GeoFenceMap from "@/components/admin/GeoFenceMap";
 
 const DEFAULTS = {
   latitude: "",
@@ -128,25 +129,20 @@ export default function TeacherAttendanceConfig() {
             </div>
             <div>
               <h3 className="font-semibold">School Location</h3>
-              <p className="text-xs text-muted-foreground">Centre point for geo-fence</p>
+              <p className="text-xs text-muted-foreground">Drag the pin to set the fence centre</p>
             </div>
           </div>
-          <Button variant="outline" className="w-full rounded-xl" onClick={handleGPS} disabled={locating}>
-            <Locate className="h-4 w-4 mr-2" />{locating ? "Detecting..." : "Use My Current Location"}
-          </Button>
-          <div>
-            <Label>Latitude</Label>
-            <Input value={form.latitude} onChange={(e) => setForm({ ...form, latitude: e.target.value })} placeholder="e.g. 6.5244" className="mt-1.5 h-10 rounded-xl font-mono" />
-          </div>
-          <div>
-            <Label>Longitude</Label>
-            <Input value={form.longitude} onChange={(e) => setForm({ ...form, longitude: e.target.value })} placeholder="e.g. 3.3792" className="mt-1.5 h-10 rounded-xl font-mono" />
-          </div>
-          <div>
-            <Label>Geo-fence Radius (feet)</Label>
-            <Input type="number" min={164} max={16404} value={form.radius_feet} onChange={(e) => setForm({ ...form, radius_feet: e.target.value })} className="mt-1.5 h-10 rounded-xl" />
-            {config?.radius_meters ? <p className="text-xs text-muted-foreground mt-1">Currently saved: {metersToFeet(config.radius_meters)} ft</p> : null}
-          </div>
+          <GeoFenceMap
+            latitude={form.latitude}
+            longitude={form.longitude}
+            radiusFeet={form.radius_feet}
+            onLocate={handleGPS}
+            locating={locating}
+            onChange={(partial) => setForm((f) => ({ ...f, ...partial }))}
+          />
+          {config?.radius_meters ? (
+            <p className="text-xs text-muted-foreground">Previously saved: {metersToFeet(config.radius_meters)} ft</p>
+          ) : null}
         </Card>
 
         <Card className="border shadow-sm p-6 space-y-4">

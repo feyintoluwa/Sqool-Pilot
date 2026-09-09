@@ -13,6 +13,7 @@ import { usePilotAI } from "@/components/pilot/usePilotAI";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import AcademicYearSetupGate from "@/components/onboarding/AcademicYearSetupGate";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 
 export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
@@ -117,6 +118,9 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
 
       {/* Bottom tab bar — mobile only */}
       <BottomTabBar role={role} />
+
+      {/* Teacher swipe-to-clock-in bar */}
+      {role === "teacher" && <SwipeToClockInBar />}
 
       {/* Pilot AI — floating button + panel */}
       {hasChecked && (
