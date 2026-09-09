@@ -10,6 +10,7 @@ import { Award, MessageSquare, Trophy } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -49,7 +50,7 @@ export default function ParentGrades() {
     return (
       <div>
         <PageHeader title="Grades" />
-        <EmptyState icon={Award} title="No children linked" description="Ask the school admin to link your account." />
+        <EmptyState illustration={ILLUSTRATED_ICONS.parents} title="No children linked" description="Ask the school admin to link your account." />
       </div>
     );
   }
@@ -111,7 +112,7 @@ export default function ParentGrades() {
       )}
 
       {Object.keys(subjectMap).length === 0 ? (
-        <EmptyState icon={Award} title="No published grades" description="Grades will appear here once the school publishes your child's report card" />
+        <EmptyState illustration={ILLUSTRATED_ICONS.grades} title="No published grades" description="Grades will appear here once the school publishes your child's report card" />
       ) : (
         <div className="space-y-4">
           {Object.entries(subjectMap).map(([subject, g]) => (

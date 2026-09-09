@@ -1,7 +1,7 @@
 import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 
-export default function StatsCard({ title, value, icon: Icon, trend, trendLabel, sublabel, className }) {
+export default function StatsCard({ title, value, icon: Icon, illustration, trend, trendLabel, sublabel, className }) {
   return (
     <Card className={cn("p-4 sm:p-5 shadow-sm", className)}>
       <div className="flex items-start justify-between gap-3">
@@ -20,7 +20,13 @@ export default function StatsCard({ title, value, icon: Icon, trend, trendLabel,
             </div>
           )}
         </div>
-        {Icon && <Icon className="h-5 w-5 text-muted-foreground shrink-0" />}
+        {illustration ? (
+          <div className="h-12 w-12 sm:h-14 sm:w-14 rounded-xl bg-primary/5 border border-primary/10 flex items-center justify-center shrink-0 overflow-hidden">
+            <img src={illustration} alt="" className="h-9 w-9 sm:h-11 sm:w-11 object-contain" />
+          </div>
+        ) : Icon ? (
+          <Icon className="h-5 w-5 text-muted-foreground shrink-0" />
+        ) : null}
       </div>
     </Card>
   );

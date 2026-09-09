@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, UserPlus, CheckCircle2 } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
 export default function Register() {
@@ -104,6 +105,7 @@ export default function Register() {
   return (
     <AuthLayout
       icon={UserPlus}
+      illustration={ILLUSTRATED_ICONS.authHero}
       title="Create your Sqool Pilot account"
       subtitle="Register to manage your school on one platform"
       footer={

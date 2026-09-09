@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Shield, BookOpen, Users, ArrowRight } from "lucide-react";
 import AppLoader from "@/components/shared/AppLoader";
+import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import { motion } from "framer-motion";
 
 const roles = [
@@ -65,6 +66,10 @@ export default function RoleSetup() {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
+      <div className="w-full max-w-4xl flex flex-col lg:flex-row gap-8 lg:gap-12 items-center">
+        <div className="hidden lg:flex flex-1 items-center justify-center">
+          <img src={ILLUSTRATED_ICONS.authHero} alt="" className="max-w-sm w-full object-contain" />
+        </div>
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -116,6 +121,7 @@ export default function RoleSetup() {
           </Button>
         </Card>
       </motion.div>
+      </div>
     </div>
   );
 }

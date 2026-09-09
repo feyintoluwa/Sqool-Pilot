@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2, LogIn } from "lucide-react";
 import AuthLayout from "@/components/AuthLayout";
+import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
 export default function Login() {
@@ -34,6 +35,7 @@ export default function Login() {
   return (
     <AuthLayout
       icon={LogIn}
+      illustration={ILLUSTRATED_ICONS.authHero}
       title="Sign in to Sqool Pilot"
       subtitle="Enter your credentials to access your dashboard"
       footer={

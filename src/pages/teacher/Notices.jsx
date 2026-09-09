@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Megaphone } from "lucide-react";
 import { format } from "date-fns";
 import EmptyState from "@/components/shared/EmptyState";
+import { ILLUSTRATED_ICONS } from "@/lib/illustratedIcons";
 
 const PRIORITY_STYLES = {
   high: "bg-destructive/10 text-destructive border-destructive/20",
@@ -42,7 +43,7 @@ export default function TeacherNotices() {
         <div className="text-muted-foreground text-sm">Loading…</div>
       ) : visible.length === 0 ? (
         <EmptyState
-          icon={Megaphone}
+          illustration={ILLUSTRATED_ICONS.notices}
           title="No notices yet"
           description="School announcements will appear here."
         />
