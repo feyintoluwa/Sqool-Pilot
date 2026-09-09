@@ -44,7 +44,8 @@ export default function TeacherAttendancePage() {
   const [showFaceModal, setShowFaceModal] = useState(false);
   const [showFaceSetup, setShowFaceSetup] = useState(false);
   const [referencePhotoUrl, setReferencePhotoUrl] = useState(teacher?.reference_photo_url || "");
-  const [photoStatus, setPhotoStatus] = useState(teacher?.photo_status || (teacher?.reference_photo_url ? "approved" : "none"));
+  const hasApprovedPhoto = !!teacher?.reference_photo_url && teacher?.photo_status !== "pending_approval" && teacher?.photo_status !== "rejected";
+  const [photoStatus, setPhotoStatus] = useState(hasApprovedPhoto ? "approved" : (teacher?.photo_status || "none"));
   const [currentMinutes, setCurrentMinutes] = useState(nowMinutes());
 
   // Tick every 30 seconds so window/late status stays current
@@ -56,7 +57,8 @@ export default function TeacherAttendancePage() {
   // Keep reference photo status in sync with teacher record
   useEffect(() => {
     setReferencePhotoUrl(teacher?.reference_photo_url || "");
-    setPhotoStatus(teacher?.photo_status || (teacher?.reference_photo_url ? "approved" : "none"));
+    const approved = !!teacher?.reference_photo_url && teacher?.photo_status !== "pending_approval" && teacher?.photo_status !== "rejected";
+    setPhotoStatus(approved ? "approved" : (teacher?.photo_status || "none"));
   }, [teacher?.reference_photo_url, teacher?.photo_status]);
 
   const { data: configs = [] } = useQuery({

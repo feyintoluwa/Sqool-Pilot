@@ -79,7 +79,7 @@ export default function SwipeToClockInBar() {
       (timeToMinutes(config.clock_in_end) === null || currentMinutes <= timeToMinutes(config.clock_in_end))
     : false;
 
-  const faceReady = teacher?.photo_status === "approved";
+  const faceReady = !!teacher?.reference_photo_url && teacher?.photo_status !== "pending_approval" && teacher?.photo_status !== "rejected";
   const shouldShow = !loading && !!teacher && !!config && !todayRecord && inWindow;
 
   // Start/stop GPS watch based on bar visibility

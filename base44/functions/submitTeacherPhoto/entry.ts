@@ -2,9 +2,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { validateImageUrl, verifyFaceMatch } from "../../shared/faceVerification.ts";
 
 // Fire-and-forget email — never throws (a bad recipient won't break the flow)
-async function sendEmailSafe(base44, to, subject, body) {
+// Pass `html` to send an HTML email (with the photo embedded); otherwise `body` is plain text.
+async function sendEmailSafe(base44, to, subject, body, html) {
   try {
-    await base44.asServiceRole.integrations.Core.SendEmail({ to, subject, body });
+    const payload = html ? { to, subject, html } : { to, subject, body };
+    await base44.asServiceRole.integrations.Core.SendEmail(payload);
   } catch (e) {
     console.warn(`Email to ${to} failed: ${e.message}`);
   }
@@ -137,21 +139,19 @@ export default async function(req: Request): Promise<Response> {
       details: JSON.stringify({ similarity: result.similarity }),
     });
 
-    // Email school admins about the change
+    // Email school admins about the change — include the new photo so they can see it
     for (const email of adminEmails) {
       await sendEmailSafe(base44, email,
         `Face Reference Photo Updated — ${teacher.full_name}`,
+        null,
         [
-          `Hi,`,
-          ``,
-          `This is to notify you that ${teacher.full_name} has updated their face reference photo on ${schoolName}'s Sqool Pilot account.`,
-          ``,
-          `The new photo was automatically verified against their previous photo with ${result.similarity}% confidence before the change was applied.`,
-          ``,
-          `If you did not expect this change, please contact the teacher to confirm.`,
-          ``,
-          `— Sqool Pilot`,
-        ].join('\n'));
+          `<p>Hi,</p>`,
+          `<p>This is to notify you that <strong>${teacher.full_name}</strong> has updated their face reference photo on ${schoolName}'s Sqool Pilot account.</p>`,
+          `<p>The new photo was automatically verified against their previous photo with ${result.similarity}% confidence before the change was applied.</p>`,
+          `<p style="margin-top:12px;"><img src="${selfie_url}" alt="New reference photo" style="max-width:280px;border-radius:8px;border:1px solid #ddd;" /></p>`,
+          `<p style="color:#666;font-size:12px;">If you did not expect this change, please contact the teacher to confirm.</p>`,
+          `<p style="color:#666;font-size:12px;">— Sqool Pilot</p>`,
+        ].join(''));
     }
 
     return Response.json({ status: 'updated', similarity: result.similarity });
