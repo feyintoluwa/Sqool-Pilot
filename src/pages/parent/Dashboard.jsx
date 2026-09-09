@@ -2,16 +2,22 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
-import { GraduationCap, ClipboardCheck, Award, BookOpen, UserPlus } from "lucide-react";
-import StatsCard from "@/components/shared/StatsCard";
+import { GraduationCap, ClipboardCheck, BookOpen, UserPlus, Wallet, Award, Megaphone, CalendarDays } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import AppLoader from "@/components/shared/AppLoader";
 import ChildSummaryCard from "@/components/parent/ChildSummaryCard";
 import ClaimChildCard from "@/components/parent/ClaimChildCard";
 import { Button } from "@/components/ui/button";
-import { parseISO, isWithinInterval } from "date-fns";
+import { Link } from "react-router-dom";
 import { resolveActiveTerm } from "@/lib/academicTerm";
+
+const QUICK_LINKS = [
+  { to: "/parent/attendance", label: "Attendance", icon: ClipboardCheck },
+  { to: "/parent/grades", label: "Grades", icon: Award },
+  { to: "/parent/fees", label: "Fees", icon: Wallet },
+  { to: "/parent/notices", label: "Notices", icon: Megaphone },
+];
 
 export default function ParentDashboard() {
   const { linkedStudents, schoolId, loading, reload } = useParentContext();
@@ -56,13 +62,35 @@ export default function ParentDashboard() {
         }
       />
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-6">
-        <StatsCard title="Children" value={linkedStudents.length} icon={GraduationCap} sublabel="Linked to your account" />
-        <StatsCard title="Academic Year" value={currentYear?.name || "—"} icon={BookOpen} sublabel={`${currentYear?.terms?.length || 0} terms`} />
-        <StatsCard title="Current Term" value={activeTerm?.label || "—"} icon={ClipboardCheck} sublabel={activeTerm?.is_active ? "Active" : "In session"} />
+      {/* Compact info strip + quick links */}
+      <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
+        <div className="flex items-center gap-3 text-xs flex-1">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-card">
+            <GraduationCap className="h-3.5 w-3.5 text-primary" />
+            <span className="font-semibold">{linkedStudents.length}</span>
+            <span className="text-muted-foreground">child{linkedStudents.length !== 1 ? "ren" : ""}</span>
+          </div>
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-card">
+            <BookOpen className="h-3.5 w-3.5 text-primary" />
+            <span className="font-semibold">{currentYear?.name || "—"}</span>
+          </div>
+          {activeTerm && (
+            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-card">
+              <ClipboardCheck className="h-3.5 w-3.5 text-primary" />
+              <span className="font-semibold">{activeTerm.label}</span>
+            </div>
+          )}
+        </div>
+        <div className="flex items-center gap-1.5">
+          {QUICK_LINKS.map(({ to, label, icon: Icon }) => (
+            <Link key={to} to={to} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-card text-xs font-medium hover:bg-accent transition-colors">
+              <Icon className="h-3.5 w-3.5 text-primary" />{label}
+            </Link>
+          ))}
+        </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         {linkedStudents.map((child) => {
           const cls = classes.find((c) => c.id === child.class_id);
           return (
@@ -79,18 +107,11 @@ export default function ParentDashboard() {
       </div>
 
       {showAddChild ? (
-        <div className="max-w-md mt-6">
-          <ClaimChildCard
-            compact
-            onLinked={() => { setShowAddChild(false); reload(); }}
-          />
+        <div className="max-w-md mt-4">
+          <ClaimChildCard compact onLinked={() => { setShowAddChild(false); reload(); }} />
         </div>
       ) : (
-        <Button
-          variant="outline"
-          onClick={() => setShowAddChild(true)}
-          className="mt-6"
-        >
+        <Button variant="outline" onClick={() => setShowAddChild(true)} className="mt-4">
           <UserPlus className="h-4 w-4 mr-2" />
           Add another child
         </Button>
