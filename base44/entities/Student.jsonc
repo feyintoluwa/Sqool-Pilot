@@ -29,6 +29,14 @@
         "female"
       ]
     },
+    "religion": {
+      "type": "string",
+      "enum": [
+        "muslim",
+        "christian"
+      ],
+      "description": "Student religion \u2014 used for fee targeting"
+    },
     "address": {
       "type": "string"
     },

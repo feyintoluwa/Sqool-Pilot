@@ -15,6 +15,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
     student_id: "", class_id: "", previous_school: "",
     parent_name: "", parent_email: "", parent_phone: "",
     guardian2_name: "", guardian2_email: "", guardian2_phone: "",
+    religion: "",
     ...initial,
   });
 
@@ -32,6 +33,13 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
             <Select value={form.gender} onValueChange={(v) => set("gender", v)}>
               <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
               <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Religion</Label>
+            <Select value={form.religion} onValueChange={(v) => set("religion", v)}>
+              <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectContent><SelectItem value="muslim">Muslim</SelectItem><SelectItem value="christian">Christian</SelectItem></SelectContent>
             </Select>
           </div>
           <div><Label>Date of Birth</Label><Input type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} className="mt-1.5 h-10 rounded-xl" /></div>

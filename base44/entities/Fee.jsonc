@@ -35,6 +35,44 @@
       "default": false,
       "description": "Published fees are locked from edits"
     },
+    "gender_filter_mode": {
+      "type": "string",
+      "enum": [
+        "apply_to",
+        "exclude"
+      ],
+      "default": "apply_to",
+      "description": "How gender_filter_value is applied: apply_to = only that gender, exclude = everyone except that gender"
+    },
+    "gender_filter_value": {
+      "type": "string",
+      "enum": [
+        "all",
+        "male",
+        "female"
+      ],
+      "default": "all",
+      "description": "Gender to target or exclude; all = no gender filter"
+    },
+    "religion_filter_mode": {
+      "type": "string",
+      "enum": [
+        "apply_to",
+        "exclude"
+      ],
+      "default": "apply_to",
+      "description": "How religion_filter_value is applied: apply_to = only that religion, exclude = everyone except that religion"
+    },
+    "religion_filter_value": {
+      "type": "string",
+      "enum": [
+        "all",
+        "muslim",
+        "christian"
+      ],
+      "default": "all",
+      "description": "Religion to target or exclude; all = no religion filter"
+    },
     "description": {
       "type": "string"
     }

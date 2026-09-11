@@ -11,8 +11,10 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen } from "lucide-react";
+import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen, Copy } from "lucide-react";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
+import FeeTargetingControls from "@/components/fees/FeeTargetingControls";
+import DuplicateFeeDialog from "@/components/fees/DuplicateFeeDialog";
 import { toast } from "@/lib/toastCompat";
 
 const TERMS = [
@@ -30,9 +32,10 @@ export default function FeeStructure() {
   const [showDialog, setShowDialog] = useState(false);
   const [editFee, setEditFee] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [duplicateFee, setDuplicateFee] = useState(null);
   const [termFilter, setTermFilter] = useState("all");
 
-  const emptyForm = { name: "", custom_name: "", academic_year_id: "", term: "", amount: "", apply_to_all_classes: true, class_ids: [], description: "" };
+  const emptyForm = { name: "", custom_name: "", academic_year_id: "", term: "", amount: "", apply_to_all_classes: true, class_ids: [], description: "", gender_filter_mode: "apply_to", gender_filter_value: "all", religion_filter_mode: "apply_to", religion_filter_value: "all" };
   const [form, setForm] = useState(emptyForm);
 
   const { data: fees = [], isLoading } = useQuery({
@@ -117,6 +120,36 @@ export default function FeeStructure() {
     },
   });
 
+  const duplicateMutation = useMutation({
+    mutationFn: async ({ fee, targetClasses }) => {
+      const feeData = {
+        name: fee.name,
+        term: fee.term,
+        amount: fee.amount,
+        apply_to_all_classes: false,
+        school_id: schoolId,
+        academic_year_id: fee.academic_year_id,
+        description: fee.description,
+        gender_filter_mode: fee.gender_filter_mode || "apply_to",
+        gender_filter_value: fee.gender_filter_value || "all",
+        religion_filter_mode: fee.religion_filter_mode || "apply_to",
+        religion_filter_value: fee.religion_filter_value || "all",
+        is_published: false,
+      };
+      for (const cls of targetClasses) {
+        const created = await base44.entities.Fee.create(feeData);
+        await base44.entities.FeeClassMapping.create({ fee_id: created.id, class_id: cls.id, school_id: schoolId });
+      }
+    },
+    onSuccess: (_, variables) => {
+      qc.invalidateQueries({ queryKey: ["fees"] });
+      qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
+      setDuplicateFee(null);
+      toast.success(`Duplicated to ${variables.targetClasses.length} class(es)`);
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
   const publishMutation = useMutation({
     mutationFn: async ({ id, is_published }) => {
       await base44.entities.Fee.update(id, { is_published });
@@ -132,11 +165,26 @@ export default function FeeStructure() {
 
         if (affectedClassIds.length === 0) return;
 
-        // Find active students in affected classes
+        // Find active students in affected classes, filtered by gender/religion targeting
         const students = await base44.entities.Student.filter({ school_id: schoolId });
-        const affectedStudents = students.filter(s =>
-          s.status === "active" && affectedClassIds.includes(s.class_id)
-        );
+        const gVal = fee.gender_filter_value || "all";
+        const gMode = fee.gender_filter_mode || "apply_to";
+        const rVal = fee.religion_filter_value || "all";
+        const rMode = fee.religion_filter_mode || "apply_to";
+        const affectedStudents = students.filter(s => {
+          if (s.status !== "active" || !affectedClassIds.includes(s.class_id)) return false;
+          if (gVal !== "all") {
+            const matches = s.gender === gVal;
+            if (gMode === "apply_to" && !matches) return false;
+            if (gMode === "exclude" && matches) return false;
+          }
+          if (rVal !== "all") {
+            const matches = s.religion === rVal;
+            if (rMode === "apply_to" && !matches) return false;
+            if (rMode === "exclude" && matches) return false;
+          }
+          return true;
+        });
 
         if (affectedStudents.length === 0) return;
 
@@ -232,6 +280,10 @@ export default function FeeStructure() {
       apply_to_all_classes: fee.apply_to_all_classes !== false,
       class_ids: existingClassIds,
       description: fee.description || "",
+      gender_filter_mode: fee.gender_filter_mode || "apply_to",
+      gender_filter_value: fee.gender_filter_value || "all",
+      religion_filter_mode: fee.religion_filter_mode || "apply_to",
+      religion_filter_value: fee.religion_filter_value || "all",
     });
     setShowDialog(true);
   };
@@ -244,12 +296,6 @@ export default function FeeStructure() {
     if (!form.amount || isNaN(parseFloat(form.amount))) return toast.error("Enter a valid amount");
     if (!form.apply_to_all_classes && form.class_ids.length === 0) return toast.error("Select at least one class");
 
-    // Duplicate check (only for new fees)
-    if (!editFee) {
-      const dup = fees.find(f => f.name === feeName && f.term === form.term && f.academic_year_id === form.academic_year_id);
-      if (dup) return toast.error("A fee with this name already exists for this term");
-    }
-
     saveMutation.mutate({
       name: feeName,
       term: form.term,
@@ -259,6 +305,10 @@ export default function FeeStructure() {
       school_id: schoolId,
       academic_year_id: form.academic_year_id,
       description: form.description,
+      gender_filter_mode: form.gender_filter_mode,
+      gender_filter_value: form.gender_filter_value,
+      religion_filter_mode: form.religion_filter_mode,
+      religion_filter_value: form.religion_filter_value,
       is_published: false,
     });
   };
@@ -321,9 +371,26 @@ export default function FeeStructure() {
                         {fee.is_published
                           ? <Badge className="text-xs bg-success/15 text-success border-0">Published</Badge>
                           : <Badge variant="secondary" className="text-xs">Draft</Badge>}
+                        {fee.gender_filter_value && fee.gender_filter_value !== "all" && (
+                          <Badge variant="outline" className="text-xs capitalize border-primary/30 text-primary">
+                            {fee.gender_filter_mode === "exclude" ? "No " : ""}{fee.gender_filter_value}
+                          </Badge>
+                        )}
+                        {fee.religion_filter_value && fee.religion_filter_value !== "all" && (
+                          <Badge variant="outline" className="text-xs capitalize border-primary/30 text-primary">
+                            {fee.religion_filter_mode === "exclude" ? "No " : ""}{fee.religion_filter_value}
+                          </Badge>
+                        )}
                       </div>
                     </div>
                     <div className="flex gap-1 shrink-0">
+                      <Button
+                        size="icon" variant="ghost" className="h-8 w-8"
+                        title="Duplicate to classes"
+                        onClick={() => setDuplicateFee(fee)}
+                      >
+                        <Copy className="h-3.5 w-3.5" />
+                      </Button>
                       <Button
                         size="icon" variant="ghost" className="h-8 w-8"
                         title={fee.is_published ? "Unlock" : "Lock/Publish"}
@@ -368,6 +435,14 @@ export default function FeeStructure() {
         onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
         onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
         loading={deleteMutation.isPending}
+      />
+
+      <DuplicateFeeDialog
+        open={!!duplicateFee}
+        onOpenChange={(o) => { if (!o) setDuplicateFee(null); }}
+        fee={duplicateFee}
+        classes={classes}
+        onConfirm={(targetClasses) => duplicateMutation.mutate({ fee: duplicateFee, targetClasses })}
       />
 
       <Dialog open={showDialog} onOpenChange={setShowDialog}>
@@ -461,6 +536,8 @@ export default function FeeStructure() {
                 )}
               </div>
             )}
+
+            <FeeTargetingControls form={form} setForm={(partial) => setForm(f => ({ ...f, ...partial }))} />
 
             <div>
               <Label>Description (optional)</Label>

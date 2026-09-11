@@ -141,6 +141,7 @@ export default function Students() {
         school_id: school.id,
         status: "active",
         gender: row.gender || undefined,
+        religion: row.religion || undefined,
         admission_number: row.admission_number || undefined,
         date_of_birth: row.date_of_birth || undefined,
         parent_name: row.parent_name || undefined,
@@ -298,8 +299,8 @@ export default function Students() {
         open={importOpen}
         onOpenChange={setImportOpen}
         title="Import Students"
-        templateHeaders={["full_name","gender","date_of_birth","admission_number","class_name","parent_name","parent_email","parent_phone","address"]}
-        templateRows={[["Chukwu Eze","male","2010-05-14","ADM001","JSS1","Ngozi Eze","ngozi@email.com","08012345678","12 Allen Avenue, Lagos"]]}
+        templateHeaders={["full_name","gender","religion","date_of_birth","admission_number","class_name","parent_name","parent_email","parent_phone","address"]}
+        templateRows={[["Chukwu Eze","male","christian","2010-05-14","ADM001","JSS1","Ngozi Eze","ngozi@email.com","08012345678","12 Allen Avenue, Lagos"]]}
         requiredFields={[{ csvKey: "full_name", label: "full_name" }]}
         onImport={handleStudentImport}
       />
