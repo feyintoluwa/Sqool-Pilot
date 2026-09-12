@@ -14,6 +14,7 @@ import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModal";
 import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "lucide-react";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
+import { resolveFence } from "@/lib/teacherGeofence";
 
 function timeToMinutes(hhmm) {
   if (!hhmm) return null;
@@ -35,7 +36,7 @@ const isInIframe = () => {
 };
 
 export default function TeacherAttendancePage() {
-  const { school, teacher, loading: schoolLoading } = useSchoolContext();
+  const { school, teacher, teacherLevel, loading: schoolLoading } = useSchoolContext();
   const qc = useQueryClient();
   const today = format(new Date(), "yyyy-MM-dd");
   const inIframe = isInIframe();
@@ -84,9 +85,7 @@ export default function TeacherAttendancePage() {
   const config = configs[0];
   const todayRecord = todayRecords[0];
 
-  const fenceConfig = config
-    ? { latitude: config.latitude, longitude: config.longitude, radius_meters: config.radius_meters }
-    : null;
+  const fenceConfig = resolveFence(config, teacherLevel);
   const { accuracy: gpsAccuracy, status: gpsStatus, errorMsg, distanceMeters, inFence, bestCoords, start: locateUser } =
     useGeolocationWatch(fenceConfig);
   const gpsDistance = distanceMeters != null ? metersToFeet(distanceMeters) : null;
@@ -213,7 +212,7 @@ export default function TeacherAttendancePage() {
             {gpsStatus === "ok" && gpsDistance !== null && (
               <p className="text-xs text-muted-foreground">
                 {gpsDistance} ft from school
-                {config ? ` · limit: ${metersToFeet(config.radius_meters ?? 200)} ft` : ""}
+                {fenceConfig ? ` · limit: ${metersToFeet(fenceConfig.radius_meters ?? 200)} ft` : ""}
                 {gpsAccuracy != null ? ` · ±${metersToFeet(gpsAccuracy)} ft accuracy` : ""}
               </p>
             )}

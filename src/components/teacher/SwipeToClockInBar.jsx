@@ -9,6 +9,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SlideToConfirm from "@/components/teacher/SlideToConfirm";
+import { resolveFence } from "@/lib/teacherGeofence";
 import { toast } from "sonner";
 
 function timeToMinutes(hhmm) {
@@ -37,7 +38,7 @@ const isInIframe = () => {
  * on successful clock-in or when the window closes (30-second tick).
  */
 export default function SwipeToClockInBar() {
-  const { school, teacher, loading } = useSchoolContext();
+  const { school, teacher, teacherLevel, loading } = useSchoolContext();
   const qc = useQueryClient();
   const today = format(new Date(), "yyyy-MM-dd");
   const [currentMinutes, setCurrentMinutes] = useState(nowMinutes());
@@ -67,9 +68,7 @@ export default function SwipeToClockInBar() {
 
   const config = configs[0];
   const todayRecord = todayRecords[0];
-  const fenceConfig = config
-    ? { latitude: config.latitude, longitude: config.longitude, radius_meters: config.radius_meters }
-    : null;
+  const fenceConfig = resolveFence(config, teacherLevel);
 
   const { accuracy, status, errorMsg, distanceMeters, inFence, bestCoords, start, stop } =
     useGeolocationWatch(fenceConfig);
@@ -224,7 +223,7 @@ export default function SwipeToClockInBar() {
                 <p className="text-[11px] text-muted-foreground text-center">
                   {metersToFeet(distanceMeters)} ft from school
                   {accuracy != null ? ` · ±${metersToFeet(accuracy)} ft accuracy` : ""}
-                  {config ? ` · limit ${metersToFeet(config.radius_meters ?? 200)} ft` : ""}
+                  {fenceConfig ? ` · limit ${metersToFeet(fenceConfig.radius_meters ?? 200)} ft` : ""}
                 </p>
               )}
             </div>

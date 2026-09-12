@@ -23,7 +23,7 @@ export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription, userRole } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "" });
+  const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "", level: "" });
   const qc = useQueryClient();
   const [levelFilter, setLevelFilter] = useState("all");
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -71,7 +71,7 @@ export default function Teachers() {
     onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });
 
-  const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "" });
+  const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "", level: "" });
 
   const handleTeacherImport = async (rows) => {
     let success = 0;
@@ -81,7 +81,8 @@ export default function Teachers() {
       const name = row.full_name || row.name || "";
       const email = row.email || "";
       if (!name || !email) { failed++; errors.push(`Row skipped: missing full_name or email (${name || email || "unknown"})`); continue; }
-      const payload = { full_name: name, email, school_id: school.id, status: "active", subject: row.subject || undefined, phone: row.phone || undefined };
+      const levelVal = row.level || "";
+      const payload = { full_name: name, email, school_id: school.id, status: "active", subject: row.subject || undefined, phone: row.phone || undefined, level: (levelVal === "primary" || levelVal === "secondary") ? levelVal : undefined };
       Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
       await base44.entities.Teacher.create(payload);
       success++;
@@ -238,8 +239,8 @@ export default function Teachers() {
         open={importOpen}
         onOpenChange={setImportOpen}
         title="Import Teachers"
-        templateHeaders={["full_name","email","subject","phone"]}
-        templateRows={[["Chukwu Eze","chukwu@school.com","Mathematics","08012345678"]]}
+        templateHeaders={["full_name","email","subject","phone","level"]}
+        templateRows={[["Chukwu Eze","chukwu@school.com","Mathematics","08012345678","primary"]]}
         requiredFields={[{ csvKey: "full_name", label: "full_name" }, { csvKey: "email", label: "email" }]}
         onImport={handleTeacherImport}
       />
@@ -252,6 +253,26 @@ export default function Teachers() {
             <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="chukwu@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="08012345678" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div>
+              <Label>Campus</Label>
+              <p className="text-xs text-muted-foreground mt-1 mb-1.5">Used to select the correct geo-fence for clock-in. Leave blank to derive from the teacher's assigned class.</p>
+              <div className="flex gap-2">
+                {["", "primary", "secondary"].map((lvl) => (
+                  <button
+                    key={lvl || "auto"}
+                    type="button"
+                    onClick={() => setForm({ ...form, level: lvl })}
+                    className={`flex-1 px-3 py-2 rounded-xl text-sm font-medium border transition-colors ${
+                      form.level === lvl
+                        ? "border-primary bg-primary/10 text-primary"
+                        : "border-input bg-background hover:bg-accent"
+                    }`}
+                  >
+                    {lvl === "" ? "Auto" : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>

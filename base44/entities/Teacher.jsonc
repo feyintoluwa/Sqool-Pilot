@@ -37,6 +37,14 @@
       "type": "string",
       "description": "Invitation code used to register"
     },
+    "level": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "secondary"
+      ],
+      "description": "Campus this teacher is assigned to. If not set, the system derives it from the teacher's assigned class level. Used to select the correct geo-fence for clock-in."
+    },
     "reference_photo_url": {
       "type": "string",
       "description": "URL of the teacher's approved reference photo for facial recognition"

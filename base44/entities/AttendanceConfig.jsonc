@@ -7,16 +7,42 @@
     },
     "latitude": {
       "type": "number",
-      "description": "School GPS latitude"
+      "description": "Default school GPS latitude (used when teacher level is not set or no level-specific fence is configured)"
     },
     "longitude": {
       "type": "number",
-      "description": "School GPS longitude"
+      "description": "Default school GPS longitude"
     },
     "radius_meters": {
       "type": "number",
       "default": 200,
-      "description": "Geo-fence radius in meters"
+      "description": "Default geo-fence radius in meters"
+    },
+    "primary_latitude": {
+      "type": "number",
+      "description": "Primary campus GPS latitude (optional \u2014 used for primary-assigned teachers)"
+    },
+    "primary_longitude": {
+      "type": "number",
+      "description": "Primary campus GPS longitude"
+    },
+    "primary_radius_meters": {
+      "type": "number",
+      "default": 200,
+      "description": "Primary campus geo-fence radius in meters"
+    },
+    "secondary_latitude": {
+      "type": "number",
+      "description": "Secondary campus GPS latitude (optional \u2014 used for secondary-assigned teachers)"
+    },
+    "secondary_longitude": {
+      "type": "number",
+      "description": "Secondary campus GPS longitude"
+    },
+    "secondary_radius_meters": {
+      "type": "number",
+      "default": 200,
+      "description": "Secondary campus geo-fence radius in meters"
     },
     "clock_in_start": {
       "type": "string",

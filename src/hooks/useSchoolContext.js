@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { deriveTeacherLevel } from "@/lib/teacherGeofence";
 
 /**
  * Returns the current user's school context.
@@ -12,6 +13,7 @@ import { base44 } from "@/api/base44Client";
 export function useSchoolContext() {
   const [school, setSchool] = useState(null);
   const [teacher, setTeacher] = useState(null);
+  const [teacherLevel, setTeacherLevel] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const { data: currentYear } = useQuery({
@@ -83,6 +85,9 @@ export function useSchoolContext() {
           if (JSON.stringify(myClassIds) !== currentIds) {
             await base44.auth.updateMe({ my_class_ids: myClassIds });
           }
+          // Resolve campus level: explicit teacher.level, else derive from assigned class
+          const level = t.level || deriveTeacherLevel(allClasses, t.id);
+          setTeacherLevel(level);
           // School RLS for teachers uses user.data.school_id — list() is auto-scoped by RLS
           const schools = await base44.entities.School.list();
           setSchool(schools.find((s) => s.id === t.school_id) || null);
@@ -93,5 +98,5 @@ export function useSchoolContext() {
     load();
   }, []);
 
-  return { school, teacher, loading, currentYear };
+  return { school, teacher, teacherLevel, loading, currentYear };
 }
