@@ -173,8 +173,10 @@ export default function AdminManagement() {
                     <div className="min-w-0">
                       <div className="flex items-center gap-2 flex-wrap">
                         <p className="font-semibold text-sm">{admin.full_name}</p>
+                        {admin.title && !admin.is_owner && <Badge variant="outline" className="text-xs">{admin.title}</Badge>}
                         {admin.is_owner && <Badge className="bg-amber-100 text-amber-700 text-xs"><Crown className="h-3 w-3 mr-1" />Owner</Badge>}
                         {!admin.is_owner && <Badge variant="secondary" className="text-xs"><Shield className="h-3 w-3 mr-1" />Sub-Admin</Badge>}
+                        {!admin.is_owner && admin.level && admin.level !== "all" && <Badge variant="outline" className="text-xs capitalize">{admin.level}</Badge>}
                         {admin.status === "suspended" && <Badge className="bg-red-100 text-red-700 text-xs">Suspended</Badge>}
                       </div>
                       <p className="text-xs text-muted-foreground truncate">{admin.email}</p>

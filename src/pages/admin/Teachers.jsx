@@ -5,8 +5,10 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStaffLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
-import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2 } from "lucide-react";
+import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2, ShieldCheck } from "lucide-react";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
+import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
+import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
 import AppLoader from "@/components/shared/AppLoader";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
@@ -31,6 +33,8 @@ export default function Teachers() {
   const [photoUploading, setPhotoUploading] = useState(false);
   const [limitModal, setLimitModal] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [promoteTarget, setPromoteTarget] = useState(null);
+  const [promoting, setPromoting] = useState(false);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
@@ -41,6 +45,12 @@ export default function Teachers() {
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
     queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: schoolAdmins = [] } = useQuery({
+    queryKey: ["school-admins", school?.id],
+    queryFn: () => school ? base44.entities.SchoolAdmin.filter({ school_id: school.id }) : [],
     enabled: !!school,
   });
 
@@ -109,6 +119,33 @@ export default function Teachers() {
     toast.success("Reference photo uploaded");
   };
 
+  const handlePromote = async (form) => {
+    if (!promoteTarget?.user_id) {
+      toast.error("This teacher hasn't registered yet and can't be promoted.");
+      setPromoteTarget(null);
+      return;
+    }
+    setPromoting(true);
+    const user = await base44.auth.me();
+    const permFields = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!form[key]]));
+    await base44.entities.SchoolAdmin.create({
+      school_id: school.id,
+      user_id: promoteTarget.user_id,
+      full_name: promoteTarget.full_name,
+      email: promoteTarget.email,
+      created_by: user.id,
+      is_owner: false,
+      status: "active",
+      title: form.title,
+      level: form.level,
+      ...permFields,
+    });
+    qc.invalidateQueries({ queryKey: ["school-admins"] });
+    setPromoteTarget(null);
+    setPromoting(false);
+    toast.success(`${promoteTarget.full_name} promoted to ${form.title}. They'll see admin access on next login.`);
+  };
+
   const columns = [
     {
       key: "full_name", label: "Name", sortable: true,
@@ -142,9 +179,19 @@ export default function Teachers() {
     {
       key: "actions", label: "", align: "center",
       render: (row) => (
-        <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row); }}>
-          <Trash2 className="h-4 w-4" />
-        </Button>
+        <div className="inline-flex items-center gap-1">
+          {row.user_id && !schoolAdmins.some((a) => a.user_id === row.user_id) && (
+            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" title="Promote to Admin" onClick={(e) => { e.stopPropagation(); setPromoteTarget(row); }}>
+              <ShieldCheck className="h-4 w-4" />
+            </Button>
+          )}
+          {schoolAdmins.some((a) => a.user_id === row.user_id) && (
+            <Badge className="bg-primary/10 text-primary text-[10px]"><ShieldCheck className="h-3 w-3 mr-0.5" />Admin</Badge>
+          )}
+          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row); }}>
+            <Trash2 className="h-4 w-4" />
+          </Button>
+        </div>
       ),
     },
   ];
@@ -282,6 +329,14 @@ export default function Teachers() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <PromoteTeacherDialog
+        open={!!promoteTarget}
+        onOpenChange={(o) => { if (!o) setPromoteTarget(null); }}
+        teacher={promoteTarget}
+        onSave={handlePromote}
+        saving={promoting}
+      />
     </div>
   );
 }

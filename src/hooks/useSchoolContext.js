@@ -64,6 +64,26 @@ export function useSchoolContext() {
         if (s && user.school_id !== s.id) {
           await base44.auth.updateMe({ school_id: s.id });
         }
+        // Self-demotion safety: if not the school owner and no active admin record, demote to teacher
+        if (s && s.admin_user_id !== user.id) {
+          const adminRecords = await base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" });
+          if (adminRecords.length === 0) {
+            await base44.auth.updateMe({ app_role: "teacher" });
+            window.location.reload();
+            return;
+          }
+        }
+        // For hybrid admins: load their teacher record if they also teach
+        if (s) {
+          const myTeachers = await base44.entities.Teacher.filter({ user_id: user.id });
+          const myTeacher = myTeachers[0] || null;
+          if (myTeacher) {
+            setTeacher(myTeacher);
+            const allClasses = await base44.entities.Class.filter({ school_id: s.id });
+            const level = myTeacher.level || deriveTeacherLevel(allClasses, myTeacher.id);
+            setTeacherLevel(level);
+          }
+        }
       } else if (user.app_role === "teacher") {
         // Find teacher record by user_id first, fallback to email
         let teachers = await base44.entities.Teacher.filter({ user_id: user.id });
@@ -91,6 +111,13 @@ export function useSchoolContext() {
           // School RLS for teachers uses user.data.school_id — list() is auto-scoped by RLS
           const schools = await base44.entities.School.list();
           setSchool(schools.find((s) => s.id === t.school_id) || null);
+          // Check if this teacher has been promoted to admin
+          const adminRecords = await base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" });
+          if (adminRecords.length > 0) {
+            await base44.auth.updateMe({ app_role: "admin" });
+            window.location.reload();
+            return;
+          }
         }
       }
       setLoading(false);
@@ -98,5 +125,5 @@ export function useSchoolContext() {
     load();
   }, []);
 
-  return { school, teacher, teacherLevel, loading, currentYear };
+  return { school, teacher, teacherLevel, loading, currentYear, hasTeacherRole: !!teacher };
 }

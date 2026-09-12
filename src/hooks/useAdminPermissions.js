@@ -29,12 +29,16 @@ export function useAdminPermissions(schoolId) {
 
   const isOwner = adminRecord?.is_owner === true;
 
-  const can = (permission) => {
+  const adminLevel = adminRecord?.level || "all";
+
+  const can = (permission, level) => {
     if (!adminRecord) return false;
     if (adminRecord.status === "suspended") return false;
     if (isOwner) return true;
-    return adminRecord[permission] === true;
+    if (!adminRecord[permission]) return false;
+    if (!level) return true;
+    return adminLevel === "all" || adminLevel === level;
   };
 
-  return { adminRecord, isOwner, can, loading };
+  return { adminRecord, isOwner, can, loading, adminLevel };
 }

@@ -71,6 +71,7 @@ function RoleRouter() {
   const [displayName, setDisplayName] = useState("");
   const [schoolName, setSchoolName] = useState("");
   const [isPlatformOwner, setIsPlatformOwner] = useState(false);
+  const [hasTeacherRole, setHasTeacherRole] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -93,6 +94,8 @@ function RoleRouter() {
         const school = schools[0];
         setSchoolName(school?.name || "");
         setDisplayName(user?.full_name || "");
+        const myTeachers = await base44.entities.Teacher.filter({ user_id: user.id });
+        setHasTeacherRole(myTeachers.length > 0);
       } else if (appRole === "teacher" && user?.teacher_id) {
         const teachers = await base44.entities.Teacher.filter({ id: user.teacher_id });
         const teacher = teachers[0];
@@ -141,7 +144,7 @@ function RoleRouter() {
       <Route path="/teacher-register" element={<TeacherRegister />} />
 
       {/* Admin routes */}
-      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} />}>
+      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} hasTeacherRole={hasTeacherRole} />}>
         <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
         <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
         <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
@@ -166,12 +169,12 @@ function RoleRouter() {
 
       {/* Teacher routes */}
       <Route element={<DashboardLayout role="teacher" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} />}>
-        <Route path="/teacher" element={role === "teacher" ? <TeacherDashboard /> : <Navigate to="/" />} />
-        <Route path="/teacher/class" element={role === "teacher" ? <MyClass /> : <Navigate to="/" />} />
-        <Route path="/teacher/attendance" element={role === "teacher" ? <TeacherAttendance /> : <Navigate to="/" />} />
-        <Route path="/teacher/grades" element={role === "teacher" ? <TeacherGrades /> : <Navigate to="/" />} />
-        <Route path="/teacher/my-attendance" element={role === "teacher" ? <TeacherAttendancePage /> : <Navigate to="/" />} />
-        <Route path="/teacher/notices" element={role === "teacher" ? <TeacherNotices /> : <Navigate to="/" />} />
+        <Route path="/teacher" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherDashboard /> : <Navigate to="/" />} />
+        <Route path="/teacher/class" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <MyClass /> : <Navigate to="/" />} />
+        <Route path="/teacher/attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendance /> : <Navigate to="/" />} />
+        <Route path="/teacher/grades" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherGrades /> : <Navigate to="/" />} />
+        <Route path="/teacher/my-attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendancePage /> : <Navigate to="/" />} />
+        <Route path="/teacher/notices" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherNotices /> : <Navigate to="/" />} />
       </Route>
 
       {/* Parent routes */}

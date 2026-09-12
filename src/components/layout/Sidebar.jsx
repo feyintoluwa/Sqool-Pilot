@@ -121,12 +121,23 @@ const pathToNotifType = {
   "/parent/fees": "fee",
 };
 
-export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
+export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole }) {
   const location = useLocation();
   const navSections = (roleNavSections[role] || []).map(section => ({
     ...section,
     items: section.items.filter(item => !item.platformOnly || isPlatformOwner)
   }));
+  // For hybrid admins who also teach, add a "My Teaching" section
+  if (role === "admin" && hasTeacherRole) {
+    navSections.push({
+      section: "My Teaching",
+      items: [
+        { label: "My Class", icon: BookCopy, path: "/teacher/class" },
+        { label: "My Attendance", icon: Timer, path: "/teacher/my-attendance" },
+        { label: "My Grades", icon: Trophy, path: "/teacher/grades" },
+      ],
+    });
+  }
   const { countByType, markRead } = useNotifications();
   const { theme, toggleTheme } = useTheme();
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);

@@ -15,7 +15,7 @@ import AcademicYearSetupGate from "@/components/onboarding/AcademicYearSetupGate
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 
-export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner }) {
+export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useRealtimeSync();
   const { user, isOpen, hasChecked, openAssistant, closeAssistant, markStepComplete, completeOnboarding } = usePilotAI();
@@ -45,6 +45,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         displayName={displayName}
         schoolName={schoolName}
         isPlatformOwner={isPlatformOwner}
+        hasTeacherRole={hasTeacherRole}
       />
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Mobile header */}

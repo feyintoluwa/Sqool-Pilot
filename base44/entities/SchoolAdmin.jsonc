@@ -30,6 +30,20 @@
       ],
       "default": "active"
     },
+    "title": {
+      "type": "string",
+      "description": "Job title e.g. Principal, Vice Principal, Head Mistress, Bursar"
+    },
+    "level": {
+      "type": "string",
+      "enum": [
+        "all",
+        "primary",
+        "secondary"
+      ],
+      "default": "all",
+      "description": "Which campus level this admin's permissions apply to"
+    },
     "can_manage_teachers": {
       "type": "boolean",
       "default": false
