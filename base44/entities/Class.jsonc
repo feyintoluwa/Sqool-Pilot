@@ -8,7 +8,15 @@
     },
     "teacher_id": {
       "type": "string",
-      "description": "Assigned teacher ID"
+      "description": "Primary class teacher ID (first assigned teacher)"
+    },
+    "teacher_ids": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "All teacher IDs assigned to this class (primary + co-teachers)"
     },
     "school_id": {
       "type": "string",
