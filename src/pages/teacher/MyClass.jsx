@@ -78,7 +78,7 @@ export default function MyClass() {
   });
 
   // Filter to only classes assigned to this teacher
-  const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id) : [];
+  const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id || (c.teacher_ids || []).includes(teacher.id)) : [];
   // If no classes are directly assigned, fall back to all school classes so teacher can still work
   const effectiveClasses = myClasses.length > 0 ? myClasses : classes;
   const effectiveClassIds = effectiveClasses.map((c) => c.id);

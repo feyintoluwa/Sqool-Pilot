@@ -92,7 +92,7 @@ export default function TeacherAttendance() {
 
   const alreadySubmitted = existingAttendance.length > 0;
 
-  const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id) : [];
+  const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id || (c.teacher_ids || []).includes(teacher.id)) : [];
   const classStudents = students.filter((s) => s.class_id === selectedClass && s.status === "active");
 
   useEffect(() => {

@@ -32,7 +32,7 @@ export default function TeacherDashboard() {
     enabled: !!schoolId,
   });
 
-  const myClasses = classes.filter((c) => c.teacher_id === teacherData?.id);
+  const myClasses = classes.filter((c) => c.teacher_id === teacherData?.id || (c.teacher_ids || []).includes(teacherData?.id));
   const myClassIds = myClasses.map((c) => c.id);
   const myStudents = students.filter((s) => myClassIds.includes(s.class_id));
   const myAttendance = todayAttendance.filter((a) => myClassIds.includes(a.class_id));
