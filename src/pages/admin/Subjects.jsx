@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import MultiClassPicker from "@/components/subjects/MultiClassPicker";
 import { toast } from "sonner";
 
 export default function Subjects() {
@@ -19,7 +20,7 @@ export default function Subjects() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [filterClass, setFilterClass] = useState("all");
-  const [form, setForm] = useState({ name: "", class_id: "", teacher_id: "" });
+  const [form, setForm] = useState({ name: "", class_ids: [], teacher_id: "" });
 
   const { data: subjects = [], isLoading } = useQuery({
     queryKey: ["subjects", school?.id],
@@ -40,8 +41,13 @@ export default function Subjects() {
   });
 
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Subject.create({ ...data, school_id: school.id }),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["subjects"] }); setOpen(false); setForm({ name: "", class_id: "", teacher_id: "" }); toast.success("Subject added"); },
+    mutationFn: async (data) => {
+      const { class_ids, ...rest } = data;
+      if (!class_ids || class_ids.length === 0) throw new Error("Select at least one class");
+      const records = class_ids.map((cid) => ({ ...rest, class_id: cid, school_id: school.id }));
+      return base44.entities.Subject.bulkCreate(records);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["subjects"] }); setOpen(false); setForm({ name: "", class_ids: [], teacher_id: "" }); toast.success("Subject added"); },
   });
 
   const deleteMutation = useMutation({
@@ -122,11 +128,10 @@ export default function Subjects() {
               <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="e.g. Mathematics" className="mt-1.5 h-10 rounded-xl" />
             </div>
             <div>
-              <Label>Class *</Label>
-              <Select value={form.class_id} onValueChange={(v) => setForm({ ...form, class_id: v })}>
-                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
-                <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-              </Select>
+              <Label>Classes * <span className="text-xs text-muted-foreground font-normal">(select one or more)</span></Label>
+              <div className="mt-1.5">
+                <MultiClassPicker classes={classes} selected={form.class_ids} onChange={(ids) => setForm({ ...form, class_ids: ids })} placeholder="Search and select classes" />
+              </div>
             </div>
             <div>
               <Label>Assign Teacher</Label>
@@ -138,8 +143,8 @@ export default function Subjects() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} disabled={!form.name || !form.class_id || createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Adding..." : "Add subject"}
+            <Button onClick={() => createMutation.mutate(form)} disabled={!form.name || form.class_ids.length === 0 || createMutation.isPending} className="rounded-xl">
+              {createMutation.isPending ? "Adding..." : form.class_ids.length > 1 ? `Add to ${form.class_ids.length} classes` : "Add subject"}
             </Button>
           </DialogFooter>
         </DialogContent>
