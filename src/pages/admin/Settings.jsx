@@ -164,7 +164,7 @@ export default function AdminSettings() {
     toast.success("School name updated");
   };
 
-  if (loading || !school) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div>
@@ -197,6 +197,7 @@ export default function AdminSettings() {
         </Card>
 
         {/* School Info */}
+        {school && (
         <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
