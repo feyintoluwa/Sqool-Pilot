@@ -37,6 +37,14 @@
       },
       "description": "Link to Student entities if role is parent"
     },
+    "first_name": {
+      "type": "string",
+      "description": "User's first name \u2014 editable in Settings"
+    },
+    "last_name": {
+      "type": "string",
+      "description": "User's last name \u2014 editable in Settings"
+    },
     "has_completed_onboarding": {
       "type": "boolean",
       "default": false,

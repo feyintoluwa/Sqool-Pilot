@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor } from "lucide-react";
+import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor, User } from "lucide-react";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
@@ -20,6 +20,9 @@ export default function AdminSettings() {
   const [schoolName, setSchoolName] = useState("");
   const [deleteDialog, setDeleteDialog] = useState(null); // null | "data" | "account"
   const [saving, setSaving] = useState(false);
+  const [firstName, setFirstName] = useState("");
+  const [lastName, setLastName] = useState("");
+  const [savingName, setSavingName] = useState(false);
   const [logoUrl, setLogoUrl] = useState("");
   const [signatureUrl, setSignatureUrl] = useState("");
   const fileInputRef = useRef(null);
@@ -32,6 +35,13 @@ export default function AdminSettings() {
       setSignatureUrl(school.principal_signature_url || "");
     }
   }, [school]);
+
+  useEffect(() => {
+    base44.auth.me().then((user) => {
+      setFirstName(user?.first_name || "");
+      setLastName(user?.last_name || "");
+    }).catch(() => {});
+  }, []);
 
   const [pendingLogoFile, setPendingLogoFile] = useState(null);
   const [pendingLogoPreview, setPendingLogoPreview] = useState("");
@@ -131,6 +141,21 @@ export default function AdminSettings() {
     toast.success("Signature removed");
   };
 
+  const handleSaveName = async () => {
+    if (!firstName.trim() || !lastName.trim()) {
+      toast.error("First name and last name are required");
+      return;
+    }
+    setSavingName(true);
+    try {
+      await base44.auth.updateMe({ first_name: firstName.trim(), last_name: lastName.trim() });
+      toast.success("Name updated");
+    } catch (e) {
+      toast.error("Could not update name");
+    }
+    setSavingName(false);
+  };
+
   const handleSaveSchool = async () => {
     if (!school?.id) return;
     setSaving(true);
@@ -145,6 +170,32 @@ export default function AdminSettings() {
     <div>
       <PageHeader title="Settings" description="Manage your school settings" />
       <div className="space-y-5 max-w-lg">
+        {/* Personal Information */}
+        <Card className="border shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
+              <User className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-semibold">Personal Information</h3>
+              <p className="text-sm text-muted-foreground">Your name as it appears across the app</p>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <Label>First Name <span className="text-destructive">*</span></Label>
+              <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Ibrahim" />
+            </div>
+            <div>
+              <Label>Last Name <span className="text-destructive">*</span></Label>
+              <Input value={lastName} onChange={(e) => setLastName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Bello" />
+            </div>
+          </div>
+          <Button onClick={handleSaveName} disabled={savingName || !firstName.trim() || !lastName.trim()} className="mt-6 rounded-xl">
+            <Save className="h-4 w-4 mr-2" />{savingName ? "Saving..." : "Save name"}
+          </Button>
+        </Card>
+
         {/* School Info */}
         <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">

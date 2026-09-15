@@ -89,7 +89,8 @@ function RoleRouter() {
       const user = await base44.auth.me();
       const appRole = user?.app_role || null;
       setRole(appRole);
-      setUserName(user?.full_name || "");
+      const composedName = (user?.first_name || user?.last_name) ? `${user.first_name || ""} ${user.last_name || ""}`.trim() : (user?.full_name || "");
+      setUserName(composedName);
       setUserEmail(user?.email || "");
       setIsPlatformOwner(user?.role === "admin"); // Base44 platform-level admin
 
@@ -98,7 +99,7 @@ function RoleRouter() {
         const schools = await base44.entities.School.filter({ id: user.school_id });
         const school = schools[0];
         setSchoolName(school?.name || "");
-        setDisplayName(user?.full_name || "");
+        setDisplayName(composedName);
         const myTeachers = await base44.entities.Teacher.filter({ user_id: user.id });
         setHasTeacherRole(myTeachers.length > 0);
         // Fetch SchoolAdmin record for permissions + title
@@ -122,7 +123,7 @@ function RoleRouter() {
           const schools = await base44.entities.School.filter({ id: links[0].school_id });
           setSchoolName(schools[0]?.name || "");
         }
-        setDisplayName(user?.full_name || "");
+        setDisplayName(composedName);
       }
 
       userIdRef.current = user?.id || null;
