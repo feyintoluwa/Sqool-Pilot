@@ -20,43 +20,43 @@ const roleNavSections = {
       section: "School",
       items: [
         { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
-        { label: "Teachers", icon: Users, path: "/admin/teachers" },
-        { label: "Students", icon: GraduationCap, path: "/admin/students" },
-        { label: "Classes", icon: BookCopy, path: "/admin/classes" },
+        { label: "Teachers", icon: Users, path: "/admin/teachers", perm: "can_manage_teachers" },
+        { label: "Students", icon: GraduationCap, path: "/admin/students", perm: "can_manage_students" },
+        { label: "Classes", icon: BookCopy, path: "/admin/classes", perm: "can_manage_students" },
       ],
     },
     {
       section: "Academics",
       items: [
-        { label: "Student Attendance", icon: ClipboardList, path: "/admin/attendance" },
-        { label: "Teacher Attendance", icon: Timer, path: "/admin/teacher-attendance" },
-        { label: "Grades", icon: Trophy, path: "/admin/grades" },
-        { label: "Academic Years", icon: CalendarRange, path: "/admin/academic-years" },
-        { label: "Subjects", icon: Library, path: "/admin/subjects" },
+        { label: "Student Attendance", icon: ClipboardList, path: "/admin/attendance", perm: "can_manage_students" },
+        { label: "Teacher Attendance", icon: Timer, path: "/admin/teacher-attendance", perm: "can_manage_teachers" },
+        { label: "Grades", icon: Trophy, path: "/admin/grades", perm: "can_manage_reports" },
+        { label: "Academic Years", icon: CalendarRange, path: "/admin/academic-years", perm: "can_manage_reports" },
+        { label: "Subjects", icon: Library, path: "/admin/subjects", perm: "can_manage_teachers" },
         { label: "School Calendar", icon: CalendarClock, path: "/admin/calendar" },
       ],
     },
     {
       section: "Finance",
       items: [
-        { label: "Fee Structure", icon: Wallet, path: "/admin/fee-structure" },
-        { label: "Fee Records", icon: Receipt, path: "/admin/fee-records" },
-        { label: "Subscription", icon: CreditCard, path: "/admin/subscription" },
+        { label: "Fee Structure", icon: Wallet, path: "/admin/fee-structure", perm: "can_manage_fees" },
+        { label: "Fee Records", icon: Receipt, path: "/admin/fee-records", perm: "can_manage_fees" },
+        { label: "Subscription", icon: CreditCard, path: "/admin/subscription", ownerOnly: true },
       ],
     },
     {
       section: "Communication",
       items: [
         { label: "Notices", icon: Newspaper, path: "/admin/notices" },
-        { label: "Parent Links", icon: Link2, path: "/admin/parent-links" },
+        { label: "Parent Links", icon: Link2, path: "/admin/parent-links", perm: "can_manage_parents" },
       ],
     },
     {
       section: "System",
       items: [
-        { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management" },
-        { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes" },
-        { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" },
+        { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management", perm: "can_manage_admins" },
+        { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes", perm: "can_manage_teachers" },
+        { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings", ownerOnly: true },
         { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true },
       ],
     },
@@ -121,11 +121,16 @@ const pathToNotifType = {
   "/parent/fees": "fee",
 };
 
-export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole }) {
+export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole, adminRecord, isSchoolOwner }) {
   const location = useLocation();
   const navSections = (roleNavSections[role] || []).map(section => ({
     ...section,
-    items: section.items.filter(item => !item.platformOnly || isPlatformOwner)
+    items: section.items.filter(item => {
+      if (item.platformOnly && !isPlatformOwner) return false;
+      if (item.ownerOnly && !isSchoolOwner) return false;
+      if (item.perm && !isSchoolOwner && !(adminRecord && adminRecord[item.perm])) return false;
+      return true;
+    })
   }));
   // For hybrid admins who also teach, add a "My Teaching" section
   if (role === "admin" && hasTeacherRole) {

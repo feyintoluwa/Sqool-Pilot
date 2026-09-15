@@ -15,7 +15,7 @@ import AcademicYearSetupGate from "@/components/onboarding/AcademicYearSetupGate
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 
-export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole }) {
+export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole, adminRecord, isSchoolOwner, adminTitle }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useRealtimeSync();
   const { user, isOpen, hasChecked, openAssistant, closeAssistant, markStepComplete, completeOnboarding } = usePilotAI();
@@ -26,7 +26,9 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const greeting = _hour < 5 ? "Good evening" : _hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening";
   const firstName = (displayName || userName || "").trim().split(/\s+/)[0] || "there";
   const todayStr = format(_now, "MMM d, yyyy");
-  const roleLabel = role === "admin" ? "Admin" : role === "teacher" ? "Teacher" : "Parent";
+  const roleLabel = role === "admin"
+    ? (adminTitle ? adminTitle : "Admin")
+    : role === "teacher" ? "Teacher" : "Parent";
   const rolePillClass =
     role === "admin"
       ? "bg-primary/10 text-primary"
@@ -46,6 +48,8 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         schoolName={schoolName}
         isPlatformOwner={isPlatformOwner}
         hasTeacherRole={hasTeacherRole}
+        adminRecord={adminRecord}
+        isSchoolOwner={isSchoolOwner}
       />
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Mobile header */}
@@ -120,7 +124,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       </div>
 
       {/* Bottom tab bar — mobile only */}
-      <BottomTabBar role={role} />
+      <BottomTabBar role={role} adminRecord={adminRecord} isSchoolOwner={isSchoolOwner} />
 
       {/* Teacher swipe-to-clock-in bar */}
       {role === "teacher" && <SwipeToClockInBar />}

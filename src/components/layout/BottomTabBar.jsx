@@ -10,9 +10,9 @@ import NotificationPanel from "@/components/shared/NotificationPanel";
 const TAB_CONFIG = {
   admin: [
     { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
-    { label: "Students", icon: GraduationCap, path: "/admin/students" },
-    { label: "Attendance", icon: ClipboardList, path: "/admin/attendance" },
-    { label: "Grades", icon: Trophy, path: "/admin/grades" },
+    { label: "Students", icon: GraduationCap, path: "/admin/students", perm: "can_manage_students" },
+    { label: "Attendance", icon: ClipboardList, path: "/admin/attendance", perm: "can_manage_students" },
+    { label: "Grades", icon: Trophy, path: "/admin/grades", perm: "can_manage_reports" },
   ],
   teacher: [
     { label: "Dashboard", icon: LayoutDashboard, path: "/teacher" },
@@ -28,10 +28,14 @@ const TAB_CONFIG = {
   ],
 };
 
-export default function BottomTabBar({ role }) {
+export default function BottomTabBar({ role, adminRecord, isSchoolOwner }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const tabs = TAB_CONFIG[role] || [];
+  const allTabs = TAB_CONFIG[role] || [];
+  const tabs = allTabs.filter(tab => {
+    if (tab.perm && !isSchoolOwner && !(adminRecord && adminRecord[tab.perm])) return false;
+    return true;
+  });
   const { totalUnread } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
 

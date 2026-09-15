@@ -6,7 +6,7 @@ import { BrowserRouter as Router, Route, Routes, Navigate } from "react-router-d
 import PageNotFound from "./lib/PageNotFound";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import UserNotRegisteredError from "@/components/UserNotRegisteredError";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion } from "framer-motion";
 import { base44 } from "@/api/base44Client";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
@@ -72,7 +72,12 @@ function RoleRouter() {
   const [schoolName, setSchoolName] = useState("");
   const [isPlatformOwner, setIsPlatformOwner] = useState(false);
   const [hasTeacherRole, setHasTeacherRole] = useState(false);
+  const [adminRecord, setAdminRecord] = useState(null);
+  const [adminTitle, setAdminTitle] = useState("");
+  const [isSchoolOwner, setIsSchoolOwner] = useState(false);
   const [loading, setLoading] = useState(true);
+  const adminRecordIdRef = useRef(null);
+  const userIdRef = useRef(null);
 
   useEffect(() => {
     const load = async () => {
@@ -96,6 +101,13 @@ function RoleRouter() {
         setDisplayName(user?.full_name || "");
         const myTeachers = await base44.entities.Teacher.filter({ user_id: user.id });
         setHasTeacherRole(myTeachers.length > 0);
+        // Fetch SchoolAdmin record for permissions + title
+        const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: user.school_id, user_id: user.id });
+        const myAdminRecord = adminRecords[0] || null;
+        setAdminRecord(myAdminRecord);
+        setAdminTitle(myAdminRecord?.title || "");
+        adminRecordIdRef.current = myAdminRecord?.id || null;
+        setIsSchoolOwner(school?.admin_user_id === user.id || myAdminRecord?.is_owner === true);
       } else if (appRole === "teacher" && user?.teacher_id) {
         const teachers = await base44.entities.Teacher.filter({ id: user.teacher_id });
         const teacher = teachers[0];
@@ -113,7 +125,23 @@ function RoleRouter() {
         setDisplayName(user?.full_name || "");
       }
 
+      userIdRef.current = user?.id || null;
       setLoading(false);
+
+      // Realtime sync: react immediately to promotion / suspension / demotion
+      if (user?.id) {
+        const unsubscribe = base44.entities.SchoolAdmin.subscribe((event) => {
+          const evtUserId = event.data?.user_id;
+          const evtRecordId = event.data?.id;
+          const myId = userIdRef.current;
+          const myAdminId = adminRecordIdRef.current;
+          // Reload if the event affects the current user's admin record
+          if (evtUserId === myId || (event.type === "delete" && evtRecordId === myAdminId)) {
+            window.location.reload();
+          }
+        });
+        return unsubscribe;
+      }
     };
     load();
   }, []);
@@ -144,7 +172,7 @@ function RoleRouter() {
       <Route path="/teacher-register" element={<TeacherRegister />} />
 
       {/* Admin routes */}
-      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} hasTeacherRole={hasTeacherRole} />}>
+      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} hasTeacherRole={hasTeacherRole} adminRecord={adminRecord} isSchoolOwner={isSchoolOwner} adminTitle={adminTitle} />}>
         <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
         <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
         <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
@@ -168,7 +196,7 @@ function RoleRouter() {
       </Route>
 
       {/* Teacher routes */}
-      <Route element={<DashboardLayout role="teacher" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} />}>
+      <Route element={<DashboardLayout role="teacher" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
         <Route path="/teacher" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherDashboard /> : <Navigate to="/" />} />
         <Route path="/teacher/class" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <MyClass /> : <Navigate to="/" />} />
         <Route path="/teacher/attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendance /> : <Navigate to="/" />} />
@@ -178,7 +206,7 @@ function RoleRouter() {
       </Route>
 
       {/* Parent routes */}
-      <Route element={<DashboardLayout role="parent" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} />}>
+      <Route element={<DashboardLayout role="parent" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
         <Route path="/parent" element={role === "parent" ? <ParentDashboard /> : <Navigate to="/" />} />
         <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
         <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
