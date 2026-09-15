@@ -50,6 +50,8 @@ export function resolveFence(config, teacherLevel) {
  * @returns {string|null} "primary" | "secondary" | null
  */
 export function deriveTeacherLevel(classes, teacherId) {
-  const myClass = classes.find((c) => c.teacher_id === teacherId);
+  const myClass = classes.find(
+    (c) => c.teacher_id === teacherId || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacherId))
+  );
   return myClass?.level || null;
 }
