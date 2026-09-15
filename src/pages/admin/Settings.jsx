@@ -72,7 +72,7 @@ export default function AdminSettings() {
   };
 
   const handleSaveLogo = async () => {
-    if (!pendingLogoFile) return;
+    if (!pendingLogoFile || !school?.id) return;
     setSavingLogo(true);
     const { file_url } = await base44.integrations.Core.UploadFile({ file: pendingLogoFile });
     await base44.entities.School.update(school.id, { logo_url: file_url });
@@ -91,6 +91,7 @@ export default function AdminSettings() {
   };
 
   const handleRemoveLogo = async () => {
+    if (!school?.id) return;
     await base44.entities.School.update(school.id, { logo_url: "" });
     setLogoUrl("");
     qc.invalidateQueries({ queryKey: ["school"] });
@@ -116,7 +117,7 @@ export default function AdminSettings() {
   };
 
   const handleSaveSignature = async () => {
-    if (!pendingSignatureFile) return;
+    if (!pendingSignatureFile || !school?.id) return;
     setSavingSignature(true);
     const { file_url } = await base44.integrations.Core.UploadFile({ file: pendingSignatureFile });
     await base44.entities.School.update(school.id, { principal_signature_url: file_url });
@@ -135,6 +136,7 @@ export default function AdminSettings() {
   };
 
   const handleRemoveSignature = async () => {
+    if (!school?.id) return;
     await base44.entities.School.update(school.id, { principal_signature_url: "" });
     setSignatureUrl("");
     qc.invalidateQueries({ queryKey: ["school"] });
@@ -197,7 +199,6 @@ export default function AdminSettings() {
         </Card>
 
         {/* School Info */}
-        {school && (
         <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
             <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
