@@ -13,11 +13,11 @@ import { Link } from "react-router-dom";
 import { resolveActiveTerm } from "@/lib/academicTerm";
 
 const QUICK_LINKS = [
-  { to: "/parent/attendance", label: "Attendance", icon: ClipboardCheck },
-  { to: "/parent/grades", label: "Grades", icon: Award },
-  { to: "/parent/fees", label: "Fees", icon: Wallet },
-  { to: "/parent/notices", label: "Notices", icon: Megaphone },
-];
+{ to: "/parent/attendance", label: "Attendance", icon: ClipboardCheck },
+{ to: "/parent/grades", label: "Grades", icon: Award },
+{ to: "/parent/fees", label: "Fees", icon: Wallet },
+{ to: "/parent/notices", label: "Notices", icon: Megaphone }];
+
 
 export default function ParentDashboard() {
   const { linkedStudents, schoolId, loading, reload } = useParentContext();
@@ -26,13 +26,13 @@ export default function ParentDashboard() {
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", schoolId],
     queryFn: () => base44.entities.Class.filter({ school_id: schoolId }),
-    enabled: !!schoolId,
+    enabled: !!schoolId
   });
 
   const { data: academicYears = [] } = useQuery({
     queryKey: ["academic-years", schoolId],
     queryFn: () => base44.entities.AcademicYear.filter({ school_id: schoolId }),
-    enabled: !!schoolId,
+    enabled: !!schoolId
   });
 
   const currentYear = academicYears.find((y) => y.is_current) || academicYears[0] || null;
@@ -47,8 +47,8 @@ export default function ParentDashboard() {
         <div className="max-w-md mx-auto">
           <ClaimChildCard onLinked={reload} />
         </div>
-      </div>
-    );
+      </div>);
+
   }
 
   return (
@@ -56,15 +56,15 @@ export default function ParentDashboard() {
       <PageHeader
         title="Dashboard"
         description={
-          currentYear
-            ? `${currentYear.name}${activeTerm ? ` · ${activeTerm.label}` : ""}`
-            : "Track your child's progress"
-        }
-      />
+        currentYear ?
+        `${currentYear.name}${activeTerm ? ` · ${activeTerm.label}` : ""}` :
+        "Track your child's progress"
+        } />
+      
 
       {/* Compact info strip + quick links */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
-        <div className="flex items-center gap-3 text-xs flex-1">
+        <div className="flex items-center gap-3 text-xs flex-1 px-3">
           <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-card">
             <GraduationCap className="h-3.5 w-3.5 text-primary" />
             <span className="font-semibold">{linkedStudents.length}</span>
@@ -74,19 +74,19 @@ export default function ParentDashboard() {
             <BookOpen className="h-3.5 w-3.5 text-primary" />
             <span className="font-semibold">{currentYear?.name || "—"}</span>
           </div>
-          {activeTerm && (
-            <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-card">
+          {activeTerm &&
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-card">
               <ClipboardCheck className="h-3.5 w-3.5 text-primary" />
               <span className="font-semibold">{activeTerm.label}</span>
             </div>
-          )}
+          }
         </div>
         <div className="flex items-center gap-1.5">
-          {QUICK_LINKS.map(({ to, label, icon: Icon }) => (
-            <Link key={to} to={to} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-card text-xs font-medium hover:bg-accent transition-colors">
+          {QUICK_LINKS.map(({ to, label, icon: Icon }) =>
+          <Link key={to} to={to} className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg border bg-card text-xs font-medium hover:bg-accent transition-colors">
               <Icon className="h-3.5 w-3.5 text-primary" />{label}
             </Link>
-          ))}
+          )}
         </div>
       </div>
 
@@ -100,22 +100,22 @@ export default function ParentDashboard() {
               className={cls?.name}
               schoolId={schoolId}
               currentYear={currentYear}
-              activeTerm={activeTerm}
-            />
-          );
+              activeTerm={activeTerm} />);
+
+
         })}
       </div>
 
-      {showAddChild ? (
-        <div className="max-w-md mt-4">
-          <ClaimChildCard compact onLinked={() => { setShowAddChild(false); reload(); }} />
-        </div>
-      ) : (
-        <Button variant="outline" onClick={() => setShowAddChild(true)} className="mt-4">
+      {showAddChild ?
+      <div className="max-w-md mt-4">
+          <ClaimChildCard compact onLinked={() => {setShowAddChild(false);reload();}} />
+        </div> :
+
+      <Button variant="outline" onClick={() => setShowAddChild(true)} className="mt-4">
           <UserPlus className="h-4 w-4 mr-2" />
           Add another child
         </Button>
-      )}
-    </div>
-  );
+      }
+    </div>);
+
 }
