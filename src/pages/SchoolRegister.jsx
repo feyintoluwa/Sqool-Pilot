@@ -58,7 +58,7 @@ export default function SchoolRegister() {
       name: form.schoolName,
       username: form.username,
       admin_email: user.email,
-      admin_user_id: user.id,
+      admin_user_id: user.id
     });
 
     // Store app role and school_id in user data for RLS
@@ -80,7 +80,7 @@ export default function SchoolRegister() {
       can_manage_reports: true,
       can_view_finance: true,
       can_delete_records: true,
-      can_manage_admins: true,
+      can_manage_admins: true
     });
 
     // Create a trial subscription for the new school
@@ -90,7 +90,7 @@ export default function SchoolRegister() {
       current_plan: "basic",
       subscription_status: "trial",
       start_date: today,
-      billing_mode: "monthly",
+      billing_mode: "monthly"
     });
 
     // Create a default current academic year so the admin lands ready to work
@@ -100,10 +100,10 @@ export default function SchoolRegister() {
       school_id: newSchool.id,
       is_current: true,
       terms: [
-        { name: "First Term", start_date: "", end_date: "", is_active: false },
-        { name: "Second Term", start_date: "", end_date: "", is_active: false },
-        { name: "Third Term", start_date: "", end_date: "", is_active: false },
-      ],
+      { name: "First Term", start_date: "", end_date: "", is_active: false },
+      { name: "Second Term", start_date: "", end_date: "", is_active: false },
+      { name: "Third Term", start_date: "", end_date: "", is_active: false }]
+
     });
 
     base44.analytics.track({ eventName: "school_registered" });
@@ -126,7 +126,7 @@ export default function SchoolRegister() {
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold">Register Your School</h1>
           <p className="text-muted-foreground mt-2">Create a Sqool Pilot account for your school</p>
@@ -142,12 +142,12 @@ export default function SchoolRegister() {
             </div>
           </div>
 
-          {globalError && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
+          {globalError &&
+          <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
               <AlertCircle className="h-4 w-4 shrink-0" />
               {globalError}
             </div>
-          )}
+          }
 
           <div>
             <Label>School Name</Label>
@@ -158,8 +158,8 @@ export default function SchoolRegister() {
                 setErrors((er) => ({ ...er, schoolName: "" }));
               }}
               placeholder="e.g. Springfield Academy"
-              className="mt-1.5 h-10 rounded-xl"
-            />
+              className="mt-1.5 h-10 rounded-xl" />
+            
             {errors.schoolName && <p className="text-destructive text-xs mt-1">{errors.schoolName}</p>}
           </div>
 
@@ -170,19 +170,19 @@ export default function SchoolRegister() {
               value={form.username}
               onChange={(e) => handleUsernameChange(e.target.value)}
               placeholder="e.g. spring_academy"
-              className="mt-0 h-10 rounded-xl font-mono"
-            />
+              className="mt-0 h-10 rounded-xl font-mono" />
+            
             {errors.username && <p className="text-destructive text-xs mt-1">{errors.username}</p>}
-            {form.username && !errors.username && (
-              <p className="text-emerald-600 text-xs mt-1">✓ Username looks good</p>
-            )}
+            {form.username && !errors.username &&
+            <p className="text-emerald-600 text-xs mt-1">✓ Username looks good</p>
+            }
           </div>
 
           <Button
             onClick={handleSubmit}
             disabled={loading || !!errors.username || !form.schoolName || !form.username}
-            className="w-full h-11 rounded-xl font-semibold"
-          >
+            className="w-full h-11 rounded-xl font-semibold">
+            
             {loading ? "Creating school..." : "Register School"}
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
@@ -195,6 +195,6 @@ export default function SchoolRegister() {
           </p>
         </Card>
       </motion.div>
-    </div>
-  );
+    </div>);
+
 }
