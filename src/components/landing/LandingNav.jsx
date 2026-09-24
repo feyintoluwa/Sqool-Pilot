@@ -41,7 +41,7 @@ export default function LandingNav() {
           </Button>
         </div>
 
-        <button className="md:hidden p-2" onClick={() => setOpen((v) => !v)} aria-label="Menu">
+        <button className="md:hidden p-2 [font-family:'IBM_Plex_Sans',_sans-serif] font-bold" onClick={() => setOpen((v) => !v)} aria-label="Menu">
           {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
         </button>
       </div>
