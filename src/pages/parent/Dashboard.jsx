@@ -64,7 +64,7 @@ export default function ParentDashboard() {
 
       {/* Compact info strip + quick links */}
       <div className="flex flex-col sm:flex-row sm:items-center gap-3 mb-4">
-        <div className="flex items-center gap-3 text-xs flex-1 px-2 mx-3">
+        <div className="flex items-center gap-3 text-xs flex-1 px-3">
           <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border bg-card">
             <GraduationCap className="h-3.5 w-3.5 text-primary" />
             <span className="font-semibold">{linkedStudents.length}</span>
