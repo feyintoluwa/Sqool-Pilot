@@ -65,12 +65,12 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
             <div className="flex-1 min-w-0 overflow-hidden flex items-center gap-2">
-              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg"
+              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2fae3a964_Full_SP_Logo_SVG.svg"
 
               alt="Sqool Pilot"
               className="h-7 w-7 rounded-md object-cover shrink-0" />
               
-              <p className="text-base leading-none text-primary truncate font-bold [font-family:'IBM_Plex_Sans',_sans-serif]">
+              <p className="text-base leading-none text-primary truncate font-bold [font-family:'IBM_Plex_Sans',_sans-serif] hidden">
                 Sqool Pilot
               </p>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none ${rolePillClass}`}>
