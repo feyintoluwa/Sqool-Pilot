@@ -78,7 +78,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               </span>
             </div>
             <GlobalSearch />
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/6629ef871_notification_geo_icon__1_.svg"
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/02c3ebdff_generated_image.png"
 
             alt="Profile"
             className="h-7 w-7 rounded-full shrink-0 object-cover" />
