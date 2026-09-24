@@ -26,15 +26,15 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const greeting = _hour < 5 ? "Good evening" : _hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening";
   const firstName = (displayName || userName || "").trim().split(/\s+/)[0] || "there";
   const todayStr = format(_now, "MMM d, yyyy");
-  const roleLabel = role === "admin"
-    ? (adminTitle ? adminTitle : "Admin")
-    : role === "teacher" ? "Teacher" : "Parent";
+  const roleLabel = role === "admin" ?
+  adminTitle ? adminTitle : "Admin" :
+  role === "teacher" ? "Teacher" : "Parent";
   const rolePillClass =
-    role === "admin"
-      ? "bg-primary/10 text-primary"
-      : role === "teacher"
-      ? "bg-success/10 text-success"
-      : "bg-warning/15 text-warning";
+  role === "admin" ?
+  "bg-primary/10 text-primary" :
+  role === "teacher" ?
+  "bg-success/10 text-success" :
+  "bg-warning/15 text-warning";
 
   return (
     <div className="h-[100dvh] flex bg-background overflow-hidden">
@@ -49,8 +49,8 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         isPlatformOwner={isPlatformOwner}
         hasTeacherRole={hasTeacherRole}
         adminRecord={adminRecord}
-        isSchoolOwner={isSchoolOwner}
-      />
+        isSchoolOwner={isSchoolOwner} />
+      
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Mobile header */}
         <header className="lg:hidden sticky top-0 z-30 bg-card border-b border-border" style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))", paddingBottom: "0.75rem" }}>
@@ -60,17 +60,17 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               size="icon"
               onClick={() => setSidebarOpen((prev) => !prev)}
               className={`transition-colors shrink-0 h-11 w-11 -ml-2 touch-manipulation active:scale-95 ${sidebarOpen ? "text-primary" : "hover:bg-muted"}`}
-              aria-label={sidebarOpen ? "Close menu" : "Open menu"}
-            >
+              aria-label={sidebarOpen ? "Close menu" : "Open menu"}>
+              
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
             <div className="flex-1 min-w-0 overflow-hidden flex items-center gap-2">
               <img
                 src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png"
                 alt="Sqool Pilot"
-                className="h-7 w-7 rounded-md object-cover shrink-0"
-              />
-              <p className="font-semibold text-base leading-none text-primary truncate">
+                className="h-7 w-7 rounded-md object-cover shrink-0" />
+              
+              <p className="text-base leading-none text-primary truncate font-bold [font-family:'IBM_Plex_Sans',_sans-serif]">
                 Sqool Pilot
               </p>
               <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none ${rolePillClass}`}>
@@ -81,8 +81,8 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
             <img
               src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/7a1c556f8_icons8-user-female.svg"
               alt="Profile"
-              className="h-7 w-7 rounded-full shrink-0 object-cover"
-            />
+              className="h-7 w-7 rounded-full shrink-0 object-cover" />
+            
           </div>
           <div className="px-3 pt-2">
             <p className="text-2xl font-bold leading-tight text-foreground truncate">
@@ -100,8 +100,8 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
             <img
               src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png"
               alt="Sqool Pilot"
-              className="h-8 w-8 rounded-md object-cover shrink-0"
-            />
+              className="h-8 w-8 rounded-md object-cover shrink-0" />
+            
             <p className="font-bold text-2xl leading-none text-primary">Sqool Pilot</p>
           </div>
           <div className="flex-1 max-w-md">
@@ -115,8 +115,8 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}
-            >
+              transition={{ duration: 0.15, ease: "easeOut" }}>
+              
               {role === "admin" ? <AcademicYearSetupGate><Outlet /></AcademicYearSetupGate> : <Outlet />}
             </motion.div>
           </AnimatePresence>
@@ -130,19 +130,19 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       {role === "teacher" && <SwipeToClockInBar />}
 
       {/* Pilot AI — floating button + panel */}
-      {hasChecked && (
-        <>
+      {hasChecked &&
+      <>
           <PilotAIButton onClick={openAssistant} hasUnread={!user?.has_completed_onboarding} />
           <PilotAIPanel
-            user={user}
-            isOpen={isOpen}
-            onClose={closeAssistant}
-            onComplete={completeOnboarding}
-            markStepComplete={markStepComplete}
-            schoolName={schoolName}
-          />
+          user={user}
+          isOpen={isOpen}
+          onClose={closeAssistant}
+          onComplete={completeOnboarding}
+          markStepComplete={markStepComplete}
+          schoolName={schoolName} />
+        
         </>
-      )}
-    </div>
-  );
+      }
+    </div>);
+
 }
