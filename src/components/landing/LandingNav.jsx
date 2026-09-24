@@ -24,7 +24,7 @@ export default function LandingNav() {
           <div className="h-8 w-8 rounded-lg overflow-hidden flex items-center justify-center">
             <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
           </div>
-          <span className="font-bold text-base tracking-tight">Sqool Pilot</span>
+          <span className="font-bold text-base tracking-tight capitalize">Sqool Pilot</span>
         </a>
 
         <div className="hidden md:flex items-center gap-7">
