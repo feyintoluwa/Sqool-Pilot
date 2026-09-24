@@ -18,7 +18,7 @@ export default function TeacherRegister() {
   // Debounced live lookup of the school by username as the teacher types
   useEffect(() => {
     const username = form.schoolUsername.trim().toLowerCase();
-    if (!username) { setSchoolLookup({ status: "idle", name: "" }); return; }
+    if (!username) {setSchoolLookup({ status: "idle", name: "" });return;}
     setSchoolLookup({ status: "searching", name: "" });
     const t = setTimeout(async () => {
       try {
@@ -45,7 +45,7 @@ export default function TeacherRegister() {
 
   const handleSubmit = async () => {
     const e = validate();
-    if (Object.keys(e).length) { setErrors(e); return; }
+    if (Object.keys(e).length) {setErrors(e);return;}
 
     setLoading(true);
     setErrors({});
@@ -54,7 +54,7 @@ export default function TeacherRegister() {
       const res = await base44.functions.invoke("registerTeacher", {
         fullName: form.fullName.trim(),
         schoolUsername: form.schoolUsername.trim().toLowerCase(),
-        inviteCode: form.inviteCode.trim().toUpperCase(),
+        inviteCode: form.inviteCode.trim().toUpperCase()
       });
       const data = res.data || res;
 
@@ -68,7 +68,7 @@ export default function TeacherRegister() {
       await base44.auth.updateMe({
         app_role: "teacher",
         school_id: data.school_id,
-        teacher_id: data.teacher_id || "",
+        teacher_id: data.teacher_id || ""
       });
 
       window.location.href = "/teacher";
@@ -83,7 +83,7 @@ export default function TeacherRegister() {
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
         <div className="text-center mb-8">
           <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/de3a9cceb_file_0000000014bc7243851dc09a08258c001.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
           </div>
           <h1 className="text-2xl font-bold">Teacher Registration</h1>
           <p className="text-muted-foreground mt-2">Join your school using an invitation code</p>
@@ -94,10 +94,10 @@ export default function TeacherRegister() {
             <Label>Your Full Name</Label>
             <Input
               value={form.fullName}
-              onChange={(e) => { setForm((f) => ({ ...f, fullName: e.target.value })); setErrors((er) => ({ ...er, fullName: "" })); }}
+              onChange={(e) => {setForm((f) => ({ ...f, fullName: e.target.value }));setErrors((er) => ({ ...er, fullName: "" }));}}
               placeholder="e.g. John Smith"
-              className="mt-1.5 h-10 rounded-xl"
-            />
+              className="mt-1.5 h-10 rounded-xl" />
+            
             {errors.fullName && <p className="text-destructive text-xs mt-1">{errors.fullName}</p>}
           </div>
 
@@ -106,26 +106,26 @@ export default function TeacherRegister() {
             <p className="text-xs text-muted-foreground mb-1.5">The unique username of your school</p>
             <Input
               value={form.schoolUsername}
-              onChange={(e) => { setForm((f) => ({ ...f, schoolUsername: e.target.value.toLowerCase() })); setErrors((er) => ({ ...er, schoolUsername: "" })); }}
+              onChange={(e) => {setForm((f) => ({ ...f, schoolUsername: e.target.value.toLowerCase() }));setErrors((er) => ({ ...er, schoolUsername: "" }));}}
               placeholder="e.g. springfieldacademy"
-              className="mt-0 h-10 rounded-xl font-mono"
-            />
-            {schoolLookup.status === "searching" && (
-              <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
+              className="mt-0 h-10 rounded-xl font-mono" />
+            
+            {schoolLookup.status === "searching" &&
+            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking school...
               </div>
-            )}
-            {schoolLookup.status === "found" && (
-              <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-500 mt-1">
+            }
+            {schoolLookup.status === "found" &&
+            <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-500 mt-1">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">Found: {schoolLookup.name}</span>
               </div>
-            )}
-            {schoolLookup.status === "not_found" && !errors.schoolUsername && (
-              <div className="flex items-center gap-1.5 text-xs text-destructive mt-1">
+            }
+            {schoolLookup.status === "not_found" && !errors.schoolUsername &&
+            <div className="flex items-center gap-1.5 text-xs text-destructive mt-1">
                 <XCircle className="h-3.5 w-3.5 shrink-0" /> No school found with this username
               </div>
-            )}
+            }
             {errors.schoolUsername && <p className="text-destructive text-xs mt-1">{errors.schoolUsername}</p>}
           </div>
 
@@ -133,18 +133,18 @@ export default function TeacherRegister() {
             <Label>Invitation Code</Label>
             <Input
               value={form.inviteCode}
-              onChange={(e) => { setForm((f) => ({ ...f, inviteCode: e.target.value.toUpperCase() })); setErrors((er) => ({ ...er, inviteCode: "" })); }}
+              onChange={(e) => {setForm((f) => ({ ...f, inviteCode: e.target.value.toUpperCase() }));setErrors((er) => ({ ...er, inviteCode: "" }));}}
               placeholder="e.g. XKQT-8821"
-              className="mt-1.5 h-10 rounded-xl font-mono tracking-widest"
-            />
+              className="mt-1.5 h-10 rounded-xl font-mono tracking-widest" />
+            
             {errors.inviteCode && <p className="text-destructive text-xs mt-1">{errors.inviteCode}</p>}
           </div>
 
           <Button
             onClick={handleSubmit}
             disabled={loading}
-            className="w-full h-11 rounded-xl font-semibold"
-          >
+            className="w-full h-11 rounded-xl font-semibold">
+            
             {loading ? "Verifying..." : "Join School"}
             <ArrowRight className="ml-2 h-4 w-4" />
           </Button>
@@ -157,6 +157,6 @@ export default function TeacherRegister() {
           </p>
         </Card>
       </motion.div>
-    </div>
-  );
+    </div>);
+
 }
