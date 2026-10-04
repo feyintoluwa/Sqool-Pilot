@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { motion, AnimatePresence } from "framer-motion";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,7 @@ export default function BulkImportDialog({
   const [preview, setPreview] = useState(null); // { headers, rows }
   const [result, setResult] = useState(null);   // { success, failed, errors }
   const [loading, setLoading] = useState(false);
+  const [bannerVisible, setBannerVisible] = useState(false);
   const inputRef = useRef();
 
   const reset = () => {
@@ -39,7 +41,7 @@ export default function BulkImportDialog({
   };
 
   const handleClose = (o) => {
-    if (!o) reset();
+    if (!o && !loading) reset();
     onOpenChange(o);
   };
 
@@ -88,12 +90,18 @@ export default function BulkImportDialog({
       return;
     }
     setLoading(true);
+    setBannerVisible(true);
+    onOpenChange(false);
     const res = await onImport(preview.rows);
     setResult(res);
     setLoading(false);
     if (res.success > 0) {
       toast.success(`Imported ${res.success} record${res.success !== 1 ? "s" : ""}`);
     }
+    setTimeout(() => {
+      setBannerVisible(false);
+      setTimeout(() => reset(), 300);
+    }, 4000);
   };
 
   const downloadTemplate = () => {
@@ -111,7 +119,44 @@ export default function BulkImportDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
+    <>
+      <AnimatePresence>
+        {bannerVisible && (
+          <motion.div
+            initial={{ opacity: 0, y: -20 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -20 }}
+            className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] w-[calc(100vw-2rem)] max-w-md"
+          >
+            <div className={`flex items-center gap-3 border p-4 shadow-lg ${
+              loading
+                ? "bg-primary text-primary-foreground border-primary"
+                : "bg-emerald-600 text-white border-emerald-600"
+            }`}>
+              {loading ? (
+                <>
+                  <Loader2 className="h-5 w-5 animate-spin shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Importing data…</p>
+                    <p className="text-xs opacity-90">Please don't leave the app</p>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-5 w-5 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold">Import complete</p>
+                    <p className="text-xs opacity-90">
+                      {result?.success || 0} imported{result?.failed > 0 ? `, ${result.failed} failed` : ""}
+                    </p>
+                  </div>
+                </>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="w-full max-w-[95vw] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
@@ -225,5 +270,6 @@ export default function BulkImportDialog({
         </DialogFooter>
       </DialogContent>
     </Dialog>
+    </>
   );
 }
