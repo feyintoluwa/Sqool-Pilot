@@ -4,12 +4,12 @@ import { useTheme } from "@/lib/ThemeContext";
 import { Container, AppButton } from "./primitives";
 
 const navLinks = [
-  { label: "Product", href: "#product" },
-  { label: "Solutions", href: "#how" },
-  { label: "Pricing", href: "#pricing" },
-  { label: "Resources", href: "#faq" },
-  { label: "About", href: "#how-its-built" },
-];
+{ label: "Product", href: "#product" },
+{ label: "Solutions", href: "#how" },
+{ label: "Pricing", href: "#pricing" },
+{ label: "Resources", href: "#faq" },
+{ label: "About", href: "#how-its-built" }];
+
 
 export default function LandingNav() {
   const [open, setOpen] = useState(false);
@@ -23,35 +23,35 @@ export default function LandingNav() {
             <img
               src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg"
               alt="Sqool Pilot"
-              className="h-9 w-9 shrink-0"
-            />
+              className="h-9 w-9 shrink-0 hidden" />
+            
             <span className="font-bold text-lg tracking-tight text-primary">SQOOL PILOT</span>
           </a>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
-            {navLinks.map((item) => (
-              <a
-                key={item.href}
-                href={item.href}
-                className="relative px-3 py-2 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-primary"
-              >
+            {navLinks.map((item) =>
+            <a
+              key={item.href}
+              href={item.href}
+              className="relative px-3 py-2 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-primary">
+              
                 {item.label}
               </a>
-            ))}
+            )}
           </nav>
 
           <div className="flex items-center gap-2">
             <button
               onClick={toggleTheme}
               className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
-              aria-label="Toggle theme"
-            >
+              aria-label="Toggle theme">
+              
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
             <button
               className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors hidden sm:flex"
-              aria-label="Download"
-            >
+              aria-label="Download">
+              
               <Download className="h-4 w-4" />
             </button>
             <div className="hidden items-center gap-2 lg:flex">
@@ -68,28 +68,28 @@ export default function LandingNav() {
               onClick={() => setOpen((v) => !v)}
               aria-expanded={open}
               aria-label={open ? "Close menu" : "Open menu"}
-              className="flex h-10 w-10 items-center justify-center border border-border-strong text-ink lg:hidden"
-            >
+              className="flex h-10 w-10 items-center justify-center border border-border-strong text-ink lg:hidden">
+              
               {open ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
             </button>
           </div>
         </div>
       </Container>
 
-      {open ? (
-        <div className="border-t border-border bg-surface lg:hidden">
+      {open ?
+      <div className="border-t border-border bg-surface lg:hidden">
           <Container>
             <nav className="flex flex-col py-2" aria-label="Mobile">
-              {navLinks.map((item) => (
-                <a
-                  key={item.href}
-                  href={item.href}
-                  onClick={() => setOpen(false)}
-                  className="border-b border-border py-3.5 text-base font-medium text-ink"
-                >
+              {navLinks.map((item) =>
+            <a
+              key={item.href}
+              href={item.href}
+              onClick={() => setOpen(false)}
+              className="border-b border-border py-3.5 text-base font-medium text-ink">
+              
                   {item.label}
                 </a>
-              ))}
+            )}
             </nav>
             <div className="flex flex-col gap-2 pb-5 pt-4">
               <AppButton to="/login?returnTo=/setup">Register your school</AppButton>
@@ -98,8 +98,8 @@ export default function LandingNav() {
               </AppButton>
             </div>
           </Container>
-        </div>
-      ) : null}
-    </header>
-  );
+        </div> :
+      null}
+    </header>);
+
 }
