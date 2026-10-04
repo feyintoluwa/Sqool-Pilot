@@ -35,19 +35,19 @@ export default function FeeCollectionCard({ feeRecords }) {
         </div>
       </div>
 
-      <div className="grid grid-cols-2 gap-3">
-        <div className="p-3 rounded-xl bg-muted/50">
+      <div className="grid grid-cols-2 gap-3 border-t border-border pt-4">
+        <div>
           <p className="text-xs text-muted-foreground">Collected</p>
           <p className="text-lg font-bold text-success mt-0.5 font-mono">{fmt(totalCollected)}</p>
         </div>
-        <div className="p-3 rounded-xl bg-muted/50">
+        <div className="border-l border-border pl-3">
           <p className="text-xs text-muted-foreground">Expected</p>
           <p className="text-lg font-bold mt-0.5 font-mono">{fmt(totalExpected)}</p>
         </div>
       </div>
 
       {outstanding > 0 && (
-        <div className="flex items-center gap-2 mt-3 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
+        <div className="flex items-center gap-2 mt-4 pt-3 border-t border-border text-destructive text-sm">
           <AlertCircle className="h-4 w-4 shrink-0" />
           <span><strong>{outstanding}</strong> outstanding balance{outstanding !== 1 ? "s" : ""}</span>
         </div>

@@ -64,7 +64,7 @@ export default function TeacherDashboard() {
           ) : (
             <div className="space-y-3">
               {myClasses.map((cls) => (
-                <div key={cls.id} className="flex items-center justify-between p-3 rounded-xl bg-muted/50">
+                <div key={cls.id} className="flex items-center justify-between py-2.5 border-b border-border last:border-0">
                   <div className="flex items-center gap-3">
                     <BookOpen className="h-4 w-4 text-muted-foreground" />
                     <span className="font-medium">{cls.name}</span>
@@ -81,7 +81,7 @@ export default function TeacherDashboard() {
           <div className="space-y-3">
             {myStudents.slice(0, 6).map((s) => (
               <div key={s.id} className="flex items-center gap-3 py-2 border-b border-border last:border-0">
-                <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+                <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center text-sm font-semibold text-primary">
                   {s.full_name?.charAt(0)}
                 </div>
                 <div>

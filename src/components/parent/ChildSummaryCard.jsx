@@ -39,7 +39,7 @@ function naira(n) {
 
 function MiniStat({ icon: Icon, label, value, sub, tone }) {
   return (
-    <div className="rounded-lg border bg-card px-2.5 py-2 flex flex-col gap-0.5">
+    <div className="flex flex-col gap-0.5">
       <div className="flex items-center gap-1 text-[10px] uppercase tracking-wide text-muted-foreground font-medium">
         <Icon className="h-3 w-3" />{label}
       </div>
@@ -144,7 +144,7 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
   return (
     <Card className="border shadow-sm overflow-hidden">
       {/* Compact header */}
-      <div className="p-3.5 flex items-center gap-3 border-b border-border bg-muted/20">
+      <div className="p-3.5 flex items-center gap-3 border-b border-border">
         <div className="h-10 w-10 rounded-full bg-primary flex items-center justify-center text-base font-bold text-primary-foreground shrink-0">
           {child.full_name?.charAt(0)?.toUpperCase()}
         </div>
@@ -169,7 +169,7 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
       </div>
 
       {/* Dense stat strip */}
-      <div className="grid grid-cols-4 gap-2 p-3 border-b border-border">
+      <div className="grid grid-cols-4 gap-2 p-3 border-b border-border divide-x divide-border">
         <MiniStat icon={ClipboardCheck} label="Attend" value={attendanceRate !== null ? `${attendanceRate}%` : "—"} sub={`${presentDays}/${totalDays} days`} tone={attendanceRate !== null && attendanceRate < 75 ? "text-destructive" : ""} />
         <MiniStat icon={Award} label="Average" value={avgScore !== null ? avgScore : "—"} sub={`${publishedGrades.length} subj`} tone={avgScore !== null && avgScore < 50 ? "text-destructive" : ""} />
         <MiniStat icon={Wallet} label="Balance" value={totalDue > 0 ? naira(balance) : "—"} sub={feeStatus === "paid" ? "Cleared" : `${feeRecords.length} fees`} tone={feeTone} />
@@ -216,14 +216,14 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
           {publishedGrades.length > 0 && (bestSubject || weakestSubject) && (
             <div className="grid grid-cols-2 gap-2">
               {bestSubject && (
-                <div className="rounded-lg bg-success/5 border border-success/10 px-2 py-1.5">
+                <div className="border-l-2 border-success pl-2.5 py-0.5">
                   <p className="text-[10px] text-muted-foreground uppercase font-medium">Strongest</p>
                   <p className="text-xs font-semibold truncate">{bestSubject.subject}</p>
                   <p className="text-xs text-success font-bold">{bestSubject.total} · {bestSubject.grade || gradeLetter(bestSubject.total)}</p>
                 </div>
               )}
               {weakestSubject && weakestSubject.id !== bestSubject?.id && (
-                <div className="rounded-lg bg-destructive/5 border border-destructive/10 px-2 py-1.5">
+                <div className="border-l-2 border-destructive pl-2.5 py-0.5">
                   <p className="text-[10px] text-muted-foreground uppercase font-medium">Needs Work</p>
                   <p className="text-xs font-semibold truncate">{weakestSubject.subject}</p>
                   <p className="text-xs text-destructive font-bold">{weakestSubject.total} · {weakestSubject.grade || gradeLetter(weakestSubject.total)}</p>
@@ -330,12 +330,12 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
           ) : (
             <div className="space-y-2">
               {overdueRecords.length > 0 && (
-                <div className="flex items-center gap-1.5 text-xs text-destructive bg-destructive/5 border border-destructive/10 rounded px-2 py-1.5">
+                <div className="flex items-center gap-1.5 text-xs text-destructive border-l-2 border-destructive pl-2 py-1">
                   <AlertCircle className="h-3.5 w-3.5" />
                   {overdueRecords.length} fee(s) overdue
                 </div>
               )}
-              <div className="flex items-center justify-between text-xs px-1.5 py-1.5 rounded bg-primary/5 border border-primary/10">
+              <div className="flex items-center justify-between text-xs py-1.5 border-b border-border">
                 <span className="text-muted-foreground">Total Due</span>
                 <span className="font-bold">{naira(totalDue)}</span>
               </div>
