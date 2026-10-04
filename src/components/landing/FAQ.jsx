@@ -37,7 +37,7 @@ export default function FAQ() {
 
         <div className="mt-10 space-y-3">
           {faqs.map((f, i) => (
-            <div key={f.q} className="rounded-xl border border-border bg-card overflow-hidden">
+            <div key={f.q} className="border border-border bg-card overflow-hidden">
               <button
                 onClick={() => setOpen(open === i ? -1 : i)}
                 className="w-full flex items-center justify-between px-5 py-4 text-left"

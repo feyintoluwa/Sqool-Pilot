@@ -16,7 +16,7 @@ export default function RemoteMonitoring() {
             Whether you're in Lagos, London, Dubai or anywhere else, Sqool Pilot helps you stay connected to the school you own. Check important information, monitor activity and stay informed without needing to be physically present every day.
           </p>
 
-          <Button size="lg" variant="outline" asChild className="mt-8 rounded-xl h-12 px-7 text-base">
+          <Button size="lg" variant="outline" asChild className="mt-8 rounded-none h-12 px-7 text-base">
             <a href="#product">Explore Sqool Pilot</a>
           </Button>
         </div>

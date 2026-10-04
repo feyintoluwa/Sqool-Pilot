@@ -2,13 +2,13 @@
 export default function AttendanceIllustration() {
   return (
     <div className="relative">
-      <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+      <div className="border border-border bg-card shadow-sm overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-muted/30">
           <span className="text-xs font-medium tracking-wide text-muted-foreground">ATTENDANCE / JSS 1A</span>
           <div className="flex gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
+            <span className="h-2 w-2 bg-primary" />
+            <span className="h-2 w-2 bg-muted-foreground/30" />
+            <span className="h-2 w-2 bg-muted-foreground/50" />
           </div>
         </div>
 
@@ -17,12 +17,12 @@ export default function AttendanceIllustration() {
           <p className="text-2xl font-bold font-mono mt-1">30 PRESENT</p>
 
           <div className="mt-4 flex gap-2">
-            <span className="text-xs font-semibold px-3 py-1 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200">PRESENT</span>
-            <span className="text-xs font-semibold px-3 py-1 rounded-md bg-red-50 text-red-700 border border-red-200">ABSENT</span>
+            <span className="text-xs font-semibold px-3 py-1 bg-emerald-50 text-emerald-700 border border-emerald-200">PRESENT</span>
+            <span className="text-xs font-semibold px-3 py-1 bg-red-50 text-red-700 border border-red-200">ABSENT</span>
           </div>
 
-          <div className="mt-4 flex items-center gap-2 rounded-lg bg-muted/40 px-3 py-2.5">
-            <span className="h-2 w-2 rounded-full bg-emerald-500" />
+          <div className="mt-4 flex items-center gap-2 bg-muted/40 px-3 py-2.5">
+            <span className="h-2 w-2 bg-emerald-500" />
             <span className="text-xs font-medium">GEOFENCED CLOCK-IN: ON</span>
           </div>
         </div>

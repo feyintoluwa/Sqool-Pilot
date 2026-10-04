@@ -31,7 +31,7 @@ export default function WhoItsFor() {
 
         <div className="mt-10 grid sm:grid-cols-2 gap-4">
           {roles.map((r) => (
-            <div key={r.title} className="rounded-xl border border-border bg-card p-6">
+            <div key={r.title} className="border border-border bg-card p-6">
               <h3 className="text-base font-semibold">{r.title}</h3>
               <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{r.desc}</p>
             </div>

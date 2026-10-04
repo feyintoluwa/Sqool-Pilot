@@ -49,12 +49,12 @@ export default function Pricing() {
           {plans.map((p) => (
             <div
               key={p.name}
-              className={`rounded-xl border bg-card p-6 sm:p-8 ${
+              className={`border bg-card p-6 sm:p-8 ${
                 p.highlighted ? "border-primary shadow-md ring-1 ring-primary/20" : "border-border"
               }`}
             >
               {p.highlighted && (
-                <span className="inline-block text-xs font-semibold text-primary bg-primary/10 px-3 py-1 rounded-full mb-3">
+                <span className="inline-block text-xs font-semibold text-primary bg-primary/10 px-3 py-1 mb-3">
                   Recommended
                 </span>
               )}
@@ -76,7 +76,7 @@ export default function Pricing() {
 
               <Button
                 onClick={start}
-                className={`mt-6 w-full rounded-xl ${p.highlighted ? "" : "variant-outline"}`}
+                className={`mt-6 w-full rounded-none ${p.highlighted ? "" : "variant-outline"}`}
                 variant={p.highlighted ? "default" : "outline"}
               >
                 Get started

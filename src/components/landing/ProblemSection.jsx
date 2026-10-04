@@ -34,10 +34,10 @@ export default function ProblemSection() {
             <p className="text-sm font-semibold text-muted-foreground mb-4">Most schools</p>
             <div className="space-y-2">
               {scattered.map((s) => (
-                <div key={s.num} className="flex items-center gap-3 rounded-lg border border-border bg-muted/30 px-4 py-3">
+                <div key={s.num} className="flex items-center gap-3 border border-border bg-muted/30 px-4 py-3">
                   <span className="text-xs font-mono text-muted-foreground">{s.num}</span>
                   <span className="text-sm font-medium">{s.label}</span>
-                  <span className="ml-auto text-[10px] font-semibold tracking-wide text-muted-foreground border border-border rounded px-1.5 py-0.5">SEPARATE</span>
+                  <span className="ml-auto text-[10px] font-semibold tracking-wide text-muted-foreground border border-border px-1.5 py-0.5">SEPARATE</span>
                 </div>
               ))}
             </div>
@@ -46,9 +46,9 @@ export default function ProblemSection() {
           {/* Connected */}
           <div>
             <p className="text-sm font-semibold text-primary mb-4">One platform — Sqool Pilot</p>
-            <div className="rounded-xl border border-primary/20 bg-primary/5 p-4 space-y-2">
+            <div className="border border-primary/20 bg-primary/5 p-4 space-y-2">
               {connected.map((c) => (
-                <div key={c} className="flex items-center gap-3 rounded-lg bg-card border border-border px-4 py-3">
+                <div key={c} className="flex items-center gap-3 bg-card border border-border px-4 py-3">
                   <span className="text-sm font-medium">{c}</span>
                   <span className="ml-auto text-[10px] font-semibold tracking-wide text-primary">CONNECTED</span>
                 </div>

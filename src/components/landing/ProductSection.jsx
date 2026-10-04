@@ -47,7 +47,7 @@ export default function ProductSection() {
           {features.map((f) => (
             <div
               key={f.num}
-              className="group rounded-xl border border-border bg-card p-6 hover:border-primary/40 transition-colors cursor-pointer"
+              className="group border border-border bg-card p-6 hover:border-primary/40 transition-colors cursor-pointer"
             >
               <span className="text-xs font-mono font-semibold text-primary">{f.num}</span>
               <h3 className="mt-3 text-base font-semibold">{f.title}</h3>

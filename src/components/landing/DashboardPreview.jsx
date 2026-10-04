@@ -23,14 +23,14 @@ const attentionItems = [
 export default function DashboardPreview() {
   return (
     <div className="relative">
-      <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+      <div className="border border-border bg-card shadow-sm overflow-hidden">
         {/* Top bar */}
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-muted/30">
           <span className="text-xs font-medium tracking-wide text-muted-foreground">ADMIN / DASHBOARD</span>
           <div className="flex gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
+            <span className="h-2 w-2 bg-primary" />
+            <span className="h-2 w-2 bg-muted-foreground/30" />
+            <span className="h-2 w-2 bg-muted-foreground/50" />
           </div>
         </div>
 
@@ -40,8 +40,8 @@ export default function DashboardPreview() {
             <div key={m.label} className="bg-card px-5 py-4">
               <p className="text-xs text-muted-foreground">{m.label}</p>
               <p className="text-xl font-bold font-mono mt-1">{m.value}</p>
-              <div className="mt-2 h-1 rounded-full bg-muted overflow-hidden">
-                <div className="h-full rounded-full bg-primary" style={{ width: `${m.bar}%` }} />
+              <div className="mt-2 h-1 bg-muted overflow-hidden">
+                <div className="h-full bg-primary" style={{ width: `${m.bar}%` }} />
               </div>
             </div>
           ))}
@@ -53,7 +53,7 @@ export default function DashboardPreview() {
           <div className="flex items-end justify-between gap-2 h-20">
             {attendanceBars.map((b) => (
               <div key={b.day} className="flex-1 flex flex-col items-center gap-1.5">
-                <div className="w-full rounded-t bg-primary/80" style={{ height: `${b.h}%` }} />
+                <div className="w-full bg-primary/80" style={{ height: `${b.h}%` }} />
                 <span className="text-[10px] font-medium text-muted-foreground">{b.day}</span>
               </div>
             ))}
@@ -70,7 +70,7 @@ export default function DashboardPreview() {
                   <p className="text-sm font-medium">{item.label}</p>
                   <p className="text-xs text-muted-foreground">{item.sub}</p>
                 </div>
-                <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
+                <span className="text-[10px] font-semibold px-2 py-0.5 bg-primary/10 text-primary">
                   {item.badge}
                 </span>
               </div>

@@ -21,13 +21,13 @@ const statusStyles = {
 export default function FeesIllustration() {
   return (
     <div className="relative">
-      <div className="rounded-2xl border border-border bg-card shadow-sm overflow-hidden">
+      <div className="border border-border bg-card shadow-sm overflow-hidden">
         <div className="flex items-center justify-between px-5 py-3 border-b border-border bg-muted/30">
           <span className="text-xs font-medium tracking-wide text-muted-foreground">FEES / SECOND TERM</span>
           <div className="flex gap-1.5">
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
-            <span className="h-2 w-2 rounded-full bg-muted-foreground/30" />
+            <span className="h-2 w-2 bg-primary" />
+            <span className="h-2 w-2 bg-muted-foreground/30" />
+            <span className="h-2 w-2 bg-muted-foreground/50" />
           </div>
         </div>
 
@@ -47,7 +47,7 @@ export default function FeesIllustration() {
                 <p className="text-sm font-medium">{s.name}</p>
                 <p className="text-xs text-muted-foreground">{s.sub}</p>
               </div>
-              <span className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border ${statusStyles[s.status]}`}>
+              <span className={`text-[10px] font-semibold px-2 py-0.5 border ${statusStyles[s.status]}`}>
                 {s.status}
               </span>
             </div>

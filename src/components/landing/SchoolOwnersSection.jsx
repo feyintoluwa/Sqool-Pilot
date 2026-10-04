@@ -26,7 +26,7 @@ export default function SchoolOwnersSection() {
           <ul className="mt-6 space-y-2">
             {audience.map((a) => (
               <li key={a} className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                <span className="h-1.5 w-1.5 bg-primary" />
                 {a}
               </li>
             ))}

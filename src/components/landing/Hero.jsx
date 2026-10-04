@@ -23,10 +23,10 @@ export default function Hero() {
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
-            <Button size="lg" onClick={start} className="rounded-xl h-12 px-7 text-base w-full sm:w-auto">
+            <Button size="lg" onClick={start} className="rounded-none h-12 px-7 text-base w-full sm:w-auto">
               Register your school <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
-            <Button size="lg" variant="outline" asChild className="rounded-xl h-12 px-7 text-base w-full sm:w-auto">
+            <Button size="lg" variant="outline" asChild className="rounded-none h-12 px-7 text-base w-full sm:w-auto">
               <a href="#product">See how it works</a>
             </Button>
           </div>
