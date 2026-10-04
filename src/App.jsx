@@ -45,6 +45,8 @@ import Login from "./pages/Login";
 import Register from "./pages/Register";
 import ForgotPassword from "./pages/ForgotPassword";
 import ResetPassword from "./pages/ResetPassword";
+import ParentRegister from "./pages/ParentRegister";
+import ParentConnect from "./pages/ParentConnect";
 
 // Teacher
 import TeacherAttendancePage from "./pages/teacher/TeacherAttendance";
@@ -168,6 +170,8 @@ function RoleRouter() {
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
+      <Route path="/parent-register" element={<ParentRegister />} />
+      <Route path="/parent-connect" element={<ParentConnect />} />
       <Route path="/setup" element={<RoleSetup />} />
       <Route path="/school-register" element={<SchoolRegister />} />
       <Route path="/teacher-register" element={<TeacherRegister />} />

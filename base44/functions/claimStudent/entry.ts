@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { findSchoolByUsername, findStudentByCredentials, checkExistingLink } from '../../shared/parentStudentClaim.ts';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -16,32 +17,16 @@ export default async function(req: Request): Promise<Response> {
     if (!dateOfBirth) return Response.json({ error: 'Date of birth is required', field: 'dateOfBirth' }, { status: 400 });
 
     // 1. Find the school by username (service role — parent may not have school_id yet)
-    const schools = await base44.asServiceRole.entities.School.filter({ username: schoolUsername });
-    if (schools.length === 0) {
-      return Response.json({ error: 'No school found with this username', field: 'schoolUsername' }, { status: 400 });
-    }
-    const school = schools[0];
+    const { error: schoolError, school } = await findSchoolByUsername(base44, schoolUsername);
+    if (schoolError) return Response.json(schoolError, { status: schoolError.status });
 
     // 2. Match student by admission_number + DOB within this school
-    const students = await base44.asServiceRole.entities.Student.filter({
-      school_id: school.id,
-      admission_number: admissionNumber,
-      date_of_birth: dateOfBirth,
-    });
-    if (students.length === 0) {
-      return Response.json({
-        error: 'No student found matching these details. Check the admission number and date of birth.',
-        field: 'admissionNumber',
-      }, { status: 400 });
-    }
-    const student = students[0];
+    const { error: studentError, student } = await findStudentByCredentials(base44, school.id, admissionNumber, dateOfBirth);
+    if (studentError) return Response.json(studentError, { status: studentError.status });
 
     // 3. Prevent duplicate links
-    const existingLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({
-      parent_email: user.email.toLowerCase().trim(),
-      student_id: student.id,
-    });
-    if (existingLinks.length > 0) {
+    const alreadyLinked = await checkExistingLink(base44, user.email, student.id);
+    if (alreadyLinked) {
       return Response.json({ error: 'You are already linked to this child', field: 'admissionNumber' }, { status: 400 });
     }
 
