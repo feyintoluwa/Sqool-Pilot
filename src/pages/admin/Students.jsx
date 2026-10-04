@@ -132,8 +132,10 @@ export default function Students() {
     let failed = 0;
     const errors = [];
     for (const row of rows) {
-      const name = row.full_name || row.name || "";
-      if (!name) { failed++; errors.push(`Row skipped: missing full_name`); continue; }
+      const first = (row.first_name || "").trim();
+      const last = (row.surname || row.last_name || "").trim();
+      const name = `${first} ${last}`.trim() || (row.full_name || row.name || "").trim();
+      if (!name) { failed++; errors.push(`Row skipped: missing first_name and surname`); continue; }
       // Resolve class name to id
       const matchedClass = classes.find((c) => c.name?.toLowerCase() === (row.class_name || row.class || "").toLowerCase());
       const payload = {
@@ -299,9 +301,9 @@ export default function Students() {
         open={importOpen}
         onOpenChange={setImportOpen}
         title="Import Students"
-        templateHeaders={["full_name","gender","religion","date_of_birth","admission_number","class_name","parent_name","parent_email","parent_phone","address"]}
-        templateRows={[["Chukwu Eze","male","christian","2010-05-14","ADM001","JSS1","Ngozi Eze","ngozi@email.com","08012345678","12 Allen Avenue, Lagos"]]}
-        requiredFields={[{ csvKey: "full_name", label: "full_name" }]}
+        templateHeaders={["first_name","surname","gender","religion","date_of_birth","admission_number","class_name","parent_name","parent_email","parent_phone","address"]}
+        templateRows={[["Chukwu","Eze","male","christian","2010-05-14","ADM001","JSS1","Ngozi Eze","ngozi@email.com","08012345678","12 Allen Avenue, Lagos"]]}
+        requiredFields={[{ csvKey: "first_name", label: "first_name" }]}
         onImport={handleStudentImport}
       />
     </div>
