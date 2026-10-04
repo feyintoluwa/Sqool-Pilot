@@ -1,44 +1,48 @@
-import AttendanceIllustration from "@/components/landing/AttendanceIllustration";
-
-const audience = [
-  "Owners living outside Nigeria",
-  "Owners who travel frequently",
-  "Owners managing other responsibilities",
-  "Owners who can't be present daily",
-];
+import { Container, Eyebrow } from "./primitives";
+import { AttendancePanel } from "./ProductPanels";
 
 export default function SchoolOwnersSection() {
   return (
-    <section className="py-20 px-4 sm:px-8 border-t border-border bg-muted/20">
-      <div className="max-w-5xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
-        <div>
-          <p className="text-xs font-medium text-primary mb-3 tracking-[0.15em] uppercase">For school owners</p>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
-            Own a school in Nigeria but live abroad? Stay connected from anywhere.
-          </h2>
-          <p className="mt-5 text-base text-muted-foreground leading-relaxed">
-            You shouldn't have to be physically at school to know what's happening. Sqool Pilot gives school owners access to important school operations from their phone, helping them monitor activity, stay informed and keep their school within reach wherever they are in the world.
-          </p>
-          <p className="mt-4 text-base font-medium">
-            Your school is in Nigeria. Your oversight doesn't have to be.
-          </p>
-
-          <ul className="mt-6 space-y-2">
-            {audience.map((a) => (
-              <li key={a} className="flex items-center gap-2 text-sm text-muted-foreground">
-                <span className="h-1.5 w-1.5 bg-primary" />
-                {a}
-              </li>
-            ))}
-          </ul>
-
-          <p className="mt-6 text-xs text-muted-foreground uppercase tracking-wide font-medium">
-            Sqool Pilot gives you visibility and access. It does not replace the people running your school day to day.
-          </p>
+    <section className="border-b border-border bg-band text-band-foreground">
+      <Container>
+        <div className="grid gap-12 py-16 sm:py-24 lg:grid-cols-[1.1fr_1fr] lg:items-center lg:gap-16">
+          <div>
+            <Eyebrow className="text-primary-tint-strong">For school owners</Eyebrow>
+            <h2 className="mt-5 text-[1.875rem] leading-[1.1] font-semibold tracking-[-0.025em] sm:text-[2.5rem]">
+              Own a school in Nigeria but live abroad? Stay connected from anywhere.
+            </h2>
+            <p className="mt-6 max-w-xl text-[1.0625rem] leading-relaxed text-band-foreground/70">
+              You shouldn't have to be physically at school to know what's happening.
+              Sqool Pilot gives school owners access to important school operations from
+              their phone, helping them monitor activity, stay informed and keep their
+              school within reach wherever they are in the world.
+            </p>
+            <p className="mt-7 border-l-2 border-primary pl-5 text-[1.125rem] font-medium leading-snug sm:text-[1.25rem]">
+              Your school is in Nigeria. Your oversight doesn't have to be.
+            </p>
+            <ul className="mt-8 grid gap-x-8 gap-y-3 sm:grid-cols-2">
+              {[
+                "Owners living outside Nigeria",
+                "Owners who travel frequently",
+                "Owners managing other responsibilities",
+                "Owners who can't be present daily",
+              ].map((x) => (
+                <li key={x} className="flex items-start gap-3 text-[0.9375rem] text-band-foreground/70">
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 bg-primary" />
+                  {x}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-8 font-mono text-[0.75rem] leading-relaxed text-band-foreground/45">
+              SQOOL PILOT GIVES YOU VISIBILITY AND ACCESS. IT DOES NOT REPLACE THE
+              PEOPLE RUNNING YOUR SCHOOL DAY TO DAY.
+            </p>
+          </div>
+          <div className="[&_figure]:border-band-foreground/20 [&_figure]:bg-surface">
+            <AttendancePanel />
+          </div>
         </div>
-
-        <AttendanceIllustration />
-      </div>
+      </Container>
     </section>
   );
 }

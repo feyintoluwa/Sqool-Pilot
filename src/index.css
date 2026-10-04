@@ -45,6 +45,15 @@
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
+    --ink: 222 47% 11%;
+    --band: 222 47% 11%;
+    --band-foreground: 210 20% 98%;
+    --surface: 0 0% 100%;
+    --surface-sunken: 216 20% 95%;
+    --border-strong: 214 25% 82%;
+    --primary-deep: 230 87% 46%;
+    --primary-tint: 230 87% 94%;
+    --primary-tint-strong: 230 87% 86%;
   }
 
   .dark {
@@ -84,6 +93,15 @@
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
     --warning-foreground: 0 0% 100%;
+    --ink: 210 20% 98%;
+    --band: 222 47% 9%;
+    --band-foreground: 210 20% 98%;
+    --surface: 222 47% 14%;
+    --surface-sunken: 222 47% 11%;
+    --border-strong: 217 19% 27%;
+    --primary-deep: 230 87% 46%;
+    --primary-tint: 230 87% 20%;
+    --primary-tint-strong: 230 87% 30%;
   }
 }
 
@@ -128,5 +146,18 @@
   .scrollbar-thin::-webkit-scrollbar-thumb {
     background-color: hsl(var(--border));
     border-radius: 9999px;
+  }
+  .label-mono {
+    font-family: var(--font-mono);
+    font-size: 0.6875rem;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+  .grid-rule {
+    background-image:
+      linear-gradient(to right, hsl(var(--border)) 1px, transparent 1px),
+      linear-gradient(to bottom, hsl(var(--border)) 1px, transparent 1px);
+    background-size: 72px 72px;
   }
 }

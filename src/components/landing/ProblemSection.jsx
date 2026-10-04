@@ -1,13 +1,6 @@
-const scattered = [
-  { num: "01", label: "Student records" },
-  { num: "02", label: "Attendance" },
-  { num: "03", label: "Results" },
-  { num: "04", label: "Fees" },
-  { num: "05", label: "Teacher activity" },
-  { num: "06", label: "Parent communication" },
-];
+import { Section, SectionHead } from "./primitives";
 
-const connected = [
+const scattered = [
   "Student records",
   "Attendance",
   "Results",
@@ -18,45 +11,53 @@ const connected = [
 
 export default function ProblemSection() {
   return (
-    <section id="problem" className="py-20 px-4 sm:px-8 border-t border-border">
-      <div className="max-w-5xl mx-auto">
-        <p className="text-xs font-medium text-primary mb-3 tracking-[0.15em] uppercase">The problem</p>
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight max-w-3xl">
-          School operations shouldn't live in scattered notebooks, spreadsheets and WhatsApp messages.
-        </h2>
-        <p className="mt-5 text-base text-muted-foreground leading-relaxed max-w-2xl">
-          Every one of these records exists in most schools already. The difficulty is that each one sits somewhere else, and none of them agree with each other.
-        </p>
+    <Section className="bg-surface-sunken">
+      <SectionHead
+        eyebrow="The problem"
+        title="School operations shouldn't live in scattered notebooks, spreadsheets and WhatsApp messages."
+        lede="Every one of these records exists in most schools already. The difficulty is that each one sits somewhere else, and none of them agree with each other."
+      />
+      <div className="mt-12 grid gap-8 lg:grid-cols-[1fr_auto_1fr] lg:items-center lg:gap-10">
+        <ul className="space-y-2.5">
+          {scattered.map((item, i) => (
+            <li
+              key={item}
+              className="flex items-center gap-4 border border-border bg-background px-4 py-3"
+              style={{ marginLeft: `${(i % 3) * 14}px` }}
+            >
+              <span className="font-mono text-[0.6875rem] text-muted-foreground">
+                {String(i + 1).padStart(2, "0")}
+              </span>
+              <span className="text-[0.9375rem] text-ink">{item}</span>
+              <span className="ml-auto font-mono text-[0.6875rem] text-muted-foreground">
+                SEPARATE
+              </span>
+            </li>
+          ))}
+        </ul>
 
-        <div className="mt-12 grid md:grid-cols-2 gap-8 lg:gap-12">
-          {/* Scattered */}
-          <div>
-            <p className="text-sm font-semibold text-muted-foreground mb-4">Most schools</p>
-            <div className="space-y-2">
-              {scattered.map((s) => (
-                <div key={s.num} className="flex items-center gap-3 border border-border bg-muted/30 px-4 py-3">
-                  <span className="text-xs font-mono text-muted-foreground">{s.num}</span>
-                  <span className="text-sm font-medium">{s.label}</span>
-                  <span className="ml-auto text-[10px] font-semibold tracking-wide text-muted-foreground border border-border px-1.5 py-0.5">SEPARATE</span>
-                </div>
-              ))}
-            </div>
+        <div className="flex items-center justify-center lg:h-full">
+          <div className="flex items-center gap-3 lg:flex-col">
+            <span className="h-px w-10 bg-border-strong lg:h-16 lg:w-px" />
+            <span className="label-mono whitespace-nowrap text-primary">One platform</span>
+            <span className="h-px w-10 bg-border-strong lg:h-16 lg:w-px" />
           </div>
+        </div>
 
-          {/* Connected */}
-          <div>
-            <p className="text-sm font-semibold text-primary mb-4">One platform — Sqool Pilot</p>
-            <div className="border border-primary/20 bg-primary/5 p-4 space-y-2">
-              {connected.map((c) => (
-                <div key={c} className="flex items-center gap-3 bg-card border border-border px-4 py-3">
-                  <span className="text-sm font-medium">{c}</span>
-                  <span className="ml-auto text-[10px] font-semibold tracking-wide text-primary">CONNECTED</span>
-                </div>
-              ))}
-            </div>
+        <div className="border border-primary bg-background">
+          <div className="border-b border-border bg-primary px-4 py-2.5">
+            <p className="label-mono text-primary-foreground">Sqool Pilot</p>
+          </div>
+          <div className="grid grid-cols-2 divide-x divide-y divide-border">
+            {scattered.map((item) => (
+              <div key={item} className="p-4">
+                <p className="text-[0.875rem] font-medium text-ink">{item}</p>
+                <p className="mt-1 font-mono text-[0.625rem] text-primary">CONNECTED</p>
+              </div>
+            ))}
           </div>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }

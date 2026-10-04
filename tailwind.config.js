@@ -28,7 +28,19 @@ module.exports = {
   			},
   			primary: {
   				DEFAULT: 'hsl(var(--primary))',
-  				foreground: 'hsl(var(--primary-foreground))'
+  				foreground: 'hsl(var(--primary-foreground))',
+  				deep: 'hsl(var(--primary-deep))',
+  				tint: 'hsl(var(--primary-tint))',
+  				'tint-strong': 'hsl(var(--primary-tint-strong))'
+  			},
+  			ink: 'hsl(var(--ink))',
+  			band: {
+  				DEFAULT: 'hsl(var(--band))',
+  				foreground: 'hsl(var(--band-foreground))'
+  			},
+  			surface: {
+  				DEFAULT: 'hsl(var(--surface))',
+  				sunken: 'hsl(var(--surface-sunken))'
   			},
   			secondary: {
   				DEFAULT: 'hsl(var(--secondary))',
@@ -55,7 +67,8 @@ module.exports = {
   					foreground: 'hsl(var(--warning-foreground))'
   				},
   				border: 'hsl(var(--border))',
-  			input: 'hsl(var(--input))',
+  				'border-strong': 'hsl(var(--border-strong))',
+  				input: 'hsl(var(--input))',
   			ring: 'hsl(var(--ring))',
   			chart: {
   				'1': 'hsl(var(--chart-1))',

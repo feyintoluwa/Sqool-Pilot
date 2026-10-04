@@ -1,30 +1,36 @@
+import { Section, SectionHead } from "./primitives";
+
 const steps = [
-  { num: "01", title: "Set up your school", desc: "Create your school profile, academic year, classes and subjects." },
-  { num: "02", title: "Add your people", desc: "Invite teachers and sub-admins, then add students to their classes." },
-  { num: "03", title: "Manage daily operations", desc: "Mark attendance, enter scores, record fees and publish notices." },
-  { num: "04", title: "Stay informed", desc: "Check school information and monitor activity wherever you are." },
+  { n: "01", title: "Set up your school", body: "Create your school profile, academic year, classes and subjects." },
+  { n: "02", title: "Add your people", body: "Invite teachers and sub-admins, then add students to their classes." },
+  { n: "03", title: "Manage daily operations", body: "Mark attendance, enter scores, record fees and publish notices." },
+  { n: "04", title: "Stay informed", body: "Check school information and monitor activity wherever you are." },
 ];
 
 export default function HowItWorks() {
   return (
-    <section id="how" className="py-20 px-4 sm:px-8 border-t border-border">
-      <div className="max-w-5xl mx-auto">
-        <p className="text-xs font-medium text-primary mb-3 tracking-[0.15em] uppercase">How it works</p>
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
-          Four steps from paperwork to one platform.
-        </h2>
-
-        <div className="mt-10 grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {steps.map((s, i) => (
-            <div key={s.num} className="relative">
-              <span className="text-2xl font-bold font-mono text-primary">{s.num}</span>
-              <h3 className="mt-3 text-base font-semibold">{s.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{s.desc}</p>
-              <p className="mt-3 text-xs text-muted-foreground">Step {i + 1} of 4</p>
+    <Section id="how">
+      <SectionHead eyebrow="How it works" title="Four steps from paperwork to one platform." />
+      <ol className="mt-12 grid gap-0 border-t border-border sm:grid-cols-2 lg:grid-cols-4 lg:border-t-0">
+        {steps.map((s, i) => (
+          <li
+            key={s.n}
+            className="relative border-b border-border pb-8 pt-7 sm:px-6 sm:first:pl-0 lg:border-b-0 lg:border-l lg:pb-0 lg:first:border-l-0 lg:first:pl-0"
+          >
+            <div className="flex items-center gap-3">
+              <span className="font-mono text-[1.5rem] font-medium leading-none text-primary-tint-strong">
+                {s.n}
+              </span>
+              <span className="h-px flex-1 bg-border" />
             </div>
-          ))}
-        </div>
-      </div>
-    </section>
+            <h3 className="mt-5 text-[1.0625rem] font-semibold text-ink">{s.title}</h3>
+            <p className="mt-2.5 text-[0.9375rem] leading-relaxed text-muted-foreground">
+              {s.body}
+            </p>
+            <span className="sr-only">Step {i + 1} of 4</span>
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }

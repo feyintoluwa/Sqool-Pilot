@@ -1,43 +1,35 @@
-const roles = [
-  {
-    title: "School owners",
-    desc: "Visibility into enrolment, attendance, fee collection and staff activity without waiting for a report.",
-  },
-  {
-    title: "Administrators",
-    desc: "Day-to-day school activities — classes, students, staff, calendar and notices — from one platform.",
-  },
-  {
-    title: "Teachers",
-    desc: "Attendance and scores handled on a phone, with report cards generated from what they enter.",
-  },
-  {
-    title: "Parents",
-    desc: "Their own child's attendance, results, fee balance and school notices, without chasing the office.",
-  },
+import { Section, SectionHead } from "./primitives";
+
+const audiences = [
+  { role: "School owners", body: "Visibility into enrolment, attendance, fee collection and staff activity without waiting for a report." },
+  { role: "Administrators", body: "Day-to-day school activities — classes, students, staff, calendar and notices — from one platform." },
+  { role: "Teachers", body: "Attendance and scores handled on a phone, with report cards generated from what they enter." },
+  { role: "Parents", body: "Their own child's attendance, results, fee balance and school notices, without chasing the office." },
 ];
 
 export default function WhoItsFor() {
   return (
-    <section className="py-20 px-4 sm:px-8 border-t border-border bg-muted/20">
-      <div className="max-w-5xl mx-auto">
-        <p className="text-xs font-medium text-primary mb-3 tracking-[0.15em] uppercase">Who it's for</p>
-        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
-          One platform, four points of view.
-        </h2>
-        <p className="mt-4 text-base text-muted-foreground max-w-2xl">
-          Everyone in the school reaches the same records — but only the part that concerns them.
-        </p>
-
-        <div className="mt-10 grid sm:grid-cols-2 gap-4">
-          {roles.map((r) => (
-            <div key={r.title} className="border border-border bg-card p-6">
-              <h3 className="text-base font-semibold">{r.title}</h3>
-              <p className="mt-2 text-sm text-muted-foreground leading-relaxed">{r.desc}</p>
+    <Section className="bg-surface-sunken">
+      <div className="grid gap-12 lg:grid-cols-[0.9fr_1.4fr] lg:gap-16">
+        <SectionHead
+          eyebrow="Who it's for"
+          title="One platform, four points of view."
+          lede="Everyone in the school reaches the same records — but only the part that concerns them."
+        />
+        <dl className="border-t border-border">
+          {audiences.map((a) => (
+            <div
+              key={a.role}
+              className="grid gap-1.5 border-b border-border py-6 sm:grid-cols-[180px_1fr] sm:gap-8"
+            >
+              <dt className="text-[1rem] font-semibold text-ink">{a.role}</dt>
+              <dd className="text-[0.9375rem] leading-relaxed text-muted-foreground">
+                {a.body}
+              </dd>
             </div>
           ))}
-        </div>
+        </dl>
       </div>
-    </section>
+    </Section>
   );
 }

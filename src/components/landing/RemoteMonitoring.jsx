@@ -1,26 +1,29 @@
-import FeesIllustration from "@/components/landing/FeesIllustration";
-import { Button } from "@/components/ui/button";
+import { Section, Eyebrow, LinkButton } from "./primitives";
+import { FeesPanel } from "./ProductPanels";
 
 export default function RemoteMonitoring() {
   return (
-    <section className="py-20 px-4 sm:px-8 border-t border-border">
-      <div className="max-w-5xl mx-auto grid lg:grid-cols-2 gap-12 items-center">
-        <FeesIllustration />
-
+    <Section>
+      <div className="grid gap-12 lg:grid-cols-[1fr_1fr] lg:items-center lg:gap-16">
+        <FeesPanel />
         <div>
-          <p className="text-xs font-medium text-primary mb-3 tracking-[0.15em] uppercase">Remote monitoring</p>
-          <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
+          <Eyebrow>Remote monitoring</Eyebrow>
+          <h2 className="mt-5 text-[1.75rem] leading-[1.12] font-semibold tracking-[-0.02em] text-ink sm:text-[2.125rem]">
             Your school doesn't have to be within reach to stay within sight.
           </h2>
-          <p className="mt-5 text-base text-muted-foreground leading-relaxed">
-            Whether you're in Lagos, London, Dubai or anywhere else, Sqool Pilot helps you stay connected to the school you own. Check important information, monitor activity and stay informed without needing to be physically present every day.
+          <p className="mt-5 text-[1.0625rem] leading-relaxed text-muted-foreground">
+            Whether you're in Lagos, London, Dubai or anywhere else, Sqool Pilot helps
+            you stay connected to the school you own. Check important information,
+            monitor activity and stay informed without needing to be physically present
+            every day.
           </p>
-
-          <Button size="lg" variant="outline" asChild className="mt-8 rounded-none h-12 px-7 text-base">
-            <a href="#product">Explore Sqool Pilot</a>
-          </Button>
+          <div className="mt-8">
+            <LinkButton href="#product" variant="primary">
+              Explore Sqool Pilot
+            </LinkButton>
+          </div>
         </div>
       </div>
-    </section>
+    </Section>
   );
 }

@@ -9,7 +9,7 @@ import RemoteMonitoring from "@/components/landing/RemoteMonitoring";
 import HowItsBuilt from "@/components/landing/HowItsBuilt";
 import Pricing from "@/components/landing/Pricing";
 import FAQ from "@/components/landing/FAQ";
-import FinalCTA from "@/components/landing/FinalCTA";
+import CtaBand from "@/components/landing/CtaBand";
 import LandingFooter from "@/components/landing/LandingFooter";
 
 export default function Landing() {
@@ -27,7 +27,7 @@ export default function Landing() {
         <HowItsBuilt />
         <Pricing />
         <FAQ />
-        <FinalCTA />
+        <CtaBand />
       </main>
       <LandingFooter />
     </div>

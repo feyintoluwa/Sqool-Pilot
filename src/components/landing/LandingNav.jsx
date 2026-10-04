@@ -1,8 +1,7 @@
-import { Button } from "@/components/ui/button";
-import { Menu, X, Moon, Sun, Download } from "@/lib/icons";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Menu, X, Moon, Sun, Download } from "@/lib/icons";
 import { useTheme } from "@/lib/ThemeContext";
+import { Container, AppButton } from "./primitives";
 
 const navLinks = [
   { label: "Product", href: "#product" },
@@ -14,68 +13,95 @@ const navLinks = [
 
 export default function LandingNav() {
   const [open, setOpen] = useState(false);
-  const navigate = useNavigate();
   const { theme, toggleTheme } = useTheme();
 
-  const goToSignup = () => navigate("/login?returnTo=/setup");
-  const goToLogin = () => navigate("/login");
-
   return (
-    <nav className="fixed top-0 inset-x-0 z-50 bg-background/80 backdrop-blur-lg border-b border-border">
-      <div className="max-w-6xl mx-auto px-4 sm:px-8 h-16 flex items-center justify-between">
-        <a href="#home" className="flex items-center gap-2.5">
-          <div className="h-8 w-8 overflow-hidden flex items-center justify-center">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
-          </div>
-          <span className="font-bold text-base tracking-tight">SQOOL PILOT</span>
-        </a>
+    <header className="sticky top-0 z-50 border-b border-border bg-background/92 backdrop-blur-sm">
+      <Container>
+        <div className="flex h-20 items-center justify-between gap-6 sm:h-24">
+          <a href="#home" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
+            <div className="h-8 w-8 overflow-hidden flex items-center justify-center">
+              <img
+                src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg"
+                alt="Sqool Pilot"
+                className="h-full w-full object-contain"
+              />
+            </div>
+            <span className="font-bold text-base tracking-tight text-ink">SQOOL PILOT</span>
+          </a>
 
-        <div className="hidden md:flex items-center gap-7 absolute left-1/2 -translate-x-1/2">
-          {navLinks.map((l) => (
-            <a key={l.href} href={l.href} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors">
-              {l.label}
-            </a>
-          ))}
-        </div>
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
+            {navLinks.map((item) => (
+              <a
+                key={item.href}
+                href={item.href}
+                className="relative px-3 py-2 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-primary"
+              >
+                {item.label}
+              </a>
+            ))}
+          </nav>
 
-        <div className="hidden md:flex items-center gap-3">
-          <button onClick={toggleTheme} className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors" aria-label="Toggle theme">
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-          </button>
-          <button className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors" aria-label="Download">
-            <Download className="h-4 w-4" />
-          </button>
-          <button onClick={goToLogin} className="text-sm font-medium text-muted-foreground hover:text-foreground transition-colors px-3">
-            Login
-          </button>
-          <Button size="sm" onClick={goToSignup} className="rounded-none px-5">
-            Register your school
-          </Button>
-        </div>
-
-        <button className="md:hidden p-2" onClick={() => setOpen((v) => !v)} aria-label="Menu">
-          {open ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-        </button>
-      </div>
-
-      {open && (
-        <div className="md:hidden border-t border-border bg-background px-4 py-4 space-y-3">
-          {navLinks.map((l) => (
-            <a key={l.href} href={l.href} onClick={() => setOpen(false)} className="block text-sm font-medium text-muted-foreground hover:text-foreground">
-              {l.label}
-            </a>
-          ))}
-          <div className="flex items-center gap-2 pt-2 border-t border-border">
-            <button onClick={toggleTheme} className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors" aria-label="Toggle theme">
+          <div className="flex items-center gap-2">
+            <button
+              onClick={toggleTheme}
+              className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors"
+              aria-label="Toggle theme"
+            >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
-            <button onClick={() => { setOpen(false); goToLogin(); }} className="text-sm font-medium text-muted-foreground hover:text-foreground px-3">
-              Login
+            <button
+              className="p-2 text-muted-foreground hover:text-foreground hover:bg-accent transition-colors hidden sm:flex"
+              aria-label="Download"
+            >
+              <Download className="h-4 w-4" />
+            </button>
+            <div className="hidden items-center gap-2 lg:flex">
+              <AppButton to="/login" variant="ghost" className="px-3">
+                Login
+              </AppButton>
+              <AppButton to="/login?returnTo=/setup" className="px-4">
+                Register your school
+              </AppButton>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setOpen((v) => !v)}
+              aria-expanded={open}
+              aria-label={open ? "Close menu" : "Open menu"}
+              className="flex h-10 w-10 items-center justify-center border border-border-strong text-ink lg:hidden"
+            >
+              {open ? <X className="h-[18px] w-[18px]" /> : <Menu className="h-[18px] w-[18px]" />}
             </button>
           </div>
-          <Button size="sm" onClick={() => { setOpen(false); goToSignup(); }} className="rounded-none w-full">Register your school</Button>
         </div>
-      )}
-    </nav>
+      </Container>
+
+      {open ? (
+        <div className="border-t border-border bg-surface lg:hidden">
+          <Container>
+            <nav className="flex flex-col py-2" aria-label="Mobile">
+              {navLinks.map((item) => (
+                <a
+                  key={item.href}
+                  href={item.href}
+                  onClick={() => setOpen(false)}
+                  className="border-b border-border py-3.5 text-base font-medium text-ink"
+                >
+                  {item.label}
+                </a>
+              ))}
+            </nav>
+            <div className="flex flex-col gap-2 pb-5 pt-4">
+              <AppButton to="/login?returnTo=/setup">Register your school</AppButton>
+              <AppButton to="/login" variant="outline">
+                Login
+              </AppButton>
+            </div>
+          </Container>
+        </div>
+      ) : null}
+    </header>
   );
 }
