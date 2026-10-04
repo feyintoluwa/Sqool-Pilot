@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Menu, X, Moon, Sun, Download } from "@/lib/icons";
 import { useTheme } from "@/lib/ThemeContext";
 import { Container, AppButton } from "./primitives";
+import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 
 const navLinks = [
 { label: "Product", href: "#product" },
@@ -20,10 +21,7 @@ export default function LandingNav() {
       <Container>
         <div className="flex h-20 items-center justify-between gap-6 sm:h-24">
           <a href="#home" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
-            <img
-              src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg"
-              alt="Sqool Pilot"
-              className="h-7 sm:h-8 w-auto shrink-0 rounded-md" />
+            <AppHeaderLogo className="w-[48vw] max-w-64 h-auto shrink-0" />
           </a>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
