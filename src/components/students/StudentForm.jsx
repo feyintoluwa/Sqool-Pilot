@@ -112,7 +112,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
 
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} className="rounded-xl">Cancel</Button>
-        <Button onClick={handleSubmit} loading={isPending} disabled={!form.first_name || !form.surname || !form.class_id || isDuplicateAdm} className="rounded-xl">
+        <Button onClick={handleSubmit} loading={isPending} disabled={!form.first_name || !form.surname || isDuplicateAdm} className="rounded-xl">
           {isPending ? "Saving..." : submitLabel || "Enroll student"}
         </Button>
       </DialogFooter>
