@@ -27,7 +27,7 @@ export default function AcademicYearSetupGate({ children }) {
     }).catch(() => setLoading(false));
   }, []);
 
-  const { data: currentYear } = useQuery({
+  const { data: currentYear, isLoading: yearLoading } = useQuery({
     queryKey: ["current-academic-year", schoolId],
     queryFn: () =>
       base44.entities.AcademicYear
@@ -36,7 +36,7 @@ export default function AcademicYearSetupGate({ children }) {
     enabled: !!schoolId,
   });
 
-  if (loading) return <AppLoader />;
+  if (loading || (schoolId && yearLoading)) return <AppLoader />;
   if (currentYear || dismissed) return children;
 
   const handleCreate = async () => {
