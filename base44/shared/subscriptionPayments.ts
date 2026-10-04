@@ -34,6 +34,48 @@ export function paymentFailure(error) {
   return Response.json({ error: error instanceof PaymentError ? error.message : "Payment could not be checked. Try again." }, { status: error.status || 500 });
 }
 
+export function validateTransaction(payment, transaction) {
+  const metadata = typeof transaction.metadata === "string" ? JSON.parse(transaction.metadata) : transaction.metadata;
+  if (transaction.reference !== payment.reference || transaction.amount !== payment.amount_kobo || transaction.currency !== "NGN" || transaction.customer?.email?.toLowerCase() !== payment.customer_email.toLowerCase() || metadata?.school_id !== payment.school_id || metadata?.plan_id !== payment.plan_id || metadata?.billing_mode !== payment.billing_mode || metadata?.payment_token !== payment.payment_token) {
+    throw new PaymentError(409, "Payment details do not match this subscription. Contact Sqool Pilot support.");
+  }
+}
+
+export async function verifyAndApplyPayment(base44, payment) {
+  const result = await base44.asServiceRole.integrations.custom.call("sqool-pilot", "get:/transaction/verify/{reference}", { pathParams: { reference: payment.reference } });
+  if (!result.success || result.data?.status !== true) throw new PaymentError(502, "Paystack could not verify payment. Check the Paystack connection and try again.");
+  const transaction = result.data.data;
+  if (transaction.status !== "success") return { success: false, payment_status: "pending" };
+  validateTransaction(payment, transaction);
+  const paidAt = transaction.paid_at || transaction.paidAt;
+  if (!paidAt || !Number.isFinite(Date.parse(paidAt))) throw new PaymentError(502, "Paystack did not return a valid payment date. Try checking again.");
+  if (transaction.domain === "test") {
+    await base44.asServiceRole.entities.SubscriptionPayment.update(payment.id, { status: "test_paid", provider_mode: "test", paid_at: paidAt });
+    return { success: false, test_payment: true };
+  }
+  if (transaction.domain !== "live") throw new PaymentError(409, "Paystack did not confirm a live payment.");
+  const subscription = await findSchoolSubscription(base44, payment.school_id);
+  if (subscription?.subscription_status === "suspended") throw new PaymentError(403, "Payment is confirmed, but this subscription is suspended. Contact Sqool Pilot support.");
+  const alreadyApplied = subscription?.payment_reference === payment.reference;
+  const newerPayment = subscription?.last_paystack_paid_at && Date.parse(subscription.last_paystack_paid_at) >= Date.parse(paidAt);
+  if (!alreadyApplied && !newerPayment) {
+    const dates = subscriptionDates(paidAt, payment.billing_mode, payment.renewal_base_date || "");
+    await base44.asServiceRole.entities.Subscription.upsert([{
+      school_id: payment.school_id,
+      current_plan: payment.plan_id,
+      requested_plan: payment.plan_id,
+      billing_mode: payment.billing_mode,
+      subscription_status: "active",
+      payment_reference: payment.reference,
+      approved_by: "Paystack",
+      last_paystack_paid_at: paidAt,
+      ...dates
+    }], { key: "school_id" });
+  }
+  await base44.asServiceRole.entities.SubscriptionPayment.update(payment.id, { status: "paid", provider_mode: "live", paid_at: paidAt });
+  return { success: true, applied: !newerPayment || alreadyApplied };
+}
+
 export function subscriptionDates(paidAt, billingMode, renewalBaseDate) {
   const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date(paidAt));
   const part = (type) => parts.find((entry) => entry.type === type).value;
