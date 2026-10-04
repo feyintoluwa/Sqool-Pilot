@@ -9,8 +9,12 @@ import { DialogFooter } from "@/components/ui/dialog";
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel }) {
+  const existingParts = (initial.full_name || "").trim().split(/\s+/);
   const [form, setForm] = useState({
-    full_name: "", admission_number: "", admission_date: "", date_of_birth: "",
+    full_name: "",
+    first_name: existingParts[0] || "",
+    surname: existingParts.slice(1).join(" ") || "",
+    admission_number: "", admission_date: "", date_of_birth: "",
     gender: "male", address: "", blood_group: "", medical_notes: "", special_needs: false,
     student_id: "", class_id: "", previous_school: "",
     parent_name: "", parent_email: "", parent_phone: "",
@@ -21,13 +25,19 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
 
   const set = (field, val) => setForm((f) => ({ ...f, [field]: val }));
 
+  const handleSubmit = () => {
+    const fullName = `${form.first_name} ${form.surname}`.trim();
+    onSubmit({ ...form, full_name: fullName });
+  };
+
   return (
     <div className="space-y-6 py-2">
       {/* Personal Info */}
       <section>
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Personal Information</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="sm:col-span-2"><Label>Full Name *</Label><Input value={form.full_name} onChange={(e) => set("full_name", e.target.value)} placeholder="Chukwu Eze" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>First Name *</Label><Input value={form.first_name} onChange={(e) => set("first_name", e.target.value)} placeholder="Chukwu" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Surname *</Label><Input value={form.surname} onChange={(e) => set("surname", e.target.value)} placeholder="Eze" className="mt-1.5 h-10 rounded-xl" /></div>
           <div>
             <Label>Gender</Label>
             <Select value={form.gender} onValueChange={(v) => set("gender", v)}>
@@ -95,7 +105,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
 
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} className="rounded-xl">Cancel</Button>
-        <Button onClick={() => onSubmit(form)} loading={isPending} disabled={!form.full_name || !form.class_id} className="rounded-xl">
+        <Button onClick={handleSubmit} loading={isPending} disabled={!form.first_name || !form.surname || !form.class_id} className="rounded-xl">
           {isPending ? "Saving..." : submitLabel || "Enroll student"}
         </Button>
       </DialogFooter>
