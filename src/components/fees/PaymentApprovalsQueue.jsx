@@ -127,7 +127,7 @@ export default function PaymentApprovalsQueue() {
                 </div>
 
                 <div className="flex items-center gap-3 mt-3 flex-wrap">
-                  <span className="text-xs px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                  <span className="text-xs px-2 py-0.5 rounded-md bg-muted text-muted-foreground">
                     {METHOD_LABELS[payment.payment_method] || payment.payment_method}
                   </span>
                   {payment.reference_number && (

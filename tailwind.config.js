@@ -13,8 +13,9 @@ module.exports = {
   			md: 'calc(var(--radius) - 2px)',
   			lg: 'var(--radius)',
   			xl: 'var(--radius)',
-  			'2xl': 'var(--radius)'
-  		},
+  			'2xl': 'var(--radius)',
+  			'3xl': 'var(--radius)'
+  			},
   		colors: {
   			background: 'hsl(var(--background))',
   			foreground: 'hsl(var(--foreground))',

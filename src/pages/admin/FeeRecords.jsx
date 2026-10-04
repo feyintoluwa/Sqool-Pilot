@@ -259,7 +259,7 @@ export default function FeeRecords() {
       key: "status", label: "Status", sortable: true, align: "center",
       render: (r) => (
         <div className="inline-flex items-center gap-1.5">
-          <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${STATUS_COLORS[r.status] || ""}`}>{r.status}</span>
+          <span className={`text-xs px-2 py-0.5 rounded-md font-medium ${STATUS_COLORS[r.status] || ""}`}>{r.status}</span>
           {r.flagged && <Flag className="h-3.5 w-3.5 text-destructive" />}
         </div>
       )

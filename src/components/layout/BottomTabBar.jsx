@@ -88,7 +88,7 @@ export default function BottomTabBar({ role, adminRecord, isSchoolOwner }) {
           <div className="relative">
             <Bell className={cn("h-5 w-5", notifOpen && "drop-shadow-sm")} />
             {totalUnread > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 h-4 min-w-4 px-0.5 bg-primary text-primary-foreground text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute -top-1.5 -right-1.5 h-4 min-w-4 px-0.5 bg-primary text-primary-foreground text-[9px] font-bold rounded-md flex items-center justify-center">
                 {totalUnread > 9 ? "9+" : totalUnread}
               </span>
             )}

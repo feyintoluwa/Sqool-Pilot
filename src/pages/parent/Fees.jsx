@@ -181,12 +181,12 @@ export default function ParentFees() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className={`text-xs px-2.5 py-1 rounded-full font-medium ${STATUS_COLORS[record.status]}`}>{record.status}</span>
+                      <span className={`text-xs px-2.5 py-1 rounded-md font-medium ${STATUS_COLORS[record.status]}`}>{record.status}</span>
                       {recPayments.some(p => p.verification_status === "pending") && (
-                        <span className="text-xs px-2 py-1 rounded-full font-medium bg-warning/15 text-warning">Pending verification</span>
+                        <span className="text-xs px-2 py-1 rounded-md font-medium bg-warning/15 text-warning">Pending verification</span>
                       )}
                       {recPayments.some(p => p.verification_status === "rejected") && (
-                        <span className="text-xs px-2 py-1 rounded-full font-medium bg-destructive/15 text-destructive">Rejected</span>
+                        <span className="text-xs px-2 py-1 rounded-md font-medium bg-destructive/15 text-destructive">Rejected</span>
                       )}
                       {recPayments.length > 0 && (
                         <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => setReceiptDialog(record)}>

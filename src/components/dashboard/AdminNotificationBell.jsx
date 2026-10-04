@@ -132,7 +132,7 @@ export default function AdminNotificationBell({ students = [], attendance = [], 
       >
         <Bell className="h-5 w-5 text-foreground" />
         {count > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 h-4.5 min-w-[1.1rem] px-1 flex items-center justify-center rounded-full bg-red-500 text-white text-[10px] font-bold leading-none">
+          <span className="absolute -top-0.5 -right-0.5 h-4.5 min-w-[1.1rem] px-1 flex items-center justify-center rounded-md bg-red-500 text-white text-[10px] font-bold leading-none">
             {count > 9 ? "9+" : count}
           </span>
         )}
@@ -154,7 +154,7 @@ export default function AdminNotificationBell({ students = [], attendance = [], 
                 <Bell className="h-4 w-4 text-primary" />
                 <span className="font-semibold text-sm text-foreground">Notifications</span>
                 {count > 0 && (
-                  <span className="text-[10px] font-bold bg-red-100 text-red-600 rounded-full px-2 py-0.5">{count}</span>
+                  <span className="text-[10px] font-bold bg-red-100 text-red-600 rounded-md px-2 py-0.5">{count}</span>
                 )}
               </div>
               {count > 0 && (

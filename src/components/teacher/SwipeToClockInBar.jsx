@@ -176,7 +176,7 @@ export default function SwipeToClockInBar() {
                   </div>
                 </div>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium shrink-0 ${chip.cls}`}
+                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium shrink-0 ${chip.cls}`}
                 >
                   {chip.spin ? (
                     <Loader2 className="h-2.5 w-2.5 animate-spin" />

@@ -60,7 +60,7 @@ export default function NotificationPanel({ open, onClose }) {
                 <Bell className="h-5 w-5 text-primary" />
                 <span className="font-bold text-base text-foreground">Notifications</span>
                 {totalUnread > 0 && (
-                  <span className="text-[10px] font-bold bg-primary text-primary-foreground rounded-full px-2 py-0.5">
+                  <span className="text-[10px] font-bold bg-primary text-primary-foreground rounded-md px-2 py-0.5">
                     {totalUnread > 9 ? "9+" : totalUnread}
                   </span>
                 )}

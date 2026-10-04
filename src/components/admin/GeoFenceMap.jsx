@@ -109,7 +109,7 @@ export default function GeoFenceMap({
         />
         {gpsAccuracyMeters != null && (
           <div className="mt-2 flex items-center gap-2 text-xs">
-            <span className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2 py-0.5 font-mono text-primary">
+            <span className="inline-flex items-center gap-1 rounded-md bg-primary/10 px-2 py-0.5 font-mono text-primary">
               <Locate className="h-3 w-3" />
               Your GPS accuracy: ±{gpsAccuracyMeters} m
             </span>

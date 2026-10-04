@@ -73,7 +73,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               <p className="leading-none text-primary truncate font-bold [font-family:'IBM_Plex_Sans',_sans-serif] text-lg">
                 Sqool Pilot
               </p>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold leading-none ${rolePillClass}`}>
+              <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold leading-none ${rolePillClass}`}>
                 {roleLabel} Portal
               </span>
             </div>

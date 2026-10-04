@@ -94,7 +94,7 @@ export default function NetworkStatusToast() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-emerald-600 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-full shadow-xl"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-emerald-600 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-lg shadow-xl"
         >
           <Wifi className="h-3.5 w-3.5 shrink-0" />
           <span>Back online — syncing…</span>
@@ -110,7 +110,7 @@ export default function NetworkStatusToast() {
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
           onClick={() => setStatus(null)}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-amber-500 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-full shadow-xl cursor-pointer touch-manipulation"
+          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-amber-500 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-lg shadow-xl cursor-pointer touch-manipulation"
         >
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>Slow connection detected</span>
@@ -138,7 +138,7 @@ export default function NetworkStatusToast() {
                 {Object.entries(grouped).map(([label, count]) => (
                   <div key={label} className="flex items-center justify-between px-4 py-2.5 gap-4 border-b border-border last:border-b-0">
                     <span className="text-xs font-semibold text-foreground">{label}</span>
-                    <span className="shrink-0 text-[10px] font-bold bg-secondary text-secondary-foreground rounded-full px-2.5 py-0.5 border border-border">
+                    <span className="shrink-0 text-[10px] font-bold bg-secondary text-secondary-foreground rounded-md px-2.5 py-0.5 border border-border">
                       {count} unsynced
                     </span>
                   </div>
@@ -159,7 +159,7 @@ export default function NetworkStatusToast() {
             </div>
             <div className="flex items-center gap-2 shrink-0">
               {totalPending > 0 && (
-                <span className="text-[10px] font-bold bg-white/20 rounded-full px-2 py-0.5">
+                <span className="text-[10px] font-bold bg-white/20 rounded-md px-2 py-0.5">
                   {totalPending} pending
                 </span>
               )}

@@ -59,7 +59,7 @@ export default function ParentFeedbackInbox({ schoolId }) {
           <MessageSquare className="h-4 w-4 text-primary" />
           Parent Messages
           {newCount > 0 && (
-            <span className="ml-1 text-xs bg-orange-500 text-white rounded-full px-2 py-0.5">{newCount} new</span>
+            <span className="ml-1 text-xs bg-orange-500 text-white rounded-md px-2 py-0.5">{newCount} new</span>
           )}
         </CardTitle>
         <p className="text-xs text-muted-foreground">Questions and feedback submitted by parents.</p>

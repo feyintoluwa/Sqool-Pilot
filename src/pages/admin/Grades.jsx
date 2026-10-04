@@ -379,7 +379,7 @@ export default function AdminGrades() {
       {/* Floating scroll-to-publish button — appears on scroll, hides near the section */}
       <button
         onClick={() => publishSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })}
-        className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-full bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-all duration-300 text-sm font-medium ${showFab ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-4 pointer-events-none"}`}
+        className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-lg bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-all duration-300 text-sm font-medium ${showFab ? "opacity-100 translate-y-0 pointer-events-auto" : "opacity-0 translate-y-4 pointer-events-none"}`}
         title="Jump to Publish / Unpublish"
       >
         <ArrowDown className="h-4 w-4" />
