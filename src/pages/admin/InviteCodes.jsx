@@ -72,10 +72,10 @@ export default function InviteCodes() {
     <div>
       <PageHeader
         title="Invitation Codes"
-        description="Generate codes to invite teachers to your school"
+        description="Create codes to invite teachers to your school"
         actions={
           <Button onClick={() => { setGenerated(generateCode()); setOpen(true); }} className="rounded-xl">
-            <Plus className="h-4 w-4 mr-2" />Generate Code
+            <Plus className="h-4 w-4 mr-2" />Create Code
           </Button>
         }
       />
@@ -94,7 +94,7 @@ export default function InviteCodes() {
       {isLoading ? (
         <div className="flex items-center justify-center h-32"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>
       ) : codes.length === 0 ? (
-        <EmptyState icon={Key} title="No codes yet" description="Generate invitation codes to allow teachers to register" actionLabel="Generate code" onAction={() => { setGenerated(generateCode()); setOpen(true); }} />
+        <EmptyState icon={Key} title="No codes yet" description="Create invitation codes to allow teachers to register" actionLabel="Create code" onAction={() => { setGenerated(generateCode()); setOpen(true); }} />
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {codes.map((c) => (
@@ -131,7 +131,7 @@ export default function InviteCodes() {
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader><DialogTitle>Generate Invitation Code</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>Create Invitation Code</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
             <div className="flex items-center gap-2">
               <code className="flex-1 font-mono font-bold text-xl tracking-widest text-center p-3 bg-muted rounded-xl">{generated}</code>

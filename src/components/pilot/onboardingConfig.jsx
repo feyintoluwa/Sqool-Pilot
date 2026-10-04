@@ -42,7 +42,7 @@ export const ONBOARDING_STEPS = {
     },
     {
       id: "configure_fees",
-      title: "Configure fee structure",
+      title: "Set up fee structure",
       description: "Set up school fees by term so parents can track payments.",
       icon: "💰",
       route: "/admin/fee-structure",
@@ -76,7 +76,7 @@ export const ONBOARDING_STEPS = {
     },
     {
       id: "generate_reports",
-      title: "Generate report cards",
+      title: "Create report cards",
       description: "View term reports once grades are entered and published.",
       icon: "📄",
       route: "/teacher/grades",
@@ -129,7 +129,7 @@ export const PAGE_CONTEXT_HELP = {
   "/admin/fee-structure": "You're on the Fee Structure page. Create fee types (e.g., Tuition, ICT) and set amounts per term.",
   "/admin/fee-records": "You're on Fee Records. Track which students have paid, owe, or have overdue fees.",
   "/admin/academic-years": "You're on Academic Years. Create school years and terms, and set the current one — records are organized by academic year.",
-  "/admin/settings": "You're on School Settings. Update your school name, logo, and other configuration.",
+  "/admin/settings": "You're on School Settings. Update your school name, logo, and other settings.",
   "/teacher": "You're on your Teacher Overview. Get a quick snapshot of your class and pending tasks.",
   "/teacher/class": "You're viewing your assigned class. See your students and their details here.",
   "/teacher/attendance": "You're on the Attendance page. Mark today's attendance for your students.",

@@ -114,7 +114,7 @@ export default function TeacherAttendancePage() {
   });
 
   const handleClockIn = async () => {
-    if (!config) return toast.error("Attendance not configured by admin.");
+    if (!config) return toast.error("Attendance not set up by admin.");
     if (gpsStatus !== "ok" || !bestCoords) return toast.error("Unable to get GPS location. Tap to refresh.");
     if (inFence === false) return toast.error("You must be within school premises to clock in.");
 
@@ -145,7 +145,7 @@ export default function TeacherAttendancePage() {
 
   const handleClockOut = () => {
     if (!bestCoords) return toast.error("Unable to get GPS location. Tap to refresh.");
-    if (!config) return toast.error("Attendance not configured.");
+    if (!config) return toast.error("Attendance not set up.");
     if (inFence === false) return toast.error("You must be within school premises to clock out.");
 
     clockOutMutation.mutate({ id: todayRecord.id, lat: bestCoords.lat, lng: bestCoords.lng });

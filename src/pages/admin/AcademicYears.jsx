@@ -43,7 +43,7 @@ export default function AcademicYears() {
       setOpen(false);
       setForm({ name: "", terms: DEFAULT_TERMS.map((t) => ({ ...t })) });
       setExpandedId(created.id);
-      toast.success("Academic year created. Configure term dates below.");
+      toast.success("Academic year created. Set up term dates below.");
     },
   });
 
@@ -149,7 +149,7 @@ export default function AcademicYears() {
                 {expandedId === year.id && (
                   <div className="border-t border-border px-5 py-5 bg-muted/20">
                     <h4 className="font-semibold text-sm mb-4 flex items-center gap-2">
-                      <BookOpen className="h-4 w-4 text-primary" />Configure Terms
+                      <BookOpen className="h-4 w-4 text-primary" />Set up Terms
                     </h4>
                     <TermEditorCard
                       key={year.id}
@@ -185,7 +185,7 @@ export default function AcademicYears() {
                 placeholder="e.g. 2025/2026"
                 className="mt-1.5 h-10 rounded-xl"
               />
-              <p className="text-xs text-muted-foreground mt-1">You can configure term dates after creating the year.</p>
+              <p className="text-xs text-muted-foreground mt-1">You can set up term dates after creating the year.</p>
             </div>
           </div>
           <DialogFooter>

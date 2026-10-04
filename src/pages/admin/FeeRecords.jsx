@@ -299,11 +299,11 @@ export default function FeeRecords() {
     <div>
       <PageHeader
         title="Fee Records"
-        description="Generate, manage, and report on student fee records"
+        description="Create, manage, and report on student fee records"
         actions={
           <Button onClick={() => generateMutation.mutate()} loading={generateMutation.isPending}>
             <Zap className="h-4 w-4" />
-            {generateMutation.isPending ? "Generating..." : "Generate records"}
+            {generateMutation.isPending ? "Creating..." : "Create records"}
           </Button>
         }
       />

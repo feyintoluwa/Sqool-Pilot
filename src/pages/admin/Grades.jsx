@@ -88,7 +88,7 @@ export default function AdminGrades() {
         await base44.entities.GradingConfig.create({ ...data, school_id: school.id });
       }
     },
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["grading-config"] }); setShowConfig(false); toast.success("Configuration saved"); },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["grading-config"] }); setShowConfig(false); toast.success("Settings saved"); },
   });
 
   const lockMutation = useMutation({
@@ -245,7 +245,7 @@ export default function AdminGrades() {
       {/* Grading Config Panel */}
       {showConfig && configForm && (
         <Card className="border shadow-sm p-6 mb-6">
-          <h3 className="font-semibold mb-4">Grading Configuration</h3>
+          <h3 className="font-semibold mb-4">Grading Settings</h3>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-6">
             {[["CA1 Max Marks", "ca1_weight"], ["CA2 Max Marks", "ca2_weight"], ["Exam Max Marks", "exam_weight"]].map(([label, field]) => (
               <div key={field}>

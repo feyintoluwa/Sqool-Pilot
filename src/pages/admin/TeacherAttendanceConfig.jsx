@@ -32,7 +32,7 @@ const metersToFeet = (m) => Math.round(m * 3.28084);
 const feetToMeters = (ft) => Math.round(ft / 3.28084);
 
 const FENCE_TABS = [
-  { key: "default", label: "Default", hint: "Used when a teacher's campus is not set or no campus fence is configured" },
+  { key: "default", label: "Default", hint: "Used when a teacher's campus is not set or no campus fence is set up" },
   { key: "primary", label: "Primary Campus", hint: "Used for teachers assigned to the primary campus" },
   { key: "secondary", label: "Secondary Campus", hint: "Used for teachers assigned to the secondary campus" },
 ];
@@ -100,7 +100,7 @@ export default function TeacherAttendanceConfig() {
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ["attendance-config"] });
       setSavedSnapshot(variables);
-      toast.success("Attendance configuration saved successfully");
+      toast.success("Attendance settings saved successfully");
     },
   });
 
@@ -131,7 +131,7 @@ export default function TeacherAttendanceConfig() {
   if (isGeoLocked) {
     return (
       <div>
-        <PageHeader title="Attendance Configuration" description="Configure geo-fence and clock-in window for teacher attendance" />
+        <PageHeader title="Attendance Settings" description="Set up geo-fence and clock-in window for teacher attendance" />
         <div className="flex flex-col items-center justify-center py-20 gap-4">
           <div className="h-16 w-16 rounded-2xl bg-muted flex items-center justify-center">
             <Lock className="h-8 w-8 text-muted-foreground" />
@@ -164,7 +164,7 @@ export default function TeacherAttendanceConfig() {
 
   return (
     <div>
-      <PageHeader title="Attendance Configuration" description="Configure geo-fence and clock-in window for teacher attendance" />
+      <PageHeader title="Attendance Settings" description="Set up geo-fence and clock-in window for teacher attendance" />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
         <Card className="border shadow-sm p-6 space-y-4">
@@ -248,14 +248,14 @@ export default function TeacherAttendanceConfig() {
         disabled={saveMutation.isPending}
         className="mt-6 rounded-xl"
       >
-        <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : "Save Configuration"}
+        <Save className="h-4 w-4 mr-2" />{saveMutation.isPending ? "Saving..." : "Save Settings"}
       </Button>
 
       {savedSnapshot && (
         <div className="mt-4 max-w-3xl flex items-start gap-3 p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm">
           <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0 mt-0.5" />
           <div>
-            <p className="font-semibold mb-1">Configuration saved successfully</p>
+            <p className="font-semibold mb-1">Settings saved successfully</p>
             <ul className="text-xs text-emerald-700 space-y-0.5">
               {savedSnapshot.latitude && <li>📍 Default: {savedSnapshot.latitude}, {savedSnapshot.longitude} (radius: {savedSnapshot.radius_feet} ft)</li>}
               {savedSnapshot.primary_latitude && <li>📍 Primary: {savedSnapshot.primary_latitude}, {savedSnapshot.primary_longitude} (radius: {savedSnapshot.primary_radius_feet} ft)</li>}

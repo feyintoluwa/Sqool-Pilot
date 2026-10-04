@@ -57,7 +57,7 @@ export default function AdminTeacherAttendance() {
         description="Daily geo-fenced clock-in records"
         actions={
           <Button asChild variant="outline" className="rounded-xl">
-            <Link to="/admin/teacher-attendance-config"><Settings2 className="h-4 w-4 mr-2" />Configure</Link>
+            <Link to="/admin/teacher-attendance-config"><Settings2 className="h-4 w-4 mr-2" />Set up</Link>
           </Button>
         }
       />
@@ -79,7 +79,7 @@ export default function AdminTeacherAttendance() {
         </Card>
       ) : (
         <Card className="border shadow-sm p-4 mb-6 text-sm text-amber-700 bg-amber-50 border border-amber-200">
-          Attendance not configured.{" "}
+          Attendance not set up.{" "}
           <Link to="/admin/teacher-attendance-config" className="underline font-semibold">Set it up now →</Link>
         </Card>
       )}

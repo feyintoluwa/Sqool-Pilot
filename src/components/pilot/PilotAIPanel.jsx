@@ -110,7 +110,7 @@ function OnboardingTab({ user, steps, completedSteps, onStepComplete, onComplete
 }
 
 function HelpTab({ currentPath }) {
-  const helpText = PAGE_CONTEXT_HELP[currentPath] || "Navigate to any page and I'll show you relevant help here.";
+  const helpText = PAGE_CONTEXT_HELP[currentPath] || "Go to any page and I'll show you relevant help here.";
   return (
     <div className="space-y-3">
       <div className="rounded-xl bg-primary/5 border border-primary/20 p-4">
