@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { AlertTriangle, Clock, Calendar, CheckCircle2, XCircle } from "lucide-react";
+import { AlertTriangle, Clock, Calendar, CheckCircle2, XCircle } from "@/lib/icons";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameMonth, parseISO, subMonths } from "date-fns";
 
 const STATUS_STYLES = {

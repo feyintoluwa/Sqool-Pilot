@@ -6,7 +6,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Award, MessageSquare, Trophy } from "lucide-react";
+import { Award, MessageSquare, Trophy } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from "react";
-import { RefreshCw } from "lucide-react";
+import { RefreshCw } from "@/lib/icons";
 
 const THRESHOLD = 72; // px pulled before trigger
 const MAX_PULL = 100;

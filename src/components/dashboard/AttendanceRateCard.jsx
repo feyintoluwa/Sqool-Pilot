@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck } from "@/lib/icons";
 import { format, subDays, eachDayOfInterval } from "date-fns";
 
 const TABS = ["Day", "Week", "Month"];

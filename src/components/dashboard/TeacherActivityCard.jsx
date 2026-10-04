@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { formatDistanceToNow, parseISO } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { ClipboardList, ChevronDown, ChevronUp } from "lucide-react";
+import { ClipboardList, ChevronDown, ChevronUp } from "@/lib/icons";
 
 function timeAgo(isoString) {
   if (!isoString) return null;

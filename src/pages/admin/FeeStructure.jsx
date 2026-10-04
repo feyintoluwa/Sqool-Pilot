@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen, Copy } from "lucide-react";
+import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen, Copy } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import FeeTargetingControls from "@/components/fees/FeeTargetingControls";
 import DuplicateFeeDialog from "@/components/fees/DuplicateFeeDialog";

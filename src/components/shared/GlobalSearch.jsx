@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Search, GraduationCap, Users, BookOpen, X } from "lucide-react";
+import { Search, GraduationCap, Users, BookOpen, X } from "@/lib/icons";
 import { useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 

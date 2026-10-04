@@ -2,7 +2,7 @@ import { useState, useRef } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Upload, Download, CheckCircle2, XCircle, Loader2, AlertTriangle } from "lucide-react";
+import { Upload, Download, CheckCircle2, XCircle, Loader2, AlertTriangle } from "@/lib/icons";
 import { toast } from "sonner";
 
 /**

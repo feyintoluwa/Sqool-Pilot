@@ -2,7 +2,7 @@ import { useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Bell, X, Megaphone, Award, Receipt, ClipboardCheck, Camera, CheckCircle2, Trash2,
-} from "lucide-react";
+} from "@/lib/icons";
 import { formatDistanceToNow } from "date-fns";
 import { useNotifications } from "@/hooks/useNotifications";
 import { cn } from "@/lib/utils";

@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Users, Search, Link2 } from "lucide-react";
+import { Plus, Trash2, Users, Search, Link2 } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import EmptyState from "@/components/shared/EmptyState";
 import ParentFeedbackInbox from "@/components/admin/ParentFeedbackInbox";

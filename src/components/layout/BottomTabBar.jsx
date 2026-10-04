@@ -2,7 +2,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
   LayoutDashboard, GraduationCap, BookCopy, ClipboardList, Trophy, Receipt, Bell,
-} from "lucide-react";
+} from "@/lib/icons";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useState } from "react";
 import NotificationPanel from "@/components/shared/NotificationPanel";

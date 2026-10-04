@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { GraduationCap, ClipboardCheck, BookOpen, TrendingUp } from "lucide-react";
+import { GraduationCap, ClipboardCheck, BookOpen, TrendingUp } from "@/lib/icons";
 import StatsCard from "@/components/shared/StatsCard";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card } from "@/components/ui/card";

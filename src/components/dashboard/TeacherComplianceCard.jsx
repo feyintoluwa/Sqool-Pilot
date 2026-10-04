@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Card } from "@/components/ui/card";
-import { ShieldCheck, ChevronDown, ChevronUp } from "lucide-react";
+import { ShieldCheck, ChevronDown, ChevronUp } from "@/lib/icons";
 import { format, subDays, eachDayOfInterval } from "date-fns";
 
 const PREVIEW = 4;

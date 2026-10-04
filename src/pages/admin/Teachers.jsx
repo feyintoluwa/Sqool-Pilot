@@ -5,7 +5,7 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStaffLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
-import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2, ShieldCheck } from "lucide-react";
+import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2, ShieldCheck } from "@/lib/icons";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";

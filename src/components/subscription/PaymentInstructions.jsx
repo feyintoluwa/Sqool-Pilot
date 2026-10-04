@@ -5,7 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { base44 } from "@/api/base44Client";
-import { Copy, Upload, Send, ArrowLeft, CheckCircle, Building2, CreditCard, Hash } from "lucide-react";
+import { Copy, Upload, Send, ArrowLeft, CheckCircle, Building2, CreditCard, Hash } from "@/lib/icons";
 import { PLANS, PAYMENT_INFO } from "@/lib/subscriptionConfig";
 import { toast } from "sonner";
 

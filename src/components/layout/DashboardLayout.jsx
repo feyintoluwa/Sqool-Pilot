@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
-import { Menu, X, Calendar } from "lucide-react";
+import { Menu, X, Calendar } from "@/lib/icons";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import Sidebar from "./Sidebar";

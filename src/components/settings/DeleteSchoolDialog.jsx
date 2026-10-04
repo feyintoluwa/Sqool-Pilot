@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertTriangle, Mail, Trash2 } from "lucide-react";
+import { AlertTriangle, Mail, Trash2 } from "@/lib/icons";
 import { toast } from "sonner";
 
 export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteType }) {

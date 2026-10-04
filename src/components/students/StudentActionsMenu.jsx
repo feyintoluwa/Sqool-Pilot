@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { MoreHorizontal, ArrowRightLeft, TrendingUp, UserX, UserCheck, Trash2 } from "lucide-react";
+import { MoreHorizontal, ArrowRightLeft, TrendingUp, UserX, UserCheck, Trash2 } from "@/lib/icons";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";

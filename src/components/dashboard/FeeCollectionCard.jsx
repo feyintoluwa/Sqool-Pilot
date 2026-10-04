@@ -1,5 +1,5 @@
 import { Card } from "@/components/ui/card";
-import { BadgeDollarSign, AlertCircle } from "lucide-react";
+import { BadgeDollarSign, AlertCircle } from "@/lib/icons";
 
 export default function FeeCollectionCard({ feeRecords }) {
   const totalExpected = feeRecords.reduce((sum, r) => sum + (r.amount_due || 0), 0);

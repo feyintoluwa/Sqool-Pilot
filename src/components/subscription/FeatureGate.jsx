@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Lock } from "lucide-react";
+import { Lock } from "@/lib/icons";
 import { canUseFeature } from "@/lib/subscriptionConfig";
 import UpgradeModal from "./UpgradeModal";
 

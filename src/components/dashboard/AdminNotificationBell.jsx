@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Bell, X, AlertTriangle, CreditCard, ClipboardList, CheckCircle2, Users, Trash2 } from "lucide-react";
+import { Bell, X, AlertTriangle, CreditCard, ClipboardList, CheckCircle2, Users, Trash2 } from "@/lib/icons";
 import { formatDistanceToNow } from "date-fns";
 import { motion, AnimatePresence } from "framer-motion";
 

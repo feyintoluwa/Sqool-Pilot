@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
-import { FileText, Download, TrendingUp, AlertCircle, CheckCircle2, Clock } from "lucide-react";
+import { FileText, Download, TrendingUp, AlertCircle, CheckCircle2, Clock } from "@/lib/icons";
 import { format } from "date-fns";
 import { jsPDF } from "jspdf";
 

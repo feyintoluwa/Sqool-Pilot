@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { Users, GraduationCap, BookOpen, ClipboardCheck } from "lucide-react";
+import { Users, GraduationCap, BookOpen, ClipboardCheck } from "@/lib/icons";
 import StatsCard from "@/components/shared/StatsCard";
 import { format, subDays } from "date-fns";
 import { useSchoolContext } from "@/hooks/useSchoolContext";

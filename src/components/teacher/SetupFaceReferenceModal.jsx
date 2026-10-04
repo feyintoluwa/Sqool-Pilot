@@ -1,7 +1,7 @@
 import { useRef, useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle, ShieldCheck } from "lucide-react";
+import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle, ShieldCheck } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 

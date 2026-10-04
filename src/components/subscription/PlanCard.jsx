@@ -1,6 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Check, Lock, Crown, Sparkles, ArrowRight } from "lucide-react";
+import { Check, Lock, Crown, Sparkles, ArrowRight } from "@/lib/icons";
 import { PLANS, FEATURE_LABELS } from "@/lib/subscriptionConfig";
 import { motion } from "framer-motion";
 

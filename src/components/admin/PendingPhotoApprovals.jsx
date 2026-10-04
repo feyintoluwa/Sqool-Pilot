@@ -3,7 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Check, X, Loader2, ScanFace } from "lucide-react";
+import { Check, X, Loader2, ScanFace } from "@/lib/icons";
 import { toast } from "sonner";
 
 export default function PendingPhotoApprovals({ teachers }) {

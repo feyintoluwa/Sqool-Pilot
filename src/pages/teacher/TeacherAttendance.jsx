@@ -7,12 +7,12 @@ import PageHeader from "@/components/shared/PageHeader";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, ExternalLink } from "lucide-react";
+import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, ExternalLink } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModal";
-import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "lucide-react";
+import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "@/lib/icons";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
 import { resolveFence } from "@/lib/teacherGeofence";
 

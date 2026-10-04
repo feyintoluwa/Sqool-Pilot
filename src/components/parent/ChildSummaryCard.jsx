@@ -7,7 +7,7 @@ import {
   Award, ClipboardCheck, Wallet, CalendarDays, Megaphone,
   TrendingUp, CheckCircle2, XCircle, Clock, CircleDollarSign,
   ChevronRight, AlertCircle,
-} from "lucide-react";
+} from "@/lib/icons";
 import { format, parseISO, isToday, isFuture } from "date-fns";
 import { Link } from "react-router-dom";
 

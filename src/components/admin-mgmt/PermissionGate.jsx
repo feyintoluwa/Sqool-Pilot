@@ -1,4 +1,4 @@
-import { ShieldAlert } from "lucide-react";
+import { ShieldAlert } from "@/lib/icons";
 
 /**
  * Wrap any section/action with this gate.

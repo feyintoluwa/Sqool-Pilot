@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight } from "@/lib/icons";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
 import DashboardPreview from "@/components/landing/DashboardPreview";

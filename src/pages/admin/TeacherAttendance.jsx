@@ -11,7 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "react-router-dom";
-import { Settings2, MapPin, Clock } from "lucide-react";
+import { Settings2, MapPin, Clock } from "@/lib/icons";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 import PendingPhotoApprovals from "@/components/admin/PendingPhotoApprovals";
 

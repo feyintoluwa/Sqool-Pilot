@@ -5,7 +5,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { CheckCircle, Clock, AlertTriangle, CreditCard } from "lucide-react";
+import { CheckCircle, Clock, AlertTriangle, CreditCard } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import AppLoader from "@/components/shared/AppLoader";
 import PlanCard from "@/components/subscription/PlanCard";

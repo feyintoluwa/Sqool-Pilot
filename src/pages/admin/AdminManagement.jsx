@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Crown, Shield, UserPlus, Settings, PauseCircle, PlayCircle, Trash2, AlertTriangle, ShieldAlert, Clock } from "lucide-react";
+import { Crown, Shield, UserPlus, Settings, PauseCircle, PlayCircle, Trash2, AlertTriangle, ShieldAlert, Clock } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import AdminFormDialog from "@/components/admin-mgmt/AdminFormDialog";
 import EditPermissionsDialog from "@/components/admin-mgmt/EditPermissionsDialog";

@@ -5,7 +5,7 @@ import {
   Trophy, Newspaper, CalendarRange, Library, CalendarClock, Wallet,
   Receipt, Link2, ShieldCheck, KeyRound, CreditCard, School,
   SlidersHorizontal, CalendarCheck, Sun, Moon, UserX, LogOut, Menu, X
-} from "lucide-react";
+} from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { useNotifications } from "@/hooks/useNotifications";

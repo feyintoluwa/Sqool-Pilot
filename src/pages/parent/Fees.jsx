@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { CheckCircle2, Clock, AlertTriangle, Flag, Receipt } from "lucide-react";
+import { CheckCircle2, Clock, AlertTriangle, Flag, Receipt } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
 import EmptyState from "@/components/shared/EmptyState";
 import DeclarePaymentDialog from "@/components/fees/DeclarePaymentDialog";

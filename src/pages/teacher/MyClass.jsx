@@ -10,7 +10,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
-import { BookOpen, Plus, Trash2, Pencil } from "lucide-react";
+import { BookOpen, Plus, Trash2, Pencil } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";

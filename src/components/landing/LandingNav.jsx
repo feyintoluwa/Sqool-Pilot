@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { Menu, X, Moon, Sun, Download } from "lucide-react";
+import { Menu, X, Moon, Sun, Download } from "@/lib/icons";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTheme } from "@/lib/ThemeContext";

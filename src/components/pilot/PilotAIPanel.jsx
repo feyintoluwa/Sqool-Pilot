@@ -1,7 +1,7 @@
 import { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useLocation, useNavigate } from "react-router-dom";
-import { X, ChevronRight, CheckCircle2, Circle, Sparkles, MessageCircle, HelpCircle, PhoneCall } from "lucide-react";
+import { X, ChevronRight, CheckCircle2, Circle, Sparkles, MessageCircle, HelpCircle, PhoneCall } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
 import { ONBOARDING_STEPS, PAGE_CONTEXT_HELP, getGreeting } from "./onboardingConfig";

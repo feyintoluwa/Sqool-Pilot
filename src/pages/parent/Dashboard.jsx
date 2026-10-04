@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
-import { GraduationCap, ClipboardCheck, BookOpen, UserPlus, Wallet, Award, Megaphone, CalendarDays } from "lucide-react";
+import { GraduationCap, ClipboardCheck, BookOpen, UserPlus, Wallet, Award, Megaphone, CalendarDays } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import AppLoader from "@/components/shared/AppLoader";

@@ -1,6 +1,6 @@
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Badge } from "@/components/ui/badge";
-import { User, Phone, Mail, Droplet, BookOpen, Calendar, AlertCircle } from "lucide-react";
+import { User, Phone, Mail, Droplet, BookOpen, Calendar, AlertCircle } from "@/lib/icons";
 import { format, parseISO } from "date-fns";
 
 const statusColors = {

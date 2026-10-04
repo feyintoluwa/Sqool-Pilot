@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Button } from "@/components/ui/button";
-import { Printer, X } from "lucide-react";
+import { Printer, X } from "@/lib/icons";
 
 export default function ReportCardView({ reportCard, onClose }) {
   const printRef = useRef();

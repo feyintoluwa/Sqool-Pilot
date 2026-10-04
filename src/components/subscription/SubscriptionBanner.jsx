@@ -1,4 +1,4 @@
-import { AlertTriangle, ArrowRight, Clock, CreditCard } from "lucide-react";
+import { AlertTriangle, ArrowRight, Clock, CreditCard } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { PLANS } from "@/lib/subscriptionConfig";
 import { useNavigate } from "react-router-dom";

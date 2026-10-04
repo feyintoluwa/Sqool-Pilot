@@ -15,7 +15,7 @@ import { Textarea } from "@/components/ui/textarea";
 import DataTable from "@/components/shared/DataTable";
 import FeeReportPanel from "@/components/fees/FeeReportPanel";
 import PaymentApprovalsQueue from "@/components/fees/PaymentApprovalsQueue";
-import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2, CheckCircle2, Receipt, Download } from "lucide-react";
+import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2, CheckCircle2, Receipt, Download } from "@/lib/icons";
 import { toast } from "sonner";
 import { format } from "date-fns";
 

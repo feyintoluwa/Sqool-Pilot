@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell } from "recharts";
-import { Activity } from "lucide-react";
+import { Activity } from "@/lib/icons";
 
 const CustomTooltip = ({ active, payload }) => {
   if (!active || !payload?.length) return null;

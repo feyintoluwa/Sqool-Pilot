@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight } from "@/lib/icons";
 
 /**
  * A slide-to-confirm gesture track. The user drags the thumb from left to

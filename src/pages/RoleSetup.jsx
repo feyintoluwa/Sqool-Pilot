@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Shield, BookOpen, Users, ArrowRight } from "lucide-react";
+import { Shield, BookOpen, Users, ArrowRight } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
 import { motion } from "framer-motion";
 

@@ -12,7 +12,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
 import {
   CheckCircle, Clock, AlertTriangle, Search, Eye, ThumbsUp, ThumbsDown, Ban, ExternalLink
-} from "lucide-react";
+} from "@/lib/icons";
 import { toast } from "sonner";
 import { format } from "date-fns";
 

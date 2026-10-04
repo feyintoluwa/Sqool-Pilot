@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
-import { Plus, CalendarCheck, Trash2, ChevronLeft, ChevronRight, Lock } from "lucide-react";
+import { Plus, CalendarCheck, Trash2, ChevronLeft, ChevronRight, Lock } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

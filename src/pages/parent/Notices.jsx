@@ -5,7 +5,7 @@ import { useParentContext } from "@/hooks/useParentContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { Megaphone } from "lucide-react";
+import { Megaphone } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import FeedbackForm from "@/components/parent/FeedbackForm";

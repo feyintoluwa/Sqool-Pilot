@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, BookOpen, Users, GraduationCap, Trash2, UserCog, Pencil } from "lucide-react";
+import { Plus, BookOpen, Users, GraduationCap, Trash2, UserCog, Pencil } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import MultiTeacherPicker from "@/components/classes/MultiTeacherPicker";
 import { Button } from "@/components/ui/button";

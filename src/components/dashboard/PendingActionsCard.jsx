@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { Card } from "@/components/ui/card";
-import { AlertTriangle, UserCheck, BookOpen, CreditCard, ClipboardList, ChevronRight } from "lucide-react";
+import { AlertTriangle, UserCheck, BookOpen, CreditCard, ClipboardList, ChevronRight } from "@/lib/icons";
 
 export default function PendingActionsCard({ teachers = [], classes = [], attendance = [], feeRecords = [] }) {
   const today = new Date().toISOString().slice(0, 10);

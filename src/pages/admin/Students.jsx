@@ -5,7 +5,7 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStudentLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
-import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil, Upload } from "lucide-react";
+import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil, Upload } from "@/lib/icons";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import AppLoader from "@/components/shared/AppLoader";

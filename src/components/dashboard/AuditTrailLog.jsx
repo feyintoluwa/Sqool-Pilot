@@ -2,7 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Card } from "@/components/ui/card";
-import { Filter, ChevronDown } from "lucide-react";
+import { Filter, ChevronDown } from "@/lib/icons";
 import { format, isToday, isYesterday, parseISO } from "date-fns";
 import { useState } from "react";
 

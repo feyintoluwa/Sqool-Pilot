@@ -3,7 +3,7 @@ import { Card } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Inbox } from "lucide-react";
+import { ChevronUp, ChevronDown, ChevronLeft, ChevronRight, Inbox } from "@/lib/icons";
 import { cn } from "@/lib/utils";
 
 export default function DataTable({

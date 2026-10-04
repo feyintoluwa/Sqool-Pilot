@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from "react";
 import { motion } from "framer-motion";
-import { Sparkles } from "lucide-react";
+import { Sparkles } from "@/lib/icons";
 
 const STORAGE_KEY = "pilot-ai-btn-y";
 const MAX_UP = 120;   // how far up it can move

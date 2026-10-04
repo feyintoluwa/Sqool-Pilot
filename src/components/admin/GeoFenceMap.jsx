@@ -3,7 +3,7 @@ import { MapContainer, TileLayer, Marker, Circle, useMap } from "react-leaflet";
 import L from "leaflet";
 import "leaflet/dist/leaflet.css";
 import { Button } from "@/components/ui/button";
-import { Locate, Loader2 } from "lucide-react";
+import { Locate, Loader2 } from "@/lib/icons";
 
 const DEFAULT_CENTER = [6.5244, 3.3792]; // Lagos
 const feetToMeters = (ft) => Math.round(ft / 3.28084);

@@ -1,6 +1,6 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { AlertTriangle, ArrowRight, PhoneCall } from "lucide-react";
+import { AlertTriangle, ArrowRight, PhoneCall } from "@/lib/icons";
 import { useNavigate } from "react-router-dom";
 
 /**

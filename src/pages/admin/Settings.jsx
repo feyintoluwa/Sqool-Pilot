@@ -6,7 +6,7 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor, User } from "lucide-react";
+import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor, User } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";

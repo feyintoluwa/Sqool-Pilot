@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from "react";
-import { WifiOff, Wifi, AlertTriangle, RefreshCw, ChevronDown, ChevronUp } from "lucide-react";
+import { WifiOff, Wifi, AlertTriangle, RefreshCw, ChevronDown, ChevronUp } from "@/lib/icons";
 import { motion, AnimatePresence } from "framer-motion";
 import { getQueue } from "@/lib/offlineQueue";
 import { useOfflineSync } from "@/hooks/useOfflineSync";

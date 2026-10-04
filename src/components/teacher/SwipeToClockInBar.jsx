@@ -4,7 +4,7 @@ import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
 import { format } from "date-fns";
-import { MapPin, Loader2, ExternalLink, LogIn, ScanFace } from "lucide-react";
+import { MapPin, Loader2, ExternalLink, LogIn, ScanFace } from "@/lib/icons";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";

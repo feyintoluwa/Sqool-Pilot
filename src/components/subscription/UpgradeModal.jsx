@@ -1,7 +1,7 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Lock, Sparkles, ArrowRight, X, PhoneCall } from "lucide-react";
+import { Lock, Sparkles, ArrowRight, X, PhoneCall } from "@/lib/icons";
 
 import { PLANS, FEATURE_LABELS, getRequiredPlan } from "@/lib/subscriptionConfig";
 import { useNavigate } from "react-router-dom";

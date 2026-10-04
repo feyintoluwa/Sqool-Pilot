@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
-import { FileText, Loader2, Lock } from "lucide-react";
+import { FileText, Loader2, Lock } from "@/lib/icons";
 import ReportCardView from "./ReportCardView";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { canUseFeature } from "@/lib/subscriptionConfig";
