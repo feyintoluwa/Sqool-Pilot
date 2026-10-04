@@ -44,9 +44,9 @@ export default function MultiClassPicker({ classes = [], selected = [], onChange
           </Button>
         </PopoverTrigger>
         <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-[260px] max-w-[90vw] p-0" align="start" sideOffset={4}>
-          <Command shouldFilter={true}>
+          <Command shouldFilter={true} className="overflow-visible">
             <CommandInput placeholder="Search classes..." value={search} onValueChange={setSearch} />
-            <CommandList className="max-h-[240px]">
+            <CommandList className="max-h-[240px] overflow-y-auto overscroll-contain">
               <CommandEmpty>No class found.</CommandEmpty>
               <CommandGroup>
                 {classes.map((c) => {
