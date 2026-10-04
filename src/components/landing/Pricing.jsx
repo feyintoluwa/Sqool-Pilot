@@ -1,110 +1,89 @@
-import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Check, Lock, ArrowRight } from "lucide-react";
-import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-import { PLANS, FEATURE_LABELS } from "@/lib/subscriptionConfig";
 
-const cycles = [
-  { key: "monthly", label: "Monthly" },
-  { key: "termly", label: "Termly" },
-  { key: "annual", label: "Annual" },
+const plans = [
+  {
+    name: "Basic",
+    tagline: "For small schools getting started.",
+    price: "₦8,000",
+    period: "/month",
+    features: [
+      { label: "Students", value: "200" },
+      { label: "Staff accounts", value: "15" },
+      { label: "Sub-admin accounts", value: "1" },
+      { label: "File storage", value: "0.5GB" },
+    ],
+    highlighted: false,
+  },
+  {
+    name: "Pro",
+    tagline: "For growing schools that need more room.",
+    price: "₦20,000",
+    period: "/month",
+    features: [
+      { label: "Students", value: "800" },
+      { label: "Staff accounts", value: "60" },
+      { label: "Sub-admin accounts", value: "2" },
+      { label: "File storage", value: "5GB" },
+    ],
+    highlighted: true,
+  },
 ];
 
-const LIMIT_LABELS = {
-  students: "Students",
-  staff: "Staff Accounts",
-  subAdmins: "Sub-Admin Accounts",
-  storageGB: "File Storage",
-};
-
-const planOrder = ["basic", "pro"];
-
 export default function Pricing() {
-  const [cycle, setCycle] = useState("monthly");
   const navigate = useNavigate();
   const start = () => navigate("/login?returnTo=/setup");
 
   return (
-    <section id="pricing" className="py-16 sm:py-20 px-4 sm:px-8 bg-muted/40">
+    <section id="pricing" className="py-20 px-4 sm:px-8 border-t border-border bg-muted/20">
       <div className="max-w-5xl mx-auto">
-        <div className="max-w-2xl mb-10">
-          <p className="font-mono text-xs text-primary mb-3 tracking-wide">Pricing</p>
-          <h2 className="text-2xl sm:text-4xl font-extrabold tracking-tight">One flat price. No per-student surprise.</h2>
-          <p className="mt-3 text-muted-foreground">Your bill stays the same whether you have 50 students or 500. Cancel anytime.</p>
-        </div>
+        <p className="text-xs font-medium text-primary mb-3 tracking-[0.15em] uppercase">Pricing</p>
+        <h2 className="text-2xl sm:text-3xl lg:text-4xl font-bold tracking-tight leading-tight">
+          One flat monthly price, not per student.
+        </h2>
+        <p className="mt-4 text-base text-muted-foreground max-w-2xl">
+          Your bill is the same whether you have 50 students or 500, within your plan's limits. Prices are in Naira.
+        </p>
 
-        <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-background border border-border mb-10">
-          {cycles.map((c) => (
-            <button key={c.key} onClick={() => setCycle(c.key)} className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${cycle === c.key ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-              {c.label}
-            </button>
+        <div className="mt-10 grid md:grid-cols-2 gap-6 max-w-3xl">
+          {plans.map((p) => (
+            <div
+              key={p.name}
+              className={`rounded-xl border bg-card p-6 sm:p-8 ${
+                p.highlighted ? "border-primary shadow-md ring-1 ring-primary/20" : "border-border"
+              }`}
+            >
+              {p.highlighted && (
+                <span className="inline-block text-xs font-semibold text-primary bg-primary/10 px-3 py-1 rounded-full mb-3">
+                  Recommended
+                </span>
+              )}
+              <h3 className="text-lg font-bold">{p.name}</h3>
+              <p className="text-sm text-muted-foreground mt-1">{p.tagline}</p>
+              <div className="mt-5 flex items-baseline gap-1">
+                <span className="text-3xl font-bold font-mono">{p.price}</span>
+                <span className="text-sm text-muted-foreground">{p.period}</span>
+              </div>
+
+              <div className="mt-6 space-y-3">
+                {p.features.map((f) => (
+                  <div key={f.label} className="flex items-center justify-between text-sm">
+                    <span className="text-muted-foreground">{f.label}</span>
+                    <span className="font-semibold font-mono">{f.value}</span>
+                  </div>
+                ))}
+              </div>
+
+              <Button
+                onClick={start}
+                className={`mt-6 w-full rounded-xl ${p.highlighted ? "" : "variant-outline"}`}
+                variant={p.highlighted ? "default" : "outline"}
+              >
+                Get started
+              </Button>
+            </div>
           ))}
         </div>
-
-        <div className="grid md:grid-cols-2 gap-6 items-start max-w-3xl mx-auto">
-          {planOrder.map((planId, i) => {
-            const plan = PLANS[planId];
-            const isPro = planId === "pro";
-            const price = plan.price[cycle] || plan.price.monthly;
-
-            return (
-              <motion.div key={planId} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: i * 0.1 }} className={`relative rounded-xl border-2 overflow-hidden bg-card ${isPro ? "border-primary shadow-lg shadow-primary/10" : "border-border"}`}>
-                {isPro && (
-                  <div className="bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1 tracking-wide">
-                    RECOMMENDED
-                  </div>
-                )}
-                <div className="p-6 sm:p-8">
-                  <h3 className="text-xl font-bold mb-1">{plan.name}</h3>
-                  <p className="text-sm text-muted-foreground mb-5">{isPro ? "For growing schools that need everything." : "For small schools getting started."}</p>
-
-                  <div className="mb-6">
-                    <div className="flex items-baseline gap-1">
-                      <span className="text-3xl font-extrabold font-mono">{plan.currency}{price.toLocaleString()}</span>
-                      <span className="text-sm text-muted-foreground">/{cycle === "annual" ? "year" : cycle === "termly" ? "term" : "month"}</span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5 mb-6 pb-6 border-b border-border">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Limits</p>
-                    {Object.entries(plan.limits).map(([key, val]) => (
-                      <div key={key} className="flex items-center gap-2.5 text-sm">
-                        <div className="h-5 w-5 rounded-md flex items-center justify-center bg-primary/10 text-primary">
-                          <Check className="h-3 w-3" />
-                        </div>
-                        <span className="font-medium">{key === "storageGB" ? `${val}GB` : val} {LIMIT_LABELS[key] || key}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <div className="space-y-2 mb-8">
-                    <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Features</p>
-                    {Object.entries(plan.features).map(([key, allowed]) => (
-                      <div key={key} className="flex items-center gap-2.5 text-sm">
-                        {allowed ? (
-                          <div className="h-5 w-5 rounded-md flex items-center justify-center bg-primary/10 text-primary">
-                            <Check className="h-3 w-3" />
-                          </div>
-                        ) : (
-                          <div className="h-5 w-5 rounded-md flex items-center justify-center bg-muted text-muted-foreground">
-                            <Lock className="h-3 w-3" />
-                          </div>
-                        )}
-                        <span className={allowed ? "font-medium" : "text-muted-foreground"}>{FEATURE_LABELS[key] || key}</span>
-                      </div>
-                    ))}
-                  </div>
-
-                  <Button onClick={start} variant={isPro ? "default" : "outline"} className="w-full h-11 rounded-xl font-semibold">
-                    Get Started <ArrowRight className="h-4 w-4 ml-2" />
-                  </Button>
-                </div>
-              </motion.div>
-            );
-          })}
-        </div>
-        <p className="text-center text-xs text-muted-foreground mt-6">Prices in Naira. Termly and annual billing save versus monthly.</p>
       </div>
     </section>
   );

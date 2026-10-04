@@ -1,13 +1,14 @@
 import LandingNav from "@/components/landing/LandingNav";
 import Hero from "@/components/landing/Hero";
-import WhySqool from "@/components/landing/WhySqool";
-import ProductPreview from "@/components/landing/ProductPreview";
-import CompetitorComparison from "@/components/landing/CompetitorComparison";
+import ProblemSection from "@/components/landing/ProblemSection";
+import ProductSection from "@/components/landing/ProductSection";
+import SchoolOwnersSection from "@/components/landing/SchoolOwnersSection";
+import HowItWorks from "@/components/landing/HowItWorks";
+import WhoItsFor from "@/components/landing/WhoItsFor";
+import RemoteMonitoring from "@/components/landing/RemoteMonitoring";
+import HowItsBuilt from "@/components/landing/HowItsBuilt";
 import Pricing from "@/components/landing/Pricing";
-import BuiltForEveryone from "@/components/landing/BuiltForEveryone";
-import FounderStory from "@/components/landing/FounderStory";
 import FAQ from "@/components/landing/FAQ";
-import WhatsAppContact from "@/components/landing/WhatsAppContact";
 import FinalCTA from "@/components/landing/FinalCTA";
 import LandingFooter from "@/components/landing/LandingFooter";
 
@@ -17,14 +18,15 @@ export default function Landing() {
       <LandingNav />
       <main>
         <Hero />
-        <WhySqool />
-        <ProductPreview />
-        <CompetitorComparison />
+        <ProblemSection />
+        <ProductSection />
+        <SchoolOwnersSection />
+        <HowItWorks />
+        <WhoItsFor />
+        <RemoteMonitoring />
+        <HowItsBuilt />
         <Pricing />
-        <BuiltForEveryone />
-        <FounderStory />
         <FAQ />
-        <WhatsAppContact />
         <FinalCTA />
       </main>
       <LandingFooter />
