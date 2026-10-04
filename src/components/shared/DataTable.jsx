@@ -67,7 +67,7 @@ export default function DataTable({
                     "text-xs font-semibold uppercase tracking-wider text-muted-foreground",
                     (col.numeric || col.align === "right") && "text-right",
                     col.align === "center" && "text-center",
-                    col.sortable && "cursor-pointer select-none hover:text-foreground",
+                    col.sortable && "cursor-pointer select-none hover:text-foreground transition-colors duration-150",
                     col.className
                   )}
                   onClick={() => toggleSort(col)}

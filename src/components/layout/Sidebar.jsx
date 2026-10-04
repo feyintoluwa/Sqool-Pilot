@@ -202,7 +202,7 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
                         if (notifType && unread > 0) markRead(notifType);
                       }}
                       className={cn(
-                        "relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors",
+                        "relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-200 active:scale-95",
                         isActive
                           ? "bg-primary/10 text-primary"
                           : "text-muted-foreground hover:text-foreground hover:bg-muted"
@@ -242,21 +242,21 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
           </div>
           <button
             onClick={toggleTheme}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors duration-200 active:scale-95 w-full"
           >
             {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             {theme === "dark" ? "Light Mode" : "Dark Mode"}
           </button>
           <button
             onClick={() => setDeleteAccountOpen(true)}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors duration-200 active:scale-95 w-full"
           >
             <UserX className="h-4 w-4" />
             Delete My Account
           </button>
           <button
             onClick={handleLogout}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors w-full"
+            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors duration-200 active:scale-95 w-full"
           >
             <LogOut className="h-4 w-4" />
             Logout

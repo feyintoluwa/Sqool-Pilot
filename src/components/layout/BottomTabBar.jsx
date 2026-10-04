@@ -60,7 +60,7 @@ export default function BottomTabBar({ role, adminRecord, isSchoolOwner }) {
                 }
               }}
               className={cn(
-                "flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 min-h-[56px] relative transition-colors",
+                "flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 min-h-[56px] relative transition-colors duration-200 active:scale-90",
                 isActive ? "text-primary" : "text-muted-foreground"
               )}
             >
@@ -81,7 +81,7 @@ export default function BottomTabBar({ role, adminRecord, isSchoolOwner }) {
         <button
           onClick={() => setNotifOpen(true)}
           className={cn(
-            "flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 min-h-[56px] relative transition-colors",
+            "flex-1 flex flex-col items-center justify-center gap-0.5 py-2 px-1 min-h-[56px] relative transition-colors duration-200 active:scale-90",
             notifOpen ? "text-primary" : "text-muted-foreground"
           )}
         >
