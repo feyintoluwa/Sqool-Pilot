@@ -24,7 +24,15 @@ export default function Login() {
     setLoading(true);
     try {
       await base44.auth.loginViaEmailPassword(email, password);
-      window.location.href = returnTo;
+      // If there's an explicit returnTo, respect it
+      if (returnTo && returnTo !== "/") {
+        window.location.href = returnTo;
+        return;
+      }
+      // No returnTo — go straight to the user's dashboard based on their role
+      const user = await base44.auth.me();
+      const appRole = user?.app_role;
+      window.location.href = appRole ? `/${appRole}` : "/setup";
     } catch (err) {
       setError(err?.message || "Could not sign in. Check your email and password.");
       setLoading(false);
@@ -40,7 +48,11 @@ export default function Login() {
         <span>
           New to Sqool Pilot?{" "}
           <a href="/register" className="font-semibold text-primary hover:underline">
-            Create an account
+            Create a school account
+          </a>
+          {" or "}
+          <a href="/parent-register" className="font-semibold text-primary hover:underline">
+            join as a parent
           </a>
         </span>
       }

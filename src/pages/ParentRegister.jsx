@@ -45,6 +45,14 @@ export default function ParentRegister() {
       await base44.auth.verifyOtp({ email, otpCode: otp });
       await base44.auth.loginViaEmailPassword(email, password);
       await base44.auth.updateMe({ app_role: "parent", phone: phone.trim() });
+      // Wait for the parent role to propagate before redirecting
+      let attempts = 0;
+      let me = await base44.auth.me();
+      while (me?.app_role !== "parent" && attempts < 5) {
+        await new Promise((r) => setTimeout(r, 400));
+        me = await base44.auth.me();
+        attempts++;
+      }
       window.location.href = "/parent-connect";
     } catch (err) {
       setError(err?.message || "Invalid or expired verification code.");
