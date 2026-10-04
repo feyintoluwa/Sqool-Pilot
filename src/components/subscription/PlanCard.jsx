@@ -94,16 +94,16 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
         </div>
 
         {/* CTA */}
-        {isCurrent ? (
-          <Button disabled className="w-full h-11 rounded-xl" variant="secondary">
-            Current Plan
+        {isCurrent && status === "active" ? (
+          <Button onClick={() => onSelect?.(planId)} className="w-full h-11 rounded-xl" variant="secondary">
+            Renew plan
           </Button>
         ) : (
           <Button
             onClick={() => onSelect?.(planId)}
             className={`w-full h-11 rounded-xl font-semibold ${isPro ? "bg-primary hover:bg-primary-deep text-primary-foreground shadow-lg shadow-primary/20" : ""}`}
           >
-            {currentPlan && currentPlan !== planId ? "Upgrade" : "Subscribe"}
+            {status !== "trial" && currentPlan === "basic" && planId === "pro" ? "Upgrade" : "Subscribe"}
             <ArrowRight className="h-4 w-4 ml-2" />
           </Button>
         )}

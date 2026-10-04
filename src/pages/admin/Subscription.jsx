@@ -9,7 +9,8 @@ import { CheckCircle, Clock, AlertTriangle, CreditCard } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import AppLoader from "@/components/shared/AppLoader";
 import PlanCard from "@/components/subscription/PlanCard";
-import PaymentInstructions from "@/components/subscription/PaymentInstructions";
+import PaystackCheckout from "@/components/subscription/PaystackCheckout";
+import PaystackPaymentStatus from "@/components/subscription/PaystackPaymentStatus";
 import { toast } from "sonner";
 
 const STATUS_CONFIG = {
@@ -45,10 +46,9 @@ export default function Subscription() {
     setSelectedPlan(planId);
   };
 
-  const handlePaymentSubmitted = () => {
-    toast.success("Payment proof submitted! We'll verify and activate your plan shortly.");
+  const handlePaymentConfirmed = async () => {
     setSelectedPlan(null);
-    refresh();
+    await refresh();
   };
 
   // If user chose a plan, show payment instructions
@@ -56,13 +56,11 @@ export default function Subscription() {
     return (
       <div>
         <PageHeader title="Subscribe" description="Complete your payment" />
-        <PaymentInstructions
+        <PaystackCheckout
           selectedPlan={selectedPlan}
           billingMode={billingMode}
-          subscription={subscription}
           schoolId={school?.id}
           onBack={() => setSelectedPlan(null)}
-          onSubmitted={handlePaymentSubmitted}
         />
       </div>
     );
@@ -83,6 +81,8 @@ export default function Subscription() {
           </Badge>
         }
       />
+
+      <PaystackPaymentStatus schoolId={school?.id} onConfirmed={handlePaymentConfirmed} />
 
       {/* Current status banner */}
       {status === "pending_payment" && (

@@ -59,6 +59,9 @@
     },
     "notes": {
       "type": "string"
+    },
+    "last_paystack_paid_at": {
+      "type": "string"
     }
   },
   "required": [
@@ -67,9 +70,35 @@
     "subscription_status"
   ],
   "rls": {
-    "create": {},
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}",
+              "data.current_plan": "basic",
+              "data.subscription_status": "trial"
+            }
+          ]
+        }
+      ]
+    },
     "read": {},
-    "update": {},
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
     "delete": {
       "_id": null
     }

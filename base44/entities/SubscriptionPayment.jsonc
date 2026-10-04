@@ -1,0 +1,111 @@
+{
+  "name": "SubscriptionPayment",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "user_id": {
+      "type": "string"
+    },
+    "customer_email": {
+      "type": "string"
+    },
+    "plan_id": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "pro"
+      ]
+    },
+    "billing_mode": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "termly",
+        "annual"
+      ]
+    },
+    "amount_kobo": {
+      "type": "number"
+    },
+    "currency": {
+      "type": "string",
+      "enum": [
+        "NGN"
+      ]
+    },
+    "reference": {
+      "type": "string"
+    },
+    "payment_token": {
+      "type": "string"
+    },
+    "authorization_url": {
+      "type": "string"
+    },
+    "renewal_base_date": {
+      "type": "string"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "paid",
+        "test_paid"
+      ],
+      "default": "pending"
+    },
+    "provider_mode": {
+      "type": "string",
+      "enum": [
+        "live",
+        "test"
+      ]
+    },
+    "paid_at": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "school_id",
+    "user_id",
+    "customer_email",
+    "plan_id",
+    "billing_mode",
+    "amount_kobo",
+    "currency",
+    "reference",
+    "payment_token",
+    "status"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
