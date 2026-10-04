@@ -7,7 +7,7 @@ const statusColors = {
   active: "bg-emerald-50 text-emerald-600",
   inactive: "bg-red-50 text-red-600",
   transferred: "bg-amber-50 text-amber-600",
-  graduated: "bg-violet-50 text-violet-600",
+  graduated: "bg-primary-tint text-primary",
 };
 
 function InfoRow({ icon: Icon, label, value }) {

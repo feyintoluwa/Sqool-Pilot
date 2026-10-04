@@ -84,9 +84,9 @@ export default function AcademicYears() {
       />
 
       {/* Info banner */}
-      <div className="flex items-start gap-3 p-4 rounded-xl bg-blue-50 border border-blue-100 mb-6">
-        <Info className="h-4 w-4 text-blue-500 mt-0.5 shrink-0" />
-        <p className="text-sm text-blue-700">
+      <div className="flex items-start gap-3 p-4 rounded-xl bg-primary-tint border border-primary-tint-strong mb-6">
+        <Info className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+        <p className="text-sm text-primary-deep">
           The <strong>current</strong> academic year is used throughout the system for grade entry, fee generation, attendance, and report card publishing.
           Activate individual terms to unlock those features for teachers and students.
         </p>

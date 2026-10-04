@@ -50,7 +50,7 @@ export default function UpgradeModal({ open, onClose, featureKey, currentPlan = 
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose?.(); }}>
       <DialogContent className="max-w-md p-0 overflow-hidden border-0 shadow-2xl">
         {/* Header */}
-        <div className="bg-gradient-to-br from-violet-600 to-violet-800 p-6 text-white relative">
+        <div className="bg-gradient-to-br from-primary to-primary-deep p-6 text-white relative">
           <button
             onClick={onClose}
             className="absolute top-4 right-4 h-7 w-7 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors"
@@ -67,10 +67,10 @@ export default function UpgradeModal({ open, onClose, featureKey, currentPlan = 
         {/* Body */}
         <div className="p-6 space-y-4">
           {/* Feature being accessed */}
-          <div className="rounded-xl bg-violet-50 border border-violet-100 p-4">
+          <div className="rounded-xl bg-primary-tint border border-primary-tint-strong p-4">
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-xl bg-violet-100 flex items-center justify-center shrink-0">
-                <Sparkles className="h-4 w-4 text-violet-600" />
+              <div className="h-9 w-9 rounded-xl bg-primary-tint-strong flex items-center justify-center shrink-0">
+                <Sparkles className="h-4 w-4 text-primary-deep" />
               </div>
               <div>
                 <p className="text-xs text-muted-foreground font-medium mb-0.5">Feature you're trying to access</p>
@@ -85,9 +85,9 @@ export default function UpgradeModal({ open, onClose, featureKey, currentPlan = 
               <p className="text-[11px] text-muted-foreground mb-1 font-medium">Your current plan</p>
               <Badge variant="secondary" className="text-xs capitalize">{currentPlanInfo?.name || currentPlan}</Badge>
             </div>
-            <div className="rounded-xl bg-violet-50 border border-violet-200 p-3.5">
-              <p className="text-[11px] text-violet-600 mb-1 font-medium">Required plan</p>
-              <Badge className="bg-violet-600 text-white text-xs capitalize">{requiredPlanInfo?.name || requiredPlan}</Badge>
+            <div className="rounded-xl bg-primary-tint border border-primary-tint-strong p-3.5">
+              <p className="text-[11px] text-primary-deep mb-1 font-medium">Required plan</p>
+              <Badge className="bg-primary text-primary-foreground text-xs capitalize">{requiredPlanInfo?.name || requiredPlan}</Badge>
             </div>
           </div>
 
@@ -103,7 +103,7 @@ export default function UpgradeModal({ open, onClose, featureKey, currentPlan = 
                   .slice(0, 5)
                   .map(([key]) => (
                     <div key={key} className="flex items-center gap-2 text-sm">
-                      <div className="h-1.5 w-1.5 rounded-full bg-violet-500 shrink-0" />
+                      <div className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
                       <span>{FEATURE_LABELS[key] || key}</span>
                     </div>
                   ))}
@@ -123,7 +123,7 @@ export default function UpgradeModal({ open, onClose, featureKey, currentPlan = 
           <div className="space-y-2 pt-1">
             <Button
               onClick={handleUpgrade}
-              className="w-full h-11 rounded-xl bg-violet-600 hover:bg-violet-700 text-white font-semibold"
+              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-deep text-primary-foreground font-semibold"
             >
               <Sparkles className="h-4 w-4 mr-2" />
               Upgrade Now

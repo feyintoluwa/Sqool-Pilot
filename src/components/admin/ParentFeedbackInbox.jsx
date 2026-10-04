@@ -10,14 +10,14 @@ import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 
 const typeColors = {
-  question: "bg-blue-50 text-blue-700 border-blue-200",
+  question: "bg-primary-tint text-primary-deep border-primary-tint-strong",
   feedback: "bg-purple-50 text-purple-700 border-purple-200",
   complaint: "bg-red-50 text-red-700 border-red-200",
   compliment: "bg-green-50 text-green-700 border-green-200",
 };
 
 const statusColors = {
-  new: "bg-orange-50 text-orange-700 border-orange-200",
+  new: "bg-warning/10 text-warning border-warning/20",
   read: "bg-gray-50 text-gray-600 border-gray-200",
   replied: "bg-green-50 text-green-700 border-green-200",
 };
@@ -59,7 +59,7 @@ export default function ParentFeedbackInbox({ schoolId }) {
           <MessageSquare className="h-4 w-4 text-primary" />
           Parent Messages
           {newCount > 0 && (
-            <span className="ml-1 text-xs bg-orange-500 text-white rounded-md px-2 py-0.5">{newCount} new</span>
+            <span className="ml-1 text-xs bg-warning text-warning-foreground rounded-md px-2 py-0.5">{newCount} new</span>
           )}
         </CardTitle>
         <p className="text-xs text-muted-foreground">Questions and feedback submitted by parents.</p>
@@ -76,7 +76,7 @@ export default function ParentFeedbackInbox({ schoolId }) {
               return (
                 <div
                   key={msg.id}
-                  className={`rounded-xl border transition-all ${msg.status === "new" ? "border-orange-200 bg-orange-50/30" : "border-border bg-background"}`}
+                  className={`rounded-xl border transition-all ${msg.status === "new" ? "border-warning/20 bg-warning/5" : "border-border bg-background"}`}
                 >
                   <button
                     className="w-full flex items-start gap-3 px-4 py-3 text-left"

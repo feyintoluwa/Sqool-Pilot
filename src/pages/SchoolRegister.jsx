@@ -174,7 +174,7 @@ export default function SchoolRegister() {
             
             {errors.username && <p className="text-destructive text-xs mt-1">{errors.username}</p>}
             {form.username && !errors.username &&
-            <p className="text-emerald-600 text-xs mt-1">✓ Username looks good</p>
+            <p className="text-success text-xs mt-1">✓ Username looks good</p>
             }
           </div>
 

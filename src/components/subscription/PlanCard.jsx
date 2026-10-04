@@ -26,14 +26,14 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
       transition={{ delay: index * 0.12, duration: 0.4 }}
       className={`relative rounded-2xl border-2 overflow-hidden transition-all duration-300 hover:shadow-xl hover:-translate-y-1 ${
         isPro
-          ? "border-violet-400 dark:border-violet-700 bg-gradient-to-b from-violet-50 to-white dark:from-violet-950/60 dark:to-card shadow-lg shadow-violet-100 dark:shadow-violet-950"
+          ? "border-primary dark:border-primary-deep bg-gradient-to-b from-primary-tint to-white dark:from-primary-tint dark:to-card shadow-lg shadow-primary-tint-strong/40"
           : "border-border bg-card shadow-sm"
       } ${isCurrent ? "ring-2 ring-primary ring-offset-2" : ""}`}
     >
       {/* Recommended badge */}
       {plan.recommended && (
         <div className="absolute top-0 right-0">
-          <div className="bg-violet-600 text-white text-[10px] font-bold px-3 py-1 rounded-bl-xl flex items-center gap-1">
+          <div className="bg-primary text-primary-foreground text-[10px] font-bold px-3 py-1 rounded-bl-xl flex items-center gap-1">
             <Sparkles className="h-3 w-3" /> RECOMMENDED
           </div>
         </div>
@@ -42,12 +42,12 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
       <div className="p-6 sm:p-8">
         {/* Plan name + badge */}
         <div className="flex items-center gap-3 mb-4">
-          <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${isPro ? "bg-violet-100 dark:bg-violet-900" : "bg-primary/10"}`}>
-            {isPro ? <Crown className="h-5 w-5 text-violet-600 dark:text-violet-400" /> : <Sparkles className="h-5 w-5 text-primary" />}
+          <div className={`h-10 w-10 rounded-xl flex items-center justify-center ${isPro ? "bg-primary-tint-strong dark:bg-primary-tint" : "bg-primary/10"}`}>
+            {isPro ? <Crown className="h-5 w-5 text-primary-deep dark:text-primary" /> : <Sparkles className="h-5 w-5 text-primary" />}
           </div>
           <div>
             <h3 className="text-xl font-bold">{plan.name}</h3>
-            {isCurrent && <Badge className="bg-emerald-100 text-emerald-700 text-[10px] mt-0.5">Current Plan</Badge>}
+            {isCurrent && <Badge className="bg-success/10 text-success text-[10px] mt-0.5">Current Plan</Badge>}
           </div>
         </div>
 
@@ -64,7 +64,7 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
           <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Limits</p>
           {Object.entries(plan.limits).map(([key, val]) => (
             <div key={key} className="flex items-center gap-2.5 text-sm">
-              <div className={`h-5 w-5 rounded-md flex items-center justify-center ${isPro ? "bg-violet-100 dark:bg-violet-900 text-violet-600 dark:text-violet-400" : "bg-primary/10 text-primary"}`}>
+              <div className={`h-5 w-5 rounded-md flex items-center justify-center ${isPro ? "bg-primary-tint-strong dark:bg-primary-tint text-primary-deep dark:text-primary" : "bg-primary/10 text-primary"}`}>
                 <Check className="h-3 w-3" />
               </div>
               <span className="font-medium">
@@ -80,7 +80,7 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
           {Object.entries(plan.features).map(([key, allowed]) => (
             <div key={key} className="flex items-center gap-2.5 text-sm">
               {allowed ? (
-                <div className={`h-5 w-5 rounded-md flex items-center justify-center ${isPro ? "bg-violet-100 dark:bg-violet-900 text-violet-600 dark:text-violet-400" : "bg-emerald-100 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400"}`}>
+                <div className={`h-5 w-5 rounded-md flex items-center justify-center ${isPro ? "bg-primary-tint-strong dark:bg-primary-tint text-primary-deep dark:text-primary" : "bg-success/10 dark:bg-success/15 text-success"}`}>
                   <Check className="h-3 w-3" />
                 </div>
               ) : (
@@ -101,7 +101,7 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
         ) : (
           <Button
             onClick={() => onSelect?.(planId)}
-            className={`w-full h-11 rounded-xl font-semibold ${isPro ? "bg-violet-600 hover:bg-violet-700 text-white shadow-lg shadow-violet-300/30 dark:shadow-violet-900/50" : ""}`}
+            className={`w-full h-11 rounded-xl font-semibold ${isPro ? "bg-primary hover:bg-primary-deep text-primary-foreground shadow-lg shadow-primary/20" : ""}`}
           >
             {currentPlan && currentPlan !== planId ? "Upgrade" : "Subscribe"}
             <ArrowRight className="h-4 w-4 ml-2" />

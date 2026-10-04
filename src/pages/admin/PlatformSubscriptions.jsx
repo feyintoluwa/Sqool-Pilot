@@ -17,7 +17,7 @@ import { toast } from "sonner";
 import { format } from "date-fns";
 
 const STATUS_CONFIG = {
-  trial:           { label: "Trial",            color: "bg-blue-100 text-blue-700" },
+  trial:           { label: "Trial",            color: "bg-primary/10 text-primary" },
   active:          { label: "Active",           color: "bg-emerald-100 text-emerald-700" },
   pending_payment: { label: "Pending Approval", color: "bg-amber-100 text-amber-700" },
   expired:         { label: "Expired",          color: "bg-red-100 text-red-700" },

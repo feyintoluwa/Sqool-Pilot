@@ -57,7 +57,7 @@ export default function SubscriptionBanner({ subscription }) {
       {conf.cta && (
         <Button
           size="sm"
-          className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white shrink-0"
+          className="rounded-xl shrink-0"
           onClick={() => navigate("/admin/subscription")}
         >
           {conf.cta} <ArrowRight className="h-3.5 w-3.5 ml-1" />

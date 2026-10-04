@@ -79,10 +79,10 @@ function buildNotifications({ students, attendance, feeRecords, gradeEntries, cl
 }
 
 const iconMap = {
-  attendance: { Icon: AlertTriangle, bg: "bg-muted", color: "text-red-500" },
-  fee: { Icon: CreditCard, bg: "bg-muted", color: "text-amber-600" },
-  grades: { Icon: ClipboardList, bg: "bg-muted", color: "text-blue-600" },
-  generic: { Icon: CheckCircle2, bg: "bg-muted", color: "text-green-600" },
+  attendance: { Icon: AlertTriangle, bg: "bg-muted", color: "text-destructive" },
+  fee: { Icon: CreditCard, bg: "bg-muted", color: "text-warning" },
+  grades: { Icon: ClipboardList, bg: "bg-muted", color: "text-primary" },
+  generic: { Icon: CheckCircle2, bg: "bg-muted", color: "text-success" },
 };
 
 export default function AdminNotificationBell({ students = [], attendance = [], feeRecords = [], gradeEntries = [], classes = [] }) {
@@ -132,7 +132,7 @@ export default function AdminNotificationBell({ students = [], attendance = [], 
       >
         <Bell className="h-5 w-5 text-foreground" />
         {count > 0 && (
-          <span className="absolute -top-0.5 -right-0.5 h-4.5 min-w-[1.1rem] px-1 flex items-center justify-center rounded-md bg-red-500 text-white text-[10px] font-bold leading-none">
+          <span className="absolute -top-0.5 -right-0.5 h-4.5 min-w-[1.1rem] px-1 flex items-center justify-center rounded-md bg-destructive text-destructive-foreground text-[10px] font-bold leading-none">
             {count > 9 ? "9+" : count}
           </span>
         )}
@@ -154,7 +154,7 @@ export default function AdminNotificationBell({ students = [], attendance = [], 
                 <Bell className="h-4 w-4 text-primary" />
                 <span className="font-semibold text-sm text-foreground">Notifications</span>
                 {count > 0 && (
-                  <span className="text-[10px] font-bold bg-red-100 text-red-600 rounded-md px-2 py-0.5">{count}</span>
+                  <span className="text-[10px] font-bold bg-destructive/10 text-destructive rounded-md px-2 py-0.5">{count}</span>
                 )}
               </div>
               {count > 0 && (
@@ -172,7 +172,7 @@ export default function AdminNotificationBell({ students = [], attendance = [], 
             <div className="max-h-[380px] overflow-y-auto divide-y divide-border">
               {notifications.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-10 text-muted-foreground gap-2">
-                  <CheckCircle2 className="h-8 w-8 text-emerald-400" />
+                  <CheckCircle2 className="h-8 w-8 text-success" />
                   <span className="text-sm font-medium">All clear! No notifications.</span>
                 </div>
               ) : (

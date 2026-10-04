@@ -129,9 +129,9 @@ export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteT
 
         {step === 2 && (
           <div className="space-y-4 py-2">
-            <div className="flex items-center gap-3 p-4 rounded-xl bg-blue-50 border border-blue-200">
-              <Mail className="h-5 w-5 text-blue-600 shrink-0" />
-              <p className="text-sm text-blue-800">
+            <div className="flex items-center gap-3 p-4 rounded-xl bg-primary-tint border border-primary-tint-strong">
+              <Mail className="h-5 w-5 text-primary shrink-0" />
+              <p className="text-sm text-primary-deep">
                 A 6-digit code was sent to <strong>{sentEmail}</strong>. It expires in 10 minutes.
               </p>
             </div>

@@ -15,10 +15,10 @@ export default function LimitReachedModal({ open, onClose, message, userRole = "
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose?.(); }}>
       <DialogContent className="max-w-sm p-6 border-0 shadow-2xl">
         <div className="flex flex-col items-center text-center">
-          <div className={`h-14 w-14 rounded-2xl ${isAdmin ? "bg-amber-100" : "bg-slate-100"} flex items-center justify-center mb-4`}>
+          <div className={`h-14 w-14 rounded-2xl ${isAdmin ? "bg-warning/15" : "bg-muted"} flex items-center justify-center mb-4`}>
             {isAdmin
-              ? <AlertTriangle className="h-7 w-7 text-amber-600" />
-              : <PhoneCall className="h-7 w-7 text-slate-500" />
+              ? <AlertTriangle className="h-7 w-7 text-warning" />
+              : <PhoneCall className="h-7 w-7 text-muted-foreground" />
             }
           </div>
           <h2 className="text-lg font-bold mb-2">{isAdmin ? "Limit Reached" : "Feature Unavailable"}</h2>
@@ -30,7 +30,7 @@ export default function LimitReachedModal({ open, onClose, message, userRole = "
               <>
                 <Button
                   onClick={() => { onClose?.(); navigate("/admin/subscription"); }}
-                  className="w-full h-10 rounded-xl bg-violet-600 hover:bg-violet-700 font-semibold"
+                  className="w-full h-10 rounded-xl font-semibold"
                 >
                   Upgrade Plan <ArrowRight className="h-4 w-4 ml-2" />
                 </Button>

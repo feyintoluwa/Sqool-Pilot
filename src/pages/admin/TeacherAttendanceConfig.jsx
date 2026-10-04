@@ -140,7 +140,7 @@ export default function TeacherAttendanceConfig() {
           <p className="text-sm text-muted-foreground text-center max-w-sm">
             GPS-based geofencing for teacher clock-in is available on the Pro plan. Upgrade to enable location-based attendance.
           </p>
-          <Button onClick={() => setShowUpgrade(true)} className="rounded-xl bg-violet-600 hover:bg-violet-700 text-white">
+          <Button onClick={() => setShowUpgrade(true)} className="rounded-xl">
             <Lock className="h-4 w-4 mr-2" /> Upgrade to Pro
           </Button>
         </div>

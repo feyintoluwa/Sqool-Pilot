@@ -21,8 +21,8 @@ import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay,
 const EVENT_TYPES = {
   holiday: { label: "Holiday", color: "bg-red-100 text-red-700 border-red-200" },
   exam: { label: "Exam Period", color: "bg-amber-100 text-amber-700 border-amber-200" },
-  pta_meeting: { label: "PTA Meeting", color: "bg-violet-100 text-violet-700 border-violet-200" },
-  school_event: { label: "School Event", color: "bg-blue-100 text-blue-700 border-blue-200" },
+  pta_meeting: { label: "PTA Meeting", color: "bg-primary-tint text-primary-deep border-primary-tint-strong" },
+  school_event: { label: "School Event", color: "bg-primary/10 text-primary border-primary/20" },
   other: { label: "Other", color: "bg-secondary text-secondary-foreground" },
 };
 

@@ -294,10 +294,10 @@ export default function FeeReportPanel({ records, students, classes, fees, acade
       {/* Summary cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "Total Expected", value: fmt(totalExpected), IconComp: FileText, color: "bg-blue-50 text-blue-600" },
-          { label: "Total Collected", value: fmt(totalCollected), IconComp: CheckCircle2, color: "bg-emerald-50 text-emerald-600" },
-          { label: "Outstanding", value: fmt(outstanding), IconComp: AlertCircle, color: outstanding > 0 ? "bg-orange-50 text-orange-600" : "bg-emerald-50 text-emerald-600" },
-          { label: "Collection Rate", value: `${collectionRate}%`, IconComp: TrendingUp, color: collectionRate >= 80 ? "bg-emerald-50 text-emerald-600" : collectionRate >= 50 ? "bg-yellow-50 text-yellow-600" : "bg-red-50 text-red-600" },
+          { label: "Total Expected", value: fmt(totalExpected), IconComp: FileText, color: "bg-primary-tint text-primary" },
+          { label: "Total Collected", value: fmt(totalCollected), IconComp: CheckCircle2, color: "bg-success/10 text-success" },
+          { label: "Outstanding", value: fmt(outstanding), IconComp: AlertCircle, color: outstanding > 0 ? "bg-warning/10 text-warning" : "bg-success/10 text-success" },
+          { label: "Collection Rate", value: `${collectionRate}%`, IconComp: TrendingUp, color: collectionRate >= 80 ? "bg-success/10 text-success" : collectionRate >= 50 ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive" },
         ].map(({ label, value, IconComp, color }) => (
           <Card key={label} className="border-0 shadow-sm p-4">
             <div className="flex items-center gap-3">
@@ -321,7 +321,7 @@ export default function FeeReportPanel({ records, students, classes, fees, acade
         </div>
         <div className="h-3 bg-muted rounded-full overflow-hidden">
           <div
-            className={`h-full rounded-full transition-all ${collectionRate >= 80 ? "bg-emerald-500" : collectionRate >= 50 ? "bg-yellow-500" : "bg-red-500"}`}
+            className={`h-full rounded-full transition-all ${collectionRate >= 80 ? "bg-success" : collectionRate >= 50 ? "bg-warning" : "bg-destructive"}`}
             style={{ width: `${Math.min(collectionRate, 100)}%` }}
           />
         </div>
@@ -336,8 +336,8 @@ export default function FeeReportPanel({ records, students, classes, fees, acade
         <div className="border border-border overflow-hidden">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-orange-500" />
-              Debtor List <Badge className="bg-orange-100 text-orange-700 ml-1">{debtors.length}</Badge>
+              <AlertCircle className="h-4 w-4 text-warning" />
+              Debtor List <Badge className="bg-warning/10 text-warning ml-1">{debtors.length}</Badge>
             </h3>
           </div>
           <div className="overflow-auto max-h-[65vh]">
@@ -357,8 +357,8 @@ export default function FeeReportPanel({ records, students, classes, fees, acade
                     <td className="px-4 py-3 text-muted-foreground font-mono text-xs">{s.student?.admission_number || "—"}</td>
                     <td className="px-4 py-3"><Badge variant="secondary" className="text-xs">{s.className}</Badge></td>
                     <td className="px-4 py-3 font-medium">{fmt(s.totalDue)}</td>
-                    <td className="px-4 py-3 text-emerald-600 font-medium">{fmt(s.totalPaid)}</td>
-                    <td className="px-4 py-3 font-bold text-orange-600 bg-orange-50/50">{fmt(s.balance)}</td>
+                    <td className="px-4 py-3 text-success font-medium">{fmt(s.totalPaid)}</td>
+                    <td className="px-4 py-3 font-bold text-warning bg-warning/10">{fmt(s.balance)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -369,8 +369,8 @@ export default function FeeReportPanel({ records, students, classes, fees, acade
 
       {debtors.length === 0 && filtered.length > 0 && (
         <Card className="border-0 shadow-sm p-8 text-center">
-          <CheckCircle2 className="h-10 w-10 text-emerald-500 mx-auto mb-2" />
-          <p className="font-semibold text-emerald-700">All students are fully paid!</p>
+          <CheckCircle2 className="h-10 w-10 text-success mx-auto mb-2" />
+          <p className="font-semibold text-success">All students are fully paid!</p>
           <p className="text-sm text-muted-foreground mt-1">No outstanding balances for the selected filters.</p>
         </Card>
       )}

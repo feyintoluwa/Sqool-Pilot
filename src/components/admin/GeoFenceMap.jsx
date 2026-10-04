@@ -10,7 +10,7 @@ const feetToMeters = (ft) => Math.round(ft / 3.28084);
 
 const centerIcon = L.divIcon({
   className: "sqool-fence-marker",
-  html: `<div style="width:22px;height:22px;border-radius:50%;background:#3C3CF6;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.35);"></div>`,
+  html: `<div style="width:22px;height:22px;border-radius:50%;background:#2D4EF0;border:3px solid white;box-shadow:0 2px 8px rgba(0,0,0,0.35);"></div>`,
   iconSize: [22, 22],
   iconAnchor: [11, 11],
 });
@@ -83,7 +83,7 @@ export default function GeoFenceMap({
               <Circle
                 center={center}
                 radius={radiusMeters}
-                pathOptions={{ color: "#3C3CF6", fillColor: "#3C3CF6", fillOpacity: 0.12 }}
+                pathOptions={{ color: "#2D4EF0", fillColor: "#2D4EF0", fillOpacity: 0.12 }}
               />
             </>
           )}
@@ -105,7 +105,7 @@ export default function GeoFenceMap({
           step={16}
           value={radiusFeet}
           onChange={(e) => onChange({ radius_feet: parseInt(e.target.value) })}
-          className="w-full accent-[#3C3CF6]"
+          className="w-full accent-[#2D4EF0]"
         />
         {gpsAccuracyMeters != null && (
           <div className="mt-2 flex items-center gap-2 text-xs">

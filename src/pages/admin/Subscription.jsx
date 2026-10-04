@@ -13,7 +13,7 @@ import PaymentInstructions from "@/components/subscription/PaymentInstructions";
 import { toast } from "sonner";
 
 const STATUS_CONFIG = {
-  trial: { label: "Free Trial", color: "bg-blue-100 text-blue-700", icon: Clock },
+  trial: { label: "Free Trial", color: "bg-primary/10 text-primary", icon: Clock },
   active: { label: "Active", color: "bg-emerald-100 text-emerald-700", icon: CheckCircle },
   pending_payment: { label: "Pending Payment Verification", color: "bg-amber-100 text-amber-700", icon: Clock },
   expired: { label: "Expired", color: "bg-red-100 text-red-700", icon: AlertTriangle },

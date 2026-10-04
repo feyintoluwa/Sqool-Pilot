@@ -13,7 +13,7 @@ function Highlight({ text = "", query = "" }) {
   return (
     <span>
       {text.slice(0, idx)}
-      <mark className="bg-amber-200 text-amber-900 rounded px-0.5 font-semibold not-italic">
+      <mark className="bg-primary-tint-strong text-primary-deep rounded px-0.5 font-semibold not-italic">
         {text.slice(idx, idx + query.length)}
       </mark>
       {text.slice(idx + query.length)}
@@ -95,7 +95,7 @@ export default function GlobalSearch() {
           id: t.id,
           type: "teacher",
           icon: Users,
-          color: "bg-violet-100 text-violet-600",
+          color: "bg-primary/10 text-primary",
           name: t.full_name,
           sub: `Teacher · ${t.subject || "—"} · ${cls || "No class"}`,
           path: "/admin/teachers",
@@ -112,7 +112,7 @@ export default function GlobalSearch() {
           id: c.id,
           type: "class",
           icon: BookOpen,
-          color: "bg-emerald-100 text-emerald-600",
+          color: "bg-success/10 text-success",
           name: c.name,
           sub: `Class · ${count} students · ${teacher?.full_name || "No teacher"}`,
           path: "/admin/classes",

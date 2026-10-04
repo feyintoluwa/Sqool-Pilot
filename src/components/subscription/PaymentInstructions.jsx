@@ -85,7 +85,7 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
 
       <Card className="border-0 shadow-lg p-6 space-y-6">
         <div>
-          <Badge className="bg-violet-100 text-violet-700 text-xs mb-2 capitalize">{plan?.name} Plan</Badge>
+          <Badge className="bg-primary-tint text-primary-deep text-xs mb-2 capitalize">{plan?.name} Plan</Badge>
           <h2 className="text-xl font-bold">Payment Instructions</h2>
           <p className="text-sm text-muted-foreground mt-1">
             Transfer <strong>{plan?.currency}{price?.toLocaleString()}</strong> to the account below and submit your payment proof.
@@ -115,7 +115,7 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
           <div className="flex items-center justify-between pt-2 border-t border-border">
             <div>
               <p className="text-[11px] text-muted-foreground">Amount</p>
-              <p className="text-lg font-bold text-violet-700">{plan?.currency}{price?.toLocaleString()}</p>
+              <p className="text-lg font-bold text-primary-deep">{plan?.currency}{price?.toLocaleString()}</p>
             </div>
             <Button variant="ghost" size="icon" className="h-7 w-7" onClick={() => copy(String(price))}>
               <Copy className="h-3.5 w-3.5" />
@@ -160,7 +160,7 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
           onClick={handleSubmit}
           loading={submitting}
           disabled={!reference.trim()}
-          className="w-full h-11 rounded-xl bg-violet-600 hover:bg-violet-700 font-semibold"
+          className="w-full h-11 rounded-xl font-semibold"
         >
           <Send className="h-4 w-4" />
           {submitting ? "Submitting..." : "Submit for Verification"}

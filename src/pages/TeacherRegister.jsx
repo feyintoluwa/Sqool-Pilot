@@ -116,7 +116,7 @@ export default function TeacherRegister() {
               </div>
             }
             {schoolLookup.status === "found" &&
-            <div className="flex items-center gap-1.5 text-xs text-green-600 dark:text-green-500 mt-1">
+            <div className="flex items-center gap-1.5 text-xs text-success mt-1">
                 <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">Found: {schoolLookup.name}</span>
               </div>

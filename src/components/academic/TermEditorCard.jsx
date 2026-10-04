@@ -19,7 +19,7 @@ function getTermStatus(term) {
 
 const statusStyles = {
   draft:    { label: "Draft",    cls: "bg-muted text-muted-foreground" },
-  upcoming: { label: "Upcoming", cls: "bg-blue-50 text-blue-600 border-blue-200" },
+  upcoming: { label: "Upcoming", cls: "bg-primary-tint text-primary border-primary-tint-strong" },
   ongoing:  { label: "Ongoing",  cls: "bg-emerald-50 text-emerald-600 border-emerald-200" },
   ended:    { label: "Ended",    cls: "bg-gray-100 text-gray-500 border-gray-200" },
 };
