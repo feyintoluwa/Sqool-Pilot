@@ -1,49 +1,54 @@
 import { Button } from "@/components/ui/button";
-import { ArrowRight, MessageCircle } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { useNavigate } from "react-router-dom";
-
-const WHATSAPP_NUMBER = "2349120363518";
-const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent("Hello, I'd like to know more about Sqool Pilot for my school")}`;
+import DashboardPreview from "@/components/landing/DashboardPreview";
 
 export default function Hero() {
   const navigate = useNavigate();
   const start = () => navigate("/login?returnTo=/setup");
 
   return (
-    <section id="home" className="relative pt-28 pb-16 px-4 sm:px-8 overflow-hidden bg-gradient-to-b from-primary/5 via-background to-background">
-      <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-10 lg:gap-14 items-center">
+    <section id="home" className="relative pt-28 pb-20 px-4 sm:px-8 overflow-hidden">
+      <div className="max-w-6xl mx-auto grid lg:grid-cols-2 gap-12 lg:gap-16 items-center">
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }}>
-          <p className="font-mono text-xs text-primary mb-5 tracking-wide">Built in Nigeria for Nigerian schools</p>
+          <p className="text-xs font-medium text-primary mb-5 tracking-[0.15em] uppercase">School management software</p>
 
-          <h1 className="text-3xl sm:text-5xl lg:text-[3.4rem] font-extrabold tracking-tight leading-[1.08]">
-            Run your school from one dashboard — not five notebooks and three WhatsApp groups.
+          <h1 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight leading-[1.1]">
+            Run your school with less paperwork and more control.
           </h1>
 
           <p className="mt-5 text-base sm:text-lg text-muted-foreground leading-relaxed max-w-xl">
-            Sqool Pilot puts student records, attendance, fees, results and parent communication in one place — built for primary and secondary schools.
+            Sqool Pilot brings students, teachers, attendance, results, fees and everyday school operations into one connected platform built for modern schools.
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row gap-3">
             <Button size="lg" onClick={start} className="rounded-xl h-12 px-7 text-base w-full sm:w-auto">
-              Get Started <ArrowRight className="ml-2 h-4 w-4" />
+              Register your school <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
             <Button size="lg" variant="outline" asChild className="rounded-xl h-12 px-7 text-base w-full sm:w-auto">
-              <a href={waLink} target="_blank" rel="noopener noreferrer">
-                <MessageCircle className="mr-2 h-4 w-4" /> Chat on WhatsApp
-              </a>
+              <a href="#product">See how it works</a>
             </Button>
+          </div>
+
+          <div className="mt-10 grid grid-cols-3 gap-4 max-w-md">
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Billing</p>
+              <p className="text-sm font-semibold mt-1">Flat monthly, in Naira</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Setup</p>
+              <p className="text-sm font-semibold mt-1">Self-serve, no install</p>
+            </div>
+            <div>
+              <p className="text-xs font-medium text-muted-foreground uppercase tracking-wide">Access</p>
+              <p className="text-sm font-semibold mt-1">Browser, phone or laptop</p>
+            </div>
           </div>
         </motion.div>
 
         <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, delay: 0.15 }}>
-          <div className="rounded-xl border-2 border-dashed border-border bg-muted/30 p-6 sm:p-10 flex flex-col items-center justify-center text-center min-h-[280px]">
-            <div className="h-12 w-12 rounded-xl bg-primary/10 flex items-center justify-center mb-4">
-              <MessageCircle className="h-6 w-6 text-primary" />
-            </div>
-            <p className="text-sm font-semibold text-foreground">Product screenshot</p>
-            <p className="text-xs text-muted-foreground mt-1 max-w-xs">Swap this placeholder for a real capture of the admin dashboard.</p>
-          </div>
+          <DashboardPreview />
         </motion.div>
       </div>
     </section>
