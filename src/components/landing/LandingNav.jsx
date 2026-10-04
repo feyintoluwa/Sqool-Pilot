@@ -19,15 +19,12 @@ export default function LandingNav() {
     <header className="sticky top-0 z-50 border-b border-border bg-background/92 backdrop-blur-sm">
       <Container>
         <div className="flex h-20 items-center justify-between gap-6 sm:h-24">
-          <a href="#home" className="flex shrink-0 items-center gap-2.5" onClick={() => setOpen(false)}>
-            <div className="h-8 w-8 overflow-hidden flex items-center justify-center">
-              <img
-                src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg"
-                alt="Sqool Pilot"
-                className="h-full w-full object-contain"
-              />
-            </div>
-            <span className="font-bold text-base tracking-tight text-ink">SQOOL PILOT</span>
+          <a href="#home" className="flex shrink-0 items-center" onClick={() => setOpen(false)}>
+            <img
+              src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg"
+              alt="Sqool Pilot"
+              className="h-11 w-auto shrink-0"
+            />
           </a>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">

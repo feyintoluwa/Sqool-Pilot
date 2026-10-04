@@ -65,14 +65,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </Button>
             <div className="flex-1 min-w-0 overflow-hidden flex items-center gap-2">
-              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg"
-
-              alt="Sqool Pilot"
-              className="h-7 w-7 rounded-md object-cover shrink-0" />
-              
-              <p className="leading-none text-primary truncate font-bold [font-family:'IBM_Plex_Sans',_sans-serif] text-lg">
-                Sqool Pilot
-              </p>
+              <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg" alt="Sqool Pilot" className="h-10 w-auto shrink-0" />
               <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold leading-none ${rolePillClass}`}>
                 {roleLabel} Portal
               </span>
@@ -96,13 +89,8 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
         </header>
         {/* Desktop header */}
         <header className="hidden lg:flex items-center px-8 py-3 border-b border-border bg-card gap-4">
-          <div className="shrink-0 flex items-center gap-2.5">
-            <img
-              src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png"
-              alt="Sqool Pilot"
-              className="h-8 w-8 rounded-md object-cover shrink-0" />
-            
-            <p className="font-bold text-2xl leading-none text-primary">Sqool Pilot</p>
+          <div className="shrink-0 flex items-center">
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg" alt="Sqool Pilot" className="h-12 w-auto shrink-0" />
           </div>
           <div className="flex-1 max-w-md">
             <GlobalSearch />

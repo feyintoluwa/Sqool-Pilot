@@ -1,18 +1,15 @@
 import React from "react";
 
 const SQOOL_LOGO =
-  "https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png";
+  "https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Top Brand Bar */}
       <header className="w-full bg-background border-b border-border">
-        <div className="h-16 flex items-center justify-center gap-2.5 px-4">
-          <img src={SQOOL_LOGO} alt="Sqool Pilot" className="h-9 w-9 object-contain shrink-0" />
-          <span className="font-bold text-foreground text-xl tracking-tight">
-            Sqool Pilot
-          </span>
+        <div className="h-16 flex items-center justify-center px-4">
+          <img src={SQOOL_LOGO} alt="Sqool Pilot" className="h-14 w-auto shrink-0" />
         </div>
       </header>
 

@@ -31,13 +31,12 @@ export default function LandingFooter() {
       <Container>
         <div className="grid grid-cols-2 gap-8 py-12 md:grid-cols-4">
           <div className="col-span-2">
-            <div className="flex items-center gap-2.5 mb-3">
+            <div className="flex items-center mb-3">
               <img
-                src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg"
-                alt="Sqool Pilot Logo"
-                className="h-7 w-7 object-contain"
+                src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg"
+                alt="Sqool Pilot"
+                className="h-10 w-auto"
               />
-              <span className="font-bold text-base tracking-tight text-ink">SQOOL PILOT</span>
             </div>
             <p className="text-sm text-muted-foreground max-w-xs">
               School management software built for Nigerian private schools — students,
