@@ -75,6 +75,10 @@ export default function Students() {
 
   const createMutation = useMutation({
     mutationFn: async (data) => {
+      if (data.admission_number?.trim()) {
+        const existing = await base44.entities.Student.filter({ school_id: school.id, admission_number: data.admission_number.trim() });
+        if (existing.length > 0) throw new Error("A student with this admission number already exists.");
+      }
       const student = await base44.entities.Student.create({ ...data, school_id: school.id, status: "active" });
       await ensureParentLink(student.id, data.full_name, data.parent_email, data.parent_name);
       return student;
@@ -87,7 +91,7 @@ export default function Students() {
       return { prev };
     },
     onSuccess: () => { setOpen(false); toast.success("Student enrolled"); },
-    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Couldn't enroll student. Try again."); },
+    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error(_err?.message || "Couldn't enroll student. Try again."); },
     onSettled: () => { qc.invalidateQueries({ queryKey: ["students"] }); qc.invalidateQueries({ queryKey: ["parent-links"] }); },
   });
 
@@ -106,6 +110,10 @@ export default function Students() {
 
   const updateMutation = useMutation({
     mutationFn: async ({ id, data }) => {
+      if (data.admission_number?.trim()) {
+        const existing = await base44.entities.Student.filter({ school_id: school.id, admission_number: data.admission_number.trim() });
+        if (existing.length > 0 && existing[0].id !== id) throw new Error("A student with this admission number already exists.");
+      }
       await base44.entities.Student.update(id, data);
       await ensureParentLink(id, data.full_name, data.parent_email, data.parent_name);
       return data;
@@ -125,17 +133,26 @@ export default function Students() {
         },
       });
     },
+    onError: (_err) => { toast.error(_err?.message || "Couldn't update student. Try again."); },
   });
 
   const handleStudentImport = async (rows) => {
     let success = 0;
     let failed = 0;
     const errors = [];
+    const existingAdm = new Set(students.filter(s => s.admission_number).map(s => s.admission_number));
+    const batchAdm = new Set();
     for (const row of rows) {
       const first = (row.first_name || "").trim();
       const last = (row.surname || row.last_name || "").trim();
       const name = `${first} ${last}`.trim() || (row.full_name || row.name || "").trim();
       if (!name) { failed++; errors.push(`Row skipped: missing first_name and surname`); continue; }
+      const admNum = (row.admission_number || "").trim();
+      if (admNum) {
+        if (existingAdm.has(admNum)) { failed++; errors.push(`Duplicate admission number: ${admNum} (already in use)`); continue; }
+        if (batchAdm.has(admNum)) { failed++; errors.push(`Duplicate admission number: ${admNum} (appears more than once in file)`); continue; }
+        batchAdm.add(admNum);
+      }
       // Resolve class name to id
       const matchedClass = classes.find((c) => c.name?.toLowerCase() === (row.class_name || row.class || "").toLowerCase());
       const payload = {
@@ -269,7 +286,7 @@ export default function Students() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Enroll student</DialogTitle></DialogHeader>
-          <StudentForm classes={classes} onSubmit={(data) => createMutation.mutate(data)} onCancel={() => setOpen(false)} isPending={createMutation.isPending} />
+          <StudentForm classes={classes} existingAdmissionNumbers={students.filter(s => s.admission_number).map(s => s.admission_number)} onSubmit={(data) => createMutation.mutate(data)} onCancel={() => setOpen(false)} isPending={createMutation.isPending} />
         </DialogContent>
       </Dialog>
 
@@ -280,6 +297,7 @@ export default function Students() {
             <DialogHeader><DialogTitle className="flex items-center gap-2"><Pencil className="h-5 w-5" />Edit Student</DialogTitle></DialogHeader>
             <StudentForm
               classes={classes}
+              existingAdmissionNumbers={students.filter(s => s.admission_number && s.id !== editStudent.id).map(s => s.admission_number)}
               initial={editStudent}
               submitLabel="Save changes"
               isPending={updateMutation.isPending}

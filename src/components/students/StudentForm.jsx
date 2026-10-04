@@ -8,7 +8,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel }) {
+export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel, existingAdmissionNumbers = [] }) {
   const existingParts = (initial.full_name || "").trim().split(/\s+/);
   const [form, setForm] = useState({
     full_name: "",
@@ -24,6 +24,9 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
   });
 
   const set = (field, val) => setForm((f) => ({ ...f, [field]: val }));
+
+  const trimmedAdm = (form.admission_number || "").trim();
+  const isDuplicateAdm = !!trimmedAdm && existingAdmissionNumbers.includes(trimmedAdm);
 
   const handleSubmit = () => {
     const fullName = `${form.first_name} ${form.surname}`.trim();
@@ -69,7 +72,11 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
       <section>
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Admission Details</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div><Label>Admission Number</Label><Input value={form.admission_number} onChange={(e) => set("admission_number", e.target.value)} placeholder="e.g. ADM-2025-001" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div>
+            <Label>Admission Number</Label>
+            <Input value={form.admission_number} onChange={(e) => set("admission_number", e.target.value)} placeholder="e.g. ADM-2025-001" className={`mt-1.5 h-10 rounded-xl ${isDuplicateAdm ? "border-destructive focus-visible:ring-destructive" : ""}`} />
+            {isDuplicateAdm && <p className="text-xs text-destructive mt-1">This admission number is already in use.</p>}
+          </div>
           <div><Label>Admission Date</Label><Input type="date" value={form.admission_date} onChange={(e) => set("admission_date", e.target.value)} className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Student ID</Label><Input value={form.student_id} onChange={(e) => set("student_id", e.target.value)} placeholder="Optional ID number" className="mt-1.5 h-10 rounded-xl" /></div>
           <div>
@@ -105,7 +112,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
 
       <DialogFooter>
         <Button variant="outline" onClick={onCancel} className="rounded-xl">Cancel</Button>
-        <Button onClick={handleSubmit} loading={isPending} disabled={!form.first_name || !form.surname || !form.class_id} className="rounded-xl">
+        <Button onClick={handleSubmit} loading={isPending} disabled={!form.first_name || !form.surname || !form.class_id || isDuplicateAdm} className="rounded-xl">
           {isPending ? "Saving..." : submitLabel || "Enroll student"}
         </Button>
       </DialogFooter>
