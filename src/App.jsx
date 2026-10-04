@@ -77,6 +77,7 @@ function RoleRouter() {
   const [adminRecord, setAdminRecord] = useState(null);
   const [adminTitle, setAdminTitle] = useState("");
   const [isSchoolOwner, setIsSchoolOwner] = useState(false);
+  const [hasLinkedChildren, setHasLinkedChildren] = useState(false);
   const [loading, setLoading] = useState(true);
   const adminRecordIdRef = useRef(null);
   const userIdRef = useRef(null);
@@ -121,6 +122,7 @@ function RoleRouter() {
         }
       } else if (appRole === "parent" && user?.email) {
         const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
+        setHasLinkedChildren(links.length > 0);
         if (links[0]?.school_id) {
           const schools = await base44.entities.School.filter({ id: links[0].school_id });
           setSchoolName(schools[0]?.name || "");
@@ -165,7 +167,7 @@ function RoleRouter() {
 
   return (
     <Routes>
-      <Route path="/" element={role ? <Navigate to={`/${role}`} /> : <Landing />} />
+      <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : `/${role}`} /> : <Landing />} />
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -212,7 +214,7 @@ function RoleRouter() {
 
       {/* Parent routes */}
       <Route element={<DashboardLayout role="parent" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
-        <Route path="/parent" element={role === "parent" ? <ParentDashboard /> : <Navigate to="/" />} />
+        <Route path="/parent" element={role === "parent" ? (hasLinkedChildren ? <ParentDashboard /> : <Navigate to="/parent-connect" />) : <Navigate to="/" />} />
         <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
         <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
         <Route path="/parent/notices" element={role === "parent" ? <ParentNotices /> : <Navigate to="/" />} />

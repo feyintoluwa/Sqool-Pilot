@@ -32,7 +32,14 @@ export default function Login() {
       // No returnTo — go straight to the user's dashboard based on their role
       const user = await base44.auth.me();
       const appRole = user?.app_role;
-      window.location.href = appRole ? `/${appRole}` : "/setup";
+      if (appRole === "parent") {
+        const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
+        window.location.href = links.length > 0 ? "/parent" : "/parent-connect";
+      } else if (appRole) {
+        window.location.href = `/${appRole}`;
+      } else {
+        window.location.href = "/setup";
+      }
     } catch (err) {
       setError(err?.message || "Could not sign in. Check your email and password.");
       setLoading(false);
