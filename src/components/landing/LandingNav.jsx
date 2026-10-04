@@ -23,7 +23,7 @@ export default function LandingNav() {
             <img
               src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg"
               alt="Sqool Pilot"
-              className="h-7 sm:h-8 w-auto shrink-0" />
+              className="h-7 sm:h-8 w-auto shrink-0 rounded-md" />
           </a>
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
