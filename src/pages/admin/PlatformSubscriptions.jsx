@@ -104,17 +104,17 @@ export default function PlatformSubscriptions() {
       </div>
 
       {/* Table */}
-      <Card className="border shadow-sm overflow-hidden">
-        <div className="overflow-x-auto">
+      <div className="border border-border overflow-hidden">
+        <div className="overflow-auto max-h-[65vh]">
           <table className="w-full text-sm">
-            <thead className="bg-muted/40 border-b">
+            <thead className="bg-muted border-b sticky top-0 z-10">
               <tr>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">School</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Plan</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Status</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Billing</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Expiry</th>
-                <th className="text-left px-4 py-3 font-medium text-muted-foreground">Actions</th>
+                <th className="text-left px-4 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">School</th>
+                <th className="text-left px-4 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Plan</th>
+                <th className="text-left px-4 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Status</th>
+                <th className="text-left px-4 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Billing</th>
+                <th className="text-left px-4 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Expiry</th>
+                <th className="text-left px-4 py-3 text-xs font-medium uppercase tracking-wider text-muted-foreground">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -161,7 +161,7 @@ export default function PlatformSubscriptions() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </div>
 
       {/* Review Modal */}
       <Dialog open={!!selected} onOpenChange={() => { setSelected(null); setNotes(""); }}>

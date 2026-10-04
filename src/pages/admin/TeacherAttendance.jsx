@@ -32,13 +32,13 @@ export default function AdminTeacherAttendance() {
 
   const { data: teachers = [] } = useQuery({
     queryKey: ["teachers", school?.id],
-    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }),
+    queryFn: () => school ? base44.entities.Teacher.filter({ school_id: school.id }) : [],
     enabled: !!school,
   });
 
   const { data: configs = [] } = useQuery({
     queryKey: ["attendance-config", school?.id],
-    queryFn: () => base44.entities.AttendanceConfig.filter({ school_id: school.id }),
+    queryFn: () => school ? base44.entities.AttendanceConfig.filter({ school_id: school.id }) : [],
     enabled: !!school,
   });
 
@@ -101,14 +101,14 @@ export default function AdminTeacherAttendance() {
       </div>
 
       {/* Records table */}
-      <Card className="border shadow-sm overflow-hidden mb-6">
+      <div className="border border-border overflow-hidden mb-6">
         <div className="p-4 border-b border-border">
           <h3 className="font-semibold">Clocked In ({records.length})</h3>
         </div>
         <div className="overflow-x-auto">
-          <Table className="min-w-[600px]">
+          <Table className="min-w-[600px]" containerClassName="max-h-[65vh]">
             <TableHeader>
-              <TableRow className="bg-muted/50">
+              <TableRow className="bg-muted sticky top-0 z-10">
                 <TableHead>Teacher</TableHead>
                 <TableHead>Clock In</TableHead>
                 <TableHead>Clock Out</TableHead>
@@ -143,11 +143,11 @@ export default function AdminTeacherAttendance() {
             </TableBody>
           </Table>
         </div>
-      </Card>
+      </div>
 
       {/* Absent teachers */}
       {absentTeachers.length > 0 && (
-        <Card className="border shadow-sm overflow-hidden">
+        <div className="border border-border overflow-hidden">
           <div className="p-4 border-b border-border">
             <h3 className="font-semibold text-red-600">Absent / Not Clocked In ({absentTeachers.length})</h3>
           </div>
@@ -164,7 +164,7 @@ export default function AdminTeacherAttendance() {
               </div>
             ))}
           </div>
-        </Card>
+        </div>
       )}
     </div>
   );

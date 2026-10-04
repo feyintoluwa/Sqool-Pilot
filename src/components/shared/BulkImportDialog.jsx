@@ -153,7 +153,7 @@ export default function BulkImportDialog({
                   <thead>
                     <tr className="border-b border-border bg-muted/20">
                       {preview.headers.map((h) => (
-                        <th key={h} className="px-3 py-2 text-left font-medium text-muted-foreground capitalize">{h.replace(/_/g, " ")}</th>
+                        <th key={h} className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">{h.replace(/_/g, " ")}</th>
                       ))}
                     </tr>
                   </thead>

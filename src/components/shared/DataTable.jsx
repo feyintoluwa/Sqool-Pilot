@@ -50,17 +50,16 @@ export default function DataTable({
   };
 
   return (
-    <Card className="border shadow-sm overflow-hidden">
+    <div className="border border-border overflow-hidden">
       {title && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-6 pb-4">
           <h3 className="text-base sm:text-lg font-semibold">{title}</h3>
           {actions && <div className="flex gap-2 flex-wrap">{actions}</div>}
         </div>
       )}
-      <div className="w-full overflow-x-auto -webkit-overflow-scrolling-touch">
-        <Table className="min-w-[500px]">
+      <Table className="min-w-[500px]" containerClassName="max-h-[65vh]">
           <TableHeader>
-            <TableRow className="bg-muted/50 hover:bg-muted/50">
+            <TableRow className="bg-muted sticky top-0 z-10">
               {columns.map((col) => (
                 <TableHead
                   key={col.key}
@@ -144,7 +143,6 @@ export default function DataTable({
             )}
           </TableBody>
         </Table>
-      </div>
 
       {!isLoading && sorted.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 sm:px-6 py-3 border-t border-border">
@@ -176,6 +174,6 @@ export default function DataTable({
           )}
         </div>
       )}
-    </Card>
+    </div>
   );
 }

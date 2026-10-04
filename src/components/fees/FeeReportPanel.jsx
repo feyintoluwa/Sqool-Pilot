@@ -333,16 +333,16 @@ export default function FeeReportPanel({ records, students, classes, fees, acade
 
       {/* Debtor list */}
       {debtors.length > 0 && (
-        <Card className="border-0 shadow-sm overflow-hidden">
+        <div className="border border-border overflow-hidden">
           <div className="p-4 border-b border-border flex items-center justify-between">
             <h3 className="font-semibold flex items-center gap-2">
               <AlertCircle className="h-4 w-4 text-orange-500" />
               Debtor List <Badge className="bg-orange-100 text-orange-700 ml-1">{debtors.length}</Badge>
             </h3>
           </div>
-          <div className="overflow-x-auto">
+          <div className="overflow-auto max-h-[65vh]">
             <table className="w-full text-sm">
-              <thead className="bg-muted/50">
+              <thead className="bg-muted sticky top-0 z-10">
                 <tr>
                   {["#", "Student Name", "Adm. No.", "Class", "Total Assigned", "Paid", "Outstanding"].map(h => (
                     <th key={h} className="text-left text-xs font-semibold text-muted-foreground uppercase tracking-wider px-4 py-2.5">{h}</th>
@@ -363,9 +363,9 @@ export default function FeeReportPanel({ records, students, classes, fees, acade
                 ))}
               </tbody>
             </table>
-          </div>
-        </Card>
-      )}
+            </div>
+            </div>
+            )}
 
       {debtors.length === 0 && filtered.length > 0 && (
         <Card className="border-0 shadow-sm p-8 text-center">
