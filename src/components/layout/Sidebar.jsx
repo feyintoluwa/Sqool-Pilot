@@ -168,9 +168,10 @@ export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, d
         {/* Header */}
         <div className="px-4 py-3 border-b border-border">
           <div className="flex items-center gap-2.5">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg" alt="Sqool Pilot" className="h-10 w-auto shrink-0" />
+            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg" alt="Sqool Pilot" className="h-8 w-8 shrink-0" />
             <div className="min-w-0 flex-1">
               <h2 className="font-semibold text-sm leading-tight truncate text-foreground">{schoolName || "School"}</h2>
+              <p className="text-[11px] text-muted-foreground leading-tight">Sqool Pilot</p>
             </div>
             <Button variant="ghost" size="icon" className="lg:hidden shrink-0 h-7 w-7 hover:bg-muted" onClick={onToggle}>
               <X className="h-4 w-4" />
