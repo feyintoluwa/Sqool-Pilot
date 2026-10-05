@@ -109,7 +109,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
       setStatusText("Uploading photo…");
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
       const file = new File([blob], "reference.jpg", { type: "image/jpeg" });
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
 
       // 4. Submit photo + embedding to backend (no Gemini call)
       setStatusText("Saving…");

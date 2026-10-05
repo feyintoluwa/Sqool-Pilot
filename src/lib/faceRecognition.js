@@ -5,7 +5,9 @@
 // Model weights are loaded from CDN (one-time download, browser-cached).
 // tinyFaceDetector is used for detection (small + fast), faceRecognitionNet
 // produces a 128-dimensional FaceNet embedding.
-const MODEL_URL = "https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/weights";
+// Model weights are served locally from /public/face-models (copied from the
+// @vladmandic/face-api npm package). This avoids CDN availability/CORS issues.
+const MODEL_URL = "/face-models";
 
 let modelsLoaded = null; // Promise — singleton so models load once per page
 
@@ -19,7 +21,11 @@ export function loadFaceModels() {
       faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
       faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
     ]);
-  })();
+  })().catch((err) => {
+    // Reset the singleton so a transient failure (network, memory) can be retried
+    modelsLoaded = null;
+    throw err;
+  });
   return modelsLoaded;
 }
 
