@@ -13,7 +13,6 @@ import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard"
 import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
 import PendingActionsCard from "@/components/dashboard/PendingActionsCard";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
-import AdminNotificationBell from "@/components/dashboard/AdminNotificationBell";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 
 export default function AdminDashboard() {
@@ -96,15 +95,7 @@ export default function AdminDashboard() {
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Dashboard</h1>
           <p className="text-muted-foreground mt-0.5 text-sm sm:text-base">{`School dashboard · ${format(new Date(), "EEEE, MMMM d yyyy")}`}</p>
         </div>
-        <div className="shrink-0 mt-1">
-          <AdminNotificationBell
-            students={students}
-            attendance={attendance}
-            feeRecords={feeRecords}
-            gradeEntries={gradeEntries}
-            classes={classes}
-          />
-        </div>
+
       </div>
       <SubscriptionBanner subscription={subscription} />
 
