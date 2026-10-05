@@ -19,7 +19,7 @@ import { Label } from "@/components/ui/label";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -27,6 +27,7 @@ export default function Teachers() {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const [levelFilter, setLevelFilter] = useState("all");
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [photoTeacher, setPhotoTeacher] = useState(null);
@@ -150,12 +151,12 @@ export default function Teachers() {
     {
       key: "full_name", label: "Name", sortable: true,
       render: (row) => (
-        <div className="flex items-center gap-3">
+        <button className="flex items-center gap-3 text-left" onClick={() => navigate(`/admin/teachers/${row.id}`)}>
           <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
             {row.full_name?.charAt(0)}
           </div>
-          <span className="font-medium">{row.full_name}</span>
-        </div>
+          <span className="font-medium hover:text-primary transition-colors">{row.full_name}</span>
+        </button>
       ),
     },
     { key: "email", label: "Email", sortable: true },

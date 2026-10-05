@@ -5,7 +5,8 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStudentLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
-import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil, Upload } from "@/lib/icons";
+import { Plus, Trash2, UserPlus, Eye, ArrowRightLeft, TrendingUp, Search, Pencil, Upload, ChevronRight } from "@/lib/icons";
+import { useNavigate } from "react-router-dom";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import AppLoader from "@/components/shared/AppLoader";
@@ -42,6 +43,7 @@ export default function Students() {
   const [limitModal, setLimitModal] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const qc = useQueryClient();
+  const navigate = useNavigate();
 
   const { data: students = [], isLoading } = useQuery({
     queryKey: ["students", school?.id],
@@ -197,15 +199,15 @@ export default function Students() {
     {
       key: "full_name", label: "Student", sortable: true,
       render: (row) => (
-        <div className="flex items-center gap-3">
+        <button className="flex items-center gap-3 text-left" onClick={() => navigate(`/admin/students/${row.id}`)}>
           <div className="h-9 w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
             {row.full_name?.charAt(0)}
           </div>
           <div>
-            <p className="font-medium">{row.full_name}</p>
+            <p className="font-medium hover:text-primary transition-colors">{row.full_name}</p>
             {row.admission_number && <p className="text-xs text-muted-foreground font-mono">Adm: {row.admission_number}</p>}
           </div>
-        </div>
+        </button>
       ),
     },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
