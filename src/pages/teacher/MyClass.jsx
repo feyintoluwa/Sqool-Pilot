@@ -23,7 +23,7 @@ export default function MyClass() {
   const [editStudent, setEditStudent] = useState(null);
   const [editForm, setEditForm] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(null);
-  const [form, setForm] = useState({ first_name: "", surname: "", class_id: "", gender: "male", age: "", student_id: "" });
+  const [form, setForm] = useState({ first_name: "", surname: "", class_id: "", gender: "male", date_of_birth: "", admission_number: "", student_id: "" });
   const qc = useQueryClient();
 
   const schoolId = school?.id || teacher?.school_id;
@@ -53,14 +53,15 @@ export default function MyClass() {
         school_id: schoolId,
         status: "active",
       };
-      if (data.age) payload.age = Number(data.age);
+      if (data.date_of_birth) payload.date_of_birth = data.date_of_birth;
+      if (data.admission_number) payload.admission_number = data.admission_number.trim();
       if (data.student_id) payload.student_id = data.student_id;
       return base44.entities.Student.create(payload);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["students"] });
       setOpen(false);
-      setForm({ first_name: "", surname: "", class_id: "", gender: "male", age: "", student_id: "" });
+      setForm({ first_name: "", surname: "", class_id: "", gender: "male", date_of_birth: "", admission_number: "", student_id: "" });
       toast.success("Student added");
     },
     onError: (e) => toast.error("Failed to add student: " + e.message),
@@ -106,12 +107,12 @@ export default function MyClass() {
     },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{classes.find((c) => c.id === row.class_id)?.name || "—"}</Badge> },
     { key: "gender", label: "Gender", render: (row) => <span className="capitalize">{row.gender || "—"}</span> },
-    { key: "age", label: "Age", render: (row) => row.age || "—" },
+    { key: "date_of_birth", label: "Date of Birth", render: (row) => row.date_of_birth || "—" },
     {
       key: "actions", label: "",
       render: (row) => (
         <div className="flex items-center gap-1">
-          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground"             onClick={(e) => { e.stopPropagation(); const np = (row.full_name || "").trim().split(/\s+/); setEditStudent(row); setEditForm({ first_name: np[0] || "", surname: np.slice(1).join(" ") || "", class_id: row.class_id, gender: row.gender || "male", age: row.age || "" }); }}>
+          <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground"             onClick={(e) => { e.stopPropagation(); const np = (row.full_name || "").trim().split(/\s+/); setEditStudent(row); setEditForm({ first_name: np[0] || "", surname: np.slice(1).join(" ") || "", class_id: row.class_id, gender: row.gender || "male", date_of_birth: row.date_of_birth || "", admission_number: row.admission_number || "" }); }}>
             <Pencil className="h-4 w-4" />
           </Button>
           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row.id); }}>
@@ -144,7 +145,7 @@ export default function MyClass() {
         description={`${myStudents.length} student(s) across ${effectiveClasses.length} class(es)`}
         actions={
           effectiveClasses.length > 0 && (
-            <Button onClick={() => { setForm({ first_name: "", surname: "", class_id: effectiveClasses.length === 1 ? effectiveClasses[0].id : "", gender: "male", age: "", student_id: "" }); setOpen(true); }} className="rounded-xl">
+            <Button onClick={() => { setForm({ first_name: "", surname: "", class_id: effectiveClasses.length === 1 ? effectiveClasses[0].id : "", gender: "male", date_of_birth: "", admission_number: "", student_id: "" }); setOpen(true); }} className="rounded-xl">
               <Plus className="h-4 w-4 mr-2" />Add Student
             </Button>
           )
@@ -179,12 +180,13 @@ export default function MyClass() {
                   <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent>
                 </Select>
               </div>
-              <div><Label>Age</Label><Input type="number" value={editForm.age || ""} onChange={(e) => setEditForm({ ...editForm, age: e.target.value })} placeholder="12" className="mt-1.5 h-10 rounded-xl" /></div>
+              <div><Label>Date of Birth</Label><Input type="date" value={editForm.date_of_birth || ""} onChange={(e) => setEditForm({ ...editForm, date_of_birth: e.target.value })} className="mt-1.5 h-10 rounded-xl" /></div>
             </div>
+            <div><Label>Admission Number</Label><Input value={editForm.admission_number || ""} onChange={(e) => setEditForm({ ...editForm, admission_number: e.target.value })} placeholder="e.g. ADM-2025-001" className="mt-1.5 h-10 rounded-xl" /></div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditStudent(null)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => updateMutation.mutate({ id: editStudent.id, data: { full_name: `${editForm.first_name} ${editForm.surname}`.trim(), class_id: editForm.class_id, gender: editForm.gender, age: editForm.age ? Number(editForm.age) : undefined } })}
+            <Button onClick={() => updateMutation.mutate({ id: editStudent.id, data: { full_name: `${editForm.first_name} ${editForm.surname}`.trim(), class_id: editForm.class_id, gender: editForm.gender, date_of_birth: editForm.date_of_birth || undefined, admission_number: editForm.admission_number?.trim() || undefined } })}
               disabled={!editForm.first_name || !editForm.surname || !editForm.class_id || updateMutation.isPending} className="rounded-xl">
               {updateMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>
@@ -212,8 +214,9 @@ export default function MyClass() {
                   <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent>
                 </Select>
               </div>
-              <div><Label>Age</Label><Input type="number" value={form.age} onChange={(e) => setForm({ ...form, age: e.target.value })} placeholder="12" className="mt-1.5 h-10 rounded-xl" /></div>
+              <div><Label>Date of Birth</Label><Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} className="mt-1.5 h-10 rounded-xl" /></div>
             </div>
+            <div><Label>Admission Number</Label><Input value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} placeholder="e.g. ADM-2025-001" className="mt-1.5 h-10 rounded-xl" /></div>
 
           </div>
           <DialogFooter>
