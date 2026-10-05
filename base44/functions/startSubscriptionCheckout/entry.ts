@@ -24,7 +24,7 @@ export default async function(req) {
         amount: String(amount),
         currency: "NGN",
         reference,
-        callback_url: "https://sqoolpilot.com/admin/subscription?paystack=return",
+        callback_url: "https://sqoolpilot.com/payment/callback",
         metadata: JSON.stringify({ school_id, plan_id, billing_mode, payment_token: paymentToken })
       }
     });
