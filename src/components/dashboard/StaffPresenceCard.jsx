@@ -41,7 +41,6 @@ export default function StaffPresenceCard({ teachers, teacherAttendance }) {
       <div className="flex items-center justify-between mb-4">
         <div>
           <h3 className="font-semibold text-base">Staff Presence Today</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">{format(new Date(), "EEEE, MMMM d")}</p>
         </div>
         <div className="text-right">
           <p className={`text-2xl font-bold font-mono leading-none ${rateColor}`}>{rate !== null ? `${rate}%` : "—"}</p>
