@@ -99,6 +99,9 @@ export default async function(req: Request): Promise<Response> {
       await base44.asServiceRole.entities.Teacher.update(teacher.id, {
         pending_photo_url: null,
         photo_status: 'rejected',
+        face_embedding: null,
+        face_embedding_model: null,
+        face_embedding_date: null,
       });
 
       // Notify the teacher their photo was rejected

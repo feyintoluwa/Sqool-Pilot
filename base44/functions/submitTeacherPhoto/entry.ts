@@ -1,8 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { validateImageUrl, verifyFaceMatch } from "../../shared/faceVerification.ts";
+import { validateImageUrl, compareEmbeddings } from "../../shared/faceVerification.ts";
 
 // Fire-and-forget email — never throws (a bad recipient won't break the flow)
-// Pass `html` to send an HTML email (with the photo embedded); otherwise `body` is plain text.
 async function sendEmailSafe(base44, to, subject, body, html) {
   try {
     const payload = html ? { to, subject, html } : { to, subject, body };
@@ -15,9 +14,12 @@ async function sendEmailSafe(base44, to, subject, body, html) {
 // Handles teacher reference photo submission with two flows:
 // 1. INITIAL (no reference_photo_url yet): stores as pending_photo_url and
 //    sets photo_status to "pending_approval" — admin must approve before use.
-// 2. UPDATE (reference_photo_url exists): verifies the new selfie matches the
-//    current reference photo first. If matched, updates immediately and emails
-//    the school admin. If not matched, rejects (prevents account takeover).
+//    The client also sends a face_embedding generated locally from the selfie.
+// 2. UPDATE (reference_photo_url exists): the client sends a selfie_embedding
+//    generated locally. Server compares it against the stored face_embedding
+//    (pure cosine similarity — no AI API). If matched, updates photo + embedding.
+//
+// No Gemini or other paid AI API is called — all face recognition is local.
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -25,7 +27,7 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { teacher_id, selfie_url } = await req.json();
+    const { teacher_id, selfie_url, selfie_embedding } = await req.json();
     if (!teacher_id || !selfie_url) {
       return Response.json({ error: 'Missing teacher_id or selfie_url' }, { status: 400 });
     }
@@ -52,19 +54,27 @@ export default async function(req: Request): Promise<Response> {
       status: 'active',
     });
     const adminEmails = admins.map((a) => a.email).filter(Boolean);
-    // Fallback: if no SchoolAdmin records, use the school's registered admin email
     if (adminEmails.length === 0 && school?.admin_email) {
       adminEmails.push(school.admin_email);
     }
 
     if (!teacher.reference_photo_url) {
       // ── INITIAL submission — goes to pending approval ──
-      await base44.asServiceRole.entities.Teacher.update(teacher.id, {
+      // Store the embedding now so it's ready when admin approves
+      const updateData = {
         pending_photo_url: selfie_url,
-        photo_status: 'pending_approval',
-      });
+        photo_status: 'pending_approval' as const,
+      };
+      // Only store embedding if provided
+      if (selfie_embedding && Array.isArray(selfie_embedding)) {
+        Object.assign(updateData, {
+          face_embedding: selfie_embedding,
+          face_embedding_model: 'facenet-v1',
+          face_embedding_date: new Date().toISOString(),
+        });
+      }
+      await base44.asServiceRole.entities.Teacher.update(teacher.id, updateData);
 
-      // Notify the teacher that their photo is pending admin verification
       if (teacher.email) {
         await sendEmailSafe(base44, teacher.email,
           `Reference Photo Submitted — Pending Verification`,
@@ -79,7 +89,6 @@ export default async function(req: Request): Promise<Response> {
           ].join('\n'));
       }
 
-      // Notify school admin(s) that a photo is awaiting review
       for (const email of adminEmails) {
         await sendEmailSafe(base44, email,
           `New Reference Photo Awaiting Approval — ${teacher.full_name}`,
@@ -93,7 +102,6 @@ export default async function(req: Request): Promise<Response> {
             `— Sqool Pilot`,
           ].join('\n'));
 
-        // In-app notification for the admin
         await base44.asServiceRole.entities.Notification.create({
           school_id: teacher.school_id,
           recipient_email: email,
@@ -110,9 +118,16 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ status: 'pending_approval' });
     }
 
-    // ── UPDATE — must match current face first ──
-    validateImageUrl(teacher.reference_photo_url);
-    const result = await verifyFaceMatch(base44, teacher.reference_photo_url, selfie_url);
+    // ── UPDATE — compare embeddings server-side (no AI API) ──
+    if (!selfie_embedding || !Array.isArray(selfie_embedding)) {
+      return Response.json({ error: 'Missing selfie_embedding for verification' }, { status: 400 });
+    }
+
+    if (!teacher.face_embedding || !Array.isArray(teacher.face_embedding)) {
+      return Response.json({ error: 'No existing face embedding to verify against. Please contact your school administrator.' }, { status: 400 });
+    }
+
+    const result = compareEmbeddings(teacher.face_embedding, selfie_embedding);
 
     if (!result.matched) {
       return Response.json({
@@ -121,12 +136,14 @@ export default async function(req: Request): Promise<Response> {
       }, { status: 403 });
     }
 
-    // Face matched — update the reference photo immediately
+    // Face matched — update the reference photo and embedding
     await base44.asServiceRole.entities.Teacher.update(teacher.id, {
       reference_photo_url: selfie_url,
+      face_embedding: selfie_embedding,
+      face_embedding_model: 'facenet-v1',
+      face_embedding_date: new Date().toISOString(),
     });
 
-    // Audit log
     await base44.asServiceRole.entities.AuditLog.create({
       school_id: teacher.school_id,
       actor_id: user.id,
@@ -139,7 +156,6 @@ export default async function(req: Request): Promise<Response> {
       details: JSON.stringify({ similarity: result.similarity }),
     });
 
-    // Email school admins about the change — include the new photo so they can see it
     for (const email of adminEmails) {
       await sendEmailSafe(base44, email,
         `Face Reference Photo Updated — ${teacher.full_name}`,

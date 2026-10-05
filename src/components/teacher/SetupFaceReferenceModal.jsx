@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle, ShieldCheck } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
+import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
 
 export default function SetupFaceReferenceModal({ open, onClose, teacher, onSaved }) {
   const videoRef = useRef(null);
@@ -13,8 +14,8 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
   const [step, setStep] = useState("camera"); // camera | preview | saving
   const [cameraStarted, setCameraStarted] = useState(false);
   const [capturedUrl, setCapturedUrl] = useState(null);
-  const [capturedBlob, setCapturedBlob] = useState(null);
   const [error, setError] = useState(null);
+  const [statusText, setStatusText] = useState("");
 
   useEffect(() => {
     if (!open) {
@@ -22,14 +23,15 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
       setCameraStarted(false);
       setStep("camera");
       setCapturedUrl(null);
-      setCapturedBlob(null);
       setError(null);
+      setStatusText("");
     }
   }, [open]);
 
   const startCamera = async () => {
     setCameraStarted(true);
     setError(null);
+    loadFaceModels().catch(() => {});
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Camera is not supported on this device or browser.");
       return;
@@ -63,17 +65,13 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
     canvas.getContext("2d").drawImage(video, 0, 0);
-    canvas.toBlob((blob) => {
-      setCapturedBlob(blob);
-      setCapturedUrl(URL.createObjectURL(blob));
-      setStep("preview");
-      stopCamera();
-    }, "image/jpeg", 0.9);
+    setCapturedUrl(canvas.toDataURL("image/jpeg", 0.9));
+    setStep("preview");
+    stopCamera();
   };
 
   const retake = () => {
     setCapturedUrl(null);
-    setCapturedBlob(null);
     setCameraStarted(false);
     setStep("camera");
   };
@@ -81,31 +79,66 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
   const isUpdate = !!(teacher?.reference_photo_url);
 
   const save = async () => {
-    if (!capturedBlob || !teacher) return;
+    if (!capturedUrl || !teacher) return;
     setStep("saving");
     setError(null);
+    setStatusText("Loading face recognition model…");
+
     try {
-      const file = new File([capturedBlob], "reference.jpg", { type: "image/jpeg" });
+      // 1. Ensure models are loaded
+      await loadFaceModels();
+
+      // 2. Generate embedding locally from the captured photo
+      setStatusText("Analyzing photo…");
+      const canvas = canvasRef.current;
+      const img = new Image();
+      img.src = capturedUrl;
+      await new Promise((resolve) => { img.onload = resolve; });
+      canvas.width = img.width;
+      canvas.height = img.height;
+      canvas.getContext("2d").drawImage(img, 0, 0);
+
+      const embedding = await getFaceEmbedding(canvas);
+      if (!embedding) {
+        setError("No face detected in the photo. Please ensure your face is clearly visible and try again.");
+        setStep("preview");
+        return;
+      }
+
+      // 3. Upload the photo (for admin review / display)
+      setStatusText("Uploading photo…");
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      const file = new File([blob], "reference.jpg", { type: "image/jpeg" });
       const { file_url } = await base44.integrations.Core.UploadFile({ file });
+
+      // 4. Submit photo + embedding to backend (no Gemini call)
+      setStatusText("Saving…");
       const res = await base44.functions.invoke("submitTeacherPhoto", {
         teacher_id: teacher.id,
         selfie_url: file_url,
+        selfie_embedding: embedding,
       });
-      if (res.data.status === "pending_approval") {
+
+      if (res.data?.status === "pending_approval") {
         toast.success("Photo submitted. An admin will verify it before it can be used for clock-in.");
         stopCamera();
         onSaved?.({ status: "pending_approval" });
         onClose();
-      } else if (res.data.status === "updated") {
+      } else if (res.data?.status === "updated") {
         toast.success("Reference photo updated successfully.");
         stopCamera();
         onSaved?.({ status: "updated", url: file_url });
         onClose();
+      } else if (res.data?.error) {
+        setError(res.data.error);
+        setStep("preview");
       }
     } catch (err) {
       const msg = err?.response?.data?.error || err?.message || "Could not save photo. Please try again.";
       setError(msg);
       setStep("preview");
+    } finally {
+      setStatusText("");
     }
   };
 
@@ -155,7 +188,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
             {step === "saving" && (
               <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-2 text-white">
                 <Loader2 className="h-8 w-8 animate-spin" />
-                <p className="text-sm font-medium">Saving…</p>
+                <p className="text-sm font-medium">{statusText || "Saving…"}</p>
               </div>
             )}
             {step === "camera" && cameraStarted && !error && (

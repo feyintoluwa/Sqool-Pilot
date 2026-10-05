@@ -1,9 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { validateImageUrl, verifyFaceMatch } from "../../shared/faceVerification.ts";
+import { compareEmbeddings } from "../../shared/faceVerification.ts";
 
-// Compares a live selfie with the teacher's reference photo using a vision-capable
-// LLM (InvokeLLM, automatic model) instead of AWS Rekognition. Both image URLs are
-// passed to the LLM; the verdict is thresholded server-side.
+// Server-side face embedding comparison (no Gemini, no AI API).
+// Compares a client-provided selfie embedding against the teacher's stored
+// face_embedding. This is a pure math operation — no integration credits used.
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -12,27 +12,28 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { teacher_id, selfie_url } = await req.json();
+    const { teacher_id, selfie_embedding } = await req.json();
 
-    if (!teacher_id || !selfie_url) {
-      return Response.json({ error: 'Missing teacher_id or selfie_url' }, { status: 400 });
+    if (!teacher_id || !selfie_embedding || !Array.isArray(selfie_embedding)) {
+      return Response.json({ error: 'Missing teacher_id or selfie_embedding' }, { status: 400 });
     }
-
-    // Validate both image URLs before any work
-    validateImageUrl(selfie_url);
 
     // Fetch teacher record
     const teachers = await base44.asServiceRole.entities.Teacher.filter({ id: teacher_id });
     const teacher = teachers[0];
 
     if (!teacher) return Response.json({ error: 'Teacher not found' }, { status: 404 });
-    if (!teacher.reference_photo_url) {
-      return Response.json({ error: 'No reference photo set for this teacher. Please set up face recognition first.' }, { status: 400 });
+
+    // Security: verify the caller owns this teacher record
+    if (teacher.user_id !== user.id && teacher.email !== user.email) {
+      return Response.json({ error: 'Not authorized to verify this teacher' }, { status: 403 });
     }
 
-    validateImageUrl(teacher.reference_photo_url);
+    if (!teacher.face_embedding || !Array.isArray(teacher.face_embedding)) {
+      return Response.json({ error: 'No face embedding set for this teacher. Please set up face recognition first.' }, { status: 400 });
+    }
 
-    const result = await verifyFaceMatch(base44, teacher.reference_photo_url, selfie_url);
+    const result = compareEmbeddings(teacher.face_embedding, selfie_embedding);
     return Response.json(result);
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

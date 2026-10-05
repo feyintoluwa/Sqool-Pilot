@@ -13,11 +13,7 @@ export function loadFaceModels() {
   if (modelsLoaded) return modelsLoaded;
   modelsLoaded = (async () => {
     const faceapi = await import("@vladmandic/face-api");
-    // Use TensorFlow.js WebGL backend for GPU acceleration when available
-    const tf = await import("@vladmandic/face-api/node_modules/@tensorflow/tfjs");
-    await tf.setBackend("webgl").catch(() => {});
-    await tf.ready();
-
+    // face-api.js bundles TensorFlow.js and auto-selects the best backend (WebGL/WASM)
     await Promise.all([
       faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
       faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
@@ -38,13 +34,12 @@ function loadImage(url) {
   });
 }
 
-// Detects the largest face in an image and returns its 128-dim embedding.
+// Detects the largest face in an image/video/canvas and returns a 128-dim embedding.
 // Returns null if no face is detected.
 export async function getFaceEmbedding(input) {
   const faceapi = await import("@vladmandic/face-api");
   await loadFaceModels();
 
-  // input can be an HTMLImageElement, HTMLVideoElement, or HTMLCanvasElement
   const detection = await faceapi
     .detectSingleFace(input, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 }))
     .withFaceLandmarks()
@@ -58,13 +53,4 @@ export async function getFaceEmbedding(input) {
 export async function getEmbeddingFromUrl(url) {
   const img = await loadImage(url);
   return getFaceEmbedding(img);
-}
-
-// Generates an embedding from a video frame or canvas (used for live selfies).
-export async function getEmbeddingFromVideo(video) {
-  return getFaceEmbedding(video);
-}
-
-export async function getEmbeddingFromCanvas(canvas) {
-  return getFaceEmbedding(canvas);
 }

@@ -4,33 +4,36 @@ import { Button } from "@/components/ui/button";
 import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
+import { getFaceEmbedding, getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
+import { compareEmbeddings } from "@/lib/faceEmbedding";
 
 export default function FaceCaptureModal({ open, onClose, onVerified, teacher }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
 
-  const [step, setStep] = useState("camera"); // idle | camera | preview | verifying
+  const [step, setStep] = useState("camera"); // camera | preview | verifying
   const [cameraStarted, setCameraStarted] = useState(false);
   const [capturedUrl, setCapturedUrl] = useState(null);
-  const [capturedBlob, setCapturedBlob] = useState(null);
   const [error, setError] = useState(null);
+  const [statusText, setStatusText] = useState("");
 
-  // Reset state when modal opens/closes
   useEffect(() => {
     if (!open) {
       stopCamera();
       setCameraStarted(false);
       setStep("camera");
       setCapturedUrl(null);
-      setCapturedBlob(null);
       setError(null);
+      setStatusText("");
     }
   }, [open]);
 
   const startCamera = async () => {
     setCameraStarted(true);
     setError(null);
+    // Preload face models in background while camera starts
+    loadFaceModels().catch(() => {});
     if (!navigator.mediaDevices?.getUserMedia) {
       setError("Camera is not supported on this device or browser.");
       return;
@@ -70,55 +73,89 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
     canvas.height = video.videoHeight;
     canvas.getContext("2d").drawImage(video, 0, 0);
 
-    canvas.toBlob((blob) => {
-      setCapturedBlob(blob);
-      setCapturedUrl(URL.createObjectURL(blob));
-      setStep("preview");
-      stopCamera();
-    }, "image/jpeg", 0.9);
+    setCapturedUrl(canvas.toDataURL("image/jpeg", 0.9));
+    setStep("preview");
+    stopCamera();
   };
 
   const retake = () => {
     setCapturedUrl(null);
-    setCapturedBlob(null);
     setCameraStarted(false);
     setStep("camera");
   };
 
   const verify = async () => {
-    if (!capturedBlob) return;
+    if (!capturedUrl) return;
     setStep("verifying");
     setError(null);
+    setStatusText("Loading face recognition model…");
 
     try {
-      // Upload selfie
-      const file = new File([capturedBlob], "selfie.jpg", { type: "image/jpeg" });
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      // 1. Ensure models are loaded
+      await loadFaceModels();
 
-      // Call verification backend with a 20s cap so it can't hang forever
-      const verifyPromise = base44.functions.invoke("verifyTeacherFace", {
-        teacher_id: teacher.id,
-        selfie_url: file_url,
-      });
-      const timeoutPromise = new Promise((_, reject) =>
-        setTimeout(() => reject(new Error("Verification timed out. Please check your connection and try again.")), 20000)
-      );
-      const res = await Promise.race([verifyPromise, timeoutPromise]);
+      // 2. Generate embedding from the captured canvas
+      setStatusText("Analyzing your photo…");
+      const canvas = canvasRef.current;
+      // Redraw the captured image onto the canvas (it may have been cleared)
+      const img = new Image();
+      img.src = capturedUrl;
+      await new Promise((resolve) => { img.onload = resolve; });
+      canvas.width = img.width;
+      canvas.height = img.height;
+      canvas.getContext("2d").drawImage(img, 0, 0);
 
-      if (res.data?.matched) {
-        toast.success(`Identity verified (${res.data.similarity}% match)`);
+      const selfieEmbedding = await getFaceEmbedding(canvas);
+      if (!selfieEmbedding) {
+        setError("No face detected in the photo. Please ensure your face is clearly visible and try again.");
+        setStep("preview");
+        return;
+      }
+
+      // 3. Get the teacher's stored embedding
+      let referenceEmbedding = teacher?.face_embedding;
+
+      // 4. Migration: if no stored embedding but has approved reference photo,
+      //    generate one from the reference photo and save it
+      if (!referenceEmbedding && teacher?.reference_photo_url && teacher?.photo_status === "approved") {
+        setStatusText("Setting up face recognition from your reference photo…");
+        try {
+          referenceEmbedding = await getEmbeddingFromUrl(teacher.reference_photo_url);
+          if (referenceEmbedding) {
+            // Save the embedding for future use
+            await base44.functions.invoke("saveTeacherEmbedding", {
+              teacher_id: teacher.id,
+              embedding: referenceEmbedding,
+            });
+          }
+        } catch (e) {
+          // Migration failed — fall through to error below
+        }
+      }
+
+      if (!referenceEmbedding) {
+        setError("Face recognition is not set up. Please set up a reference photo first.");
+        setStep("preview");
+        return;
+      }
+
+      // 5. Compare embeddings locally (no upload, no AI API)
+      setStatusText("Verifying identity…");
+      const result = compareEmbeddings(referenceEmbedding, selfieEmbedding);
+
+      if (result.matched) {
+        toast.success(`Identity verified (${result.similarity}% match)`);
         stopCamera();
         onVerified();
-      } else if (res.data?.error) {
-        setError(res.data.error);
-        setStep("preview");
       } else {
-        setError(`Face not recognized (${res.data?.similarity || 0}% match). Please try again in good lighting.`);
+        setError(`Face not recognized (${result.similarity}% match). Please try again in good lighting.`);
         setStep("preview");
       }
     } catch (err) {
       setError(err?.message || "Verification failed. Please try again.");
       setStep("preview");
+    } finally {
+      setStatusText("");
     }
   };
 
@@ -160,7 +197,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
             {step === "verifying" && (
               <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-2 text-white">
                 <Loader2 className="h-8 w-8 animate-spin" />
-                <p className="text-sm font-medium">Verifying identity…</p>
+                <p className="text-sm font-medium">{statusText || "Verifying identity…"}</p>
               </div>
             )}
             {/* Face guide overlay */}
