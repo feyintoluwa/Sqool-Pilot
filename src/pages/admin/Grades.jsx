@@ -148,10 +148,16 @@ export default function AdminGrades() {
   const filtered = selectedSubject === "all" ? grades : grades.filter((g) => g.subject === selectedSubject);
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
 
-  // Per-student publish toggle
+  // Per-student publish toggle — fetches ALL grades for the student this term, ignoring any active class/subject filter
   const studentPublishMutation = useMutation({
     mutationFn: async ({ studentId, publish }) => {
-      const studentGrades = grades.filter((g) => g.student_id === studentId);
+      const filter = { school_id: school.id, student_id: studentId, term: termFilter };
+      if (academicYearId) filter.academic_year_id = academicYearId;
+      const studentGrades = await base44.entities.GradeEntry.filter(filter);
+      if (studentGrades.length === 0) {
+        toast.error("No grades found for this student in the selected term");
+        return { studentId, publish, skipped: true };
+      }
       await Promise.all(studentGrades.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: publish })));
       if (publish) {
         const student = students.find((s) => s.id === studentId);
@@ -171,7 +177,8 @@ export default function AdminGrades() {
       }
       return { studentId, publish };
     },
-    onSuccess: ({ publish }) => {
+    onSuccess: ({ publish, skipped }) => {
+      if (skipped) return;
       qc.invalidateQueries({ queryKey: ["grade-entries"] });
       toast.success(publish ? "Report card published for student" : "Report card unpublished for student");
     },
