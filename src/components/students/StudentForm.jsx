@@ -78,7 +78,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
             {isDuplicateAdm && <p className="text-xs text-destructive mt-1">This admission number is already in use.</p>}
           </div>
           <div><Label>Admission Date</Label><Input type="date" value={form.admission_date} onChange={(e) => set("admission_date", e.target.value)} className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Student ID</Label><Input value={form.student_id} onChange={(e) => set("student_id", e.target.value)} placeholder="Optional ID number" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>LIN Number</Label><Input value={form.student_id} onChange={(e) => set("student_id", e.target.value)} placeholder="Optional LIN number" className="mt-1.5 h-10 rounded-xl" /></div>
           <div>
             <Label>Class *</Label>
             <Select value={form.class_id} onValueChange={(v) => set("class_id", v)}>

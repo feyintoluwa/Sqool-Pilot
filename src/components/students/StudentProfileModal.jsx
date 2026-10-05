@@ -71,7 +71,7 @@ export default function StudentProfileModal({ student, classes, onClose }) {
             <h3 className="font-semibold text-xs uppercase tracking-wider text-muted-foreground mb-2">Admission</h3>
             <InfoRow icon={BookOpen} label="Admission Number" value={student.admission_number} />
             <InfoRow icon={Calendar} label="Admission Date" value={formatDate(student.admission_date)} />
-            <InfoRow icon={BookOpen} label="Student ID" value={student.student_id} />
+            <InfoRow icon={BookOpen} label="LIN Number" value={student.student_id} />
             <InfoRow icon={BookOpen} label="Previous School" value={student.previous_school} />
           </section>
 
