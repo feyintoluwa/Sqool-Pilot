@@ -51,36 +51,36 @@ export default function AdminDashboard() {
   // Teachers — needed as an array by several cards; bound with limit + field selection
   const { data: teachers = [] } = useQuery({
     queryKey: ["teachers", school?.id],
-    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }, { limit: 500, fields: ["full_name", "email", "subject", "phone", "status", "created_date", "level", "reference_photo_url", "pending_photo_url", "photo_status"] }),
+    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }, { limit: 500, fields: ["full_name", "email", "subject", "phone", "status", "created_date", "level", "reference_photo_url", "pending_photo_url", "photo_status"] }).then(r => r.items),
     enabled: !!school,
   });
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
-    queryFn: () => base44.entities.Class.filter({ school_id: school.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "capacity", "level"] }),
+    queryFn: () => base44.entities.Class.filter({ school_id: school.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "capacity", "level"] }).then(r => r.items),
     enabled: !!school,
   });
 
   const { data: attendance = [] } = useQuery({
     queryKey: ["attendance-30d", school?.id],
-    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id, date: { $gte: thirtyDaysAgo } }, { limit: 5000, fields: ["date", "status", "student_id", "class_id"] }),
+    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id, date: { $gte: thirtyDaysAgo } }, { limit: 5000, fields: ["date", "status", "student_id", "class_id"] }).then(r => r.items),
     enabled: !!school,
   });
 
   const { data: gradeEntries = [] } = useQuery({
     queryKey: ["grade-entries-dashboard", school?.id],
-    queryFn: () => base44.entities.GradeEntry.filter({ school_id: school.id }, { limit: 1000, fields: ["student_id", "subject", "total", "grade", "term", "class_id"] }),
+    queryFn: () => base44.entities.GradeEntry.filter({ school_id: school.id }, { limit: 1000, fields: ["student_id", "subject", "total", "grade", "term", "class_id"] }).then(r => r.items),
     enabled: !!school,
   });
 
   const { data: feeRecords = [] } = useQuery({
     queryKey: ["fee-records-dashboard", school?.id],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: school.id }, { limit: 1000, fields: ["amount_due", "amount_paid", "status", "flagged", "term", "student_id", "fee_name", "due_date"] }),
+    queryFn: () => base44.entities.FeeRecord.filter({ school_id: school.id }, { limit: 1000, fields: ["amount_due", "amount_paid", "status", "flagged", "term", "student_id", "fee_name", "due_date"] }).then(r => r.items),
     enabled: !!school,
   });
 
   const { data: teacherAttendance = [] } = useQuery({
     queryKey: ["teacher-attendance-today", school?.id],
-    queryFn: () => base44.entities.TeacherAttendance.filter({ school_id: school.id, date: today }, { limit: 500, fields: ["date", "teacher_id", "status", "clock_in_time"] }),
+    queryFn: () => base44.entities.TeacherAttendance.filter({ school_id: school.id, date: today }, { limit: 500, fields: ["date", "teacher_id", "status", "clock_in_time"] }).then(r => r.items),
     enabled: !!school,
   });
 

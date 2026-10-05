@@ -65,7 +65,7 @@ export function useSchoolContext() {
               ? base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" })
               : Promise.resolve([{ _placeholder: true }]),
             base44.entities.Teacher.filter({ user_id: user.id }),
-            base44.entities.Class.filter({ school_id: s.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }),
+            base44.entities.Class.filter({ school_id: s.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }).then(r => r.items),
           ]);
           // Self-demotion safety
           if (s.admin_user_id !== user.id && adminRecords.length === 0) {
@@ -94,7 +94,7 @@ export function useSchoolContext() {
           const needsUpdate = user.school_id !== t.school_id || user.teacher_id !== t.id;
           // Load classes, school, and admin records in parallel (all independent)
           const [allClasses, schools, adminRecords] = await Promise.all([
-            base44.entities.Class.filter({ school_id: t.school_id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }),
+            base44.entities.Class.filter({ school_id: t.school_id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }).then(r => r.items),
             base44.entities.School.list(),
             base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" }),
           ]);
