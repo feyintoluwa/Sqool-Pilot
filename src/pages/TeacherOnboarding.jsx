@@ -18,7 +18,7 @@ export default function TeacherOnboarding() {
   const [error, setError] = useState("");
   const [inviteCode, setInviteCode] = useState("");
   const [invitation, setInvitation] = useState({ school_name: "", teacher_name: "" });
-  const [account, setAccount] = useState({ full_name: "", email: "", phone: "" });
+  const [account, setAccount] = useState({ first_name: "", last_name: "", email: "", phone: "" });
   const [passwords, setPasswords] = useState({ password: "", confirm: "" });
   const [linkedSchool, setLinkedSchool] = useState("");
 
@@ -73,9 +73,14 @@ export default function TeacherOnboarding() {
       const res = await base44.functions.invoke("verifyTeacherInvitation", { inviteCode: inviteCode.trim() });
       const data = res.data || res;
       setInvitation({ school_name: data.school_name, teacher_name: data.teacher_name });
-      // Pre-fill teacher name from invitation if available
+      // Pre-fill teacher name from invitation if available (split into first/surname)
       if (data.teacher_name) {
-        setAccount((a) => ({ ...a, full_name: data.teacher_name }));
+        const parts = data.teacher_name.trim().split(/\s+/);
+        setAccount((a) => ({
+          ...a,
+          first_name: parts[0] || "",
+          last_name: parts.slice(1).join(" ") || "",
+        }));
       }
       setStep(2);
     } catch (err) {
@@ -85,7 +90,7 @@ export default function TeacherOnboarding() {
   };
 
   const handleAccountNext = () => {
-    setStep(3);
+    setStep(4);
   };
 
   const handlePasswordNext = async () => {
@@ -95,9 +100,10 @@ export default function TeacherOnboarding() {
       await base44.auth.register({
         email: account.email.trim(),
         password: passwords.password,
-        full_name: account.full_name.trim(),
+        first_name: account.first_name.trim(),
+        last_name: account.last_name.trim(),
       });
-      setStep(4);
+      setStep(5);
     } catch (err) {
       setError(err?.message || "Could not create your account.");
     }
@@ -120,7 +126,8 @@ export default function TeacherOnboarding() {
       // Now authenticated — create teacher record and consume invitation
       const res = await base44.functions.invoke("registerTeacher", {
         inviteCode: inviteCode.trim(),
-        fullName: account.full_name.trim(),
+        firstName: account.first_name.trim(),
+        lastName: account.last_name.trim(),
         phone: account.phone.trim(),
       });
       const data = res.data || res;
@@ -130,7 +137,7 @@ export default function TeacherOnboarding() {
         teacher_id: data.teacher_id || "",
       });
       setLinkedSchool(data.school_name);
-      setStep(5);
+      setStep(6);
     } catch (err) {
       setError(err?.response?.data?.error || err?.message || "Invalid or expired verification code.");
     }

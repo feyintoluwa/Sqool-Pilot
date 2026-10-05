@@ -7,6 +7,8 @@ export default async function(req: Request): Promise<Response> {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
+    const firstName = (body.firstName || '').toString().trim();
+    const lastName = (body.lastName || '').toString().trim();
     const fullName = (body.fullName || '').toString().trim();
     const phone = (body.phone || '').toString().trim();
     const inviteCode = (body.inviteCode || '').toString().trim().toUpperCase();
@@ -14,7 +16,8 @@ export default async function(req: Request): Promise<Response> {
     if (!inviteCode) return Response.json({ error: 'Invitation code is required', field: 'inviteCode' }, { status: 400 });
 
     // Derive teacher name from request or fall back to user's existing name
-    const teacherName = fullName || user.full_name || `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
+    const composedName = (firstName || lastName) ? `${firstName} ${lastName}`.trim() : fullName;
+    const teacherName = composedName || user.full_name || `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
 
     // 1. Look up the invitation code directly (service role bypasses RLS —
     //    the teacher may not have school_id yet)
