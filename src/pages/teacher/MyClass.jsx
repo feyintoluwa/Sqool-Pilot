@@ -12,6 +12,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import { BookOpen, Plus, Trash2, Pencil } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
+import NoClassAssigned from "@/components/teacher/NoClassAssigned";
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -79,12 +80,10 @@ export default function MyClass() {
 
   // Filter to only classes assigned to this teacher
   const myClasses = teacher ? classes.filter((c) => c.teacher_id === teacher.id || (c.teacher_ids || []).includes(teacher.id)) : [];
-  // If no classes are directly assigned, fall back to all school classes so teacher can still work
-  const effectiveClasses = myClasses.length > 0 ? myClasses : classes;
+  const effectiveClasses = myClasses;
   const effectiveClassIds = effectiveClasses.map((c) => c.id);
   const myStudents = students.filter((s) => effectiveClassIds.includes(s.class_id));
 
-  // Only allow adding students to the teacher's own classes (or all if none assigned)
   const allowedClasses = effectiveClasses;
 
   const columns = [
@@ -129,6 +128,10 @@ export default function MyClass() {
         <EmptyState icon={BookOpen} title="No teacher profile linked" description="Your account hasn't been linked to a teacher profile. Make sure you registered with a valid invite code." />
       </div>
     );
+  }
+
+  if (effectiveClasses.length === 0) {
+    return <NoClassAssigned title="My Class" description="Students in your assigned classes" />;
   }
 
   return (

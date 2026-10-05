@@ -60,7 +60,10 @@ export default function TeacherDashboard() {
         <Card className="border shadow-sm p-6">
           <h3 className="font-semibold mb-4">My Classes</h3>
           {myClasses.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-8">No classes assigned yet</p>
+            <div className="text-center py-8">
+              <p className="text-sm text-muted-foreground mb-1">No classes assigned yet</p>
+              <p className="text-xs text-muted-foreground">Contact your school admin to add you to a class.</p>
+            </div>
           ) : (
             <div className="space-y-3">
               {myClasses.map((cls) => (

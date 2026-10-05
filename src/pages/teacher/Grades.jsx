@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, Lock, MessageSquare } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
+import NoClassAssigned from "@/components/teacher/NoClassAssigned";
 import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
 import { toast } from "sonner";
 
@@ -146,6 +147,10 @@ export default function TeacherGrades() {
   });
 
   if (loading) return <AppLoader />;
+
+  if (teacher && myClasses.length === 0) {
+    return <NoClassAssigned title="Grades" description="Enter assessment scores for your students" />;
+  }
 
   const weights = {
     ca1: schoolConfig.ca1_weight || 20,

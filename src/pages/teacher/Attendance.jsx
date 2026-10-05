@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Save, Clock, AlertCircle, CheckCircle, Lock, CheckCircle2 } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
 import PageHeader from "@/components/shared/PageHeader";
+import NoClassAssigned from "@/components/teacher/NoClassAssigned";
 import { toast } from "sonner";
 import { addToQueue, removeFromQueue } from "@/lib/offlineQueue";
 import { getActiveTermValue } from "@/lib/academicTerm";
@@ -193,6 +194,10 @@ export default function TeacherAttendance() {
   }, {});
 
   if (loading) return <AppLoader />;
+
+  if (teacher && myClasses.length === 0) {
+    return <NoClassAssigned title="Mark Attendance" description="Record daily attendance for your class" />;
+  }
 
   return (
     <div>
