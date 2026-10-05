@@ -55,7 +55,7 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
         <div className="mb-6">
           <div className="flex items-baseline gap-1">
             <span className="text-3xl font-extrabold">{plan.currency}{price?.toLocaleString()}</span>
-            <span className="text-sm text-muted-foreground">/{billingMode === "annual" ? "year" : billingMode === "termly" ? "term" : "month"}</span>
+            <span className="text-sm text-muted-foreground">/{billingMode === "annual" ? "year" : "month"}</span>
           </div>
         </div>
 

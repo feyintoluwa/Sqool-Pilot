@@ -105,7 +105,7 @@ export default function Subscription() {
       {/* Billing toggle */}
       <div className="flex justify-center mb-8">
         <div className="inline-flex rounded-xl bg-muted p-1 gap-0.5">
-          {["monthly", "termly", "annual"].map((mode) => (
+          {["monthly", "annual"].map((mode) => (
             <button
               key={mode}
               onClick={() => setBillingMode(mode)}

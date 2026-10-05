@@ -22,7 +22,6 @@
       "type": "string",
       "enum": [
         "monthly",
-        "termly",
         "annual"
       ]
     },

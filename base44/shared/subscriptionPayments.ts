@@ -1,6 +1,6 @@
 export const subscriptionPrices = {
-  basic: { monthly: 8000, termly: 22000, annual: 60000 },
-  pro: { monthly: 20000, termly: 55000, annual: 150000 }
+  basic: { monthly: 8000, annual: 60000 },
+  pro: { monthly: 20000, annual: 150000 }
 };
 
 export class PaymentError extends Error {
@@ -82,7 +82,7 @@ export function subscriptionDates(paidAt, billingMode, renewalBaseDate) {
   const startDate = `${part("year")}-${part("month")}-${part("day")}`;
   const baseDate = renewalBaseDate > startDate ? renewalBaseDate : startDate;
   const [year, month, day] = baseDate.split("-").map(Number);
-  const months = { monthly: 1, termly: 4, annual: 12 }[billingMode];
+  const months = { monthly: 1, annual: 12 }[billingMode];
   const end = new Date(Date.UTC(year, month - 1 + months, 1));
   const finalDay = new Date(Date.UTC(end.getUTCFullYear(), end.getUTCMonth() + 1, 0)).getUTCDate();
   end.setUTCDate(Math.min(day, finalDay));

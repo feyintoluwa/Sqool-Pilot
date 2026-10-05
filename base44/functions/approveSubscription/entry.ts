@@ -29,7 +29,6 @@ Deno.serve(async (req) => {
       // Set expiry based on billing mode
       const expiry = new Date();
       if (existing.billing_mode === 'annual') expiry.setFullYear(expiry.getFullYear() + 1);
-      else if (existing.billing_mode === 'termly') expiry.setMonth(expiry.getMonth() + 4);
       else expiry.setMonth(expiry.getMonth() + 1);
       updates.expiry_date = expiry.toISOString().split('T')[0];
 
