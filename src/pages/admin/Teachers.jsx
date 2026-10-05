@@ -25,7 +25,7 @@ export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription, userRole } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ full_name: "", email: "", subject: "", phone: "", level: "" });
+  const [form, setForm] = useState({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
   const qc = useQueryClient();
   const [levelFilter, setLevelFilter] = useState("all");
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -81,7 +81,7 @@ export default function Teachers() {
     onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });
 
-  const resetForm = () => setForm({ full_name: "", email: "", subject: "", phone: "", level: "" });
+  const resetForm = () => setForm({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
 
   const handleTeacherImport = async (rows) => {
     let success = 0;
@@ -296,7 +296,10 @@ export default function Teachers() {
         <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add teacher</DialogTitle></DialogHeader>
           <div className="space-y-4 py-2">
-            <div><Label>Full Name</Label><Input value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="Chukwu Eze" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div className="grid grid-cols-2 gap-3">
+              <div><Label>First Name</Label><Input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} placeholder="Chukwu" className="mt-1.5 h-10 rounded-xl" /></div>
+              <div><Label>Surname</Label><Input value={form.surname} onChange={(e) => setForm({ ...form, surname: e.target.value })} placeholder="Eze" className="mt-1.5 h-10 rounded-xl" /></div>
+            </div>
             <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="chukwu@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="08012345678" className="mt-1.5 h-10 rounded-xl" /></div>
@@ -323,7 +326,7 @@ export default function Teachers() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate(form)} loading={createMutation.isPending} disabled={!form.full_name || !form.email} className="rounded-xl">
+            <Button onClick={() => createMutation.mutate({ ...form, full_name: `${form.first_name} ${form.surname}`.trim() })} loading={createMutation.isPending} disabled={!form.first_name || !form.surname || !form.email} className="rounded-xl">
               {createMutation.isPending ? "Adding..." : "Add teacher"}
             </Button>
           </DialogFooter>

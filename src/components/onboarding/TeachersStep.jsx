@@ -9,9 +9,14 @@ import SetupProgress from "./SetupProgress";
 export default function TeachersStep({ onNext, onBack, loading, error }) {
   const [teachers, setTeachers] = useState([]);
 
-  const add = () => setTeachers([...teachers, { full_name: "", email: "", phone: "" }]);
+  const add = () => setTeachers([...teachers, { first_name: "", surname: "", email: "", phone: "" }]);
   const remove = (i) => setTeachers(teachers.filter((_, idx) => idx !== i));
   const update = (i, field, val) => setTeachers(teachers.map((t, idx) => (idx === i ? { ...t, [field]: val } : t)));
+
+  const handleContinue = () => {
+    const composed = teachers.map((t) => ({ ...t, full_name: `${t.first_name} ${t.surname}`.trim() }));
+    onNext(composed);
+  };
 
   return (
     <OnboardingShell title="Add your teachers" subtitle="You can invite teachers now or do this later." onBack={onBack}>
@@ -21,9 +26,15 @@ export default function TeachersStep({ onNext, onBack, loading, error }) {
         {teachers.map((t, i) => (
           <div key={i} className="border border-border rounded-lg p-3 space-y-3 relative">
             <button onClick={() => remove(i)} className="absolute top-2 right-2 text-muted-foreground hover:text-destructive"><Trash2 className="h-4 w-4" /></button>
-            <div>
-              <Label className="text-xs">Full name</Label>
-              <Input value={t.full_name} onChange={(e) => update(i, "full_name", e.target.value)} placeholder="Teacher name" className="mt-1 h-10" />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label className="text-xs">First name</Label>
+                <Input value={t.first_name} onChange={(e) => update(i, "first_name", e.target.value)} placeholder="First name" className="mt-1 h-10" />
+              </div>
+              <div>
+                <Label className="text-xs">Surname</Label>
+                <Input value={t.surname} onChange={(e) => update(i, "surname", e.target.value)} placeholder="Surname" className="mt-1 h-10" />
+              </div>
             </div>
             <div className="grid grid-cols-2 gap-2">
               <div>
@@ -40,7 +51,7 @@ export default function TeachersStep({ onNext, onBack, loading, error }) {
         <Button variant="outline" onClick={add} className="w-full h-11"><Plus className="h-4 w-4 mr-2" /> Add teacher</Button>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={() => onNext([])} className="flex-1 h-11">Do this later</Button>
-          <Button onClick={() => onNext(teachers)} disabled={teachers.length > 0 && teachers.some((t) => !t.full_name || !t.email)} loading={loading} className="flex-1 h-11">Continue</Button>
+          <Button onClick={handleContinue} disabled={teachers.length > 0 && teachers.some((t) => !t.first_name || !t.surname || !t.email)} loading={loading} className="flex-1 h-11">Continue</Button>
         </div>
       </div>
     </OnboardingShell>

@@ -8,7 +8,8 @@ import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
 export default function Register() {
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [surname, setSurname] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -21,8 +22,8 @@ export default function Register() {
   const handleRegister = async (e) => {
     e.preventDefault();
     setError("");
-    if (!fullName.trim()) {
-      setError("Please enter your full name.");
+    if (!firstName.trim() || !surname.trim()) {
+      setError("Please enter your first name and surname.");
       return;
     }
     if (password !== confirmPassword) {
@@ -35,7 +36,7 @@ export default function Register() {
     }
     setLoading(true);
     try {
-      await base44.auth.register({ email, password, full_name: fullName.trim() });
+      await base44.auth.register({ email, password, full_name: `${firstName} ${surname}`.trim() });
       setOtpSent(true);
       setLoading(false);
     } catch (err) {
@@ -121,18 +122,33 @@ export default function Register() {
             {error}
           </div>
         )}
-        <div className="space-y-2">
-          <Label htmlFor="fullName">Full name</Label>
-          <Input
-            id="fullName"
-            type="text"
-            placeholder="e.g. Adaeze Okonkwo"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            required
-            autoComplete="name"
-            className="h-11"
-          />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label htmlFor="firstName">First name</Label>
+            <Input
+              id="firstName"
+              type="text"
+              placeholder="Adaeze"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              required
+              autoComplete="given-name"
+              className="h-11"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="surname">Surname</Label>
+            <Input
+              id="surname"
+              type="text"
+              placeholder="Okonkwo"
+              value={surname}
+              onChange={(e) => setSurname(e.target.value)}
+              required
+              autoComplete="family-name"
+              className="h-11"
+            />
+          </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>

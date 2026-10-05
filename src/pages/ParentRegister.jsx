@@ -8,7 +8,8 @@ import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
 export default function ParentRegister() {
-  const [fullName, setFullName] = useState("");
+  const [firstName, setFirstName] = useState("");
+  const [surname, setSurname] = useState("");
   const [phone, setPhone] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -22,13 +23,13 @@ export default function ParentRegister() {
   const handleRegister = async (e) => {
     e.preventDefault();
     setError("");
-    if (!fullName.trim()) { setError("Please enter your full name."); return; }
+    if (!firstName.trim() || !surname.trim()) { setError("Please enter your first name and surname."); return; }
     if (!phone.trim()) { setError("Please enter your phone number."); return; }
     if (password !== confirmPassword) { setError("Passwords do not match."); return; }
     if (password.length < 8) { setError("Password must be at least 8 characters."); return; }
     setLoading(true);
     try {
-      await base44.auth.register({ email, password, full_name: fullName.trim() });
+      await base44.auth.register({ email, password, full_name: `${firstName} ${surname}`.trim() });
       setOtpSent(true);
       setLoading(false);
     } catch (err) {
@@ -115,18 +116,33 @@ export default function ParentRegister() {
           <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
           <p>Your password needs letters, numbers, and at least one special character (e.g. @, #, !).</p>
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="fullName">Full name</Label>
-          <Input
-            id="fullName"
-            type="text"
-            placeholder="e.g. Adaeze Okonkwo"
-            value={fullName}
-            onChange={(e) => setFullName(e.target.value)}
-            required
-            autoComplete="name"
-            className="h-11"
-          />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-2">
+            <Label htmlFor="firstName">First name</Label>
+            <Input
+              id="firstName"
+              type="text"
+              placeholder="Adaeze"
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
+              required
+              autoComplete="given-name"
+              className="h-11"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label htmlFor="surname">Surname</Label>
+            <Input
+              id="surname"
+              type="text"
+              placeholder="Okonkwo"
+              value={surname}
+              onChange={(e) => setSurname(e.target.value)}
+              required
+              autoComplete="family-name"
+              className="h-11"
+            />
+          </div>
         </div>
         <div className="space-y-2">
           <Label htmlFor="phone">Phone number</Label>

@@ -10,7 +10,7 @@ import { motion } from "framer-motion";
 
 export default function TeacherRegister() {
   const navigate = useNavigate();
-  const [form, setForm] = useState({ fullName: "", schoolUsername: "", inviteCode: "" });
+  const [form, setForm] = useState({ firstName: "", surname: "", schoolUsername: "", inviteCode: "" });
   const [errors, setErrors] = useState({});
   const [loading, setLoading] = useState(false);
   const [schoolLookup, setSchoolLookup] = useState({ status: "idle", name: "" });
@@ -37,7 +37,8 @@ export default function TeacherRegister() {
 
   const validate = () => {
     const e = {};
-    if (!form.fullName.trim()) e.fullName = "Full name is required";
+    if (!form.firstName.trim()) e.firstName = "First name is required";
+    if (!form.surname.trim()) e.surname = "Surname is required";
     if (!form.schoolUsername.trim()) e.schoolUsername = "School username is required";
     if (!form.inviteCode.trim()) e.inviteCode = "Invitation code is required";
     return e;
@@ -52,7 +53,7 @@ export default function TeacherRegister() {
 
     try {
       const res = await base44.functions.invoke("registerTeacher", {
-        fullName: form.fullName.trim(),
+        fullName: `${form.firstName} ${form.surname}`.trim(),
         schoolUsername: form.schoolUsername.trim().toLowerCase(),
         inviteCode: form.inviteCode.trim().toUpperCase()
       });
@@ -90,15 +91,25 @@ export default function TeacherRegister() {
         </div>
 
         <Card className="p-6 border-0 shadow-lg space-y-5">
-          <div>
-            <Label>Your Full Name</Label>
-            <Input
-              value={form.fullName}
-              onChange={(e) => {setForm((f) => ({ ...f, fullName: e.target.value }));setErrors((er) => ({ ...er, fullName: "" }));}}
-              placeholder="e.g. John Smith"
-              className="mt-1.5 h-10 rounded-xl" />
-            
-            {errors.fullName && <p className="text-destructive text-xs mt-1">{errors.fullName}</p>}
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label>First Name</Label>
+              <Input
+                value={form.firstName}
+                onChange={(e) => {setForm((f) => ({ ...f, firstName: e.target.value }));setErrors((er) => ({ ...er, firstName: "" }));}}
+                placeholder="John"
+                className="mt-1.5 h-10 rounded-xl" />
+              {errors.firstName && <p className="text-destructive text-xs mt-1">{errors.firstName}</p>}
+            </div>
+            <div>
+              <Label>Surname</Label>
+              <Input
+                value={form.surname}
+                onChange={(e) => {setForm((f) => ({ ...f, surname: e.target.value }));setErrors((er) => ({ ...er, surname: "" }));}}
+                placeholder="Smith"
+                className="mt-1.5 h-10 rounded-xl" />
+              {errors.surname && <p className="text-destructive text-xs mt-1">{errors.surname}</p>}
+            </div>
           </div>
 
           <div>

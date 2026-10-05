@@ -27,7 +27,7 @@ export default function SchoolOnboarding() {
   const [error, setError] = useState("");
   const [school, setSchool] = useState({ name: "", school_type: "", state: "", city: "" });
   const [username, setUsername] = useState("");
-  const [admin, setAdmin] = useState({ full_name: "", phone: "", email: "" });
+  const [admin, setAdmin] = useState({ first_name: "", surname: "", phone: "", email: "" });
   const [passwords, setPasswords] = useState({ password: "", confirm: "" });
   const [schoolId, setSchoolId] = useState(null);
   const [summary, setSummary] = useState({ classes: 0, teachers: 0, students: 0 });
@@ -40,7 +40,9 @@ export default function SchoolOnboarding() {
           const user = await base44.auth.me();
           if (user?.app_role === "admin" && user?.school_id) { navigate("/admin"); return; }
           setIsAuthed(true);
-          setAdmin((a) => ({ ...a, full_name: user?.full_name || "", email: user?.email || "" }));
+          const fullName = user?.full_name || `${user?.first_name || ""} ${user?.last_name || ""}`.trim();
+          const parts = fullName.split(/\s+/);
+          setAdmin((a) => ({ ...a, first_name: parts[0] || "", surname: parts.slice(1).join(" ") || "", email: user?.email || "" }));
           setStep(1);
         }
       } catch { /* ignore */ }
@@ -57,7 +59,7 @@ export default function SchoolOnboarding() {
     });
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
     await base44.entities.SchoolAdmin.create({
-      school_id: newSchool.id, user_id: user.id, full_name: admin.full_name || user.full_name || user.email,
+      school_id: newSchool.id, user_id: user.id, full_name: `${admin.first_name} ${admin.surname}`.trim() || user.full_name || user.email,
       email: user.email, created_by: user.id, is_owner: true, status: "active",
       can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
       can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
@@ -90,7 +92,7 @@ export default function SchoolOnboarding() {
   const handleSecureNext = async () => {
     setSubmitting(true); setError("");
     try {
-      await base44.auth.register({ email: admin.email, password: passwords.password, full_name: admin.full_name });
+      await base44.auth.register({ email: admin.email, password: passwords.password, full_name: `${admin.first_name} ${admin.surname}`.trim() });
       setStep(5);
     } catch (err) { setError(err?.message || "Could not create your account."); }
     setSubmitting(false);
