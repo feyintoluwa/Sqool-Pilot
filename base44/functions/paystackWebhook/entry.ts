@@ -1,5 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.52";
-import { PaymentError, verifyAndApplyPayment } from "../../shared/subscriptionPayments.ts";
+import { PaymentError, verifyAndApplyPayment, findSubscriptionByCustomerEmail, applyRecurringEvent } from "../../shared/subscriptionPayments.ts";
 
 async function validateSignature(rawBody, signatureHeader, secret) {
   if (!signatureHeader || !secret) return false;
@@ -22,6 +22,18 @@ async function validateSignature(rawBody, signatureHeader, secret) {
   return diff === 0;
 }
 
+function buildEventId(eventType, data) {
+  const seed = data?.id || data?.reference || data?.subscription_code || JSON.stringify(data || {});
+  return `${eventType}:${seed}`;
+}
+
+function customerEmail(data) {
+  if (!data) return null;
+  if (typeof data.customer === "object" && data.customer?.email) return data.customer.email;
+  if (typeof data.customer_email === "string") return data.customer_email;
+  return null;
+}
+
 export default async function(req) {
   try {
     if (req.method !== "POST") {
@@ -38,31 +50,47 @@ export default async function(req) {
     }
 
     const event = JSON.parse(rawBody);
-    if (event?.event !== "charge.success") {
-      return Response.json({ received: true });
-    }
-
-    const reference = event?.data?.reference;
-    if (typeof reference !== "string" || !/^[a-zA-Z0-9.=-]{1,120}$/.test(reference)) {
-      return Response.json({ received: true });
-    }
-
+    const eventType = event?.event;
+    const data = event?.data || {};
     const base44 = createClientFromRequest(req);
-    const { items } = await base44.asServiceRole.entities.SubscriptionPayment.filter(
-      { reference },
-      { limit: 1 }
-    );
-    const payment = items[0];
-    if (!payment) {
-      return Response.json({ received: true });
+
+    // charge.success — one-time and first recurring payment. Idempotent via SubscriptionPayment.status.
+    if (eventType === "charge.success") {
+      const reference = data?.reference;
+      if (typeof reference !== "string" || !/^[a-zA-Z0-9.=-]{1,120}$/.test(reference)) {
+        return Response.json({ received: true });
+      }
+      const { items } = await base44.asServiceRole.entities.SubscriptionPayment.filter(
+        { reference },
+        { limit: 1 }
+      );
+      const payment = items[0];
+      if (!payment) {
+        return Response.json({ received: true });
+      }
+      if (payment.status === "paid" || payment.status === "test_paid") {
+        return Response.json({ received: true, duplicate: true });
+      }
+      const result = await verifyAndApplyPayment(base44, payment);
+      return Response.json({ received: true, applied: result.success });
     }
 
-    if (payment.status === "paid" || payment.status === "test_paid") {
-      return Response.json({ received: true, duplicate: true });
+    // Recurring subscription events — idempotent via Subscription.last_paystack_event_id.
+    const recurring = {
+      "invoice.payment_failed": "pending_payment",
+      "subscription.disable": "suspended",
+      "subscription.not_renew": "expired",
+    };
+    const newStatus = recurring[eventType];
+    if (newStatus) {
+      const email = customerEmail(data);
+      const subscription = await findSubscriptionByCustomerEmail(base44, email);
+      const eventId = buildEventId(eventType, data);
+      const result = await applyRecurringEvent(base44, subscription, eventId, newStatus);
+      return Response.json({ received: true, ...result });
     }
 
-    const result = await verifyAndApplyPayment(base44, payment);
-    return Response.json({ received: true, applied: result.success });
+    return Response.json({ received: true });
   } catch (error) {
     if (error instanceof PaymentError && (error.status === 403 || error.status === 409)) {
       console.error("Webhook skipped:", error.message);

@@ -61,6 +61,10 @@
     },
     "last_paystack_paid_at": {
       "type": "string"
+    },
+    "last_paystack_event_id": {
+      "type": "string",
+      "description": "Idempotency key for the most recent Paystack webhook event applied to this subscription"
     }
   },
   "required": [

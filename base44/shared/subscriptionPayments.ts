@@ -29,6 +29,29 @@ export async function findSchoolSubscription(base44, schoolId) {
   return items[0] || null;
 }
 
+export async function findSubscriptionByCustomerEmail(base44, email) {
+  if (!email) return null;
+  const { items } = await base44.asServiceRole.entities.SubscriptionPayment.filter(
+    { customer_email: email },
+    { sort: "-created_date", limit: 1 }
+  );
+  const payment = items[0];
+  if (!payment?.school_id) return null;
+  return findSchoolSubscription(base44, payment.school_id);
+}
+
+export async function applyRecurringEvent(base44, subscription, eventId, newStatus) {
+  if (!subscription) return { success: false, reason: "no_subscription" };
+  if (subscription.last_paystack_event_id === eventId) {
+    return { success: false, duplicate: true };
+  }
+  await base44.asServiceRole.entities.Subscription.update(subscription.id, {
+    subscription_status: newStatus,
+    last_paystack_event_id: eventId,
+  });
+  return { success: true, applied: true };
+}
+
 export function paymentFailure(error) {
   console.error("Subscription payment failed:", error.message);
   return Response.json({ error: error instanceof PaymentError ? error.message : "Payment could not be checked. Try again." }, { status: error.status || 500 });
