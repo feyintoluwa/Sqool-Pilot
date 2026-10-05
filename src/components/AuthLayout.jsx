@@ -10,7 +10,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
       <header className="w-full bg-background border-b border-border">
         <div className="h-16 flex items-center justify-center gap-2.5 px-4">
           <img src={SQOOL_LOGO} alt="Sqool Pilot" className="h-10 w-10 shrink-0" />
-          <span className="font-bold text-foreground text-2xl tracking-tight hidden">SQOOL PILOT</span>
+          
         </div>
       </header>
 
