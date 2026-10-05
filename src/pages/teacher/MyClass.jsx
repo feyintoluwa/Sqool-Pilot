@@ -34,10 +34,13 @@ export default function MyClass() {
     enabled: !!schoolId,
   });
 
+  // Only load students in classes assigned to this teacher — prevents school-wide data exposure
+  const myClassIds = teacher ? classes.filter((c) => c.teacher_id === teacher.id || (c.teacher_ids || []).includes(teacher.id)).map((c) => c.id) : [];
+
   const { data: students = [], isLoading } = useQuery({
-    queryKey: ["students", schoolId],
-    queryFn: () => base44.entities.Student.filter({ school_id: schoolId }),
-    enabled: !!schoolId,
+    queryKey: ["students", "teacher-classes", myClassIds.join(",")],
+    queryFn: () => myClassIds.length > 0 ? base44.entities.Student.filter({ class_id: { $in: myClassIds } }) : [],
+    enabled: myClassIds.length > 0,
   });
 
   const createMutation = useMutation({

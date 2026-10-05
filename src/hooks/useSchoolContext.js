@@ -100,7 +100,7 @@ export function useSchoolContext() {
           }
           // Sync my_class_ids so teacher RLS on Attendance/Student/GradeEntry works
           const allClasses = await base44.entities.Class.filter({ school_id: t.school_id });
-          const myClassIds = allClasses.filter((c) => c.teacher_id === t.id).map((c) => c.id);
+          const myClassIds = allClasses.filter((c) => c.teacher_id === t.id || (c.teacher_ids || []).includes(t.id)).map((c) => c.id);
           const currentIds = JSON.stringify(user.my_class_ids || []);
           if (JSON.stringify(myClassIds) !== currentIds) {
             await base44.auth.updateMe({ my_class_ids: myClassIds });
