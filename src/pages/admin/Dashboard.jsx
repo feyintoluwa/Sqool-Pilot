@@ -108,13 +108,6 @@ export default function AdminDashboard() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
     <div>
-      <div className="flex items-start justify-between gap-4 mb-6 sm:mb-8">
-        <div className="min-w-0">
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground mt-0.5 text-sm sm:text-base">{`School dashboard · ${format(new Date(), "EEEE, MMMM d yyyy")}`}</p>
-        </div>
-
-      </div>
       <SubscriptionBanner subscription={subscription} />
 
       {/* Staff Presence — operational hero */}
