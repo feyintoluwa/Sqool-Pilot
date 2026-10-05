@@ -46,10 +46,10 @@ const btnStyles = {
   inverse: "bg-band-foreground text-band hover:bg-primary-tint-strong active:translate-y-px",
 };
 
-export function AppButton({ href, to, children, variant = "primary", className }) {
+export function AppButton({ href, to, children, variant = "primary", className, onClick }) {
   const cls = cn(btnBase, btnStyles[variant], className);
-  if (to) return <Link to={to} className={cls}>{children}</Link>;
-  return <a href={href} className={cls}>{children}</a>;
+  if (to) return <Link to={to} className={cls} onClick={onClick}>{children}</Link>;
+  return <a href={href} className={cls} onClick={onClick}>{children}</a>;
 }
 
 export function LinkButton({ href, to, children, variant = "outline", className }) {

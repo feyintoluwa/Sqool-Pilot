@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import AppLoader from "@/components/shared/AppLoader";
 import TeacherWelcomeStep from "@/components/teacher-onboarding/TeacherWelcomeStep";
 import TeacherInviteCodeStep from "@/components/teacher-onboarding/TeacherInviteCodeStep";
@@ -12,8 +13,9 @@ import TeacherCompleteStep from "@/components/teacher-onboarding/TeacherComplete
 
 export default function TeacherOnboarding() {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
   const [step, setStep] = useState(0);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [inviteCode, setInviteCode] = useState("");
@@ -23,27 +25,19 @@ export default function TeacherOnboarding() {
   const [linkedSchool, setLinkedSchool] = useState("");
 
   useEffect(() => {
-    const init = async () => {
-      const urlParams = new URLSearchParams(window.location.search);
-      const codeFromUrl = urlParams.get("code");
+    const urlParams = new URLSearchParams(window.location.search);
+    const codeFromUrl = urlParams.get("code");
 
-      if (codeFromUrl) {
-        setInviteCode(codeFromUrl.toUpperCase());
-        const isAuthed = await base44.auth.isAuthenticated();
-        if (isAuthed) {
-          // Returning from login — link the teacher directly
-          await linkTeacher(codeFromUrl.toUpperCase());
-          setLoading(false);
-          return;
-        }
-        // Not authed — pre-fill code and go to code entry
-        setStep(1);
-        setLoading(false);
+    if (codeFromUrl) {
+      setInviteCode(codeFromUrl.toUpperCase());
+      if (isAuthenticated) {
+        // Returning from login — link the teacher directly
+        linkTeacher(codeFromUrl.toUpperCase());
         return;
       }
-      setLoading(false);
-    };
-    init();
+      // Not authed — pre-fill code and go to code entry
+      setStep(1);
+    }
   }, []);
 
   const linkTeacher = async (code) => {

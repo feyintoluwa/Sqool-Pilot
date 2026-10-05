@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import AppLoader from "@/components/shared/AppLoader";
 import { Button } from "@/components/ui/button";
 import { Check, ArrowRight } from "@/lib/icons";
@@ -20,9 +21,10 @@ import CompleteStep from "@/components/onboarding/CompleteStep";
 
 export default function SchoolOnboarding() {
   const navigate = useNavigate();
+  const { isAuthenticated, user: authUser } = useAuth();
   const [step, setStep] = useState(0);
   const [isAuthed, setIsAuthed] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [school, setSchool] = useState({ name: "", school_type: "", state: "", city: "" });
@@ -33,22 +35,14 @@ export default function SchoolOnboarding() {
   const [summary, setSummary] = useState({ classes: 0, teachers: 0, students: 0 });
 
   useEffect(() => {
-    const check = async () => {
-      try {
-        const authed = await base44.auth.isAuthenticated();
-        if (authed) {
-          const user = await base44.auth.me();
-          if (user?.app_role === "admin" && user?.school_id) { navigate("/admin"); return; }
-          setIsAuthed(true);
-          const fullName = user?.full_name || `${user?.first_name || ""} ${user?.last_name || ""}`.trim();
-          const parts = fullName.split(/\s+/);
-          setAdmin((a) => ({ ...a, first_name: parts[0] || "", surname: parts.slice(1).join(" ") || "", email: user?.email || "" }));
-          setStep(1);
-        }
-      } catch { /* ignore */ }
-      setLoading(false);
-    };
-    check();
+    if (isAuthenticated && authUser) {
+      if (authUser?.app_role === "admin" && authUser?.school_id) { navigate("/admin"); return; }
+      setIsAuthed(true);
+      const fullName = authUser?.full_name || `${authUser?.first_name || ""} ${authUser?.last_name || ""}`.trim();
+      const parts = fullName.split(/\s+/);
+      setAdmin((a) => ({ ...a, first_name: parts[0] || "", surname: parts.slice(1).join(" ") || "", email: authUser?.email || "" }));
+      setStep(1);
+    }
   }, [navigate]);
 
   const createSchoolAndAdmin = async () => {

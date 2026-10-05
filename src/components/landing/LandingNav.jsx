@@ -88,14 +88,14 @@ export default function LandingNav() {
             )}
             </nav>
             <div className="flex flex-col gap-2 pb-5 pt-4">
-              <AppButton to="/school-register">Register your school</AppButton>
-              <AppButton to="/teacher-register" variant="outline">
+              <AppButton to="/school-register" onClick={() => setOpen(false)}>Register your school</AppButton>
+              <AppButton to="/teacher-register" variant="outline" onClick={() => setOpen(false)}>
                 Join as a teacher
               </AppButton>
-              <AppButton to="/parent-register" variant="outline">
+              <AppButton to="/parent-register" variant="outline" onClick={() => setOpen(false)}>
                 I'm a Parent
               </AppButton>
-              <AppButton to="/login" variant="outline">
+              <AppButton to="/login" variant="outline" onClick={() => setOpen(false)}>
                 Login
               </AppButton>
             </div>
