@@ -48,12 +48,13 @@ export default function StudentProfile() {
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
 
-  const { data: students = [], isLoading } = useQuery({
-    queryKey: ["students", school?.id],
-    queryFn: () => school ? base44.entities.Student.filter({ id }) : [],
-    enabled: !!school && !!id,
+  const { data: student, isLoading } = useQuery({
+    queryKey: ["student-profile", id],
+    queryFn: () => base44.entities.Student.filter({ id }).then((r) => r[0] || null),
+    enabled: !!id,
   });
-  const student = students[0];
+
+  const studentSchoolId = student?.school_id || school?.id;
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -63,19 +64,19 @@ export default function StudentProfile() {
 
   const { data: attendance = [] } = useQuery({
     queryKey: ["student-attendance", id],
-    queryFn: () => base44.entities.Attendance.filter({ student_id: id }, { sort: "-date", limit: 10 }),
+    queryFn: () => base44.entities.Attendance.filter({ student_id: id }, { sort: "-date", limit: 10 }).then((r) => r.items || []),
     enabled: !!id,
   });
 
   const { data: grades = [] } = useQuery({
     queryKey: ["student-grades", id],
-    queryFn: () => base44.entities.GradeEntry.filter({ student_id: id }, { sort: "-created_date", limit: 5 }),
+    queryFn: () => base44.entities.GradeEntry.filter({ student_id: id }, { sort: "-created_date", limit: 5 }).then((r) => r.items || []),
     enabled: !!id,
   });
 
   const { data: feeRecords = [] } = useQuery({
     queryKey: ["student-fees", id],
-    queryFn: () => base44.entities.FeeRecord.filter({ student_id: id }, { limit: 20 }),
+    queryFn: () => base44.entities.FeeRecord.filter({ student_id: id }, { limit: 20 }).then((r) => r.items || []),
     enabled: !!id,
   });
 

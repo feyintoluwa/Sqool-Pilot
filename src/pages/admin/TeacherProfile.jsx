@@ -54,12 +54,11 @@ export default function TeacherProfile() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
 
-  const { data: teachers = [], isLoading } = useQuery({
-    queryKey: ["teachers", school?.id],
-    queryFn: () => school ? base44.entities.Teacher.filter({ id }) : [],
-    enabled: !!school && !!id,
+  const { data: teacher, isLoading } = useQuery({
+    queryKey: ["teacher-profile", id],
+    queryFn: () => base44.entities.Teacher.filter({ id }).then((r) => r[0] || null),
+    enabled: !!id,
   });
-  const teacher = teachers[0];
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -69,13 +68,13 @@ export default function TeacherProfile() {
 
   const { data: subjects = [] } = useQuery({
     queryKey: ["subjects-teacher", id],
-    queryFn: () => base44.entities.Subject.filter({ teacher_id: id }, { limit: 50 }),
+    queryFn: () => base44.entities.Subject.filter({ teacher_id: id }, { limit: 50 }).then((r) => r.items || []),
     enabled: !!id,
   });
 
   const { data: attendance = [] } = useQuery({
     queryKey: ["teacher-attendance-profile", id],
-    queryFn: () => base44.entities.TeacherAttendance.filter({ teacher_id: id }, { sort: "-date", limit: 10 }),
+    queryFn: () => base44.entities.TeacherAttendance.filter({ teacher_id: id }, { sort: "-date", limit: 10 }).then((r) => r.items || []),
     enabled: !!id,
   });
 
