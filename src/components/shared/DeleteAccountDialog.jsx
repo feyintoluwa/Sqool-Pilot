@@ -7,14 +7,18 @@ import { AlertTriangle, Loader2 } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
+const CONFIRM_PHRASE = "i-want-to-delete-my-account-and-lose-my-data";
+
 export default function DeleteAccountDialog({ open, onOpenChange }) {
-  const [step, setStep] = useState(1); // 1 = confirm, 2 = verify email typed
+  const [step, setStep] = useState(1); // 1 = confirm, 2 = verify email, 3 = type phrase
   const [inputEmail, setInputEmail] = useState("");
+  const [inputPhrase, setInputPhrase] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleClose = () => {
     setStep(1);
     setInputEmail("");
+    setInputPhrase("");
     onOpenChange(false);
   };
 
@@ -24,6 +28,11 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
       const user = await base44.auth.me();
       if (inputEmail.toLowerCase().trim() !== user.email.toLowerCase().trim()) {
         toast.error("Email does not match. Please try again.");
+        setLoading(false);
+        return;
+      }
+      if (inputPhrase.trim().toLowerCase() !== CONFIRM_PHRASE) {
+        toast.error("Confirmation phrase does not match. Please try again.");
         setLoading(false);
         return;
       }
@@ -65,7 +74,7 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
               </Button>
             </DialogFooter>
           </>
-        ) : (
+        ) : step === 2 ? (
           <>
             <div className="py-2 space-y-4">
               <p className="text-sm text-muted-foreground">
@@ -86,11 +95,43 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
               <Button variant="outline" onClick={() => setStep(1)} className="rounded-xl">Back</Button>
               <Button
                 variant="destructive"
-                onClick={handleDelete}
-                disabled={loading || !inputEmail}
+                onClick={() => setStep(3)}
+                disabled={!inputEmail}
                 className="rounded-xl"
               >
-                {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Deleting...</> : "Delete My Account"}
+                Continue
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <div className="py-2 space-y-4">
+              <p className="text-sm text-muted-foreground">
+                This is the final step. Type the phrase below exactly as shown to confirm you understand this action is irreversible:
+              </p>
+              <div>
+                <Label className="text-xs text-muted-foreground mb-1.5 block">Type this phrase</Label>
+                <div className="rounded-xl bg-muted px-3 py-2.5 font-mono text-sm text-foreground border border-border-strong select-all">
+                  {CONFIRM_PHRASE}
+                </div>
+                <Input
+                  value={inputPhrase}
+                  onChange={(e) => setInputPhrase(e.target.value)}
+                  placeholder="Type the phrase here"
+                  className="rounded-xl h-10 mt-2 font-mono"
+                  autoFocus
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setStep(2)} className="rounded-xl">Back</Button>
+              <Button
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={loading || inputPhrase.trim().toLowerCase() !== CONFIRM_PHRASE}
+                className="rounded-xl"
+              >
+                {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Deleting...</> : "Delete My Account Permanently"}
               </Button>
             </DialogFooter>
           </>
