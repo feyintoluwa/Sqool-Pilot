@@ -60,6 +60,12 @@ export default function Subjects() {
 
   const filteredSubjects = filterClass === "all" ? subjects : subjects.filter((s) => s.class_id === filterClass);
 
+  const trimmedName = form.name.trim().toLowerCase();
+  const duplicateClasses = trimmedName && form.class_ids.length > 0
+    ? form.class_ids.filter((cid) => subjects.some((s) => s.class_id === cid && s.name.trim().toLowerCase() === trimmedName))
+    : [];
+  const hasDuplicates = duplicateClasses.length > 0;
+
   // Group by class
   const grouped = filteredSubjects.reduce((acc, s) => {
     const key = s.class_id || "none";
@@ -132,6 +138,13 @@ export default function Subjects() {
               <div className="mt-1.5">
                 <MultiClassPicker classes={classes} selected={form.class_ids} onChange={(ids) => setForm({ ...form, class_ids: ids })} placeholder="Search and select classes" />
               </div>
+              {hasDuplicates && (
+                <p className="mt-2 text-xs text-warning">
+                  {duplicateClasses.length === form.class_ids.length
+                    ? `"${form.name.trim()}" is already added to ${duplicateClasses.length === 1 ? "this class" : "all selected classes"}.`
+                    : `"${form.name.trim()}" already exists in ${duplicateClasses.length} of the selected ${form.class_ids.length} classes.`}
+                </p>
+              )}
             </div>
             <div>
               <Label>Assign Teacher</Label>
@@ -144,7 +157,7 @@ export default function Subjects() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={() => createMutation.mutate(form)} disabled={!form.name || form.class_ids.length === 0 || createMutation.isPending} className="rounded-xl">
-              {createMutation.isPending ? "Adding..." : form.class_ids.length > 1 ? `Add to ${form.class_ids.length} classes` : "Add subject"}
+              {createMutation.isPending ? "Adding..." : hasDuplicates ? "Add anyway" : form.class_ids.length > 1 ? `Add to ${form.class_ids.length} classes` : "Add subject"}
             </Button>
           </DialogFooter>
         </DialogContent>
