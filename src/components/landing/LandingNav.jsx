@@ -89,6 +89,12 @@ export default function LandingNav() {
             </nav>
             <div className="flex flex-col gap-2 pb-5 pt-4">
               <AppButton to="/login?returnTo=/setup">Register your school</AppButton>
+              <AppButton to="/teacher-register" variant="outline">
+                Join as a teacher
+              </AppButton>
+              <AppButton to="/parent-register" variant="outline">
+                I'm a Parent
+              </AppButton>
               <AppButton to="/login" variant="outline">
                 Login
               </AppButton>
