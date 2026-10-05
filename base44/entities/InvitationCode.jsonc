@@ -14,6 +14,23 @@
       "type": "string",
       "description": "Username of the school for easy lookup"
     },
+    "role": {
+      "type": "string",
+      "enum": [
+        "teacher"
+      ],
+      "default": "teacher",
+      "description": "Role this invitation grants"
+    },
+    "teacher_name": {
+      "type": "string",
+      "description": "Optional teacher name pre-filled by admin when generating the code"
+    },
+    "expiry_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Optional date when this code expires"
+    },
     "used": {
       "type": "boolean",
       "default": false,

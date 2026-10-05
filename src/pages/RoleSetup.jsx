@@ -101,7 +101,7 @@ export default function RoleSetup() {
 
           <div className="p-3 rounded-xl bg-muted text-sm text-muted-foreground">
             {selectedRole === "admin" && "You'll set up your school details on the next step."}
-            {selectedRole === "teacher" && "You'll need your school's username and an invitation code."}
+            {selectedRole === "teacher" && "You'll need an invitation code from your school administrator."}
             {selectedRole === "parent" && "You'll be able to view your child's progress after setup."}
           </div>
 

@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -8,25 +8,18 @@ export default async function(req: Request): Promise<Response> {
 
     const body = await req.json().catch(() => ({}));
     const fullName = (body.fullName || '').toString().trim();
-    const schoolUsername = (body.schoolUsername || '').toString().trim().toLowerCase();
+    const phone = (body.phone || '').toString().trim();
     const inviteCode = (body.inviteCode || '').toString().trim().toUpperCase();
 
-    if (!fullName) return Response.json({ error: 'Full name is required', field: 'fullName' }, { status: 400 });
-    if (!schoolUsername) return Response.json({ error: 'School username is required', field: 'schoolUsername' }, { status: 400 });
     if (!inviteCode) return Response.json({ error: 'Invitation code is required', field: 'inviteCode' }, { status: 400 });
 
-    // 1. Find the school by username (service role — School read is open, but be consistent)
-    const schools = await base44.asServiceRole.entities.School.filter({ username: schoolUsername });
-    if (schools.length === 0) {
-      return Response.json({ error: 'No school found with this username', field: 'schoolUsername' }, { status: 400 });
-    }
-    const school = schools[0];
+    // Derive teacher name from request or fall back to user's existing name
+    const teacherName = fullName || user.full_name || `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
 
-    // 2. Validate the invitation code (service role bypasses RLS — the registering
-    //    teacher has no school_id yet, so a user-scoped read would return nothing)
+    // 1. Look up the invitation code directly (service role bypasses RLS —
+    //    the teacher may not have school_id yet)
     const codes = await base44.asServiceRole.entities.InvitationCode.filter({
       code: inviteCode,
-      school_id: school.id,
       used: false,
     });
     if (codes.length === 0) {
@@ -34,23 +27,39 @@ export default async function(req: Request): Promise<Response> {
     }
     const codeRecord = codes[0];
 
-    // 3. Check if teacher record already exists for this email in this school
+    // 2. Check expiry
+    if (codeRecord.expiry_date) {
+      const expiry = new Date(codeRecord.expiry_date + 'T23:59:59');
+      if (expiry < new Date()) {
+        return Response.json({ error: 'This invitation code has expired', field: 'inviteCode' }, { status: 400 });
+      }
+    }
+
+    // 3. Get school from the invitation code
+    const schools = await base44.asServiceRole.entities.School.filter({ id: codeRecord.school_id });
+    const school = schools[0];
+    if (!school) {
+      return Response.json({ error: 'School not found for this invitation', field: 'inviteCode' }, { status: 400 });
+    }
+
+    // 4. Check if teacher record already exists for this email in this school
     const existingTeachers = await base44.asServiceRole.entities.Teacher.filter({ email: user.email, school_id: school.id });
     if (existingTeachers.length > 0) {
       return Response.json({ error: 'You are already registered as a teacher in this school', field: 'inviteCode' }, { status: 400 });
     }
 
-    // 4. Create teacher record
+    // 5. Create teacher record
     const teacher = await base44.asServiceRole.entities.Teacher.create({
-      full_name: fullName,
+      full_name: teacherName,
       email: user.email,
+      phone: phone || undefined,
       school_id: school.id,
       user_id: user.id,
       invitation_code: codeRecord.code,
       status: 'active',
     });
 
-    // 5. Mark invite code as used (service role bypasses RLS)
+    // 6. Mark invite code as used
     await base44.asServiceRole.entities.InvitationCode.update(codeRecord.id, {
       used: true,
       used_by_email: user.email,

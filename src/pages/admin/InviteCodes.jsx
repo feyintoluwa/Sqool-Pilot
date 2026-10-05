@@ -25,6 +25,8 @@ export default function InviteCodes() {
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [label, setLabel] = useState("");
+  const [teacherName, setTeacherName] = useState("");
+  const [expiryDate, setExpiryDate] = useState("");
   const [generated, setGenerated] = useState(generateCode());
   const qc = useQueryClient();
 
@@ -40,6 +42,8 @@ export default function InviteCodes() {
       qc.invalidateQueries({ queryKey: ["invite-codes"] });
       setOpen(false);
       setLabel("");
+      setTeacherName("");
+      setExpiryDate("");
       setGenerated(generateCode());
       toast.success("Invitation code created");
     },
@@ -56,6 +60,9 @@ export default function InviteCodes() {
       code: generated,
       school_id: school.id,
       school_username: school.username,
+      role: "teacher",
+      teacher_name: teacherName.trim() || undefined,
+      expiry_date: expiryDate || undefined,
       label: label.trim() || undefined,
       used: false,
     });
@@ -138,6 +145,15 @@ export default function InviteCodes() {
               <Button variant="outline" size="icon" onClick={() => setGenerated(generateCode())} title="Regenerate">
                 <RefreshCw className="h-4 w-4" />
               </Button>
+            </div>
+            <div>
+              <Label>Teacher name (optional)</Label>
+              <Input value={teacherName} onChange={(e) => setTeacherName(e.target.value)} placeholder="e.g. John Adewale" className="mt-1.5 h-10 rounded-xl" />
+              <p className="text-xs text-muted-foreground mt-1">Pre-fills the teacher's name during registration</p>
+            </div>
+            <div>
+              <Label>Expiry date (optional)</Label>
+              <Input type="date" value={expiryDate} onChange={(e) => setExpiryDate(e.target.value)} className="mt-1.5 h-10 rounded-xl" />
             </div>
             <div>
               <Label>Label (optional)</Label>
