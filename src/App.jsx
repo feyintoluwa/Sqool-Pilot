@@ -15,7 +15,6 @@ import { Loader2 } from "@/lib/icons";
 
 // Pages — lazy-loaded so the initial bundle stays small and the first screen renders fast
 const Landing = lazy(() => import("./pages/Landing"));
-const RoleSetup = lazy(() => import("./pages/RoleSetup"));
 const SchoolOnboarding = lazy(() => import("./pages/SchoolOnboarding"));
 const TeacherOnboarding = lazy(() => import("./pages/TeacherOnboarding"));
 
@@ -186,7 +185,6 @@ function RoleRouter() {
         <Route path="/parent-register" element={<ParentRegister />} />
         <Route path="/parent-connect" element={<ParentConnect />} />
         <Route path="/payment/callback" element={<PaymentCallback />} />
-        <Route path="/setup" element={<RoleSetup />} />
         <Route path="/school-register" element={<SchoolOnboarding />} />
         <Route path="/teacher-register" element={<TeacherOnboarding />} />
 

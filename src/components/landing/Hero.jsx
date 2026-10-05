@@ -18,7 +18,7 @@ export default function Hero() {
               schools.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-2.5">
-              <AppButton to="/login?returnTo=/setup">Register your school</AppButton>
+              <AppButton to="/school-register">Register your school</AppButton>
               <AppButton to="/teacher-register" variant="outline">Join as a teacher</AppButton>
               <AppButton to="/parent-register" variant="outline">I'm a Parent</AppButton>
               <LinkButton href="#product" className="sm:ml-1">See how it works</LinkButton>

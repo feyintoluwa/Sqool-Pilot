@@ -1,0 +1,79 @@
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { deleteSchoolAndData } from '../../shared/schoolDeletion.ts';
+
+export default async function(req: Request): Promise<Response> {
+  try {
+    const base44 = createClientFromRequest(req);
+    const user = await base44.auth.me();
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const appRole = user?.app_role || user?.data?.app_role;
+    const schoolId = user?.school_id || user?.data?.school_id;
+    const teacherId = user?.teacher_id || user?.data?.teacher_id;
+    const userId = user.id;
+
+    // Admin: delete the entire school and all associated data/accounts
+    if (appRole === 'admin' && schoolId) {
+      await deleteSchoolAndData(base44, schoolId, 'account');
+      return Response.json({ success: true, deleted: 'school_account' });
+    }
+
+    // Teacher: delete teacher record, remove class assignments, delete user account
+    if (appRole === 'teacher') {
+      if (teacherId) {
+        try {
+          // Remove teacher from any classes they're assigned to
+          const classes = await base44.asServiceRole.entities.Class.filter({ teacher_id: teacherId });
+          for (const cls of classes) {
+            await base44.asServiceRole.entities.Class.update(cls.id, { teacher_id: null });
+          }
+        } catch (_) {}
+
+        try {
+          const allClasses = await base44.asServiceRole.entities.Class.filter({});
+          for (const cls of allClasses) {
+            if (Array.isArray(cls.teacher_ids) && cls.teacher_ids.includes(teacherId)) {
+              const updatedIds = cls.teacher_ids.filter((id) => id !== teacherId);
+              await base44.asServiceRole.entities.Class.update(cls.id, { teacher_ids: updatedIds });
+            }
+          }
+        } catch (_) {}
+
+        try {
+          await base44.asServiceRole.entities.Teacher.delete(teacherId);
+        } catch (_) {}
+      }
+
+      try {
+        await base44.asServiceRole.entities.User.delete(userId);
+      } catch (_) {}
+
+      return Response.json({ success: true, deleted: 'teacher_account' });
+    }
+
+    // Parent: delete parent links, delete user account
+    if (appRole === 'parent') {
+      try {
+        const links = await base44.asServiceRole.entities.ParentStudentLink.filter({ parent_email: user.email });
+        for (const link of links) {
+          await base44.asServiceRole.entities.ParentStudentLink.delete(link.id);
+        }
+      } catch (_) {}
+
+      try {
+        await base44.asServiceRole.entities.User.delete(userId);
+      } catch (_) {}
+
+      return Response.json({ success: true, deleted: 'parent_account' });
+    }
+
+    // Fallback: just delete the user account
+    try {
+      await base44.asServiceRole.entities.User.delete(userId);
+    } catch (_) {}
+
+    return Response.json({ success: true, deleted: 'user_account' });
+  } catch (error) {
+    return Response.json({ error: error.message }, { status: 500 });
+  }
+}

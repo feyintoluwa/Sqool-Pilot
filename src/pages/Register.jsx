@@ -52,7 +52,7 @@ export default function Register() {
     try {
       await base44.auth.verifyOtp({ email, otpCode: otp });
       const { access_token } = await base44.auth.loginViaEmailPassword(email, password);
-      window.location.href = "/setup";
+      window.location.href = "/school-register";
     } catch (err) {
       setError(err?.message || "Invalid or expired verification code.");
       setVerifying(false);
@@ -192,7 +192,7 @@ export default function Register() {
         <Button type="submit" className="w-full h-11" loading={loading}>
           Create account
         </Button>
-        <SocialAuthButtons returnTo="/setup" />
+        <SocialAuthButtons returnTo="/school-register" />
       </form>
     </AuthLayout>
   );

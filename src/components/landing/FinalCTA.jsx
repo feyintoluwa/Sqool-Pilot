@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 
 export default function FinalCTA() {
   const navigate = useNavigate();
-  const start = () => navigate("/login?returnTo=/setup");
+  const start = () => navigate("/school-register");
   const login = () => navigate("/login");
 
   return (

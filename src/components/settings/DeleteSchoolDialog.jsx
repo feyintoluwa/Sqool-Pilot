@@ -62,7 +62,7 @@ export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteT
       handleClose();
       // Redirect to landing after account deletion
       if (deleteType === "account") {
-        setTimeout(() => { window.location.href = "/"; }, 1500);
+        setTimeout(() => { window.location.href = "/register"; }, 1500);
       }
     } catch (err) {
       toast.error(err.message || "Deletion failed. Please try again.");

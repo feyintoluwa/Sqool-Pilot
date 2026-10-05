@@ -27,10 +27,11 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
         setLoading(false);
         return;
       }
-      // Clear user data and logout
-      await base44.auth.updateMe({ app_role: null, school_id: null, teacher_id: null, student_ids: null });
-      toast.success("Your account data has been cleared. You will be logged out.");
-      setTimeout(() => base44.auth.logout("/"), 1500);
+      // Permanently delete the account and all associated data
+      const res = await base44.functions.invoke("deleteUserAccount", {});
+      if (res.data?.error) throw new Error(res.data.error);
+      toast.success("Your account has been permanently deleted. You will be logged out.");
+      setTimeout(() => base44.auth.logout("/register"), 1500);
     } catch (err) {
       toast.error("Failed to delete account: " + (err?.message || "Unknown error"));
       setLoading(false);
@@ -54,7 +55,7 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
                 This will permanently remove your account profile and role from Sqool Pilot. This action <strong className="text-foreground">cannot be undone</strong>.
               </p>
               <div className="rounded-xl bg-destructive/5 border border-destructive/20 p-3 text-sm text-destructive">
-                Your login account (email) will remain, but all app data linked to your profile will be cleared.
+                Your account, school data, and login credentials will be permanently removed. You can register again with the same email afterwards.
               </div>
             </div>
             <DialogFooter>

@@ -54,7 +54,7 @@ export default function LandingNav() {
               <AppButton to="/login" variant="ghost" className="px-3">
                 Login
               </AppButton>
-              <AppButton to="/login?returnTo=/setup" className="px-4">
+              <AppButton to="/school-register" className="px-4">
                 Register your school
               </AppButton>
             </div>
@@ -88,7 +88,7 @@ export default function LandingNav() {
             )}
             </nav>
             <div className="flex flex-col gap-2 pb-5 pt-4">
-              <AppButton to="/login?returnTo=/setup">Register your school</AppButton>
+              <AppButton to="/school-register">Register your school</AppButton>
               <AppButton to="/teacher-register" variant="outline">
                 Join as a teacher
               </AppButton>

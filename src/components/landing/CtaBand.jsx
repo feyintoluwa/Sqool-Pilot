@@ -18,7 +18,7 @@ export default function CtaBand({
             </p>
           </div>
           <div className="flex flex-col gap-2.5 sm:flex-row md:flex-col md:items-stretch">
-            <AppButton to="/login?returnTo=/setup" variant="inverse">
+            <AppButton to="/school-register" variant="inverse">
               Register your school
             </AppButton>
             <AppButton to="/teacher-register" variant="inverse">

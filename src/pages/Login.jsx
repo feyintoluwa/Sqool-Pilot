@@ -38,7 +38,7 @@ export default function Login() {
       } else if (appRole) {
         window.location.href = `/${appRole}`;
       } else {
-        window.location.href = "/setup";
+        window.location.href = "/register";
       }
     } catch (err) {
       setError(err?.message || "Could not sign in. Check your email and password.");
