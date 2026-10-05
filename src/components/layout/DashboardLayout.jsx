@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useState, Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 
-import { Menu, X, Calendar } from "@/lib/icons";
+import { Menu, X, Calendar, Loader2 } from "@/lib/icons";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
@@ -105,8 +105,14 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -6 }}
               transition={{ duration: 0.15, ease: "easeOut" }}>
-              
-              {role === "admin" ? <AcademicYearSetupGate><Outlet /></AcademicYearSetupGate> : <Outlet />}
+
+              <Suspense fallback={
+                <div className="flex items-center justify-center min-h-[50vh]">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              }>
+                {role === "admin" ? <AcademicYearSetupGate><Outlet /></AcademicYearSetupGate> : <Outlet />}
+              </Suspense>
             </motion.div>
           </AnimatePresence>
         </main>
