@@ -1,13 +1,12 @@
 import { ArrowLeft } from "@/lib/icons";
-
-const SQOOL_LOGO = "https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg";
+import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 
 export default function OnboardingShell({ title, subtitle, children, onBack, footer }) {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="w-full border-b border-border">
         <div className="h-16 flex items-center justify-center px-4">
-          <img src={SQOOL_LOGO} alt="Sqool Pilot" className="h-8" />
+          <AppHeaderLogo className="w-[48vw] max-w-64 h-auto" />
         </div>
       </header>
       <div className="flex-1 flex items-center justify-center px-4 py-8">

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { motion, AnimatePresence } from "framer-motion";
+import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 import AppLoader from "@/components/shared/AppLoader";
 import SearchChildForm from "@/components/parent/connect/SearchChildForm";
 import ConfirmChild from "@/components/parent/connect/ConfirmChild";
@@ -122,9 +123,8 @@ export default function ParentConnect() {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="w-full bg-background border-b border-border">
-        <div className="h-16 flex items-center justify-center gap-2.5 px-4">
-          <img src={SQOOL_LOGO} alt="Sqool Pilot" className="h-10 w-10 shrink-0" />
-          <span className="font-bold text-foreground text-2xl tracking-tight">SQOOL PILOT</span>
+        <div className="h-16 flex items-center justify-center px-4">
+          <AppHeaderLogo className="w-[48vw] max-w-64 h-auto" />
         </div>
       </header>
 

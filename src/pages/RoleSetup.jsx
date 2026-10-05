@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Shield, BookOpen, Users, ArrowRight } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
+import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 import { motion } from "framer-motion";
 
 const roles = [
@@ -71,9 +72,7 @@ export default function RoleSetup() {
         className="w-full max-w-lg"
       >
         <div className="text-center mb-8">
-          <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png" alt="Skool Pilot Logo" className="h-full w-full object-contain" />
-          </div>
+          <AppHeaderLogo className="w-64 h-auto mb-4" />
           <h1 className="text-2xl font-bold">Welcome to Skool Pilot</h1>
           <p className="text-muted-foreground mt-2">Let's set up your account</p>
         </div>

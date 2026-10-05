@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { School, ArrowRight, AlertCircle, Info } from "@/lib/icons";
 import { motion } from "framer-motion";
+import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 
 export default function SchoolRegister() {
   const navigate = useNavigate();
@@ -125,9 +126,7 @@ export default function SchoolRegister() {
     <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
         <div className="text-center mb-8">
-          <div className="inline-flex h-12 w-12 rounded-xl overflow-hidden items-center justify-center mb-4">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Sqool Pilot Logo" className="h-full w-full object-contain" />
-          </div>
+          <AppHeaderLogo className="w-64 h-auto mb-4" />
           <h1 className="text-2xl font-bold">Register Your School</h1>
           <p className="text-muted-foreground mt-2">Create a Sqool Pilot account for your school</p>
         </div>
