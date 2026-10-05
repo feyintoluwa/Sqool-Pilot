@@ -15,7 +15,7 @@ import { ThemeProvider } from "@/lib/ThemeContext";
 // Pages
 import Landing from "./pages/Landing";
 import RoleSetup from "./pages/RoleSetup";
-import SchoolRegister from "./pages/SchoolRegister";
+import SchoolOnboarding from "./pages/SchoolOnboarding";
 import TeacherRegister from "./pages/TeacherRegister";
 
 // Admin
@@ -177,7 +177,7 @@ function RoleRouter() {
       <Route path="/parent-connect" element={<ParentConnect />} />
       <Route path="/payment/callback" element={<PaymentCallback />} />
       <Route path="/setup" element={<RoleSetup />} />
-      <Route path="/school-register" element={<SchoolRegister />} />
+      <Route path="/school-register" element={<SchoolOnboarding />} />
       <Route path="/teacher-register" element={<TeacherRegister />} />
 
       {/* Admin routes */}

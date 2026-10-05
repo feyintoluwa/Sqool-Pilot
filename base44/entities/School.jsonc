@@ -10,6 +10,24 @@
       "type": "string",
       "description": "Unique school username (lowercase, no spaces)"
     },
+    "school_type": {
+      "type": "string",
+      "enum": [
+        "nursery_primary",
+        "secondary",
+        "nursery_primary_secondary",
+        "other"
+      ],
+      "description": "Type of school offering"
+    },
+    "state": {
+      "type": "string",
+      "description": "Nigerian state where the school is located"
+    },
+    "city": {
+      "type": "string",
+      "description": "City or town where the school is located"
+    },
     "admin_email": {
       "type": "string",
       "description": "Email of the admin user who registered the school"
@@ -17,6 +35,10 @@
     "admin_user_id": {
       "type": "string",
       "description": "User ID of the admin"
+    },
+    "admin_phone": {
+      "type": "string",
+      "description": "Phone number of the school administrator"
     },
     "logo_url": {
       "type": "string",
