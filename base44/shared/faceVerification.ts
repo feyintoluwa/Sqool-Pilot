@@ -1,4 +1,5 @@
 // Shared face-verification helpers used by verifyTeacherFace and submitTeacherPhoto.
+// Now uses embedding comparison (cosine similarity) instead of Gemini InvokeLLM.
 
 // Validates an image URL to prevent SSRF: must be https, host on a trusted
 // storage domain, and not resolve to private/internal or metadata addresses.
@@ -30,46 +31,26 @@ export function validateImageUrl(url: string): void {
   }
 }
 
-const MATCH_THRESHOLD = 70;
+// Conservative cosine similarity threshold (0–1 scale).
+const MATCH_THRESHOLD = 0.5;
 
-const RESPONSE_JSON_SCHEMA = {
-  type: 'object',
-  properties: {
-    is_same_person: { type: 'boolean' },
-    confidence: { type: 'number' },
-    reason: { type: 'string' },
-  },
-  required: ['is_same_person', 'confidence'],
-};
-
-// Compares two face photos via the vision LLM and returns { matched, similarity }.
-export async function verifyFaceMatch(base44, referenceUrl: string, selfieUrl: string) {
-  const prompt = [
-    'You are a face-matching assistant for a school staff attendance system.',
-    'You are given two photos of people.',
-    'The FIRST image is the stored reference photo of a teacher.',
-    'The SECOND image is a live selfie just captured.',
-    'Decide whether the two photos show the SAME person.',
-    'Return a confidence score from 0 to 100 indicating how certain you are.',
-    'Consider facial structure, features, and overall likeness.',
-    'Be lenient about lighting, angle, and minor expression differences — these are selfies taken on a phone.',
-    'Respond strictly in the requested JSON shape.',
-  ].join(' ');
-
-  const result = await base44.asServiceRole.integrations.Core.InvokeLLM({
-    prompt,
-    file_urls: [referenceUrl, selfieUrl],
-    response_json_schema: RESPONSE_JSON_SCHEMA,
-  });
-
-  const verdict = typeof result === 'string' ? JSON.parse(result) : result;
-
-  if (!verdict || typeof verdict.is_same_person !== 'boolean' || typeof verdict.confidence !== 'number') {
-    throw new Error('Could not verify face from the photos');
+// Returns cosine similarity between two equal-length numeric arrays (-1 to 1).
+export function cosineSimilarity(a: number[], b: number[]): number {
+  if (!a || !b || a.length !== b.length) return 0;
+  let dot = 0, magA = 0, magB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    magA += a[i] * a[i];
+    magB += b[i] * b[i];
   }
+  const denom = Math.sqrt(magA) * Math.sqrt(magB);
+  if (denom === 0) return 0;
+  return dot / denom;
+}
 
-  const matched = verdict.is_same_person === true && verdict.confidence >= MATCH_THRESHOLD;
-  const similarity = Math.round(verdict.confidence);
-
-  return { matched, similarity };
+// Compares two embeddings and returns { matched, similarity }.
+// No AI API call — pure math on two float arrays.
+export function compareEmbeddings(reference: number[], candidate: number[], threshold: number = MATCH_THRESHOLD) {
+  const sim = cosineSimilarity(reference, candidate);
+  return { matched: sim >= threshold, similarity: Math.round(sim * 100) };
 }

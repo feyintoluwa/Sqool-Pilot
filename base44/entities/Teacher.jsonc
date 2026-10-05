@@ -64,6 +64,22 @@
       "default": "none",
       "description": "State of the face reference photo: none=pending_approval=awaiting admin, approved=active, rejected=needs resubmit"
     },
+    "face_embedding": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "128-dimensional face embedding generated locally from the approved reference photo. Used for browser-side face matching during attendance."
+    },
+    "face_embedding_model": {
+      "type": "string",
+      "description": "Model identifier for the face embedding (e.g. facenet-v1)"
+    },
+    "face_embedding_date": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO datetime when the face embedding was last generated"
+    },
     "description": {
       "type": "string",
       "description": "Optional free-form note",
