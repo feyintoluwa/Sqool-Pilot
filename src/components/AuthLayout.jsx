@@ -1,7 +1,7 @@
 import React from "react";
 
 const SQOOL_LOGO =
-  "https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg";
+"https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg";
 
 export default function AuthLayout({ icon: Icon, title, subtitle, footer, children }) {
   return (
@@ -10,7 +10,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
       <header className="w-full bg-background border-b border-border">
         <div className="h-16 flex items-center justify-center gap-2.5 px-4">
           <img src={SQOOL_LOGO} alt="Sqool Pilot" className="h-10 w-10 shrink-0" />
-          <span className="font-bold text-foreground text-2xl tracking-tight">SQOOL PILOT</span>
+          <span className="font-bold text-foreground text-2xl tracking-tight hidden">SQOOL PILOT</span>
         </div>
       </header>
 
@@ -20,20 +20,20 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
           <div className="bg-card rounded-lg border border-border p-6 sm:p-8">
             <div className="mb-6">
               <h1 className="text-2xl font-bold tracking-tight text-foreground">{title}</h1>
-              {subtitle && (
-                <p className="text-muted-foreground mt-1 text-sm">{subtitle}</p>
-              )}
+              {subtitle &&
+              <p className="text-muted-foreground mt-1 text-sm">{subtitle}</p>
+              }
             </div>
             {children}
           </div>
 
-          {footer && (
-            <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3.5 text-center text-sm text-foreground">
+          {footer &&
+          <div className="mt-4 rounded-lg border border-primary/20 bg-primary/5 px-4 py-3.5 text-center text-sm text-foreground">
               {footer}
             </div>
-          )}
+          }
         </div>
       </div>
-    </div>
-  );
+    </div>);
+
 }
