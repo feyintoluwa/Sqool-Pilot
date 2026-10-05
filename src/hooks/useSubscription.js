@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { canUseFeature, isWithinLimit, getPlanLimit, isSubscriptionActive } from "@/lib/subscriptionConfig";
 
 /**
@@ -8,16 +9,10 @@ import { canUseFeature, isWithinLimit, getPlanLimit, isSubscriptionActive } from
  * Also exposes userRole so components can show role-appropriate upgrade messages.
  */
 export function useSubscription(schoolId) {
+  const { user } = useAuth();
   const [subscription, setSubscription] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [userRole, setUserRole] = useState("admin");
-
-  useEffect(() => {
-    // Get current user's app_role
-    base44.auth.me().then((u) => {
-      if (u?.app_role) setUserRole(u.app_role);
-    }).catch(() => {});
-  }, []);
+  const userRole = user?.app_role || "admin";
 
   useEffect(() => {
     if (!schoolId) { setLoading(false); return; }

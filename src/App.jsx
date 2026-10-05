@@ -6,68 +6,86 @@ import { BrowserRouter as Router, Route, Routes, Navigate } from "react-router-d
 import PageNotFound from "./lib/PageNotFound";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import UserNotRegisteredError from "@/components/UserNotRegisteredError";
-import { useState, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
+import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { base44 } from "@/api/base44Client";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
 import { ThemeProvider } from "@/lib/ThemeContext";
+import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import { Loader2 } from "@/lib/icons";
 
-// Pages
-import Landing from "./pages/Landing";
-import RoleSetup from "./pages/RoleSetup";
-import SchoolOnboarding from "./pages/SchoolOnboarding";
-import TeacherOnboarding from "./pages/TeacherOnboarding";
+// Pages — lazy-loaded so the initial bundle stays small and the first screen renders fast
+const Landing = lazy(() => import("./pages/Landing"));
+const RoleSetup = lazy(() => import("./pages/RoleSetup"));
+const SchoolOnboarding = lazy(() => import("./pages/SchoolOnboarding"));
+const TeacherOnboarding = lazy(() => import("./pages/TeacherOnboarding"));
 
 // Admin
-import AdminDashboard from "./pages/admin/Dashboard";
-import Teachers from "./pages/admin/Teachers";
-import Students from "./pages/admin/Students";
-import Classes from "./pages/admin/Classes";
-import AdminAttendance from "./pages/admin/Attendance";
-import AdminGrades from "./pages/admin/Grades";
-import AdminNotices from "./pages/admin/Notices";
-import AdminSettings from "./pages/admin/Settings";
-import InviteCodes from "./pages/admin/InviteCodes";
-import AcademicYears from "./pages/admin/AcademicYears";
-import Subjects from "./pages/admin/Subjects";
-import SchoolCalendar from "./pages/admin/SchoolCalendar";
-import FeeStructure from "./pages/admin/FeeStructure";
-import FeeRecords from "./pages/admin/FeeRecords";
-import AdminTeacherAttendance from "./pages/admin/TeacherAttendance";
-import TeacherAttendanceConfig from "./pages/admin/TeacherAttendanceConfig";
-import ParentLinks from "./pages/admin/ParentLinks";
-import AdminManagement from "./pages/admin/AdminManagement";
-import AdminSubscription from "./pages/admin/Subscription";
-import PlatformSubscriptions from "./pages/admin/PlatformSubscriptions";
+const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
+const Teachers = lazy(() => import("./pages/admin/Teachers"));
+const Students = lazy(() => import("./pages/admin/Students"));
+const Classes = lazy(() => import("./pages/admin/Classes"));
+const AdminAttendance = lazy(() => import("./pages/admin/Attendance"));
+const AdminGrades = lazy(() => import("./pages/admin/Grades"));
+const AdminNotices = lazy(() => import("./pages/admin/Notices"));
+const AdminSettings = lazy(() => import("./pages/admin/Settings"));
+const InviteCodes = lazy(() => import("./pages/admin/InviteCodes"));
+const AcademicYears = lazy(() => import("./pages/admin/AcademicYears"));
+const Subjects = lazy(() => import("./pages/admin/Subjects"));
+const SchoolCalendar = lazy(() => import("./pages/admin/SchoolCalendar"));
+const FeeStructure = lazy(() => import("./pages/admin/FeeStructure"));
+const FeeRecords = lazy(() => import("./pages/admin/FeeRecords"));
+const AdminTeacherAttendance = lazy(() => import("./pages/admin/TeacherAttendance"));
+const TeacherAttendanceConfig = lazy(() => import("./pages/admin/TeacherAttendanceConfig"));
+const ParentLinks = lazy(() => import("./pages/admin/ParentLinks"));
+const AdminManagement = lazy(() => import("./pages/admin/AdminManagement"));
+const AdminSubscription = lazy(() => import("./pages/admin/Subscription"));
+const PlatformSubscriptions = lazy(() => import("./pages/admin/PlatformSubscriptions"));
 
 // Auth
-import Login from "./pages/Login";
-import Register from "./pages/Register";
-import ForgotPassword from "./pages/ForgotPassword";
-import ResetPassword from "./pages/ResetPassword";
-import ParentRegister from "./pages/ParentRegister";
-import ParentConnect from "./pages/ParentConnect";
-import PaymentCallback from "./pages/PaymentCallback";
+const Login = lazy(() => import("./pages/Login"));
+const Register = lazy(() => import("./pages/Register"));
+const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
+const ResetPassword = lazy(() => import("./pages/ResetPassword"));
+const ParentRegister = lazy(() => import("./pages/ParentRegister"));
+const ParentConnect = lazy(() => import("./pages/ParentConnect"));
+const PaymentCallback = lazy(() => import("./pages/PaymentCallback"));
 
 // Teacher
-import TeacherAttendancePage from "./pages/teacher/TeacherAttendance";
-import TeacherDashboard from "./pages/teacher/Dashboard";
-import MyClass from "./pages/teacher/MyClass";
-import TeacherAttendance from "./pages/teacher/Attendance";
-import TeacherGrades from "./pages/teacher/Grades";
-import TeacherNotices from "./pages/teacher/Notices";
+const TeacherAttendancePage = lazy(() => import("./pages/teacher/TeacherAttendance"));
+const TeacherDashboard = lazy(() => import("./pages/teacher/Dashboard"));
+const MyClass = lazy(() => import("./pages/teacher/MyClass"));
+const TeacherAttendance = lazy(() => import("./pages/teacher/Attendance"));
+const TeacherGrades = lazy(() => import("./pages/teacher/Grades"));
+const TeacherNotices = lazy(() => import("./pages/teacher/Notices"));
 
 // Parent
-import ParentDashboard from "./pages/parent/Dashboard";
-import ParentAttendance from "./pages/parent/Attendance";
-import ParentGrades from "./pages/parent/Grades";
-import ParentNotices from "./pages/parent/Notices";
-import ParentFees from "./pages/parent/Fees";
+const ParentDashboard = lazy(() => import("./pages/parent/Dashboard"));
+const ParentAttendance = lazy(() => import("./pages/parent/Attendance"));
+const ParentGrades = lazy(() => import("./pages/parent/Grades"));
+const ParentNotices = lazy(() => import("./pages/parent/Notices"));
+const ParentFees = lazy(() => import("./pages/parent/Fees"));
 
 // Layout
-import DashboardLayout from "./components/layout/DashboardLayout";
+const DashboardLayout = lazy(() => import("./components/layout/DashboardLayout"));
+
+function DefaultSpinner() {
+  return (
+    <div className="flex items-center justify-center h-[50vh]">
+      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+    </div>
+  );
+}
+
+function StartupScreen() {
+  return (
+    <div className="fixed inset-0 flex items-center justify-center bg-background">
+      <AppHeaderLogo className="w-64 h-auto" />
+    </div>
+  );
+}
 
 function RoleRouter() {
+  const { user: authUser, isAuthenticated } = useAuth();
   const [role, setRole] = useState(null);
   const [userName, setUserName] = useState("");
   const [userEmail, setUserEmail] = useState("");
@@ -85,42 +103,42 @@ function RoleRouter() {
 
   useEffect(() => {
     const load = async () => {
-      const isAuth = await base44.auth.isAuthenticated();
-      if (!isAuth) {
+      if (!isAuthenticated || !authUser) {
         setLoading(false);
         return;
       }
-      const user = await base44.auth.me();
+      const user = authUser;
       const appRole = user?.app_role || null;
       setRole(appRole);
       const composedName = (user?.first_name || user?.last_name) ? `${user.first_name || ""} ${user.last_name || ""}`.trim() : (user?.full_name || "");
       setUserName(composedName);
       setUserEmail(user?.email || "");
-      setIsPlatformOwner(user?.role === "admin"); // Base44 platform-level admin
+      setIsPlatformOwner(user?.role === "admin");
 
-      // Fetch role-specific display name and school name
       if (appRole === "admin" && user?.school_id) {
-        const schools = await base44.entities.School.filter({ id: user.school_id });
+        // These three queries are independent — run them in parallel
+        const [schools, myTeachers, adminRecords] = await Promise.all([
+          base44.entities.School.filter({ id: user.school_id }),
+          base44.entities.Teacher.filter({ user_id: user.id }),
+          base44.entities.SchoolAdmin.filter({ school_id: user.school_id, user_id: user.id }),
+        ]);
         const school = schools[0];
         setSchoolName(school?.name || "");
         setDisplayName(composedName);
-        const myTeachers = await base44.entities.Teacher.filter({ user_id: user.id });
         setHasTeacherRole(myTeachers.length > 0);
-        // Fetch SchoolAdmin record for permissions + title
-        const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: user.school_id, user_id: user.id });
         const myAdminRecord = adminRecords[0] || null;
         setAdminRecord(myAdminRecord);
         setAdminTitle(myAdminRecord?.title || "");
         adminRecordIdRef.current = myAdminRecord?.id || null;
         setIsSchoolOwner(school?.admin_user_id === user.id || myAdminRecord?.is_owner === true);
       } else if (appRole === "teacher" && user?.teacher_id) {
-        const teachers = await base44.entities.Teacher.filter({ id: user.teacher_id });
+        const [teachers, schools] = await Promise.all([
+          base44.entities.Teacher.filter({ id: user.teacher_id }),
+          user?.school_id ? base44.entities.School.filter({ id: user.school_id }) : Promise.resolve([]),
+        ]);
         const teacher = teachers[0];
         setDisplayName(teacher?.full_name || user?.full_name || "");
-        if (user?.school_id) {
-          const schools = await base44.entities.School.filter({ id: user.school_id });
-          setSchoolName(schools[0]?.name || "");
-        }
+        setSchoolName(schools[0]?.name || "");
       } else if (appRole === "parent" && user?.email) {
         const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
         setHasLinkedChildren(links.length > 0);
@@ -141,7 +159,6 @@ function RoleRouter() {
           const evtRecordId = event.data?.id;
           const myId = userIdRef.current;
           const myAdminId = adminRecordIdRef.current;
-          // Reload if the event affects the current user's admin record
           if (evtUserId === myId || (event.type === "delete" && evtRecordId === myAdminId)) {
             window.location.reload();
           }
@@ -150,81 +167,73 @@ function RoleRouter() {
       }
     };
     load();
-  }, []);
+  }, [isAuthenticated, authUser?.id]);
 
   if (loading) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <motion.img
-          src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png"
-          alt="Loading"
-          animate={{ scale: [1, 1.15, 1] }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-          className="w-20 h-20"
-        />
-      </div>
-    );
+    return <DefaultSpinner />;
   }
 
   return (
-    <Routes>
-      <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : `/${role}`} /> : <Landing />} />
-      <Route path="/login" element={<Login />} />
-      <Route path="/register" element={<Register />} />
-      <Route path="/forgot-password" element={<ForgotPassword />} />
-      <Route path="/reset-password" element={<ResetPassword />} />
-      <Route path="/parent-register" element={<ParentRegister />} />
-      <Route path="/parent-connect" element={<ParentConnect />} />
-      <Route path="/payment/callback" element={<PaymentCallback />} />
-      <Route path="/setup" element={<RoleSetup />} />
-      <Route path="/school-register" element={<SchoolOnboarding />} />
-      <Route path="/teacher-register" element={<TeacherOnboarding />} />
+    <Suspense fallback={<DefaultSpinner />}>
+      <Routes>
+        <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : `/${role}`} /> : <Landing />} />
+        <Route path="/login" element={<Login />} />
+        <Route path="/register" element={<Register />} />
+        <Route path="/forgot-password" element={<ForgotPassword />} />
+        <Route path="/reset-password" element={<ResetPassword />} />
+        <Route path="/parent-register" element={<ParentRegister />} />
+        <Route path="/parent-connect" element={<ParentConnect />} />
+        <Route path="/payment/callback" element={<PaymentCallback />} />
+        <Route path="/setup" element={<RoleSetup />} />
+        <Route path="/school-register" element={<SchoolOnboarding />} />
+        <Route path="/teacher-register" element={<TeacherOnboarding />} />
 
-      {/* Admin routes */}
-      <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} hasTeacherRole={hasTeacherRole} adminRecord={adminRecord} isSchoolOwner={isSchoolOwner} adminTitle={adminTitle} />}>
-        <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
-        <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
-        <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
-        <Route path="/admin/classes" element={role === "admin" ? <Classes /> : <Navigate to="/" />} />
-        <Route path="/admin/attendance" element={role === "admin" ? <AdminAttendance /> : <Navigate to="/" />} />
-        <Route path="/admin/grades" element={role === "admin" ? <AdminGrades /> : <Navigate to="/" />} />
-        <Route path="/admin/notices" element={role === "admin" ? <AdminNotices /> : <Navigate to="/" />} />
-        <Route path="/admin/settings" element={role === "admin" ? <AdminSettings /> : <Navigate to="/" />} />
-        <Route path="/admin/invite-codes" element={role === "admin" ? <InviteCodes /> : <Navigate to="/" />} />
-        <Route path="/admin/academic-years" element={role === "admin" ? <AcademicYears /> : <Navigate to="/" />} />
-        <Route path="/admin/subjects" element={role === "admin" ? <Subjects /> : <Navigate to="/" />} />
-        <Route path="/admin/calendar" element={role === "admin" ? <SchoolCalendar /> : <Navigate to="/" />} />
-        <Route path="/admin/fee-structure" element={role === "admin" ? <FeeStructure /> : <Navigate to="/" />} />
-        <Route path="/admin/fee-records" element={role === "admin" ? <FeeRecords /> : <Navigate to="/" />} />
-        <Route path="/admin/teacher-attendance" element={role === "admin" ? <AdminTeacherAttendance /> : <Navigate to="/" />} />
-        <Route path="/admin/teacher-attendance-config" element={role === "admin" ? <TeacherAttendanceConfig /> : <Navigate to="/" />} />
-        <Route path="/admin/parent-links" element={role === "admin" ? <ParentLinks /> : <Navigate to="/" />} />
-        <Route path="/admin/admin-management" element={role === "admin" ? <AdminManagement /> : <Navigate to="/" />} />
-        <Route path="/admin/subscription" element={role === "admin" ? <AdminSubscription /> : <Navigate to="/" />} />
-        <Route path="/admin/platform-subscriptions" element={role === "admin" ? <PlatformSubscriptions /> : <Navigate to="/" />} />
-      </Route>
+        {/* Admin routes */}
+        <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} hasTeacherRole={hasTeacherRole} adminRecord={adminRecord} isSchoolOwner={isSchoolOwner} adminTitle={adminTitle} />}>
+          <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
+          <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
+          <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
+          <Route path="/admin/classes" element={role === "admin" ? <Classes /> : <Navigate to="/" />} />
+          <Route path="/admin/attendance" element={role === "admin" ? <AdminAttendance /> : <Navigate to="/" />} />
+          <Route path="/admin/grades" element={role === "admin" ? <AdminGrades /> : <Navigate to="/" />} />
+          <Route path="/admin/notices" element={role === "admin" ? <AdminNotices /> : <Navigate to="/" />} />
+          <Route path="/admin/settings" element={role === "admin" ? <AdminSettings /> : <Navigate to="/" />} />
+          <Route path="/admin/invite-codes" element={role === "admin" ? <InviteCodes /> : <Navigate to="/" />} />
+          <Route path="/admin/academic-years" element={role === "admin" ? <AcademicYears /> : <Navigate to="/" />} />
+          <Route path="/admin/subjects" element={role === "admin" ? <Subjects /> : <Navigate to="/" />} />
+          <Route path="/admin/calendar" element={role === "admin" ? <SchoolCalendar /> : <Navigate to="/" />} />
+          <Route path="/admin/fee-structure" element={role === "admin" ? <FeeStructure /> : <Navigate to="/" />} />
+          <Route path="/admin/fee-records" element={role === "admin" ? <FeeRecords /> : <Navigate to="/" />} />
+          <Route path="/admin/teacher-attendance" element={role === "admin" ? <AdminTeacherAttendance /> : <Navigate to="/" />} />
+          <Route path="/admin/teacher-attendance-config" element={role === "admin" ? <TeacherAttendanceConfig /> : <Navigate to="/" />} />
+          <Route path="/admin/parent-links" element={role === "admin" ? <ParentLinks /> : <Navigate to="/" />} />
+          <Route path="/admin/admin-management" element={role === "admin" ? <AdminManagement /> : <Navigate to="/" />} />
+          <Route path="/admin/subscription" element={role === "admin" ? <AdminSubscription /> : <Navigate to="/" />} />
+          <Route path="/admin/platform-subscriptions" element={role === "admin" ? <PlatformSubscriptions /> : <Navigate to="/" />} />
+        </Route>
 
-      {/* Teacher routes */}
-      <Route element={<DashboardLayout role="teacher" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
-        <Route path="/teacher" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherDashboard /> : <Navigate to="/" />} />
-        <Route path="/teacher/class" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <MyClass /> : <Navigate to="/" />} />
-        <Route path="/teacher/attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendance /> : <Navigate to="/" />} />
-        <Route path="/teacher/grades" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherGrades /> : <Navigate to="/" />} />
-        <Route path="/teacher/my-attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendancePage /> : <Navigate to="/" />} />
-        <Route path="/teacher/notices" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherNotices /> : <Navigate to="/" />} />
-      </Route>
+        {/* Teacher routes */}
+        <Route element={<DashboardLayout role="teacher" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
+          <Route path="/teacher" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherDashboard /> : <Navigate to="/" />} />
+          <Route path="/teacher/class" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <MyClass /> : <Navigate to="/" />} />
+          <Route path="/teacher/attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendance /> : <Navigate to="/" />} />
+          <Route path="/teacher/grades" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherGrades /> : <Navigate to="/" />} />
+          <Route path="/teacher/my-attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendancePage /> : <Navigate to="/" />} />
+          <Route path="/teacher/notices" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherNotices /> : <Navigate to="/" />} />
+        </Route>
 
-      {/* Parent routes */}
-      <Route element={<DashboardLayout role="parent" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
-        <Route path="/parent" element={role === "parent" ? (hasLinkedChildren ? <ParentDashboard /> : <Navigate to="/parent-connect" />) : <Navigate to="/" />} />
-        <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
-        <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
-        <Route path="/parent/notices" element={role === "parent" ? <ParentNotices /> : <Navigate to="/" />} />
-        <Route path="/parent/fees" element={role === "parent" ? <ParentFees /> : <Navigate to="/" />} />
-      </Route>
+        {/* Parent routes */}
+        <Route element={<DashboardLayout role="parent" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
+          <Route path="/parent" element={role === "parent" ? (hasLinkedChildren ? <ParentDashboard /> : <Navigate to="/parent-connect" />) : <Navigate to="/" />} />
+          <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
+          <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
+          <Route path="/parent/notices" element={role === "parent" ? <ParentNotices /> : <Navigate to="/" />} />
+          <Route path="/parent/fees" element={role === "parent" ? <ParentFees /> : <Navigate to="/" />} />
+        </Route>
 
-      <Route path="*" element={<PageNotFound />} />
-    </Routes>
+        <Route path="*" element={<PageNotFound />} />
+      </Routes>
+    </Suspense>
   );
 }
 
@@ -232,17 +241,7 @@ const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin } = useAuth();
 
   if (isLoadingPublicSettings || isLoadingAuth) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <motion.img
-          src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png"
-          alt="Loading"
-          animate={{ scale: [1, 1.15, 1] }}
-          transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-          className="w-20 h-20"
-        />
-      </div>
-    );
+    return <StartupScreen />;
   }
 
   if (authError) {

@@ -3,6 +3,7 @@ import { base44 } from "@/api/base44Client";
 import { Users, GraduationCap, BookOpen, ClipboardCheck } from "@/lib/icons";
 import StatsCard from "@/components/shared/StatsCard";
 import { format, subDays } from "date-fns";
+import { useMemo } from "react";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import AppLoader from "@/components/shared/AppLoader";
@@ -20,70 +21,87 @@ export default function AdminDashboard() {
   const { subscription } = useSubscription(school?.id);
   const qc = useQueryClient();
 
-  const { data: students = [] } = useQuery({
-    queryKey: ["students", school?.id],
-    queryFn: () => base44.entities.Student.filter({ school_id: school.id }),
+  // Stable date strings so query keys don't change every render
+  const today = format(new Date(), "yyyy-MM-dd");
+  const thirtyDaysAgo = format(subDays(new Date(), 29), "yyyy-MM-dd");
+  const sevenDaysAgo = useMemo(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 7);
+    return d.toISOString();
+  }, []);
+
+  // Students — only counts are needed on the dashboard, so use count() instead of
+  // loading every student record (student records are the largest per-row).
+  const { data: studentCount = 0 } = useQuery({
+    queryKey: ["students-count", school?.id],
+    queryFn: () => base44.entities.Student.count({ school_id: school.id }),
     enabled: !!school,
   });
+  const { data: activeStudentCount = 0 } = useQuery({
+    queryKey: ["students-active-count", school?.id],
+    queryFn: () => base44.entities.Student.count({ school_id: school.id, status: { $nin: ["inactive", "transferred", "graduated"] } }),
+    enabled: !!school,
+  });
+  const { data: recentStudentCount = 0 } = useQuery({
+    queryKey: ["students-recent-count", school?.id, sevenDaysAgo],
+    queryFn: () => base44.entities.Student.count({ school_id: school.id, created_date: { $gte: sevenDaysAgo } }),
+    enabled: !!school,
+  });
+
+  // Teachers — needed as an array by several cards; bound with limit + field selection
   const { data: teachers = [] } = useQuery({
     queryKey: ["teachers", school?.id],
-    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }),
+    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }, { limit: 500, fields: ["full_name", "email", "subject", "phone", "status", "created_date", "level", "reference_photo_url", "pending_photo_url", "photo_status"] }),
     enabled: !!school,
   });
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
-    queryFn: () => base44.entities.Class.filter({ school_id: school.id }),
+    queryFn: () => base44.entities.Class.filter({ school_id: school.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "capacity", "level"] }),
     enabled: !!school,
   });
 
   const { data: attendance = [] } = useQuery({
     queryKey: ["attendance-30d", school?.id],
-    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id, date: { $gte: format(subDays(new Date(), 29), "yyyy-MM-dd") } }),
+    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id, date: { $gte: thirtyDaysAgo } }, { limit: 5000, fields: ["date", "status", "student_id", "class_id"] }),
     enabled: !!school,
   });
 
   const { data: gradeEntries = [] } = useQuery({
     queryKey: ["grade-entries-dashboard", school?.id],
-    queryFn: () => base44.entities.GradeEntry.filter({ school_id: school.id }),
+    queryFn: () => base44.entities.GradeEntry.filter({ school_id: school.id }, { limit: 1000, fields: ["student_id", "subject", "total", "grade", "term", "class_id"] }),
     enabled: !!school,
   });
 
   const { data: feeRecords = [] } = useQuery({
     queryKey: ["fee-records-dashboard", school?.id],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: school.id }),
+    queryFn: () => base44.entities.FeeRecord.filter({ school_id: school.id }, { limit: 1000, fields: ["amount_due", "amount_paid", "status", "flagged", "term", "student_id", "fee_name", "due_date"] }),
     enabled: !!school,
   });
 
   const { data: teacherAttendance = [] } = useQuery({
     queryKey: ["teacher-attendance-today", school?.id],
-    queryFn: () => base44.entities.TeacherAttendance.filter({ school_id: school.id, date: format(new Date(), "yyyy-MM-dd") }),
+    queryFn: () => base44.entities.TeacherAttendance.filter({ school_id: school.id, date: today }, { limit: 500, fields: ["date", "teacher_id", "status", "clock_in_time"] }),
     enabled: !!school,
   });
 
-  const today = format(new Date(), "yyyy-MM-dd");
   const todayAttendance = attendance.filter((a) => a.date === today);
   const presentToday = todayAttendance.filter((a) => ["present", "late"].includes(a.status)).length;
   const absentToday = todayAttendance.filter((a) => a.status === "absent").length;
   const todayRate = todayAttendance.length > 0 ? Math.round((presentToday / todayAttendance.length) * 100) : null;
 
-  const activeStudents = students.filter((s) => s.status !== "inactive" && s.status !== "transferred" && s.status !== "graduated").length;
   const activeTeachersList = teachers.filter((t) => t.status !== "inactive");
   const activeTeachers = activeTeachersList.length;
 
   // Staff clock-in status for actionable sublabel
   const clockedInToday = teacherAttendance.filter((a) => a.date === today).length;
   const notClockedIn = activeTeachers - clockedInToday;
-
-  // Recent registrations (last 7 days)
-  const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString();
-  const recentStudents = students.filter((s) => s.created_date && s.created_date >= sevenDaysAgo).length;
   const recentTeachers = teachers.filter((t) => t.created_date && t.created_date >= sevenDaysAgo).length;
 
   // Attendance target context
   const attendanceTarget = 90;
   const attendanceGap = todayRate !== null ? attendanceTarget - todayRate : null;
 
-  const handleRefresh = () => qc.invalidateQueries({ queryKey: ["students", school?.id, "teachers", school?.id, "attendance-30d", school?.id, "fee-records-dashboard", school?.id, "teacher-attendance-today", school?.id] });
+  const handleRefresh = () => qc.invalidateQueries({ queryKey: ["students-count", school?.id, "students-active-count", school?.id, "students-recent-count", school?.id, "teachers", school?.id, "attendance-30d", school?.id, "fee-records-dashboard", school?.id, "teacher-attendance-today", school?.id] });
 
   if (schoolLoading) return <AppLoader />;
 
@@ -108,9 +126,9 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
         <StatsCard
           title="Active Students"
-          value={activeStudents}
+          value={activeStudentCount}
           icon={GraduationCap}
-          sublabel={absentToday > 0 ? `${absentToday} absent today` : recentStudents > 0 ? `+${recentStudents} this week` : `${students.length} total enrolled`}
+          sublabel={absentToday > 0 ? `${absentToday} absent today` : recentStudentCount > 0 ? `+${recentStudentCount} this week` : `${studentCount} total enrolled`}
         />
         <StatsCard
           title="Active Teachers"

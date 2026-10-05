@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { deriveTeacherLevel } from "@/lib/teacherGeofence";
 
 /**
@@ -11,6 +12,7 @@ import { deriveTeacherLevel } from "@/lib/teacherGeofence";
  * so every page reads from one cache entry.
  */
 export function useSchoolContext() {
+  const { user: authUser } = useAuth();
   const [school, setSchool] = useState(null);
   const [teacher, setTeacher] = useState(null);
   const [teacherLevel, setTeacherLevel] = useState(null);
@@ -27,32 +29,24 @@ export function useSchoolContext() {
 
   useEffect(() => {
     const load = async () => {
-      const user = await base44.auth.me();
+      const user = authUser;
       if (!user) { setLoading(false); return; }
 
       if (user.app_role === "admin") {
-        let s = null;
+        // Fire the three school-resolution lookups in parallel, then pick the first hit
+        const [byId, byOwner, byEmail] = await Promise.all([
+          user.school_id ? base44.entities.School.filter({ id: user.school_id }) : Promise.resolve([]),
+          base44.entities.School.filter({ admin_user_id: user.id }),
+          base44.entities.SchoolAdmin.filter({ email: user.email }),
+        ]);
 
-        // 1. Prioritize the stored school_id (most reliable source of truth)
-        if (user.school_id) {
-          const byId = await base44.entities.School.filter({ id: user.school_id });
-          s = byId[0] || null;
-        }
-
-        // 2. Fallback: owner (admin_user_id match)
+        let s = byId[0] || null;
+        if (!s) s = byOwner[0] || null;
         if (!s) {
-          const schools = await base44.entities.School.filter({ admin_user_id: user.id });
-          s = schools[0] || null;
-        }
-
-        // 3. Fallback: sub-admin (match by email in SchoolAdmin)
-        if (!s) {
-          const adminRecords = await base44.entities.SchoolAdmin.filter({ email: user.email });
-          const subAdminRecord = adminRecords[0];
+          const subAdminRecord = byEmail[0];
           if (subAdminRecord?.school_id) {
             const subSchools = await base44.entities.School.filter({ id: subAdminRecord.school_id });
             s = subSchools[0] || null;
-            // Update sub-admin user_id if not yet set
             if (subAdminRecord.user_id !== user.id) {
               await base44.entities.SchoolAdmin.update(subAdminRecord.id, { user_id: user.id });
             }
@@ -64,22 +58,25 @@ export function useSchoolContext() {
         if (s && user.school_id !== s.id) {
           await base44.auth.updateMe({ school_id: s.id });
         }
-        // Self-demotion safety: if not the school owner and no active admin record, demote to teacher
-        if (s && s.admin_user_id !== user.id) {
-          const adminRecords = await base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" });
-          if (adminRecords.length === 0) {
+        // Self-demotion safety + hybrid teacher load — both need records, run in parallel
+        if (s) {
+          const [adminRecords, myTeachers, allClasses] = await Promise.all([
+            s.admin_user_id !== user.id
+              ? base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" })
+              : Promise.resolve([{ _placeholder: true }]),
+            base44.entities.Teacher.filter({ user_id: user.id }),
+            base44.entities.Class.filter({ school_id: s.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }),
+          ]);
+          // Self-demotion safety
+          if (s.admin_user_id !== user.id && adminRecords.length === 0) {
             await base44.auth.updateMe({ app_role: "teacher" });
             window.location.reload();
             return;
           }
-        }
-        // For hybrid admins: load their teacher record if they also teach
-        if (s) {
-          const myTeachers = await base44.entities.Teacher.filter({ user_id: user.id });
+          // For hybrid admins: load their teacher record if they also teach
           const myTeacher = myTeachers[0] || null;
           if (myTeacher) {
             setTeacher(myTeacher);
-            const allClasses = await base44.entities.Class.filter({ school_id: s.id });
             const level = myTeacher.level || deriveTeacherLevel(allClasses, myTeacher.id);
             setTeacherLevel(level);
           }
@@ -95,11 +92,16 @@ export function useSchoolContext() {
         if (t?.school_id) {
           // Ensure user data has school_id and teacher_id for RLS
           const needsUpdate = user.school_id !== t.school_id || user.teacher_id !== t.id;
+          // Load classes, school, and admin records in parallel (all independent)
+          const [allClasses, schools, adminRecords] = await Promise.all([
+            base44.entities.Class.filter({ school_id: t.school_id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }),
+            base44.entities.School.list(),
+            base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" }),
+          ]);
           if (needsUpdate) {
             await base44.auth.updateMe({ school_id: t.school_id, teacher_id: t.id });
           }
           // Sync my_class_ids so teacher RLS on Attendance/Student/GradeEntry works
-          const allClasses = await base44.entities.Class.filter({ school_id: t.school_id });
           const myClassIds = allClasses.filter((c) => c.teacher_id === t.id || (c.teacher_ids || []).includes(t.id)).map((c) => c.id);
           const currentIds = JSON.stringify(user.my_class_ids || []);
           if (JSON.stringify(myClassIds) !== currentIds) {
@@ -108,11 +110,8 @@ export function useSchoolContext() {
           // Resolve campus level: explicit teacher.level, else derive from assigned class
           const level = t.level || deriveTeacherLevel(allClasses, t.id);
           setTeacherLevel(level);
-          // School RLS for teachers uses user.data.school_id — list() is auto-scoped by RLS
-          const schools = await base44.entities.School.list();
           setSchool(schools.find((s) => s.id === t.school_id) || null);
           // Check if this teacher has been promoted to admin
-          const adminRecords = await base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" });
           if (adminRecords.length > 0) {
             await base44.auth.updateMe({ app_role: "admin" });
             window.location.reload();
@@ -122,8 +121,9 @@ export function useSchoolContext() {
       }
       setLoading(false);
     };
-    load();
-  }, []);
+    if (authUser) load();
+    else setLoading(false);
+  }, [authUser?.id]);
 
   return { school, teacher, teacherLevel, loading, currentYear, hasTeacherRole: !!teacher };
 }
