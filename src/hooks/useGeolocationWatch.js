@@ -38,35 +38,52 @@ export function useGeolocationWatch(fenceConfig) {
     }
     if (watchIdRef.current != null) {
       navigator.geolocation.clearWatch(watchIdRef.current);
+      watchIdRef.current = null;
     }
     setStatus("watching");
     setErrorMsg(null);
     bestRef.current = null;
-    watchIdRef.current = navigator.geolocation.watchPosition(
-      (pos) => {
-        const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
-        const acc = pos.coords.accuracy ?? null;
-        setCoords(c);
-        setAccuracy(acc);
-        if (!bestRef.current || (acc != null && acc < (bestRef.current.accuracy ?? Infinity))) {
-          bestRef.current = { ...c, accuracy: acc };
-        }
-        setStatus("ok");
-      },
-      (err) => {
-        setStatus("error");
-        setErrorMsg(
-          err.code === 1
-            ? "Location access denied. Enable location permissions and try again."
-            : err.code === 2
-            ? "Location unavailable. Check your GPS or network."
-            : err.code === 3
-            ? "Location request timed out."
-            : "Could not get your location."
-        );
-      },
-      { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 }
-    );
+
+    const onSuccess = (pos) => {
+      const c = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      const acc = pos.coords.accuracy ?? null;
+      setCoords(c);
+      setAccuracy(acc);
+      if (!bestRef.current || (acc != null && acc < (bestRef.current.accuracy ?? Infinity))) {
+        bestRef.current = { ...c, accuracy: acc };
+      }
+      setStatus("ok");
+    };
+
+    const onError = (err) => {
+      // Don't overwrite a successful watch with a stale error from getCurrentPosition
+      if (watchIdRef.current != null) return;
+      setStatus("error");
+      setErrorMsg(
+        err.code === 1
+          ? "Location access denied. Enable location permissions and try again."
+          : err.code === 2
+          ? "Location unavailable. Check your GPS or network."
+          : err.code === 3
+          ? "Location request timed out."
+          : "Could not get your location."
+      );
+    };
+
+    // 1. Quick one-shot fix — triggers the permission prompt and returns the
+    //    first available position (may be cached) so the user sees feedback fast.
+    navigator.geolocation.getCurrentPosition(onSuccess, onError, {
+      enableHighAccuracy: true,
+      maximumAge: 10000,
+      timeout: 15000,
+    });
+
+    // 2. Continuous watch for improving accuracy over time.
+    watchIdRef.current = navigator.geolocation.watchPosition(onSuccess, onError, {
+      enableHighAccuracy: true,
+      maximumAge: 5000,
+      timeout: 20000,
+    });
   }, []);
 
   const stop = useCallback(() => {

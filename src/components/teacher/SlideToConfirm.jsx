@@ -19,9 +19,11 @@ export default function SlideToConfirm({
   const [dragging, setDragging] = useState(false);
   const [completed, setCompleted] = useState(false);
   const maxSlideRef = useRef(0);
+  const slideRef = useRef(0); // tracks live drag position without waiting for re-render
 
   useEffect(() => {
     setSlide(0);
+    slideRef.current = 0;
     setCompleted(false);
   }, [resetTrigger]);
 
@@ -38,18 +40,23 @@ export default function SlideToConfirm({
     if (!dragging || disabled) return;
     const rect = trackRef.current.getBoundingClientRect();
     const delta = e.clientX - rect.left - 28;
-    setSlide(Math.max(0, Math.min(delta, maxSlideRef.current)));
+    const clamped = Math.max(0, Math.min(delta, maxSlideRef.current));
+    slideRef.current = clamped;
+    setSlide(clamped);
   };
 
   const finish = () => {
     if (!dragging) return;
     setDragging(false);
-    if (slide >= maxSlideRef.current * 0.9) {
+    // Read from ref — state may not have committed the last move yet
+    if (slideRef.current >= maxSlideRef.current * 0.9) {
       setCompleted(true);
       setSlide(maxSlideRef.current);
+      slideRef.current = maxSlideRef.current;
       onComplete?.();
     } else {
       setSlide(0);
+      slideRef.current = 0;
     }
   };
 

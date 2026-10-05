@@ -266,6 +266,9 @@ export default function TeacherAttendancePage() {
           {gpsStatus === "ok" && inFence === false && (
             <p className="text-sm text-red-600 flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />You must be within school premises to clock in.</p>
           )}
+          {gpsStatus === "ok" && inFence === null && (
+            <p className="text-sm text-amber-600 flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />School location not configured. Contact your admin to set up GPS attendance.</p>
+          )}
           {gpsStatus === "ok" && inFence && !inWindow && !todayRecord && (
             <p className="text-sm text-amber-600 flex items-center gap-2"><AlertCircle className="h-4 w-4 shrink-0" />Clock-in window has closed.</p>
           )}
