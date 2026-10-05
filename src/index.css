@@ -134,6 +134,7 @@
 }
 
 @layer utilities {
+  .leaflet-container { isolation: isolate; }
   .scrollbar-thin {
     scrollbar-width: thin;
   }

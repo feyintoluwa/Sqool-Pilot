@@ -56,7 +56,7 @@ export default function GeoFenceMap({
         )}
       </Button>
 
-      <div className="rounded-xl overflow-hidden border border-border h-80">
+      <div className="rounded-xl overflow-hidden border border-border h-80" style={{ isolation: "isolate" }}>
         <MapContainer
           center={center}
           zoom={16}
