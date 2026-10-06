@@ -1,7 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 
 // Called from the teacher attendance page after submission.
-// Sends email notifications to parents of absent students.
+// Creates in-app notifications for parents of absent students (no email).
 
 Deno.serve(async (req) => {
   try {
@@ -31,20 +31,59 @@ Deno.serve(async (req) => {
       weekday: 'long', year: 'numeric', month: 'long', day: 'numeric',
     });
 
+    // Preload all parent-student links for this school in one query
+    const allLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id });
+    const linksByStudent = {};
+    for (const link of allLinks) {
+      if (!linksByStudent[link.student_id]) linksByStudent[link.student_id] = [];
+      linksByStudent[link.student_id].push(link);
+    }
+
     let notified = 0;
+    const notifiedEmails = new Set();
 
     for (const record of attendance_records) {
       if (record.status !== 'absent') continue;
       const student = studentMap[record.student_id];
-      if (!student?.parent_email) continue;
+      if (!student) continue;
 
-      await base44.asServiceRole.integrations.Core.SendEmail({
-        to: student.parent_email,
-        subject: `Absence Notification – ${student.full_name}`,
-        body: `Dear ${student.parent_name || 'Parent/Guardian'},\n\nWe wish to inform you that your child, ${student.full_name}, was marked absent on ${formattedDate}.\n\nIf this absence was unplanned, please contact the school as soon as possible.\n\nRegards,\n${school_name || 'The School Management'}`,
-      });
+      // Collect all parent emails for this student (deduplicated)
+      const parentRecipients = new Map();
 
-      notified++;
+      if (student.parent_email) {
+        parentRecipients.set(student.parent_email.toLowerCase().trim(), {
+          name: student.parent_name || 'Parent/Guardian',
+        });
+      }
+
+      const links = linksByStudent[student.id] || [];
+      for (const link of links) {
+        if (link.parent_email) {
+          const email = link.parent_email.toLowerCase().trim();
+          if (!parentRecipients.has(email)) {
+            parentRecipients.set(email, { name: 'Parent/Guardian' });
+          }
+        }
+      }
+
+      for (const [email] of parentRecipients) {
+        if (notifiedEmails.has(email)) continue;
+        notifiedEmails.add(email);
+
+        await base44.asServiceRole.entities.Notification.create({
+          school_id,
+          recipient_email: email,
+          recipient_role: 'parent',
+          type: 'attendance',
+          title: `Absence Notification – ${student.full_name}`,
+          message: `Your child, ${student.full_name}, was marked absent on ${formattedDate}. If this absence was unplanned, please contact the school.`,
+          ref_id: student.id,
+          link: '/parent/attendance',
+          is_read: false,
+        });
+
+        notified++;
+      }
     }
 
     return Response.json({ success: true, notified });

@@ -7,6 +7,25 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
+    // Verify the deletion code
+    const { code } = await req.json().catch(() => ({}));
+    if (!code) return Response.json({ error: 'Verification code is required' }, { status: 400 });
+
+    const users = await base44.asServiceRole.entities.User.filter({ id: user.id });
+    const fullUser = users[0];
+    if (!fullUser?._delete_code || fullUser._delete_code !== code) {
+      return Response.json({ error: 'Invalid verification code' }, { status: 400 });
+    }
+    if (!fullUser._delete_code_expires || new Date() > new Date(fullUser._delete_code_expires)) {
+      return Response.json({ error: 'Verification code has expired. Please request a new code.' }, { status: 400 });
+    }
+
+    // Clear the code
+    await base44.asServiceRole.entities.User.update(user.id, {
+      _delete_code: null,
+      _delete_code_expires: null,
+    });
+
     const appRole = user?.app_role || user?.data?.app_role;
     const schoolId = user?.school_id || user?.data?.school_id;
     const teacherId = user?.teacher_id || user?.data?.teacher_id;

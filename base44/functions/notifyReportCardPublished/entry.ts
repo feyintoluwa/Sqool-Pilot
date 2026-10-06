@@ -1,8 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 
 // Called from the admin Grades page when report cards are published.
-// Sends parent emails + creates in-app notifications via the service role,
-// so the restricted SendEmail call is not exposed to the client.
+// Creates in-app notifications for parents via the service role (no email).
 // Resolves parent emails from BOTH the Student record and ParentStudentLink,
 // so all linked parents are notified (deduplicated).
 
@@ -57,13 +56,7 @@ export default async function(req) {
 
       if (parentRecipients.size === 0) continue;
 
-      for (const [email, info] of parentRecipients) {
-        await base44.asServiceRole.integrations.Core.SendEmail({
-          to: email,
-          subject: `Report Card Available – ${student.full_name}`,
-          body: `Dear ${info.name},\n\nThe ${termLabel} report card for ${student.full_name} is now available. Please log in to the parent portal to view it.\n\nRegards,\n${school_name || 'The School'}`,
-        });
-
+      for (const [email] of parentRecipients) {
         await base44.asServiceRole.entities.Notification.create({
           school_id,
           recipient_email: email,

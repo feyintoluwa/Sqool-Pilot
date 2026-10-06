@@ -10,11 +10,40 @@ const SCHOOL_ENTITIES = [
 ];
 
 /**
- * Deletes all records associated with a school, then deletes all linked user accounts.
- * If deleteType is 'account', also deletes the school record itself.
- * Returns the count of user accounts deleted.
+ * Deletes all records associated with a school.
+ * - 'account': deletes all data + all linked user accounts + the school record itself.
+ * - 'data': deletes all school data, unlinks teachers and parents (clears their
+ *   school access so they cannot view any data from the school), preserves the
+ *   school record and admin user accounts.
+ * Returns counts of deleted and unlinked accounts.
  */
 export async function deleteSchoolAndData(base44, school_id, deleteType) {
+  // Collect user IDs BEFORE deleting entity records (Teacher, SchoolAdmin, ParentStudentLink)
+  const teacherUserIds = new Set();
+  const adminUserIds = new Set();
+  const parentUserIds = new Set();
+
+  try {
+    const teachers = await base44.asServiceRole.entities.Teacher.filter({ school_id });
+    teachers.forEach(t => { if (t.user_id) teacherUserIds.add(t.user_id); });
+  } catch (_) {}
+
+  try {
+    const admins = await base44.asServiceRole.entities.SchoolAdmin.filter({ school_id });
+    admins.forEach(a => { if (a.user_id) adminUserIds.add(a.user_id); });
+  } catch (_) {}
+
+  try {
+    const parentLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id });
+    const parentEmails = [...new Set(parentLinks.map(p => p.parent_email).filter(Boolean))];
+    for (const email of parentEmails) {
+      try {
+        const users = await base44.asServiceRole.entities.User.filter({ email });
+        users.forEach(u => parentUserIds.add(u.id));
+      } catch (_) {}
+    }
+  } catch (_) {}
+
   // Delete all related records for this school
   for (const entityName of SCHOOL_ENTITIES) {
     try {
@@ -27,41 +56,33 @@ export async function deleteSchoolAndData(base44, school_id, deleteType) {
     }
   }
 
-  // Collect all user IDs linked to this school (teachers, admins, parents)
-  const userIdsToDelete = new Set();
-
-  try {
-    const teachers = await base44.asServiceRole.entities.Teacher.filter({ school_id });
-    teachers.forEach(t => { if (t.user_id) userIdsToDelete.add(t.user_id); });
-  } catch (_) {}
-
-  try {
-    const admins = await base44.asServiceRole.entities.SchoolAdmin.filter({ school_id });
-    admins.forEach(a => { if (a.user_id) userIdsToDelete.add(a.user_id); });
-  } catch (_) {}
-
-  try {
-    const parentLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id });
-    const parentEmails = [...new Set(parentLinks.map(p => p.parent_email).filter(Boolean))];
-    for (const email of parentEmails) {
+  if (deleteType === 'account') {
+    // Full account deletion: delete all associated user accounts and the school itself
+    const allUserIds = new Set([...teacherUserIds, ...adminUserIds, ...parentUserIds]);
+    for (const userId of allUserIds) {
       try {
-        const users = await base44.asServiceRole.entities.User.filter({ email });
-        users.forEach(u => userIdsToDelete.add(u.id));
+        await base44.asServiceRole.entities.User.delete(userId);
       } catch (_) {}
     }
-  } catch (_) {}
+    await base44.asServiceRole.entities.School.delete(school_id);
+    return { users_deleted: allUserIds.size, users_unlinked: 0 };
+  }
 
-  // Delete all associated user accounts
-  for (const userId of userIdsToDelete) {
+  // Data-only deletion: unlink teachers and parents from the school
+  // Clear their school access so they cannot view any data or information from the school.
+  // Admin accounts are preserved so the school owner can still log in.
+  const usersToUnlink = new Set([...teacherUserIds, ...parentUserIds]);
+  for (const userId of usersToUnlink) {
     try {
-      await base44.asServiceRole.entities.User.delete(userId);
+      await base44.asServiceRole.entities.User.update(userId, {
+        school_id: null,
+        school_name: null,
+        app_role: null,
+        teacher_id: null,
+        student_ids: [],
+      });
     } catch (_) {}
   }
 
-  // If deleting the full account, also delete the school itself
-  if (deleteType === 'account') {
-    await base44.asServiceRole.entities.School.delete(school_id);
-  }
-
-  return { users_deleted: userIdsToDelete.size };
+  return { users_deleted: 0, users_unlinked: usersToUnlink.size };
 }

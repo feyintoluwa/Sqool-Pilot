@@ -75,15 +75,6 @@ Deno.serve(async (req) => {
         });
 
         flaggedCount++;
-
-        // Email admin
-        if (school.admin_email) {
-          await base44.asServiceRole.integrations.Core.SendEmail({
-            to: school.admin_email,
-            subject: `⚠️ Missed Attendance – ${cls.name} (${today})`,
-            body: `Dear Admin,\n\n${message}\n\nPlease follow up with the teacher to ensure attendance is recorded.\n\nRegards,\nSkool Pilot`,
-          });
-        }
       }
     }
 

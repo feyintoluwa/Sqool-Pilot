@@ -3,26 +3,31 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { AlertTriangle, Loader2 } from "@/lib/icons";
+import { AlertTriangle, Loader2, Mail } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 
 const CONFIRM_PHRASE = "i-want-to-delete-my-account-and-lose-my-data";
 
 export default function DeleteAccountDialog({ open, onOpenChange }) {
-  const [step, setStep] = useState(1); // 1 = confirm, 2 = verify email, 3 = type phrase
+  const [step, setStep] = useState(1); // 1 = confirm, 2 = verify email, 3 = type phrase, 4 = enter code
   const [inputEmail, setInputEmail] = useState("");
   const [inputPhrase, setInputPhrase] = useState("");
+  const [codeInput, setCodeInput] = useState("");
+  const [sentEmail, setSentEmail] = useState("");
   const [loading, setLoading] = useState(false);
 
   const handleClose = () => {
     setStep(1);
     setInputEmail("");
     setInputPhrase("");
+    setCodeInput("");
+    setSentEmail("");
+    setLoading(false);
     onOpenChange(false);
   };
 
-  const handleDelete = async () => {
+  const handleSendCode = async () => {
     setLoading(true);
     try {
       const user = await base44.auth.me();
@@ -36,8 +41,26 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
         setLoading(false);
         return;
       }
-      // Permanently delete the account and all associated data
-      const res = await base44.functions.invoke("deleteUserAccount", {});
+      const res = await base44.functions.invoke("sendAccountDeletionCode", {});
+      if (res.data?.error) throw new Error(res.data.error);
+      setSentEmail(res.data.email);
+      setStep(4);
+      toast.success(`Verification code sent to ${res.data.email}`);
+    } catch (err) {
+      toast.error(err.message || "Failed to send verification code");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleDelete = async () => {
+    if (codeInput.trim().length < 6) {
+      toast.error("Please enter the 6-digit verification code");
+      return;
+    }
+    setLoading(true);
+    try {
+      const res = await base44.functions.invoke("deleteUserAccount", { code: codeInput.trim() });
       if (res.data?.error) throw new Error(res.data.error);
       toast.success("Your account has been permanently deleted. You will be logged out.");
       setTimeout(() => base44.auth.logout("/register"), 1500);
@@ -103,11 +126,11 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
               </Button>
             </DialogFooter>
           </>
-        ) : (
+        ) : step === 3 ? (
           <>
             <div className="py-2 space-y-4">
               <p className="text-sm text-muted-foreground">
-                This is the final step. Type the phrase below exactly as shown to confirm you understand this action is irreversible:
+                This is the final step before verification. Type the phrase below exactly as shown to confirm you understand this action is irreversible:
               </p>
               <div>
                 <Label className="text-xs text-muted-foreground mb-1.5 block">Type this phrase</Label>
@@ -122,13 +145,50 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
                   autoFocus
                 />
               </div>
+              <p className="text-xs text-muted-foreground">
+                A 6-digit verification code will be sent to your email after you confirm the phrase.
+              </p>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={() => setStep(2)} className="rounded-xl">Back</Button>
               <Button
                 variant="destructive"
-                onClick={handleDelete}
+                onClick={handleSendCode}
                 disabled={loading || inputPhrase.trim().toLowerCase() !== CONFIRM_PHRASE}
+                className="rounded-xl"
+              >
+                {loading ? "Sending..." : "Send Verification Code"}
+              </Button>
+            </DialogFooter>
+          </>
+        ) : (
+          <>
+            <div className="py-2 space-y-4">
+              <div className="flex items-center gap-3 p-4 rounded-xl bg-primary-tint border border-primary-tint-strong">
+                <Mail className="h-5 w-5 text-primary shrink-0" />
+                <p className="text-sm text-primary-deep">
+                  A 6-digit code was sent to <strong>{sentEmail}</strong>. It expires in 10 minutes.
+                </p>
+              </div>
+              <div>
+                <Label>Verification Code</Label>
+                <Input
+                  className="mt-2 h-10 rounded-xl font-mono tracking-widest text-center text-lg"
+                  placeholder="000000"
+                  value={codeInput}
+                  onChange={(e) => setCodeInput(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  maxLength={6}
+                  autoComplete="off"
+                  autoFocus
+                />
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setStep(3)} disabled={loading} className="rounded-xl">Back</Button>
+              <Button
+                variant="destructive"
+                onClick={handleDelete}
+                disabled={codeInput.length < 6 || loading}
                 className="rounded-xl"
               >
                 {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Deleting...</> : "Delete My Account Permanently"}
