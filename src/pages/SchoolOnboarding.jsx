@@ -21,7 +21,7 @@ import CompleteStep from "@/components/onboarding/CompleteStep";
 
 export default function SchoolOnboarding() {
   const navigate = useNavigate();
-  const { isAuthenticated, user: authUser } = useAuth();
+  const { isAuthenticated, user: authUser, checkUserAuth } = useAuth();
   const [step, setStep] = useState(0);
   const [isAuthed, setIsAuthed] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -52,6 +52,7 @@ export default function SchoolOnboarding() {
       admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone,
     });
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
+    await checkUserAuth();
     await base44.entities.SchoolAdmin.create({
       school_id: newSchool.id, user_id: user.id, full_name: `${admin.first_name} ${admin.surname}`.trim() || user.full_name || user.email,
       email: user.email, created_by: user.id, is_owner: true, status: "active",
@@ -187,7 +188,7 @@ export default function SchoolOnboarding() {
   if (step === 8) return <ClassesStep schoolType={school.school_type} onNext={handleClassesNext} onBack={() => setStep(7)} loading={submitting} error={error} />;
   if (step === 9) return <TeachersStep onNext={handleTeachersNext} onBack={() => setStep(8)} loading={submitting} error={error} />;
   if (step === 10) return <StudentsStep onNext={handleStudentsNext} onBack={() => setStep(9)} loading={submitting} error={error} />;
-  if (step === 11) return <CompleteStep schoolName={school.name} username={username} summary={summary} onGoToDashboard={() => { window.location.href = "/admin"; }} />;
+  if (step === 11) return <CompleteStep schoolName={school.name} username={username} summary={summary} onGoToDashboard={() => navigate("/admin")} />;
 
   return null;
 }

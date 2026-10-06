@@ -103,6 +103,9 @@ function RoleRouter() {
   const userIdRef = useRef(null);
 
   useEffect(() => {
+    let cleanedUp = false;
+    let unsubscribeRef = null;
+
     const load = async () => {
       if (!isAuthenticated || !authUser) {
         setLoading(false);
@@ -116,46 +119,58 @@ function RoleRouter() {
       setUserEmail(user?.email || "");
       setIsPlatformOwner(user?.role === "admin");
 
-      if (appRole === "admin" && user?.school_id) {
-        // These three queries are independent — run them in parallel
-        const [schools, myTeachers, adminRecords] = await Promise.all([
-          base44.entities.School.filter({ id: user.school_id }),
-          base44.entities.Teacher.filter({ user_id: user.id }),
-          base44.entities.SchoolAdmin.filter({ school_id: user.school_id, user_id: user.id }),
-        ]);
-        const school = schools[0];
-        setSchoolName(school?.name || "");
-        setDisplayName(composedName);
-        setHasTeacherRole(myTeachers.length > 0);
-        const myAdminRecord = adminRecords[0] || null;
-        setAdminRecord(myAdminRecord);
-        setAdminTitle(myAdminRecord?.title || "");
-        adminRecordIdRef.current = myAdminRecord?.id || null;
-        setIsSchoolOwner(school?.admin_user_id === user.id || myAdminRecord?.is_owner === true);
-      } else if (appRole === "teacher" && user?.teacher_id) {
-        const [teachers, schools] = await Promise.all([
-          base44.entities.Teacher.filter({ id: user.teacher_id }),
-          user?.school_id ? base44.entities.School.filter({ id: user.school_id }) : Promise.resolve([]),
-        ]);
-        const teacher = teachers[0];
-        setDisplayName(teacher?.full_name || user?.full_name || "");
-        setSchoolName(schools[0]?.name || "");
-      } else if (appRole === "parent" && user?.email) {
-        const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
-        setHasLinkedChildren(links.length > 0);
-        if (links[0]?.school_id) {
-          const schools = await base44.entities.School.filter({ id: links[0].school_id });
-          setSchoolName(schools[0]?.name || "");
+      try {
+        if (appRole === "admin" && user?.school_id) {
+          // These three queries are independent — run them in parallel
+          const [schools, myTeachers, adminRecords] = await Promise.all([
+            base44.entities.School.filter({ id: user.school_id }),
+            base44.entities.Teacher.filter({ user_id: user.id }),
+            base44.entities.SchoolAdmin.filter({ school_id: user.school_id, user_id: user.id }),
+          ]);
+          const school = (schools?.items?.[0] || schools?.[0]);
+          setSchoolName(school?.name || "");
+          setDisplayName(composedName);
+          const teacherList = myTeachers?.items || myTeachers;
+          setHasTeacherRole(teacherList.length > 0);
+          const adminList = adminRecords?.items || adminRecords;
+          const myAdminRecord = adminList?.[0] || null;
+          setAdminRecord(myAdminRecord);
+          setAdminTitle(myAdminRecord?.title || "");
+          adminRecordIdRef.current = myAdminRecord?.id || null;
+          setIsSchoolOwner(school?.admin_user_id === user.id || myAdminRecord?.is_owner === true);
+        } else if (appRole === "teacher" && user?.teacher_id) {
+          const [teachers, schools] = await Promise.all([
+            base44.entities.Teacher.filter({ id: user.teacher_id }),
+            user?.school_id ? base44.entities.School.filter({ id: user.school_id }) : Promise.resolve([]),
+          ]);
+          const teacher = teachers?.items?.[0] || teachers?.[0];
+          setDisplayName(teacher?.full_name || user?.full_name || "");
+          const school = schools?.items?.[0] || schools?.[0];
+          setSchoolName(school?.name || "");
+        } else if (appRole === "parent" && user?.email) {
+          const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
+          const linkList = links?.items || links;
+          setHasLinkedChildren(linkList.length > 0);
+          if (linkList[0]?.school_id) {
+            const schools = await base44.entities.School.filter({ id: linkList[0].school_id });
+            const school = schools?.items?.[0] || schools?.[0];
+            setSchoolName(school?.name || "");
+          }
+          setDisplayName(composedName);
         }
-        setDisplayName(composedName);
+      } catch (err) {
+        console.error("RoleRouter data load failed:", err);
       }
 
       userIdRef.current = user?.id || null;
       setLoading(false);
 
       // Realtime sync: react immediately to promotion / suspension / demotion
-      if (user?.id) {
-        const unsubscribe = base44.entities.SchoolAdmin.subscribe((event) => {
+      // Only reload on update/delete — NOT create — to avoid reload loops
+      // when the user's own SchoolAdmin record was just created during onboarding
+      if (user?.id && !cleanedUp) {
+        unsubscribeRef = base44.entities.SchoolAdmin.subscribe((event) => {
+          if (event.type === "create") return;
           const evtUserId = event.data?.user_id;
           const evtRecordId = event.data?.id;
           const myId = userIdRef.current;
@@ -164,11 +179,18 @@ function RoleRouter() {
             window.location.reload();
           }
         });
-        return unsubscribe;
       }
     };
+
     load();
-  }, [isAuthenticated, authUser?.id]);
+
+    return () => {
+      cleanedUp = true;
+      if (unsubscribeRef) {
+        try { unsubscribeRef(); } catch { /* noop */ }
+      }
+    };
+  }, [isAuthenticated, authUser?.id, authUser?.app_role, authUser?.school_id]);
 
   if (loading) {
     return <DefaultSpinner />;

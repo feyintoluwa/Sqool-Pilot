@@ -1,6 +1,7 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { ArrowRight, Info, X, ChevronDown, ChevronUp } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,35 +9,27 @@ import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
 import { Link } from "react-router-dom";
 import { toast } from "@/lib/toastCompat";
-import AppLoader from "@/components/shared/AppLoader";
 
 export default function AcademicYearSetupGate({ children }) {
   const qc = useQueryClient();
-  const [schoolId, setSchoolId] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const { user: authUser } = useAuth();
+  const schoolId = authUser?.school_id || authUser?.data?.school_id || null;
   const now = new Date();
   const [name, setName] = useState(`${now.getFullYear()}/${now.getFullYear() + 1}`);
   const [saving, setSaving] = useState(false);
   const [dismissed, setDismissed] = useState(false);
   const [showForm, setShowForm] = useState(false);
 
-  useEffect(() => {
-    base44.auth.me().then((user) => {
-      setSchoolId(user?.school_id || user?.data?.school_id || null);
-      setLoading(false);
-    }).catch(() => setLoading(false));
-  }, []);
-
   const { data: currentYear, isLoading: yearLoading } = useQuery({
     queryKey: ["current-academic-year", schoolId],
     queryFn: () =>
       base44.entities.AcademicYear
         .filter({ school_id: schoolId, is_current: true })
-        .then((r) => r[0] || null),
+        .then((r) => (r?.items?.[0] || r?.[0]) || null),
     enabled: !!schoolId,
   });
 
-  if (loading || (schoolId && yearLoading)) return <AppLoader />;
+  if (schoolId && yearLoading) return null;
   if (currentYear || dismissed) return children;
 
   const handleCreate = async () => {
