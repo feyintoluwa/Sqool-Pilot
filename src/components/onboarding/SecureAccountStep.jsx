@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { Info } from "@/lib/icons";
 import OnboardingShell from "./OnboardingShell";
@@ -28,11 +28,11 @@ export default function SecureAccountStep({ passwords, onChange, onNext, onBack,
         {(localError || error) && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{localError || error}</div>}
         <div>
           <Label>Password</Label>
-          <Input type="password" value={passwords.password} onChange={(e) => onChange({ ...passwords, password: e.target.value })} placeholder="Create password" className="mt-1.5 h-11" />
+          <PasswordInput value={passwords.password} onChange={(e) => onChange({ ...passwords, password: e.target.value })} placeholder="Create password" className="mt-1.5 h-11" />
         </div>
         <div>
           <Label>Confirm password</Label>
-          <Input type="password" value={passwords.confirm} onChange={(e) => onChange({ ...passwords, confirm: e.target.value })} placeholder="Confirm password" className="mt-1.5 h-11" />
+          <PasswordInput value={passwords.confirm} onChange={(e) => onChange({ ...passwords, confirm: e.target.value })} placeholder="Confirm password" className="mt-1.5 h-11" />
         </div>
         <Button onClick={handleSubmit} disabled={loading || !passwords.password || !passwords.confirm} loading={loading} className="w-full h-11">Create school</Button>
       </div>
