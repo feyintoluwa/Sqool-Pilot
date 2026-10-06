@@ -2,13 +2,16 @@ import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { DialogFooter } from "@/components/ui/dialog";
+import { findSimilarStudents } from "@/lib/smartChecks";
+import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
-export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel, existingAdmissionNumbers = [] }) {
+export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel, existingAdmissionNumbers = [], existingStudents = [] }) {
   const existingParts = (initial.full_name || "").trim().split(/\s+/);
   const [form, setForm] = useState({
     full_name: "",
@@ -28,9 +31,32 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
   const trimmedAdm = (form.admission_number || "").trim();
   const isDuplicateAdm = !!trimmedAdm && existingAdmissionNumbers.includes(trimmedAdm);
 
+  const [reviewMatches, setReviewMatches] = useState(null);
+  const [pendingData, setPendingData] = useState(null);
+
+  const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "Unassigned";
+
   const handleSubmit = () => {
     const fullName = `${form.first_name} ${form.surname}`.trim();
-    onSubmit({ ...form, full_name: fullName });
+    const data = { ...form, full_name: fullName };
+    const matches = findSimilarStudents(data, existingStudents, initial?.id);
+    if (matches.length > 0) {
+      setPendingData(data);
+      setReviewMatches(matches);
+    } else {
+      onSubmit(data);
+    }
+  };
+
+  const handleConfirmContinue = () => {
+    if (pendingData) onSubmit(pendingData);
+    setReviewMatches(null);
+    setPendingData(null);
+  };
+
+  const handleConfirmBack = () => {
+    setReviewMatches(null);
+    setPendingData(null);
   };
 
   return (
@@ -116,6 +142,36 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
           {isPending ? "Saving..." : submitLabel || "Enroll student"}
         </Button>
       </DialogFooter>
+
+      <SmartConfirmDialog
+        open={!!reviewMatches}
+        title="Possible existing student found"
+        description="A student with similar details may already be enrolled. Review before continuing."
+        onContinue={handleConfirmContinue}
+        onBack={handleConfirmBack}
+        continueLabel="Continue and save"
+      >
+        {reviewMatches?.map(({ student, reasons }) => (
+          <div key={student.id} className="border rounded-lg p-3 space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="font-medium text-sm">{student.full_name}</p>
+              <Badge variant="secondary" className="text-xs shrink-0">{getClassName(student.class_id)}</Badge>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {reasons.map((r) => (
+                <span key={r} className="text-xs px-2 py-0.5 rounded-md bg-warning/10 text-warning border border-warning/20">{r}</span>
+              ))}
+            </div>
+            {(student.admission_number || student.parent_name || student.parent_email) && (
+              <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t">
+                {student.admission_number && <p>Adm No: <span className="font-mono">{student.admission_number}</span></p>}
+                {student.parent_name && <p>Parent: {student.parent_name}</p>}
+                {student.parent_email && <p>{student.parent_email}</p>}
+              </div>
+            )}
+          </div>
+        ))}
+      </SmartConfirmDialog>
     </div>
   );
 }

@@ -288,7 +288,7 @@ export default function Students() {
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="w-full max-w-[95vw] sm:max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Enroll student</DialogTitle></DialogHeader>
-          <StudentForm classes={classes} existingAdmissionNumbers={students.filter(s => s.admission_number).map(s => s.admission_number)} onSubmit={(data) => createMutation.mutate(data)} onCancel={() => setOpen(false)} isPending={createMutation.isPending} />
+          <StudentForm classes={classes} existingStudents={students} existingAdmissionNumbers={students.filter(s => s.admission_number).map(s => s.admission_number)} onSubmit={(data) => createMutation.mutate(data)} onCancel={() => setOpen(false)} isPending={createMutation.isPending} />
         </DialogContent>
       </Dialog>
 
@@ -299,6 +299,7 @@ export default function Students() {
             <DialogHeader><DialogTitle className="flex items-center gap-2"><Pencil className="h-5 w-5" />Edit Student</DialogTitle></DialogHeader>
             <StudentForm
               classes={classes}
+              existingStudents={students}
               existingAdmissionNumbers={students.filter(s => s.admission_number && s.id !== editStudent.id).map(s => s.admission_number)}
               initial={editStudent}
               submitLabel="Save changes"

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -15,6 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import { toast } from "sonner";
+import { detectClassLevelMismatch } from "@/lib/smartChecks";
+import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 
 export default function Classes() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -26,6 +28,18 @@ export default function Classes() {
   const [manageTeacherIds, setManageTeacherIds] = useState([]);
   const [editClass, setEditClass] = useState(null);
   const [editForm, setEditForm] = useState({ name: "", level: "primary", capacity: 30 });
+  const [mismatchConfirm, setMismatchConfirm] = useState(null);
+  const pendingActionRef = useRef(null);
+
+  const checkAndExecute = (name, level, action) => {
+    const mismatch = detectClassLevelMismatch(name, level);
+    if (mismatch) {
+      pendingActionRef.current = action;
+      setMismatchConfirm({ message: mismatch.message });
+    } else {
+      action();
+    }
+  };
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -208,7 +222,7 @@ export default function Classes() {
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditClass(null)} className="rounded-xl">Cancel</Button>
             <Button
-              onClick={() => updateMutation.mutate({ classId: editClass.id, data: { name: editForm.name, level: editForm.level, capacity: editForm.capacity === "" || !editForm.capacity ? 30 : editForm.capacity } })}
+              onClick={() => checkAndExecute(editForm.name, editForm.level, () => updateMutation.mutate({ classId: editClass.id, data: { name: editForm.name, level: editForm.level, capacity: editForm.capacity === "" || !editForm.capacity ? 30 : editForm.capacity } }))}
               loading={updateMutation.isPending}
               disabled={!editForm.name}
               className="rounded-xl"
@@ -249,12 +263,21 @@ export default function Classes() {
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate({ ...form, capacity: form.capacity === "" || !form.capacity ? 30 : form.capacity })} loading={createMutation.isPending} disabled={!form.name} className="rounded-xl">
+            <Button onClick={() => checkAndExecute(form.name, form.level, () => createMutation.mutate({ ...form, capacity: form.capacity === "" || !form.capacity ? 30 : form.capacity }))} loading={createMutation.isPending} disabled={!form.name} className="rounded-xl">
               {createMutation.isPending ? "Creating..." : "Create Class"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <SmartConfirmDialog
+        open={!!mismatchConfirm}
+        title="Class level looks off"
+        description={mismatchConfirm?.message}
+        onContinue={() => { pendingActionRef.current?.(); pendingActionRef.current = null; setMismatchConfirm(null); }}
+        onBack={() => { pendingActionRef.current = null; setMismatchConfirm(null); }}
+        continueLabel="Continue anyway"
+      />
     </div>
   );
 }
