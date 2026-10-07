@@ -4,7 +4,8 @@ import {
   LayoutDashboard, Users, GraduationCap, BookCopy, ClipboardList, Timer,
   Trophy, Newspaper, CalendarRange, Library, CalendarClock, Wallet,
   Receipt, Link2, ShieldCheck, KeyRound, CreditCard, School,
-  SlidersHorizontal, CalendarCheck, Sun, Moon, UserX, LogOut, Menu, X } from
+  SlidersHorizontal, CalendarCheck, Sun, Moon, UserX, LogOut, Menu, X,
+  UserPlus, Award } from
 "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
@@ -56,8 +57,10 @@ const roleNavSections = {
     items: [
     { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management", perm: "can_manage_admins" },
     { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes", perm: "can_manage_teachers" },
+    { label: "Refer a School", icon: UserPlus, path: "/admin/refer" },
     { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings", ownerOnly: true },
-    { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true }]
+    { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true },
+    { label: "Referrals", icon: Award, path: "/admin/referrals", platformOnly: true }]
 
   }],
 

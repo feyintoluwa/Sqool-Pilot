@@ -9,7 +9,7 @@ import { CheckCircle, Clock, AlertTriangle, CreditCard } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import AppLoader from "@/components/shared/AppLoader";
 import PlanCard from "@/components/subscription/PlanCard";
-import PaystackCheckout from "@/components/subscription/PaystackCheckout";
+import WhatsAppCheckout from "@/components/subscription/WhatsAppCheckout";
 import PaystackPaymentStatus from "@/components/subscription/PaystackPaymentStatus";
 import { toast } from "sonner";
 
@@ -39,10 +39,6 @@ export default function Subscription() {
   if (schoolLoading || subLoading) return <AppLoader />;
 
   const handleSelectPlan = (planId) => {
-    if (status === "pending_payment") {
-      toast.info("Your previous payment is still pending verification.");
-      return;
-    }
     setSelectedPlan(planId);
   };
 
@@ -51,15 +47,16 @@ export default function Subscription() {
     await refresh();
   };
 
-  // If user chose a plan, show payment instructions
+  // If user chose a plan, show WhatsApp contact
   if (selectedPlan) {
     return (
       <div>
-        <PageHeader title="Subscribe" description="Complete your payment" />
-        <PaystackCheckout
+        <PageHeader title="Subscribe" description="Request your subscription via WhatsApp" />
+        <WhatsAppCheckout
           selectedPlan={selectedPlan}
           billingMode={billingMode}
-          schoolId={school?.id}
+          schoolName={school?.name}
+          schoolUsername={school?.username}
           onBack={() => setSelectedPlan(null)}
         />
       </div>
@@ -89,9 +86,9 @@ export default function Subscription() {
         <Card className="border-amber-200 bg-amber-50 p-4 mb-6 flex items-center gap-3">
           <Clock className="h-5 w-5 text-amber-600 shrink-0" />
           <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-amber-800">Payment Verification Pending</p>
+            <p className="font-semibold text-sm text-amber-800">Subscription Request Pending</p>
             <p className="text-xs text-amber-700 mt-0.5">
-              Your payment for the <strong className="capitalize">{subscription?.requested_plan || "pro"}</strong> plan is being reviewed. You'll be notified once activated.
+              Your request for the <strong className="capitalize">{subscription?.requested_plan || "pro"}</strong> plan is being reviewed. Our team will activate your subscription once payment is confirmed.
             </p>
           </div>
           {subscription?.payment_reference && (

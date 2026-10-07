@@ -39,6 +39,8 @@ const ParentLinks = lazy(() => import("./pages/admin/ParentLinks"));
 const AdminManagement = lazy(() => import("./pages/admin/AdminManagement"));
 const AdminSubscription = lazy(() => import("./pages/admin/Subscription"));
 const PlatformSubscriptions = lazy(() => import("./pages/admin/PlatformSubscriptions"));
+const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
+const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const StudentProfile = lazy(() => import("./pages/admin/StudentProfile"));
 const TeacherProfile = lazy(() => import("./pages/admin/TeacherProfile"));
 
@@ -206,6 +208,7 @@ function RoleRouter() {
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/parent-register" element={<ParentRegister />} />
         <Route path="/parent-connect" element={<ParentConnect />} />
+        <Route path="/signup" element={<Navigate to={`/register${window.location.search}`} replace />} />
         <Route path="/payment/callback" element={<PaymentCallback />} />
         <Route path="/school-register" element={<SchoolOnboarding />} />
         <Route path="/teacher-register" element={<TeacherOnboarding />} />
@@ -232,6 +235,8 @@ function RoleRouter() {
           <Route path="/admin/admin-management" element={role === "admin" ? <AdminManagement /> : <Navigate to="/" />} />
           <Route path="/admin/subscription" element={role === "admin" ? <AdminSubscription /> : <Navigate to="/" />} />
           <Route path="/admin/platform-subscriptions" element={role === "admin" ? <PlatformSubscriptions /> : <Navigate to="/" />} />
+          <Route path="/admin/refer" element={role === "admin" ? <ReferSchool /> : <Navigate to="/" />} />
+          <Route path="/admin/referrals" element={role === "admin" ? <Referrals /> : <Navigate to="/" />} />
           <Route path="/admin/students/:id" element={role === "admin" ? <StudentProfile /> : <Navigate to="/" />} />
           <Route path="/admin/teachers/:id" element={role === "admin" ? <TeacherProfile /> : <Navigate to="/" />} />
         </Route>

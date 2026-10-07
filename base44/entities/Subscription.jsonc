@@ -41,7 +41,20 @@
       "default": "monthly"
     },
     "approved_by": {
-      "type": "string"
+      "type": "string",
+      "description": "Email of the admin who approved this subscription"
+    },
+    "approved_at": {
+      "type": "string",
+      "description": "ISO datetime when the subscription was approved"
+    },
+    "payment_method": {
+      "type": "string",
+      "enum": [
+        "paystack",
+        "manual_whatsapp"
+      ],
+      "description": "How payment was made: paystack = online checkout, manual_whatsapp = admin-approved WhatsApp request"
     },
     "payment_proof_url": {
       "type": "string"

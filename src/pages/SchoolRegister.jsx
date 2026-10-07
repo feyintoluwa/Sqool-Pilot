@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { School, ArrowRight, AlertCircle, Info } from "@/lib/icons";
 import { motion } from "framer-motion";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import { generateReferralCode, attributeReferral } from "@/lib/referral";
 
 export default function SchoolRegister() {
   const navigate = useNavigate();
@@ -54,13 +55,25 @@ export default function SchoolRegister() {
     // Get current user
     const user = await base44.auth.me();
 
+    // Generate a unique referral code for this school
+    let referralCode = generateReferralCode();
+    let codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
+    while (codeCheck.length > 0) {
+      referralCode = generateReferralCode();
+      codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
+    }
+
     // Create school record
     const newSchool = await base44.entities.School.create({
       name: form.schoolName,
       username: form.username,
       admin_email: user.email,
-      admin_user_id: user.id
+      admin_user_id: user.id,
+      referral_code: referralCode
     });
+
+    // Attribute referral if the user arrived via a referral link
+    await attributeReferral(base44, newSchool.id, newSchool.name);
 
     // Store app role and school_id in user data for RLS
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });

@@ -1,0 +1,122 @@
+{
+  "name": "Referral",
+  "type": "object",
+  "properties": {
+    "referrer_school_id": {
+      "type": "string",
+      "description": "ID of the school that shared the referral code"
+    },
+    "referrer_school_name": {
+      "type": "string",
+      "description": "Cached name of the referring school for display"
+    },
+    "referred_school_id": {
+      "type": "string",
+      "description": "ID of the school that signed up using the referral code"
+    },
+    "referred_school_name": {
+      "type": "string",
+      "description": "Cached name of the referred school for display"
+    },
+    "referral_code": {
+      "type": "string",
+      "description": "The referral code that was used"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "successful",
+        "rejected"
+      ],
+      "default": "pending",
+      "description": "pending = referred school signed up, successful = referred school became paying, rejected = invalid referral"
+    },
+    "date_referred": {
+      "type": "string",
+      "format": "date",
+      "description": "When the referred school signed up"
+    },
+    "date_converted": {
+      "type": "string",
+      "format": "date",
+      "description": "When the referred school became a paying customer"
+    },
+    "reward_status": {
+      "type": "string",
+      "enum": [
+        "none",
+        "pending",
+        "approved",
+        "rejected",
+        "applied"
+      ],
+      "default": "none",
+      "description": "none = no reward yet, pending = awaiting admin decision, approved = admin approved the free month, rejected = admin rejected, applied = free month added to referrer subscription"
+    },
+    "reward_approved_by": {
+      "type": "string",
+      "description": "Email of the platform admin who approved or rejected the reward"
+    },
+    "reward_approved_at": {
+      "type": "string",
+      "description": "ISO datetime when the reward was approved or rejected"
+    },
+    "reward_applied_date": {
+      "type": "string",
+      "format": "date",
+      "description": "When the free month was added to the referrer's subscription"
+    },
+    "free_months_earned": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of free months earned from this referral"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "referrer_school_id",
+    "referred_school_id",
+    "referral_code"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.app_role": "admin"
+          }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.referrer_school_id": "{{user.data.school_id}}"
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "id": null
+    }
+  }
+}

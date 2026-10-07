@@ -18,6 +18,7 @@ import ClassesStep from "@/components/onboarding/ClassesStep";
 import TeachersStep from "@/components/onboarding/TeachersStep";
 import StudentsStep from "@/components/onboarding/StudentsStep";
 import CompleteStep from "@/components/onboarding/CompleteStep";
+import { generateReferralCode, attributeReferral } from "@/lib/referral";
 
 export default function SchoolOnboarding() {
   const navigate = useNavigate();
@@ -47,10 +48,19 @@ export default function SchoolOnboarding() {
 
   const createSchoolAndAdmin = async () => {
     const user = await base44.auth.me();
+    // Generate a unique referral code for this school
+    let referralCode = generateReferralCode();
+    let codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
+    while (codeCheck.length > 0) {
+      referralCode = generateReferralCode();
+      codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
+    }
     const newSchool = await base44.entities.School.create({
       name: school.name, username, school_type: school.school_type, state: school.state, city: school.city,
-      admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone,
+      admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone, referral_code: referralCode,
     });
+    // Attribute referral if the user arrived via a referral link
+    await attributeReferral(base44, newSchool.id, newSchool.name);
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
     await checkUserAuth();
     await base44.entities.SchoolAdmin.create({

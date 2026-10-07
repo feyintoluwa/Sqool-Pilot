@@ -25,12 +25,30 @@ Deno.serve(async (req) => {
       updates.subscription_status = 'active';
       updates.current_plan = existing.requested_plan || existing.current_plan;
       updates.start_date = new Date().toISOString().split('T')[0];
+      updates.approved_at = new Date().toISOString();
+      if (!existing.payment_method) updates.payment_method = 'manual_whatsapp';
 
       // Set expiry based on billing mode
       const expiry = new Date();
       if (existing.billing_mode === 'annual') expiry.setFullYear(expiry.getFullYear() + 1);
       else expiry.setMonth(expiry.getMonth() + 1);
       updates.expiry_date = expiry.toISOString().split('T')[0];
+
+      // Check referral conversion: if this school was referred, mark the referral successful
+      try {
+        const referrals = await base44.asServiceRole.entities.Referral.filter({ referred_school_id: existing.school_id });
+        for (const ref of referrals) {
+          if (ref.status === 'pending') {
+            await base44.asServiceRole.entities.Referral.update(ref.id, {
+              status: 'successful',
+              date_converted: new Date().toISOString().split('T')[0],
+              reward_status: 'pending',
+            });
+          }
+        }
+      } catch (e) {
+        console.error('Referral conversion check failed:', e.message);
+      }
 
     } else if (action === 'reject') {
       updates.subscription_status = 'pending_payment';

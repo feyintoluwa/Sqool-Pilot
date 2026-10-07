@@ -10,8 +10,9 @@ import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import ManualSubscriptionDialog from "@/components/subscription/ManualSubscriptionDialog";
 import {
-  CheckCircle, Clock, AlertTriangle, Search, Eye, ThumbsUp, ThumbsDown, Ban, ExternalLink
+  CheckCircle, Clock, AlertTriangle, Search, Eye, ThumbsUp, ThumbsDown, Ban, ExternalLink, Plus, CalendarPlus
 } from "@/lib/icons";
 import { toast } from "sonner";
 import { format } from "date-fns";
@@ -30,6 +31,8 @@ export default function PlatformSubscriptions() {
   const [selected, setSelected] = useState(null);
   const [notes, setNotes] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
+  const [showManualDialog, setShowManualDialog] = useState(false);
+  const [extendMonths, setExtendMonths] = useState(1);
 
   const { data, isLoading } = useQuery({
     queryKey: ["platform-subscriptions"],
@@ -52,9 +55,39 @@ export default function PlatformSubscriptions() {
     onError: (err) => toast.error(err.message),
   });
 
+  const manageMutation = useMutation({
+    mutationFn: (payload) => base44.functions.invoke("manageSubscription", payload),
+    onSuccess: (_, vars) => {
+      qc.invalidateQueries({ queryKey: ["platform-subscriptions"] });
+      if (vars.action !== "extend") {
+        setSelected(null);
+        setNotes("");
+      }
+      setExtendMonths(1);
+      const labels = { extend: "Subscription extended", cancel: "Subscription cancelled", suspend: "Suspended" };
+      toast.success(labels[vars.action] || "Done");
+    },
+    onError: (err) => toast.error(err.message || "Action failed"),
+  });
+
   const handleAction = (action) => {
     if (!selected) return;
     actionMutation.mutate({ subscription_id: selected.id, action, notes });
+  };
+
+  const handleExtend = () => {
+    if (!selected || !extendMonths) return;
+    manageMutation.mutate({
+      action: "extend",
+      subscription_id: selected.id,
+      duration_months: parseInt(extendMonths, 10) || 1,
+      notes,
+    });
+  };
+
+  const handleCancel = () => {
+    if (!selected) return;
+    manageMutation.mutate({ action: "cancel", subscription_id: selected.id, notes });
   };
 
   const subscriptions = (data || []).filter((s) => {
@@ -73,7 +106,14 @@ export default function PlatformSubscriptions() {
       <PageHeader
         title="Platform Subscriptions"
         description="Review and approve school subscription payments"
+        actions={
+          <Button onClick={() => setShowManualDialog(true)} className="rounded-lg gap-1.5">
+            <Plus className="h-4 w-4" /> New Subscription
+          </Button>
+        }
       />
+
+      <ManualSubscriptionDialog open={showManualDialog} onOpenChange={setShowManualDialog} />
 
       {/* Filters */}
       <div className="flex flex-wrap gap-3 mb-6">
@@ -179,11 +219,18 @@ export default function PlatformSubscriptions() {
                   <div><span className="text-muted-foreground">Requested Plan:</span> <span className="font-semibold capitalize ml-1">{selected.requested_plan}</span></div>
                 )}
                 <div><span className="text-muted-foreground">Billing:</span> <span className="capitalize ml-1">{selected.billing_mode || "—"}</span></div>
+                <div><span className="text-muted-foreground">Payment:</span> <span className="capitalize ml-1">{selected.payment_method ? selected.payment_method.replace("_", " ") : "—"}</span></div>
                 {selected.payment_reference && (
                   <div className="col-span-2"><span className="text-muted-foreground">Ref:</span> <span className="font-mono ml-1">{selected.payment_reference}</span></div>
                 )}
                 {selected.expiry_date && (
                   <div><span className="text-muted-foreground">Expires:</span> <span className="ml-1">{format(new Date(selected.expiry_date), "dd MMM yyyy")}</span></div>
+                )}
+                {selected.start_date && (
+                  <div><span className="text-muted-foreground">Start:</span> <span className="ml-1">{format(new Date(selected.start_date), "dd MMM yyyy")}</span></div>
+                )}
+                {selected.approved_by && (
+                  <div className="col-span-2"><span className="text-muted-foreground">Approved by:</span> <span className="ml-1">{selected.approved_by}</span>{selected.approved_at && <span className="text-muted-foreground ml-1">· {format(new Date(selected.approved_at), "dd MMM yyyy")}</span>}</div>
                 )}
               </div>
 
@@ -233,14 +280,41 @@ export default function PlatformSubscriptions() {
                   </>
                 )}
                 {selected.subscription_status === "active" && (
-                  <Button
-                    onClick={() => handleAction("suspend")}
-                    disabled={actionMutation.isPending}
-                    variant="outline"
-                    className="rounded-xl border-red-300 text-red-600 hover:bg-red-50 gap-1.5"
-                  >
-                    <Ban className="h-4 w-4" /> Suspend
-                  </Button>
+                  <>
+                    <div className="flex items-center gap-2 mr-auto">
+                      <Input
+                        type="number"
+                        min="1"
+                        value={extendMonths}
+                        onChange={(e) => setExtendMonths(e.target.value)}
+                        className="w-20 h-9 rounded-lg"
+                      />
+                      <Button
+                        onClick={handleExtend}
+                        disabled={manageMutation.isPending}
+                        variant="outline"
+                        className="rounded-xl gap-1.5"
+                      >
+                        <CalendarPlus className="h-4 w-4" /> Extend
+                      </Button>
+                    </div>
+                    <Button
+                      onClick={() => handleAction("suspend")}
+                      disabled={actionMutation.isPending}
+                      variant="outline"
+                      className="rounded-xl border-red-300 text-red-600 hover:bg-red-50 gap-1.5"
+                    >
+                      <Ban className="h-4 w-4" /> Suspend
+                    </Button>
+                    <Button
+                      onClick={handleCancel}
+                      disabled={manageMutation.isPending}
+                      variant="outline"
+                      className="rounded-xl border-red-300 text-red-600 hover:bg-red-50 gap-1.5"
+                    >
+                      Cancel Subscription
+                    </Button>
+                  </>
                 )}
                 <Button variant="ghost" className="rounded-xl" onClick={() => setSelected(null)}>
                   Cancel

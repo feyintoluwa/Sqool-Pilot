@@ -48,6 +48,10 @@
       "type": "string",
       "description": "URL of the principal's signature image for report cards"
     },
+    "referral_code": {
+      "type": "string",
+      "description": "Unique referral code for this school (e.g. SQP-7K4M2)"
+    },
     "_delete_code": {
       "type": "string",
       "description": "Temporary deletion verification code"
