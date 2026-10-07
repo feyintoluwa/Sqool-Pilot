@@ -82,6 +82,12 @@ export default function TeacherAttendancePage() {
     enabled: !!teacher,
   });
 
+  const { data: pendingApproval = [] } = useQuery({
+    queryKey: ["clock-in-approval-pending", teacher?.id, today],
+    queryFn: () => base44.entities.ClockInApproval.filter({ teacher_id: teacher.id, date: today, status: "pending" }),
+    enabled: !!teacher,
+  });
+
   const config = configs[0];
   const todayRecord = todayRecords[0];
 
@@ -255,6 +261,17 @@ export default function TeacherAttendancePage() {
               </div>
               <p className="text-sm text-muted-foreground">In: <strong className="text-foreground">{todayRecord.clock_in_time}</strong></p>
               {todayRecord.clock_out_time && <p className="text-sm text-muted-foreground">Out: <strong className="text-foreground">{todayRecord.clock_out_time}</strong></p>}
+              {todayRecord.verification_method === "admin_approved" && (
+                <p className="text-xs text-primary flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5" />Admin approved</p>
+              )}
+            </div>
+          ) : pendingApproval?.length > 0 ? (
+            <div className="rounded-xl bg-amber-50 border border-amber-200 p-4 space-y-2">
+              <div className="flex items-center gap-2">
+                <Clock className="h-5 w-5 text-amber-600" />
+                <span className="font-semibold text-amber-800">Awaiting admin approval</span>
+              </div>
+              <p className="text-sm text-amber-700">Your clock-in was submitted for manual approval because face verification took too long. An admin will review it shortly.</p>
             </div>
           ) : (
             <div className="rounded-xl bg-muted/30 p-4 text-sm text-muted-foreground text-center">
@@ -292,9 +309,16 @@ export default function TeacherAttendancePage() {
           open={showFaceModal}
           onClose={() => setShowFaceModal(false)}
           teacher={teacher}
+          clockInLat={bestCoords?.lat ?? null}
+          clockInLng={bestCoords?.lng ?? null}
           onVerified={() => {
             setShowFaceModal(false);
             doClockIn();
+          }}
+          onAdminApprovalSubmitted={() => {
+            setShowFaceModal(false);
+            qc.invalidateQueries({ queryKey: ["clock-in-approval-pending"] });
+            toast.info("Your clock-in has been sent to an admin for approval.");
           }}
         />
 

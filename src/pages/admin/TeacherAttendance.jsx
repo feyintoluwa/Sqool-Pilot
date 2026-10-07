@@ -14,6 +14,8 @@ import { Link } from "react-router-dom";
 import { Settings2, MapPin, Clock } from "@/lib/icons";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 import PendingPhotoApprovals from "@/components/admin/PendingPhotoApprovals";
+import { usePendingClockInApprovals } from "@/hooks/usePendingClockInApprovals";
+import PendingClockInApprovals from "@/components/admin/PendingClockInApprovals";
 
 const statusStyle = {
   on_time: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -44,6 +46,7 @@ export default function AdminTeacherAttendance() {
 
   const config = configs[0];
   const { pendingTeachers } = usePendingPhotoApprovals(!!school);
+  const { pendingApprovals } = usePendingClockInApprovals(!!school);
 
   if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
@@ -61,6 +64,9 @@ export default function AdminTeacherAttendance() {
           </Button>
         }
       />
+
+      {/* Pending clock-in approvals */}
+      <PendingClockInApprovals approvals={pendingApprovals} />
 
       {/* Pending photo approvals */}
       <PendingPhotoApprovals teachers={pendingTeachers} />
@@ -130,9 +136,14 @@ export default function AdminTeacherAttendance() {
                     <TableCell>{r.clock_in_time || "—"}</TableCell>
                     <TableCell>{r.clock_out_time || <span className="text-muted-foreground text-xs">Not yet</span>}</TableCell>
                     <TableCell>
-                      <Badge className={`text-xs ${statusStyle[r.status]}`}>
-                        {r.status === "on_time" ? "On Time" : "Late"}
-                      </Badge>
+                      <div className="flex flex-col gap-1">
+                        <Badge className={`text-xs ${statusStyle[r.status]}`}>
+                          {r.status === "on_time" ? "On Time" : "Late"}
+                        </Badge>
+                        {r.verification_method === "admin_approved" && (
+                          <span className="text-[10px] text-primary font-medium">Admin approved</span>
+                        )}
+                      </div>
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground">
                       {r.clock_in_lat ? `${r.clock_in_lat.toFixed(4)}, ${r.clock_in_lng.toFixed(4)}` : "—"}

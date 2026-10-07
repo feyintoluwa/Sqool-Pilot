@@ -1,0 +1,86 @@
+{
+  "name": "ClockInApproval",
+  "type": "object",
+  "properties": {
+    "teacher_id": {
+      "type": "string",
+      "description": "ID of the teacher requesting clock-in approval"
+    },
+    "teacher_name": {
+      "type": "string",
+      "description": "Cached teacher name for display"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "The date the teacher attempted to clock in"
+    },
+    "requested_time": {
+      "type": "string",
+      "description": "HH:MM:SS \u2014 the time the teacher attempted to clock in"
+    },
+    "photo_uri": {
+      "type": "string",
+      "description": "Private file URI of the teacher's captured selfie for admin visual review"
+    },
+    "clock_in_lat": {
+      "type": "number",
+      "description": "GPS latitude at time of clock-in attempt"
+    },
+    "clock_in_lng": {
+      "type": "number",
+      "description": "GPS longitude at time of clock-in attempt"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "default": "pending"
+    },
+    "approver_id": {
+      "type": "string",
+      "description": "User ID of the admin who approved or rejected"
+    },
+    "approver_name": {
+      "type": "string",
+      "description": "Name of the admin who approved or rejected"
+    },
+    "admin_notes": {
+      "type": "string",
+      "description": "Optional note from the admin"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "teacher_id",
+    "school_id",
+    "date",
+    "requested_time",
+    "photo_uri"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
+}

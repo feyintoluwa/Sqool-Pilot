@@ -43,6 +43,15 @@
       ],
       "default": "on_time"
     },
+    "verification_method": {
+      "type": "string",
+      "enum": [
+        "face_verified",
+        "admin_approved"
+      ],
+      "default": "face_verified",
+      "description": "How clock-in was verified: face_verified = local face recognition, admin_approved = school admin manually approved after face verification timed out"
+    },
     "description": {
       "type": "string",
       "description": "Optional free-form note",

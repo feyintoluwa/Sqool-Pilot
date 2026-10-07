@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { getFaceEmbedding, getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
 import { compareEmbeddings } from "@/lib/faceEmbedding";
 
-export default function FaceCaptureModal({ open, onClose, onVerified, teacher }) {
+export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApprovalSubmitted, teacher, clockInLat, clockInLng }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -84,6 +84,47 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
     setStep("camera");
   };
 
+  // Called when face verification times out (>10s) — uploads the captured
+  // selfie privately and submits a pending clock-in approval request to admins.
+  const submitForAdminApproval = async () => {
+    try {
+      setStatusText("Uploading photo for admin review…");
+      const canvas = canvasRef.current;
+      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      const file = new File([blob], "clock-in.jpg", { type: "image/jpeg" });
+      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+
+      setStatusText("Submitting for admin approval…");
+      const today = new Date().toISOString().split("T")[0];
+      const nowTime = new Date().toTimeString().slice(0, 8);
+
+      const res = await base44.functions.invoke("submitClockInApproval", {
+        teacher_id: teacher.id,
+        photo_uri: file_uri,
+        date: today,
+        requested_time: nowTime,
+        clock_in_lat: clockInLat,
+        clock_in_lng: clockInLng,
+      });
+
+      if (res.data?.status === "pending") {
+        toast.info("Face verification timed out. Your clock-in has been sent to an admin for approval. You'll be notified once it's reviewed.");
+        stopCamera();
+        setStatusText("");
+        onAdminApprovalSubmitted?.();
+      } else if (res.data?.error) {
+        setError(res.data.error);
+        setStep("preview");
+        setStatusText("");
+      }
+    } catch (err) {
+      const msg = err?.response?.data?.error || err?.message || "Could not submit for admin approval. Please try again.";
+      setError(msg);
+      setStep("preview");
+      setStatusText("");
+    }
+  };
+
   const verify = async () => {
     if (!capturedUrl) return;
     setStep("verifying");
@@ -91,13 +132,8 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
     setStatusText("Loading face recognition model…");
 
     try {
-      // 1. Ensure models are loaded
-      await loadFaceModels();
-
-      // 2. Generate embedding from the captured canvas
-      setStatusText("Analyzing your photo…");
+      // 1. Prepare canvas with the captured image
       const canvas = canvasRef.current;
-      // Redraw the captured image onto the canvas (it may have been cleared)
       const img = new Image();
       img.src = capturedUrl;
       await new Promise((resolve) => { img.onload = resolve; });
@@ -105,10 +141,29 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
       canvas.height = img.height;
       canvas.getContext("2d").drawImage(img, 0, 0);
 
-      const selfieEmbedding = await getFaceEmbedding(canvas);
+      // 2. Race model loading + embedding generation against a 10s timeout.
+      //    If the model takes too long, fall back to admin approval instead of
+      //    blocking the teacher indefinitely.
+      const verificationResult = await Promise.race([
+        (async () => {
+          await loadFaceModels();
+          setStatusText("Analyzing your photo…");
+          const embedding = await getFaceEmbedding(canvas);
+          return { type: "done", embedding };
+        })(),
+        new Promise((resolve) => setTimeout(() => resolve({ type: "timeout" }), 10000)),
+      ]);
+
+      if (verificationResult.type === "timeout") {
+        await submitForAdminApproval();
+        return;
+      }
+
+      const selfieEmbedding = verificationResult.embedding;
       if (!selfieEmbedding) {
         setError("No face detected in the photo. Please ensure your face is clearly visible and try again.");
         setStep("preview");
+        setStatusText("");
         return;
       }
 
@@ -122,7 +177,6 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
         try {
           referenceEmbedding = await getEmbeddingFromUrl(teacher.reference_photo_url);
           if (referenceEmbedding) {
-            // Save the embedding for future use
             await base44.functions.invoke("saveTeacherEmbedding", {
               teacher_id: teacher.id,
               embedding: referenceEmbedding,
@@ -136,6 +190,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
       if (!referenceEmbedding) {
         setError("Face recognition is not set up. Please set up a reference photo first.");
         setStep("preview");
+        setStatusText("");
         return;
       }
 
@@ -154,9 +209,8 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
     } catch (err) {
       setError(err?.message || "Verification failed. Please try again.");
       setStep("preview");
-    } finally {
-      setStatusText("");
     }
+    setStatusText("");
   };
 
   const handleClose = () => {
@@ -189,6 +243,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, teacher })
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
                 <Camera className="h-10 w-10 opacity-60" />
                 <p className="text-sm opacity-70">Tap "Start Camera" to begin</p>
+                <p className="text-xs opacity-50 px-6 text-center">Face the light and remove sunglasses or hats for best results</p>
               </div>
             )}
             {(step === "preview" || step === "verifying") && capturedUrl && (
