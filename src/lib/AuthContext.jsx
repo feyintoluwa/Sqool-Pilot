@@ -93,8 +93,11 @@ export const AuthProvider = ({ children }) => {
 
   const checkUserAuth = async () => {
     try {
-      // Now check if the user is authenticated
-      setIsLoadingAuth(true);
+      // Refresh the current user without toggling isLoadingAuth.
+      // isLoadingAuth starts true on mount and is set false here on first load;
+      // later calls (e.g. after onboarding role updates) must NOT toggle it,
+      // otherwise the AuthenticatedApp flashes StartupScreen, unmounting the
+      // page the user is on (e.g. SchoolOnboarding mid-flow).
       const currentUser = await base44.auth.me();
       setUser(currentUser);
       setIsAuthenticated(true);
