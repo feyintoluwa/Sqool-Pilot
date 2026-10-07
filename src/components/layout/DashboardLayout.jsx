@@ -8,9 +8,6 @@ import { Button } from "@/components/ui/button";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 import Sidebar from "./Sidebar";
 import BottomTabBar from "./BottomTabBar";
-import PilotAIPanel from "@/components/pilot/PilotAIPanel";
-import PilotAIButton from "@/components/pilot/PilotAIButton";
-import { usePilotAI } from "@/components/pilot/usePilotAI";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
@@ -18,7 +15,6 @@ import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole, adminRecord, isSchoolOwner, adminTitle }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useRealtimeSync();
-  const { user, isOpen, hasChecked, openAssistant, closeAssistant, markStepComplete, completeOnboarding } = usePilotAI();
   const location = useLocation();
 
   const _now = new Date();
@@ -123,20 +119,6 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       {/* Teacher swipe-to-clock-in bar */}
       {role === "teacher" && <SwipeToClockInBar />}
 
-      {/* Pilot AI — floating button + panel */}
-      {hasChecked &&
-      <>
-          <PilotAIButton onClick={openAssistant} hasUnread={!user?.has_completed_onboarding} />
-          <PilotAIPanel
-          user={user}
-          isOpen={isOpen}
-          onClose={closeAssistant}
-          onComplete={completeOnboarding}
-          markStepComplete={markStepComplete}
-          schoolName={schoolName} />
-        
-        </>
-      }
     </div>);
 
 }

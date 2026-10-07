@@ -45,18 +45,6 @@
       "type": "string",
       "description": "User's last name \u2014 editable in Settings"
     },
-    "has_completed_onboarding": {
-      "type": "boolean",
-      "default": false,
-      "description": "Whether the user has completed the onboarding tour"
-    },
-    "onboarding_steps_completed": {
-      "type": "array",
-      "items": {
-        "type": "string"
-      },
-      "description": "List of completed onboarding step IDs"
-    },
     "_delete_code": {
       "type": "string",
       "description": "Temporary deletion verification code"
