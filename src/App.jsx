@@ -102,6 +102,7 @@ function RoleRouter() {
   const [adminTitle, setAdminTitle] = useState("");
   const [isSchoolOwner, setIsSchoolOwner] = useState(false);
   const [hasLinkedChildren, setHasLinkedChildren] = useState(false);
+  const [needsOnboarding, setNeedsOnboarding] = useState(false);
   const [loading, setLoading] = useState(true);
   const adminRecordIdRef = useRef(null);
   const userIdRef = useRef(null);
@@ -126,10 +127,11 @@ function RoleRouter() {
       try {
         if (appRole === "admin" && user?.school_id) {
           // These three queries are independent — run them in parallel
-          const [schools, myTeachers, adminRecords] = await Promise.all([
+          const [schools, myTeachers, adminRecords, academicYears] = await Promise.all([
             base44.entities.School.filter({ id: user.school_id }),
             base44.entities.Teacher.filter({ user_id: user.id }),
             base44.entities.SchoolAdmin.filter({ school_id: user.school_id, user_id: user.id }),
+            base44.entities.AcademicYear.filter({ school_id: user.school_id }),
           ]);
           const school = (schools?.items?.[0] || schools?.[0]);
           setSchoolName(school?.name || "");
@@ -142,6 +144,13 @@ function RoleRouter() {
           setAdminTitle(myAdminRecord?.title || "");
           adminRecordIdRef.current = myAdminRecord?.id || null;
           setIsSchoolOwner(school?.admin_user_id === user.id || myAdminRecord?.is_owner === true);
+          // Detect incomplete onboarding — school missing or no academic year
+          const yearList = academicYears?.items || academicYears;
+          setNeedsOnboarding(!school || yearList.length === 0);
+        } else if (appRole === "admin") {
+          // Admin with no school_id — onboarding was interrupted before the school was created
+          setNeedsOnboarding(true);
+          setDisplayName(composedName);
         } else if (appRole === "teacher" && user?.teacher_id) {
           const [teachers, schools] = await Promise.all([
             base44.entities.Teacher.filter({ id: user.teacher_id }),
@@ -203,7 +212,7 @@ function RoleRouter() {
   return (
     <Suspense fallback={<DefaultSpinner />}>
       <Routes>
-        <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : `/${role}`} /> : <Landing />} />
+        <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : needsOnboarding ? "/school-register" : `/${role}`} /> : <Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import { captureReferralCode } from "@/lib/referral";
 
 export default function Register() {
+  const navigate = useNavigate();
   const [firstName, setFirstName] = useState("");
   const [surname, setSurname] = useState("");
   const [email, setEmail] = useState("");
@@ -58,8 +60,9 @@ export default function Register() {
     setVerifying(true);
     try {
       await base44.auth.verifyOtp({ email, otpCode: otp });
-      const { access_token } = await base44.auth.loginViaEmailPassword(email, password);
-      window.location.href = "/school-register";
+      await base44.auth.loginViaEmailPassword(email, password);
+      // SPA navigation — faster and survives flaky networks better than a full reload
+      navigate("/school-register");
     } catch (err) {
       setError(err?.message || "Invalid or expired verification code.");
       setVerifying(false);

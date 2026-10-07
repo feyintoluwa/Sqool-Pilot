@@ -36,10 +36,27 @@ export default function Login() {
       if (appRole === "parent") {
         const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
         window.location.href = links.length > 0 ? "/parent" : "/parent-connect";
+      } else if (appRole === "admin") {
+        // Check if school setup is complete — if the school or academic year
+        // is missing, resume onboarding instead of going to the dashboard
+        if (user?.school_id) {
+          const [schoolRes, yearRes] = await Promise.all([
+            base44.entities.School.filter({ id: user.school_id }),
+            base44.entities.AcademicYear.filter({ school_id: user.school_id }),
+          ]);
+          const school = schoolRes?.items?.[0] || schoolRes?.[0];
+          const yearList = yearRes?.items || yearRes;
+          if (!school || yearList.length === 0) {
+            window.location.href = "/school-register";
+            return;
+          }
+        }
+        window.location.href = "/admin";
       } else if (appRole) {
         window.location.href = `/${appRole}`;
       } else {
-        window.location.href = "/register";
+        // Account exists but school setup was never completed — resume onboarding
+        window.location.href = "/school-register";
       }
     } catch (err) {
       setError(err?.message || "Could not sign in. Check your email and password.");

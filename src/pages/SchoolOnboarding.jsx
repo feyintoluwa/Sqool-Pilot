@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
@@ -34,47 +34,159 @@ export default function SchoolOnboarding() {
   const [passwords, setPasswords] = useState({ password: "", confirm: "" });
   const [schoolId, setSchoolId] = useState(null);
   const [summary, setSummary] = useState({ classes: 0, teachers: 0, students: 0 });
+  const hasResumedRef = useRef(false);
 
+  // Resume detection: check what setup records already exist and jump to the
+  // first unfinished step. This handles users whose account was created and
+  // email verified but never completed school setup due to a network failure.
   useEffect(() => {
-    if (isAuthenticated && authUser) {
-      if (authUser?.app_role === "admin" && authUser?.school_id) { navigate("/admin"); return; }
-      setIsAuthed(true);
+    if (!isAuthenticated || !authUser) return;
+    if (hasResumedRef.current) return; // only run once — don't re-trigger when authUser updates mid-onboarding
+    hasResumedRef.current = true;
+    let cancelled = false;
+
+    const checkAndResume = async () => {
+      setLoading(true);
       const fullName = authUser?.full_name || `${authUser?.first_name || ""} ${authUser?.last_name || ""}`.trim();
       const parts = fullName.split(/\s+/);
       setAdmin((a) => ({ ...a, first_name: parts[0] || "", surname: parts.slice(1).join(" ") || "", email: authUser?.email || "" }));
-      setStep(1);
-    }
-  }, [navigate]);
+      setIsAuthed(true);
+
+      // Look for an existing school — try admin_user_id first (most reliable),
+      // then school_id, then admin_email as fallback
+      let existingSchool = null;
+      const tryQueries = [
+        { admin_user_id: authUser.id },
+        ...(authUser?.school_id ? [{ id: authUser.school_id }] : []),
+        { admin_email: authUser.email },
+      ];
+      for (const q of tryQueries) {
+        const result = await base44.entities.School.filter(q);
+        existingSchool = result?.items?.[0] || result?.[0];
+        if (existingSchool) break;
+      }
+
+      if (cancelled) return;
+
+      if (!existingSchool) {
+        // No school found — start fresh at school details
+        setStep(1);
+        setLoading(false);
+        return;
+      }
+
+      // School exists — hydrate state from the existing record
+      setSchoolId(existingSchool.id);
+      setSchool({ name: existingSchool.name || "", school_type: existingSchool.school_type || "", state: existingSchool.state || "", city: existingSchool.city || "" });
+      setUsername(existingSchool.username || "");
+
+      // Ensure app_role and school_id are set on the user (may be missing if
+      // createSchoolAndAdmin was interrupted before updateMe completed)
+      if (!authUser?.app_role || !authUser?.school_id) {
+        await base44.auth.updateMe({ app_role: "admin", school_id: existingSchool.id });
+        await checkUserAuth();
+      }
+
+      // Ensure SchoolAdmin record exists
+      const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: existingSchool.id, user_id: authUser.id });
+      const adminList = adminRecords?.items || adminRecords;
+      if (adminList.length === 0) {
+        await base44.entities.SchoolAdmin.create({
+          school_id: existingSchool.id, user_id: authUser.id,
+          full_name: `${parts[0]} ${parts.slice(1).join(" ")}`.trim() || authUser?.full_name || authUser?.email,
+          email: authUser.email, created_by: authUser.id, is_owner: true, status: "active",
+          can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
+          can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
+          can_delete_records: true, can_manage_admins: true,
+        });
+      }
+
+      // Ensure Subscription exists
+      const subRecords = await base44.entities.Subscription.filter({ school_id: existingSchool.id });
+      const subList = subRecords?.items || subRecords;
+      if (subList.length === 0) {
+        const today = new Date().toISOString().split("T")[0];
+        await base44.entities.Subscription.create({
+          school_id: existingSchool.id, current_plan: "basic", subscription_status: "trial",
+          start_date: today, billing_mode: "monthly",
+        });
+      }
+
+      if (cancelled) return;
+
+      // Check if AcademicYear exists — that's the checkpoint for "essential setup done"
+      const yearRecords = await base44.entities.AcademicYear.filter({ school_id: existingSchool.id });
+      const yearList = yearRecords?.items || yearRecords;
+
+      if (cancelled) return;
+
+      if (yearList.length > 0) {
+        // Academic year exists — essential setup is complete, go to dashboard
+        navigate("/admin");
+      } else {
+        // Resume at academic session step (first unfinished after school creation)
+        setStep(7);
+      }
+      setLoading(false);
+    };
+
+    checkAndResume();
+    return () => { cancelled = true; };
+  }, [navigate, isAuthenticated, authUser]);
 
   const createSchoolAndAdmin = async () => {
     const user = await base44.auth.me();
-    // Generate a unique referral code for this school
-    let referralCode = generateReferralCode();
-    let codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
-    while (codeCheck.length > 0) {
-      referralCode = generateReferralCode();
-      codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
+
+    // Idempotency: if a school already exists for this user, reuse it instead
+    // of creating a duplicate (happens when createSchoolAndAdmin is retried
+    // after a partial failure or when resuming an interrupted onboarding)
+    const existingResult = await base44.entities.School.filter({ admin_user_id: user.id });
+    const existingSchool = existingResult?.items?.[0] || existingResult?.[0];
+
+    let newSchool;
+    if (existingSchool) {
+      newSchool = existingSchool;
+    } else {
+      let referralCode = generateReferralCode();
+      let codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
+      while (codeCheck.length > 0) {
+        referralCode = generateReferralCode();
+        codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
+      }
+      newSchool = await base44.entities.School.create({
+        name: school.name, username, school_type: school.school_type, state: school.state, city: school.city,
+        admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone, referral_code: referralCode,
+      });
+      await attributeReferral(base44, newSchool.id, newSchool.name);
     }
-    const newSchool = await base44.entities.School.create({
-      name: school.name, username, school_type: school.school_type, state: school.state, city: school.city,
-      admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone, referral_code: referralCode,
-    });
-    // Attribute referral if the user arrived via a referral link
-    await attributeReferral(base44, newSchool.id, newSchool.name);
+
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
     await checkUserAuth();
-    await base44.entities.SchoolAdmin.create({
-      school_id: newSchool.id, user_id: user.id, full_name: `${admin.first_name} ${admin.surname}`.trim() || user.full_name || user.email,
-      email: user.email, created_by: user.id, is_owner: true, status: "active",
-      can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
-      can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
-      can_delete_records: true, can_manage_admins: true,
-    });
-    const today = new Date().toISOString().split("T")[0];
-    await base44.entities.Subscription.create({
-      school_id: newSchool.id, current_plan: "basic", subscription_status: "trial",
-      start_date: today, billing_mode: "monthly",
-    });
+
+    // Ensure SchoolAdmin record exists (skip if already created)
+    const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: newSchool.id, user_id: user.id });
+    const adminList = adminRecords?.items || adminRecords;
+    if (adminList.length === 0) {
+      await base44.entities.SchoolAdmin.create({
+        school_id: newSchool.id, user_id: user.id, full_name: `${admin.first_name} ${admin.surname}`.trim() || user.full_name || user.email,
+        email: user.email, created_by: user.id, is_owner: true, status: "active",
+        can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
+        can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
+        can_delete_records: true, can_manage_admins: true,
+      });
+    }
+
+    // Ensure Subscription exists (skip if already created)
+    const subRecords = await base44.entities.Subscription.filter({ school_id: newSchool.id });
+    const subList = subRecords?.items || subRecords;
+    if (subList.length === 0) {
+      const today = new Date().toISOString().split("T")[0];
+      await base44.entities.Subscription.create({
+        school_id: newSchool.id, current_plan: "basic", subscription_status: "trial",
+        start_date: today, billing_mode: "monthly",
+      });
+    }
+
     base44.analytics.track({ eventName: "school_registered" });
     setSchoolId(newSchool.id);
     return newSchool;
