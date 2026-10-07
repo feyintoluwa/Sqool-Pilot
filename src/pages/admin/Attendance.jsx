@@ -59,7 +59,19 @@ export default function AdminAttendance() {
     enabled: !!school && !!reportRange,
   });
 
-  // Calendar-aware report stats
+  const { data: attendance = [], isLoading } = useQuery({
+    queryKey: ["attendance-all", school?.id],
+    queryFn: () => school ? base44.entities.Attendance.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  const { data: students = [] } = useQuery({
+    queryKey: ["students", school?.id],
+    queryFn: () => school ? base44.entities.Student.filter({ school_id: school.id }) : [],
+    enabled: !!school,
+  });
+
+  // Calendar-aware report stats (must be after students query)
   const reportStats = useMemo(() => {
     if (!reportRange) return null;
     const expectedDays = getExpectedSchoolDays(reportRange.start, reportRange.end, calendarData);
@@ -107,18 +119,6 @@ export default function AdminAttendance() {
       students: Object.values(byStudent).sort((a, b) => b.rate - a.rate),
     };
   }, [reportRange, reportAttendance, calendarData, students]);
-
-  const { data: attendance = [], isLoading } = useQuery({
-    queryKey: ["attendance-all", school?.id],
-    queryFn: () => school ? base44.entities.Attendance.filter({ school_id: school.id }) : [],
-    enabled: !!school,
-  });
-
-  const { data: students = [] } = useQuery({
-    queryKey: ["students", school?.id],
-    queryFn: () => school ? base44.entities.Student.filter({ school_id: school.id }) : [],
-    enabled: !!school,
-  });
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
