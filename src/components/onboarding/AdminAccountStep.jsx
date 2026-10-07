@@ -11,11 +11,11 @@ export default function AdminAccountStep({ data, onChange, onNext, onBack, isAut
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label>First name</Label>
-            <Input value={data.first_name} onChange={(e) => onChange({ ...data, first_name: e.target.value })} placeholder="Ibrahim" disabled={isAuthed} className="mt-1.5 h-11" />
+            <Input value={data.first_name} onChange={(e) => onChange({ ...data, first_name: e.target.value })} placeholder="Enter first name" className="mt-1.5 h-11" />
           </div>
           <div>
             <Label>Surname</Label>
-            <Input value={data.surname} onChange={(e) => onChange({ ...data, surname: e.target.value })} placeholder="Showunmi" disabled={isAuthed} className="mt-1.5 h-11" />
+            <Input value={data.surname} onChange={(e) => onChange({ ...data, surname: e.target.value })} placeholder="Enter surname" className="mt-1.5 h-11" />
           </div>
         </div>
         <div>
@@ -24,7 +24,7 @@ export default function AdminAccountStep({ data, onChange, onNext, onBack, isAut
         </div>
         <div>
           <Label>Email address</Label>
-          <Input value={data.email} onChange={(e) => onChange({ ...data, email: e.target.value })} placeholder="school@example.com" disabled={isAuthed} className="mt-1.5 h-11" type="email" />
+          <Input value={data.email} onChange={(e) => onChange({ ...data, email: e.target.value })} placeholder="school@example.com" disabled={isAuthed} className="mt-1.5 h-11" type="email" autoComplete="email" />
         </div>
         <Button onClick={onNext} disabled={!data.first_name || !data.surname || !data.phone || !data.email} loading={loading} className="w-full h-11">Continue</Button>
       </div>
