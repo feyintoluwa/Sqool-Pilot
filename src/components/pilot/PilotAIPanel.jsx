@@ -60,7 +60,7 @@ function OnboardingTab({ user, steps, completedSteps, onStepComplete, onComplete
                     </p>
                   </div>
                   {!isComplete && (
-                    <p className="text-xs text-muted-foreground mt-0.5 ml-5">{step.description}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5 ml-5 hidden sm:block">{step.description}</p>
                   )}
                 </div>
               </div>
@@ -72,14 +72,6 @@ function OnboardingTab({ user, steps, completedSteps, onStepComplete, onComplete
                     onClick={() => { onStepComplete(step.id); onNavigate(step.route); }}
                   >
                     {step.action} <ChevronRight className="h-3 w-3 ml-1" />
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="ghost"
-                    className="h-7 text-xs rounded-lg text-muted-foreground"
-                    onClick={() => onStepComplete(step.id)}
-                  >
-                    Mark done
                   </Button>
                 </div>
               )}
@@ -291,8 +283,8 @@ export default function PilotAIPanel({ user, isOpen, onClose, onComplete, markSt
           />
 
           <motion.div
-            className="fixed bottom-20 right-4 sm:right-6 z-50 w-[calc(100vw-2rem)] sm:w-96 bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
-            style={{ maxHeight: "80vh" }}
+            className="fixed bottom-20 right-3 sm:right-6 z-50 w-[calc(100vw-3rem)] max-w-[340px] sm:w-96 bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+            style={{ maxHeight: "65vh" }}
             initial={{ opacity: 0, y: 20, scale: 0.95 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 20, scale: 0.95 }}
@@ -313,13 +305,6 @@ export default function PilotAIPanel({ user, isOpen, onClose, onComplete, markSt
                 <X className="h-4 w-4" />
               </button>
             </div>
-
-            {/* Greeting — only for new users */}
-            {!isOnboarded && (
-              <div className="px-4 py-3 border-b border-border bg-primary/5 shrink-0">
-                <p className="text-sm text-foreground leading-relaxed">{greeting}</p>
-              </div>
-            )}
 
             {/* Tabs */}
             <div className="flex border-b border-border shrink-0">
