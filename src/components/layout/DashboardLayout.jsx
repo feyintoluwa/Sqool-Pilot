@@ -12,7 +12,6 @@ import PilotAIPanel from "@/components/pilot/PilotAIPanel";
 import PilotAIButton from "@/components/pilot/PilotAIButton";
 import { usePilotAI } from "@/components/pilot/usePilotAI";
 import GlobalSearch from "@/components/shared/GlobalSearch";
-import AcademicYearSetupGate from "@/components/onboarding/AcademicYearSetupGate";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 
@@ -111,7 +110,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               }>
-                {role === "admin" ? <AcademicYearSetupGate><Outlet /></AcademicYearSetupGate> : <Outlet />}
+                <Outlet />
               </Suspense>
             </motion.div>
           </AnimatePresence>

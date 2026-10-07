@@ -60,6 +60,7 @@ const MyClass = lazy(() => import("./pages/teacher/MyClass"));
 const TeacherAttendance = lazy(() => import("./pages/teacher/Attendance"));
 const TeacherGrades = lazy(() => import("./pages/teacher/Grades"));
 const TeacherNotices = lazy(() => import("./pages/teacher/Notices"));
+const TeacherSettings = lazy(() => import("./pages/teacher/Settings"));
 
 // Parent
 const ParentDashboard = lazy(() => import("./pages/parent/Dashboard"));
@@ -67,6 +68,7 @@ const ParentAttendance = lazy(() => import("./pages/parent/Attendance"));
 const ParentGrades = lazy(() => import("./pages/parent/Grades"));
 const ParentNotices = lazy(() => import("./pages/parent/Notices"));
 const ParentFees = lazy(() => import("./pages/parent/Fees"));
+const ParentSettings = lazy(() => import("./pages/parent/Settings"));
 
 // Layout
 const DashboardLayout = lazy(() => import("./components/layout/DashboardLayout"));
@@ -249,6 +251,7 @@ function RoleRouter() {
           <Route path="/teacher/grades" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherGrades /> : <Navigate to="/" />} />
           <Route path="/teacher/my-attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendancePage /> : <Navigate to="/" />} />
           <Route path="/teacher/notices" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherNotices /> : <Navigate to="/" />} />
+          <Route path="/teacher/settings" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherSettings /> : <Navigate to="/" />} />
         </Route>
 
         {/* Parent routes */}
@@ -258,6 +261,7 @@ function RoleRouter() {
           <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
           <Route path="/parent/notices" element={role === "parent" ? <ParentNotices /> : <Navigate to="/" />} />
           <Route path="/parent/fees" element={role === "parent" ? <ParentFees /> : <Navigate to="/" />} />
+          <Route path="/parent/settings" element={role === "parent" ? <ParentSettings /> : <Navigate to="/" />} />
         </Route>
 
         <Route path="*" element={<PageNotFound />} />

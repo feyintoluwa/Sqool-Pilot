@@ -2,12 +2,12 @@ import { useState, useEffect, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useAuth } from "@/lib/AuthContext";
 import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, Monitor, User } from "@/lib/icons";
+import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, User } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
+import ProfileCard, { SCHOOL_TYPE_LABELS } from "@/components/settings/ProfileCard";
 import { toast } from "sonner";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
 import { useTheme } from "@/lib/ThemeContext";
@@ -15,33 +15,53 @@ import { cn } from "@/lib/utils";
 
 export default function AdminSettings() {
   const { school, loading } = useSchoolContext();
+  const { user: authUser } = useAuth();
   const { theme, setTheme } = useTheme();
   const qc = useQueryClient();
-  const [schoolName, setSchoolName] = useState("");
-  const [deleteDialog, setDeleteDialog] = useState(null); // null | "data" | "account"
-  const [saving, setSaving] = useState(false);
-  const [firstName, setFirstName] = useState("");
-  const [lastName, setLastName] = useState("");
-  const [savingName, setSavingName] = useState(false);
+  const [me, setMe] = useState(null);
+  const [deleteDialog, setDeleteDialog] = useState(null);
   const [logoUrl, setLogoUrl] = useState("");
   const [signatureUrl, setSignatureUrl] = useState("");
   const fileInputRef = useRef(null);
   const signatureInputRef = useRef(null);
 
   useEffect(() => {
+    base44.auth.me().then(setMe).catch(() => {});
+  }, []);
+
+  useEffect(() => {
     if (school) {
-      setSchoolName(school.name || "");
       setLogoUrl(school.logo_url || "");
       setSignatureUrl(school.principal_signature_url || "");
     }
   }, [school]);
 
-  useEffect(() => {
-    base44.auth.me().then((user) => {
-      setFirstName(user?.first_name || "");
-      setLastName(user?.last_name || "");
-    }).catch(() => {});
-  }, []);
+  const isOwner = school?.admin_user_id === (me?.id || authUser?.id);
+
+  const fullName =
+    `${me?.first_name || ""} ${me?.last_name || ""}`.trim() ||
+    me?.full_name ||
+    authUser?.full_name ||
+    "";
+
+  const personalFields = [
+    { label: "Full Name", value: fullName },
+    { label: "Email", value: me?.email || authUser?.email || school?.admin_email || "" },
+    { label: "Phone", value: school?.admin_phone || "" },
+    { label: "Role", value: isOwner ? "School Owner" : "Admin" },
+  ];
+
+  const schoolFields = school
+    ? [
+        { label: "School Name", value: school.name },
+        { label: "Username", value: school.username },
+        { label: "School Type", value: SCHOOL_TYPE_LABELS[school.school_type] || school.school_type || "" },
+        { label: "State", value: school.state },
+        { label: "City", value: school.city },
+        { label: "Admin Email", value: school.admin_email },
+        { label: "Admin Phone", value: school.admin_phone },
+      ]
+    : [];
 
   const [pendingLogoFile, setPendingLogoFile] = useState(null);
   const [pendingLogoPreview, setPendingLogoPreview] = useState("");
@@ -143,93 +163,32 @@ export default function AdminSettings() {
     toast.success("Signature removed");
   };
 
-  const handleSaveName = async () => {
-    if (!firstName.trim() || !lastName.trim()) {
-      toast.error("First name and last name are required");
-      return;
-    }
-    setSavingName(true);
-    try {
-      await base44.auth.updateMe({ first_name: firstName.trim(), last_name: lastName.trim() });
-      toast.success("Name updated");
-    } catch (e) {
-      toast.error("Could not update name");
-    }
-    setSavingName(false);
-  };
-
-  const handleSaveSchool = async () => {
-    if (!school?.id) return;
-    setSaving(true);
-    await base44.entities.School.update(school.id, { name: schoolName });
-    setSaving(false);
-    toast.success("School name updated");
-  };
-
   if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
 
   return (
     <div>
-      <PageHeader title="Settings" description="Manage your school settings" />
+      <PageHeader title="Settings" description="View your profiles and manage school settings" />
       <div className="space-y-5 max-w-lg">
-        {/* Personal Information */}
-        <Card className="border shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-              <User className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h3 className="font-semibold">Personal Information</h3>
-              <p className="text-sm text-muted-foreground">Your name as it appears across the app</p>
-            </div>
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <Label>First Name <span className="text-destructive">*</span></Label>
-              <Input value={firstName} onChange={(e) => setFirstName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Ibrahim" />
-            </div>
-            <div>
-              <Label>Last Name <span className="text-destructive">*</span></Label>
-              <Input value={lastName} onChange={(e) => setLastName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Bello" />
-            </div>
-          </div>
-          <Button onClick={handleSaveName} disabled={savingName || !firstName.trim() || !lastName.trim()} className="mt-6 rounded-xl">
-            <Save className="h-4 w-4 mr-2" />{savingName ? "Saving..." : "Save name"}
-          </Button>
-        </Card>
+        {/* My Profile — view only */}
+        <ProfileCard
+          title="My Profile"
+          description="Your account details from registration"
+          icon={User}
+          fields={personalFields}
+        />
 
-        {/* School Info */}
-        <Card className="border shadow-sm p-6">
-          <div className="flex items-center gap-3 mb-6">
-            <div className="h-10 w-10 rounded-xl bg-primary/10 flex items-center justify-center">
-              <School className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <h3 className="font-semibold">School Information</h3>
-              <p className="text-sm text-muted-foreground">Update your school details</p>
-            </div>
-          </div>
-          <div className="space-y-4">
-            <div>
-              <Label>School Name</Label>
-              <Input value={schoolName} onChange={(e) => setSchoolName(e.target.value)} className="mt-1.5 h-10 rounded-xl" placeholder="Gracefield Academy" />
-            </div>
-            <div>
-              <Label>School Username</Label>
-              <Input value={school?.username || ""} disabled className="mt-1.5 h-10 rounded-xl font-mono bg-muted" />
-              <p className="text-xs text-muted-foreground mt-1">Username cannot be changed after registration</p>
-            </div>
-            <div>
-              <Label>Admin Email</Label>
-              <Input value={school?.admin_email || ""} disabled className="mt-1.5 h-10 rounded-xl bg-muted" />
-            </div>
-          </div>
-          <Button onClick={handleSaveSchool} disabled={saving || !schoolName.trim()} className="mt-6 rounded-xl">
-            <Save className="h-4 w-4 mr-2" />{saving ? "Saving..." : "Save changes"}
-          </Button>
-        </Card>
+        {/* School Profile — view only */}
+        {school && (
+          <ProfileCard
+            title="School Profile"
+            description="School information from registration"
+            icon={School}
+            fields={schoolFields}
+          />
+        )}
 
-        {/* School Logo */}
+        {/* School Logo — owner only */}
+        {isOwner && (
         <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
             <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
@@ -242,7 +201,6 @@ export default function AdminSettings() {
           </div>
           <div className="space-y-4">
             <div className="flex items-center gap-4">
-              {/* Preview: show pending preview first, else saved logo */}
               {pendingLogoPreview ? (
                 <img src={pendingLogoPreview} alt="Preview" className="h-20 w-20 object-contain rounded-xl border border-border bg-muted" />
               ) : logoUrl ? (
@@ -296,8 +254,10 @@ export default function AdminSettings() {
             )}
           </div>
         </Card>
+        )}
 
-        {/* Principal Signature */}
+        {/* Principal Signature — owner only */}
+        {isOwner && (
         <Card className="border shadow-sm p-6">
           <div className="flex items-center gap-3 mb-6">
             <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
@@ -310,7 +270,6 @@ export default function AdminSettings() {
           </div>
           <div className="space-y-4">
             <div className="flex items-center gap-4">
-              {/* Preview: show pending preview first, else saved signature */}
               {pendingSignaturePreview ? (
                 <img src={pendingSignaturePreview} alt="Preview" className="h-16 w-32 object-contain rounded-xl border border-border bg-muted" />
               ) : signatureUrl ? (
@@ -364,6 +323,7 @@ export default function AdminSettings() {
             )}
           </div>
         </Card>
+        )}
 
         {/* Appearance */}
         <Card className="border shadow-sm p-6">
@@ -398,7 +358,8 @@ export default function AdminSettings() {
           </div>
         </Card>
 
-        {/* Danger Zone */}
+        {/* Danger Zone — owner only */}
+        {isOwner && (
         <Card className="border border-destructive/40 shadow-sm p-6">
           <div className="flex items-center gap-3 mb-4">
             <div className="h-10 w-10 rounded-xl bg-destructive/10 flex items-center justify-center">
@@ -430,6 +391,7 @@ export default function AdminSettings() {
             </div>
           </div>
         </Card>
+        )}
       </div>
 
       <DeleteSchoolDialog

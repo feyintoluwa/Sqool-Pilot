@@ -58,7 +58,7 @@ const roleNavSections = {
     { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management", perm: "can_manage_admins" },
     { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes", perm: "can_manage_teachers" },
     { label: "Refer a School", icon: UserPlus, path: "/admin/refer" },
-    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings", ownerOnly: true },
+    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" },
     { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true },
     { label: "Referrals", icon: Award, path: "/admin/referrals", platformOnly: true }]
 
@@ -84,6 +84,12 @@ const roleNavSections = {
     section: "Communication",
     items: [
     { label: "Notices", icon: Newspaper, path: "/teacher/notices" }]
+
+  },
+  {
+    section: "Account",
+    items: [
+    { label: "Settings", icon: SlidersHorizontal, path: "/teacher/settings" }]
 
   }],
 
@@ -111,6 +117,12 @@ const roleNavSections = {
     section: "Finance",
     items: [
     { label: "Fee Statement", icon: Receipt, path: "/parent/fees" }]
+
+  },
+  {
+    section: "Account",
+    items: [
+    { label: "Settings", icon: SlidersHorizontal, path: "/parent/settings" }]
 
   }]
 
