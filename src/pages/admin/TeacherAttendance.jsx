@@ -17,6 +17,7 @@ import { usePendingClockInApprovals } from "@/hooks/usePendingClockInApprovals";
 import PendingClockInApprovals from "@/components/admin/PendingClockInApprovals";
 import AttendanceArchiveToolbar from "@/components/admin/AttendanceArchiveToolbar";
 import AttendanceArchiveStats from "@/components/admin/AttendanceArchiveStats";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 
 const statusStyle = {
   on_time: "bg-emerald-50 text-emerald-700 border-emerald-200",
@@ -39,6 +40,7 @@ function getAllTerms(academicYears) {
 
 export default function AdminTeacherAttendance() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { calendarData } = useSchoolCalendar();
   const [mode, setMode] = useState("daily"); // "daily" | "month" | "term"
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [monthYear, setMonthYear] = useState(format(new Date(), "yyyy-MM"));
@@ -341,7 +343,7 @@ export default function AdminTeacherAttendance() {
           ) : (
             <>
               {/* Analytics: summary, rankings, trend */}
-              <AttendanceArchiveStats records={sortedRecords} periodLabel={periodLabel} />
+              <AttendanceArchiveStats records={sortedRecords} periodLabel={periodLabel} dateRange={dateRange} calendarData={calendarData} />
 
               {/* Chronological records table (earliest first) */}
               <div className="border border-border overflow-hidden">

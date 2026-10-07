@@ -1,0 +1,55 @@
+{
+  "name": "CalendarOverride",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "School this override belongs to"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "The date being overridden"
+    },
+    "operating_status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "closed"
+      ],
+      "description": "open = school is open (overrides weekend/holiday), closed = school is closed (overrides weekday)"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Why the admin set this override"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Email of the admin who created this override"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "school_id",
+    "date",
+    "operating_status"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
+}

@@ -17,12 +17,20 @@
       "type": "string",
       "enum": [
         "holiday",
+        "school_holiday",
+        "mid_term_break",
+        "emergency_closure",
         "exam",
         "pta_meeting",
         "school_event",
         "other"
       ],
       "default": "school_event"
+    },
+    "is_school_open": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether school is open on this date. false for holidays/breaks/closures, true for events/exams/meetings"
     },
     "description": {
       "type": "string"

@@ -1,7 +1,8 @@
 import { useMemo } from "react";
-import { Trophy, TrendingUp, ScanFace, ShieldCheck, Clock, Users } from "@/lib/icons";
+import { Trophy, TrendingUp, ScanFace, ShieldCheck, Clock, Users, CalendarCheck, Ban } from "@/lib/icons";
 import { Card } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
+import { getExpectedSchoolDays, countNonSchoolDays } from "@/lib/schoolCalendar";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -86,12 +87,18 @@ function RankingCard({ title, teachers, icon: Icon, accent }) {
 
 // ── Main component ──────────────────────────────────────────────────────
 
-export default function AttendanceArchiveStats({ records, periodLabel }) {
+export default function AttendanceArchiveStats({ records, periodLabel, dateRange, calendarData }) {
   const analytics = useMemo(() => {
     const total = records.length;
     const onTime = records.filter((r) => r.status === "on_time").length;
     const late = records.filter((r) => r.status === "late").length;
     const onTimeRate = total > 0 ? (onTime / total) * 100 : 0;
+
+    // Calendar-aware expected days
+    const expectedDays = dateRange ? getExpectedSchoolDays(dateRange.start, dateRange.end, calendarData) : [];
+    const nonSchoolCounts = dateRange ? countNonSchoolDays(dateRange.start, dateRange.end, calendarData) : null;
+    const expectedCount = expectedDays.length;
+    const attendanceRate = expectedCount > 0 ? Math.round((total / expectedCount) * 100) : 0;
 
     const faceVerified = records.filter((r) => r.verification_method === "face_verified").length;
     const adminApproved = records.filter((r) => r.verification_method === "admin_approved").length;
@@ -166,8 +173,11 @@ export default function AttendanceArchiveStats({ records, periodLabel }) {
       leastPunctual,
       dailyData,
       uniqueTeachers,
+      expectedCount,
+      nonSchoolCounts,
+      attendanceRate,
     };
-  }, [records]);
+  }, [records, dateRange, calendarData]);
 
   const {
     total,
@@ -180,6 +190,9 @@ export default function AttendanceArchiveStats({ records, periodLabel }) {
     leastPunctual,
     dailyData,
     uniqueTeachers,
+    expectedCount,
+    nonSchoolCounts,
+    attendanceRate,
   } = analytics;
 
   if (total === 0) {
@@ -215,6 +228,48 @@ export default function AttendanceArchiveStats({ records, periodLabel }) {
           accent="text-primary"
         />
       </div>
+
+      {/* Expected school days vs actual */}
+      {nonSchoolCounts && (
+        <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg border border-border bg-muted/30">
+          <div className="flex items-center gap-1.5">
+            <CalendarCheck className="h-4 w-4 text-emerald-600" />
+            <span className="text-sm font-medium">{expectedCount}</span>
+            <span className="text-xs text-muted-foreground">expected school days</span>
+          </div>
+          <div className="h-4 w-px bg-border" />
+          <div className="flex items-center gap-1.5">
+            <Users className="h-4 w-4 text-primary" />
+            <span className="text-sm font-medium">{total}</span>
+            <span className="text-xs text-muted-foreground">actual clock-ins</span>
+          </div>
+          {expectedCount > 0 && (
+            <>
+              <div className="h-4 w-px bg-border" />
+              <div className="flex items-center gap-1.5">
+                <span className="text-sm font-bold text-primary">{attendanceRate}%</span>
+                <span className="text-xs text-muted-foreground">attendance rate</span>
+              </div>
+            </>
+          )}
+          {nonSchoolCounts.totalNonSchoolDays > 0 && (
+            <>
+              <div className="h-4 w-px bg-border" />
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                <Ban className="h-3.5 w-3.5" />
+                <span>{nonSchoolCounts.totalNonSchoolDays} non-school days excluded:</span>
+                <span className="text-slate-500">{nonSchoolCounts.weekends} weekends</span>
+                {nonSchoolCounts.publicHolidays > 0 && <span className="text-red-600">{nonSchoolCounts.publicHolidays} holidays</span>}
+                {nonSchoolCounts.schoolHolidays + nonSchoolCounts.schoolBreaks + nonSchoolCounts.schoolClosures > 0 && (
+                  <span className="text-amber-600">
+                    {nonSchoolCounts.schoolHolidays + nonSchoolCounts.schoolBreaks + nonSchoolCounts.schoolClosures} closures
+                  </span>
+                )}
+              </div>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Verification breakdown */}
       <div className="flex flex-wrap gap-2 text-xs">

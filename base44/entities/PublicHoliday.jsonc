@@ -1,0 +1,76 @@
+{
+  "name": "PublicHoliday",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "School this holiday record belongs to"
+    },
+    "name": {
+      "type": "string",
+      "description": "Holiday name e.g. New Year's Day, Eid-ul-Fitr"
+    },
+    "date": {
+      "type": "string",
+      "format": "date",
+      "description": "Exact holiday date"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "fixed",
+        "religious",
+        "secular_variable"
+      ],
+      "default": "fixed",
+      "description": "fixed = same date every year, religious = Islamic/Christian variable, secular_variable = government-declared"
+    },
+    "is_religious": {
+      "type": "boolean",
+      "default": false,
+      "description": "True for Islamic or Christian holidays"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "imported",
+        "admin"
+      ],
+      "default": "imported",
+      "description": "imported = from official source via LLM web search, admin = manually added"
+    },
+    "year_label": {
+      "type": "string",
+      "description": "Year this holiday was imported for e.g. 2026"
+    },
+    "is_edited": {
+      "type": "boolean",
+      "default": false,
+      "description": "True if an admin edited the imported date \u2014 prevents future imports from overwriting"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "school_id",
+    "name",
+    "date"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
+}
