@@ -17,6 +17,7 @@ import AdminFormDialog from "@/components/admin-mgmt/AdminFormDialog";
 import EditPermissionsDialog from "@/components/admin-mgmt/EditPermissionsDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
 import { format } from "date-fns";
+import { archiveAndDelete } from "@/lib/recycleBin";
 import { toast } from "sonner";
 
 export default function AdminManagement() {
@@ -117,14 +118,14 @@ export default function AdminManagement() {
     if (admin.is_owner) { toast.error("Cannot delete the school owner"); return; }
     if (!isOwner) { toast.error("Only the owner can remove admins"); return; }
     const user = await getUser();
-    await base44.entities.SchoolAdmin.delete(admin.id);
+    await archiveAndDelete("SchoolAdmin", admin, user);
     logAuditAction({
       schoolId: school.id, actor: user,
       action: "DELETE_ADMIN", targetType: "SchoolAdmin",
       targetId: admin.id, targetName: admin.full_name,
     });
     qc.invalidateQueries({ queryKey: ["school-admins"] });
-    toast.success(`${admin.full_name} removed`);
+    toast.success(`${admin.full_name} moved to Recycle Bin`);
   };
 
   if (schoolLoading || permLoading) return (

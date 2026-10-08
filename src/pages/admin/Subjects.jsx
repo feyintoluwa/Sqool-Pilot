@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import { Plus, BookMarked, Trash2 } from "@/lib/icons";
+import { Plus, BookMarked, Trash2, Pencil } from "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -13,14 +13,20 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import MultiClassPicker from "@/components/subjects/MultiClassPicker";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 
 export default function Subjects() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [filterClass, setFilterClass] = useState("all");
   const [form, setForm] = useState({ name: "", class_ids: [], teacher_id: "" });
+  const [editSubject, setEditSubject] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editTeacherId, setEditTeacherId] = useState("");
 
   const { data: subjects = [], isLoading } = useQuery({
     queryKey: ["subjects", school?.id],
@@ -51,8 +57,18 @@ export default function Subjects() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Subject.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["subjects"] }); toast.success("Subject removed"); },
+    mutationFn: async (id) => {
+      const record = subjects.find((s) => s.id === id);
+      if (!record) throw new Error("Subject not found");
+      await archiveAndDelete("Subject", record, user);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["subjects"] }); toast.success("Subject moved to Recycle Bin"); },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: ({ id, data }) => base44.entities.Subject.update(id, data),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["subjects"] }); setEditSubject(null); toast.success("Subject updated"); },
+    onError: () => toast.error("Couldn't update subject. Try again."),
   });
 
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
@@ -114,9 +130,14 @@ export default function Subjects() {
                         <p className="text-xs text-muted-foreground">{getTeacherName(subject.teacher_id)}</p>
                       </div>
                     </div>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(subject.id)}>
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <div className="flex items-center gap-0.5">
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary" title="Edit subject" onClick={() => { setEditSubject(subject); setEditName(subject.name); setEditTeacherId(subject.teacher_id || ""); }}>
+                        <Pencil className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-destructive" onClick={() => deleteMutation.mutate(subject.id)}>
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </Card>
                 ))}
               </div>
@@ -158,6 +179,41 @@ export default function Subjects() {
             <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
             <Button onClick={() => createMutation.mutate(form)} disabled={!form.name || form.class_ids.length === 0 || createMutation.isPending} className="rounded-xl">
               {createMutation.isPending ? "Adding..." : hasDuplicates ? "Add anyway" : form.class_ids.length > 1 ? `Add to ${form.class_ids.length} classes` : "Add subject"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Subject Dialog */}
+      <Dialog open={!!editSubject} onOpenChange={(o) => { if (!o) setEditSubject(null); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader><DialogTitle>Edit Subject</DialogTitle></DialogHeader>
+          <div className="space-y-4 py-2">
+            <div>
+              <Label>Subject Name</Label>
+              <Input value={editName} onChange={(e) => setEditName(e.target.value)} placeholder="e.g. Mathematics" className="mt-1.5 h-10 rounded-xl" />
+              <p className="text-xs text-muted-foreground mt-1.5">Renaming a subject does not affect existing student results — those keep the original subject name.</p>
+            </div>
+            <div>
+              <Label>Assign Teacher</Label>
+              <Select value={editTeacherId} onValueChange={setEditTeacherId}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select teacher" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={null}>Unassigned</SelectItem>
+                  {teachers.map((t) => <SelectItem key={t.id} value={t.id}>{t.full_name}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditSubject(null)} className="rounded-xl">Cancel</Button>
+            <Button
+              onClick={() => updateMutation.mutate({ id: editSubject.id, data: { name: editName.trim() || editSubject.name, teacher_id: editTeacherId } })}
+              loading={updateMutation.isPending}
+              disabled={!editName.trim()}
+              className="rounded-xl"
+            >
+              Save changes
             </Button>
           </DialogFooter>
         </DialogContent>

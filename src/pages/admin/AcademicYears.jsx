@@ -13,6 +13,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import TermEditorCard from "@/components/academic/TermEditorCard";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 
 const DEFAULT_TERMS = [
@@ -23,6 +25,7 @@ const DEFAULT_TERMS = [
 
 export default function AcademicYears() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -48,8 +51,12 @@ export default function AcademicYears() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.AcademicYear.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["academic-years"] }); toast.success("Academic year deleted"); },
+    mutationFn: async (id) => {
+      const record = years.find((y) => y.id === id);
+      if (!record) throw new Error("Academic year not found");
+      await archiveAndDelete("AcademicYear", record, user);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["academic-years"] }); toast.success("Academic year moved to Recycle Bin"); },
   });
 
   const setCurrentMutation = useMutation({

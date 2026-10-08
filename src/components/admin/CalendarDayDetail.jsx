@@ -8,6 +8,8 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { STATUS_LABELS, STATUS_COLORS, DAY_STATUS } from "@/lib/schoolCalendar";
 import { ShieldCheck, Ban, Trash2, Calendar } from "@/lib/icons";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 
 /**
@@ -16,6 +18,7 @@ import { toast } from "sonner";
  */
 export default function CalendarDayDetail({ dateStr, classification, existingOverride, schoolId, open, onOpenChange }) {
   const qc = useQueryClient();
+  const { user } = useAuth();
   const [reason, setReason] = useState("");
 
   useEffect(() => {
@@ -49,12 +52,14 @@ export default function CalendarDayDetail({ dateStr, classification, existingOve
   });
 
   const deleteOverride = useMutation({
-    mutationFn: () => base44.entities.CalendarOverride.delete(existingOverride.id),
+    mutationFn: async () => {
+      await archiveAndDelete("CalendarOverride", existingOverride, user);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["calendar-overrides"] });
       qc.invalidateQueries({ queryKey: ["school-calendar"] });
       onOpenChange(false);
-      toast.success("Override removed");
+      toast.success("Override moved to Recycle Bin");
     },
   });
 

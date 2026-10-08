@@ -1,0 +1,128 @@
+{
+  "name": "RecycleBin",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "School this archived record belongs to"
+    },
+    "entity_type": {
+      "type": "string",
+      "description": "Which entity was archived: Class, Subject, Student, Teacher, ParentStudentLink, Notice, Fee, AcademicYear, CalendarEvent, etc."
+    },
+    "original_id": {
+      "type": "string",
+      "description": "Original record ID before deletion"
+    },
+    "snapshot": {
+      "type": "object",
+      "description": "Full JSON snapshot of the deleted record for restoration"
+    },
+    "display_name": {
+      "type": "string",
+      "description": "Human-readable name for the recycle bin list"
+    },
+    "secondary_info": {
+      "type": "string",
+      "description": "Additional context e.g. admission number, email, date"
+    },
+    "archived_by": {
+      "type": "string",
+      "description": "User ID of the person who deleted the record"
+    },
+    "archived_by_name": {
+      "type": "string",
+      "description": "Display name of the person who deleted the record"
+    },
+    "archived_by_role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "teacher"
+      ],
+      "description": "Role of the person who deleted: admin or teacher"
+    },
+    "archived_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO datetime when the record was archived"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "archived",
+        "restored",
+        "permanently_deleted"
+      ],
+      "default": "archived",
+      "description": "archived = in recycle bin, restored = recovered, permanently_deleted = gone"
+    },
+    "restored_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO datetime when the record was restored"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "school_id",
+    "entity_type",
+    "original_id",
+    "snapshot",
+    "display_name",
+    "archived_by",
+    "archived_by_role",
+    "archived_at"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.app_role": "admin"
+          }
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.app_role": "admin"
+          }
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.app_role": "admin"
+          }
+        }
+      ]
+    }
+  }
+}

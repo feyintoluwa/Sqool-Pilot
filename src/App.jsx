@@ -41,6 +41,7 @@ const AdminSubscription = lazy(() => import("./pages/admin/Subscription"));
 const PlatformSubscriptions = lazy(() => import("./pages/admin/PlatformSubscriptions"));
 const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
 const Referrals = lazy(() => import("./pages/admin/Referrals"));
+const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
 const StudentProfile = lazy(() => import("./pages/admin/StudentProfile"));
 const TeacherProfile = lazy(() => import("./pages/admin/TeacherProfile"));
 
@@ -248,6 +249,7 @@ function RoleRouter() {
           <Route path="/admin/platform-subscriptions" element={role === "admin" ? <PlatformSubscriptions /> : <Navigate to="/" />} />
           <Route path="/admin/refer" element={role === "admin" ? <ReferSchool /> : <Navigate to="/" />} />
           <Route path="/admin/referrals" element={role === "admin" ? <Referrals /> : <Navigate to="/" />} />
+          <Route path="/admin/recycle-bin" element={role === "admin" ? <RecycleBin /> : <Navigate to="/" />} />
           <Route path="/admin/students/:id" element={role === "admin" ? <StudentProfile /> : <Navigate to="/" />} />
           <Route path="/admin/teachers/:id" element={role === "admin" ? <TeacherProfile /> : <Navigate to="/" />} />
         </Route>

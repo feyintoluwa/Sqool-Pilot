@@ -20,9 +20,12 @@ import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { toast } from "sonner";
 import { Link, useNavigate } from "react-router-dom";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const { subscription, userRole } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
@@ -70,14 +73,18 @@ export default function Teachers() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Teacher.delete(id),
+    mutationFn: async (id) => {
+      const record = teachers.find((t) => t.id === id);
+      if (!record) throw new Error("Teacher not found");
+      await archiveAndDelete("Teacher", record, user);
+    },
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: ["teachers", school?.id] });
       const prev = qc.getQueryData(["teachers", school?.id]);
       qc.setQueryData(["teachers", school?.id], (old = []) => old.filter((t) => t.id !== id));
       return { prev };
     },
-    onSuccess: () => toast.success("Teacher removed"),
+    onSuccess: () => toast.success("Teacher moved to Recycle Bin"),
     onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Couldn't remove teacher. Try again."); },
     onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });

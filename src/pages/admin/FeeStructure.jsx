@@ -15,6 +15,8 @@ import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen, Copy } from "@/lib/
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import FeeTargetingControls from "@/components/fees/FeeTargetingControls";
 import DuplicateFeeDialog from "@/components/fees/DuplicateFeeDialog";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/lib/toastCompat";
 
 const TERMS = [
@@ -27,6 +29,7 @@ const FEE_TYPES = ["Tuition", "Transport", "ICT", "Exam", "Development Levy", "P
 
 export default function FeeStructure() {
   const { school } = useSchoolContext();
+  const { user } = useAuth();
   const schoolId = school?.id;
   const qc = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
@@ -106,17 +109,19 @@ export default function FeeStructure() {
 
   const deleteMutation = useMutation({
     mutationFn: async (feeId) => {
+      const record = fees.find((f) => f.id === feeId);
+      if (!record) throw new Error("Fee not found");
       // Delete class mappings first
       const relatedMappings = mappings.filter(m => m.fee_id === feeId);
       for (const m of relatedMappings) {
         await base44.entities.FeeClassMapping.delete(m.id);
       }
-      await base44.entities.Fee.delete(feeId);
+      await archiveAndDelete("Fee", record, user);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fees"] });
       qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
-      toast.success("Fee deleted");
+      toast.success("Fee moved to Recycle Bin");
     },
   });
 

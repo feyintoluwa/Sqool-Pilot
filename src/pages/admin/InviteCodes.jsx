@@ -12,6 +12,8 @@ import { Label } from "@/components/ui/label";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 
 function generateCode() {
@@ -22,6 +24,7 @@ function generateCode() {
 
 export default function InviteCodes() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [label, setLabel] = useState("");
@@ -50,8 +53,12 @@ export default function InviteCodes() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.InvitationCode.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["invite-codes"] }); toast.success("Code deleted"); },
+    mutationFn: async (id) => {
+      const record = codes.find((c) => c.id === id);
+      if (!record) throw new Error("Code not found");
+      await archiveAndDelete("InvitationCode", record, user);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["invite-codes"] }); toast.success("Code moved to Recycle Bin"); },
   });
 
   const handleCreate = () => {

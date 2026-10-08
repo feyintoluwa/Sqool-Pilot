@@ -17,9 +17,12 @@ import EmptyState from "@/components/shared/EmptyState";
 import { toast } from "sonner";
 import { detectClassLevelMismatch } from "@/lib/smartChecks";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function Classes() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ name: "", teacher_ids: [], level: "primary", capacity: 30 });
   const qc = useQueryClient();
@@ -75,8 +78,12 @@ export default function Classes() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Class.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); toast.success("Class deleted"); },
+    mutationFn: async (id) => {
+      const record = classes.find((c) => c.id === id);
+      if (!record) throw new Error("Class not found");
+      await archiveAndDelete("Class", record, user);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["classes"] }); toast.success("Class moved to Recycle Bin"); },
     onError: () => toast.error("Couldn't delete class. Try again."),
   });
 

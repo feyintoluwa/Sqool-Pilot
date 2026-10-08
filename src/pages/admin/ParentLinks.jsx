@@ -14,10 +14,13 @@ import { Plus, Trash2, Users, Search, Link2 } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import EmptyState from "@/components/shared/EmptyState";
 import ParentFeedbackInbox from "@/components/admin/ParentFeedbackInbox";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 
 export default function ParentLinks() {
   const { school } = useSchoolContext();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [showDialog, setShowDialog] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -78,10 +81,14 @@ export default function ParentLinks() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.ParentStudentLink.delete(id),
+    mutationFn: async (id) => {
+      const record = links.find((l) => l.id === id);
+      if (!record) throw new Error("Link not found");
+      await archiveAndDelete("ParentStudentLink", record, user);
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["parent-links"] });
-      toast.success("Link removed.");
+      toast.success("Link moved to Recycle Bin.");
     },
   });
 

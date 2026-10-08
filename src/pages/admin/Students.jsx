@@ -20,6 +20,8 @@ import { toast } from "sonner";
 import StudentForm from "@/components/students/StudentForm";
 import StudentProfileModal from "@/components/students/StudentProfileModal";
 import StudentActionsMenu from "@/components/students/StudentActionsMenu";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 
 // Completion tracking: fields that constitute a "complete" student record
 const COMPLETENESS_FIELDS = [
@@ -34,6 +36,7 @@ function getCompletionRate(data) {
 
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const { subscription, userRole } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
   const [editStudent, setEditStudent] = useState(null);
@@ -98,14 +101,18 @@ export default function Students() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Student.delete(id),
+    mutationFn: async (id) => {
+      const record = students.find((s) => s.id === id);
+      if (!record) throw new Error("Student not found");
+      await archiveAndDelete("Student", record, user);
+    },
     onMutate: async (id) => {
       await qc.cancelQueries({ queryKey: ["students", school?.id] });
       const prev = qc.getQueryData(["students", school?.id]);
       qc.setQueryData(["students", school?.id], (old = []) => old.filter((s) => s.id !== id));
       return { prev };
     },
-    onSuccess: () => toast.success("Student removed"),
+    onSuccess: () => toast.success("Student moved to Recycle Bin"),
     onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["students", school?.id], ctx.prev); toast.error("Couldn't remove student. Try again."); },
     onSettled: () => qc.invalidateQueries({ queryKey: ["students"] }),
   });

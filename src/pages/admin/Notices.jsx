@@ -15,6 +15,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import PullToRefresh from "@/components/shared/PullToRefresh";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -23,6 +25,7 @@ export default function AdminNotices() {
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [form, setForm] = useState({ title: "", content: "", priority: "medium", target_audience: "all" });
   const { school } = useSchoolContext();
+  const { user } = useAuth();
   const schoolId = school?.id;
   const qc = useQueryClient();
 
@@ -68,8 +71,12 @@ export default function AdminNotices() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Notice.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["notices"] }); toast.success("Notice deleted"); },
+    mutationFn: async (id) => {
+      const record = notices.find((n) => n.id === id);
+      if (!record) throw new Error("Notice not found");
+      await archiveAndDelete("Notice", record, user);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["notices"] }); toast.success("Notice moved to Recycle Bin"); },
   });
 
   const priorityColors = { low: "bg-secondary text-secondary-foreground", medium: "bg-warning/10 text-warning", high: "bg-destructive/10 text-destructive" };

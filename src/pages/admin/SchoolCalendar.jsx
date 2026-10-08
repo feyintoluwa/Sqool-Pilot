@@ -19,6 +19,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import PageHeader from "@/components/shared/PageHeader";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isSameDay, parseISO, addMonths, subMonths } from "date-fns";
 import { classifyDate, STATUS_LABELS, STATUS_COLORS, STATUS_DOT_COLORS, DAY_STATUS } from "@/lib/schoolCalendar";
@@ -46,6 +48,7 @@ const LEGEND_ITEMS = [
 
 export default function SchoolCalendar() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const { calendarData, holidays } = useSchoolCalendar();
   const { subscription, canUse } = useSubscription(school?.id);
   const isCalendarLocked = !canUse("schoolCalendar");
@@ -74,8 +77,12 @@ export default function SchoolCalendar() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.CalendarEvent.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["calendar-events"] }); toast.success("Event removed"); },
+    mutationFn: async (id) => {
+      const record = events.find((e) => e.id === id);
+      if (!record) throw new Error("Event not found");
+      await archiveAndDelete("CalendarEvent", record, user);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["calendar-events"] }); toast.success("Event moved to Recycle Bin"); },
   });
 
   const monthStart = startOfMonth(currentMonth);

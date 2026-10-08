@@ -19,6 +19,7 @@ import TeachersStep from "@/components/onboarding/TeachersStep";
 import StudentsStep from "@/components/onboarding/StudentsStep";
 import CompleteStep from "@/components/onboarding/CompleteStep";
 import { generateReferralCode, attributeReferral } from "@/lib/referral";
+import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
 
 export default function SchoolOnboarding() {
   const navigate = useNavigate();
@@ -252,8 +253,15 @@ export default function SchoolOnboarding() {
   const handleClassesNext = async (classes) => {
     setSubmitting(true); setError("");
     try {
+      let createdClasses = [];
       if (classes.length > 0) {
-        await base44.entities.Class.bulkCreate(classes.map((c) => ({ name: c.name, school_id: schoolId, level: c.level, capacity: 30 })));
+        const result = await base44.entities.Class.bulkCreate(classes.map((c) => ({ name: c.name, school_id: schoolId, level: c.level, capacity: 30 })));
+        createdClasses = Array.isArray(result) ? result : (result?.records || result?.items || []);
+      }
+      // Auto-create Nigerian curriculum subjects for each new class
+      const subjectRecords = generateSubjectRecordsForClasses(createdClasses, schoolId);
+      if (subjectRecords.length > 0) {
+        await base44.entities.Subject.bulkCreate(subjectRecords);
       }
       setSummary((s) => ({ ...s, classes: classes.length }));
       setStep(9);

@@ -13,12 +13,15 @@ import EmptyState from "@/components/shared/EmptyState";
 import { BookOpen, Plus, Trash2, Pencil } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import NoClassAssigned from "@/components/teacher/NoClassAssigned";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 import { useState } from "react";
 import { useQueryClient, useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 export default function MyClass() {
   const { school, teacher, loading } = useSchoolContext();
+  const { user } = useAuth();
   const [open, setOpen] = useState(false);
   const [editStudent, setEditStudent] = useState(null);
   const [editForm, setEditForm] = useState({});
@@ -78,8 +81,12 @@ export default function MyClass() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Student.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); toast.success("Student removed"); },
+    mutationFn: async (id) => {
+      const record = myStudents.find((s) => s.id === id);
+      if (!record) throw new Error("Student not found");
+      await archiveAndDelete("Student", record, user);
+    },
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["students"] }); toast.success("Student moved to Recycle Bin"); },
   });
 
   // Filter to only classes assigned to this teacher
