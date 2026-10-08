@@ -12,6 +12,7 @@ import AppLoader from "@/components/shared/AppLoader";
 import { toast } from "sonner";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModal";
+import TeacherFaceSetupGate from "@/components/attendance-setup/TeacherFaceSetupGate";
 import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "@/lib/icons";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
 import { resolveFence } from "@/lib/teacherGeofence";
@@ -166,6 +167,11 @@ export default function TeacherAttendancePage() {
         <Card className="border-0 shadow-sm p-8 text-center text-muted-foreground">No teacher profile linked to your account.</Card>
       </div>
     );
+  }
+
+  // First-time face recognition setup gate — blocks attendance until photo is approved
+  if (teacher.photo_status !== "approved" || !teacher.reference_photo_url) {
+    return <TeacherFaceSetupGate teacher={teacher} />;
   }
 
   const inWindow = config

@@ -7,20 +7,20 @@
     },
     "latitude": {
       "type": "number",
-      "description": "Default school GPS latitude (used when teacher level is not set or no level-specific fence is configured)"
+      "description": "Legacy default latitude \u2014 no longer used by the campus-based fence system"
     },
     "longitude": {
       "type": "number",
-      "description": "Default school GPS longitude"
+      "description": "Legacy default longitude"
     },
     "radius_meters": {
       "type": "number",
       "default": 200,
-      "description": "Default geo-fence radius in meters"
+      "description": "Legacy default geo-fence radius"
     },
     "primary_latitude": {
       "type": "number",
-      "description": "Primary campus GPS latitude (optional \u2014 used for primary-assigned teachers)"
+      "description": "Primary campus GPS latitude"
     },
     "primary_longitude": {
       "type": "number",
@@ -28,12 +28,12 @@
     },
     "primary_radius_meters": {
       "type": "number",
-      "default": 200,
-      "description": "Primary campus geo-fence radius in meters"
+      "default": 29,
+      "description": "Primary campus geo-fence radius in metres"
     },
     "secondary_latitude": {
       "type": "number",
-      "description": "Secondary campus GPS latitude (optional \u2014 used for secondary-assigned teachers)"
+      "description": "Secondary campus GPS latitude"
     },
     "secondary_longitude": {
       "type": "number",
@@ -41,8 +41,8 @@
     },
     "secondary_radius_meters": {
       "type": "number",
-      "default": 200,
-      "description": "Secondary campus geo-fence radius in meters"
+      "default": 29,
+      "description": "Secondary campus geo-fence radius in metres"
     },
     "clock_in_start": {
       "type": "string",
@@ -55,6 +55,20 @@
     "late_after": {
       "type": "string",
       "description": "HH:MM \u2014 clock-ins after this time are marked Late (optional)"
+    },
+    "setup_completed": {
+      "type": "boolean",
+      "default": false,
+      "description": "True after the admin completes the first-time attendance setup wizard"
+    },
+    "setup_step": {
+      "type": "string",
+      "enum": [
+        "time",
+        "geofence",
+        "review"
+      ],
+      "description": "Current step in the setup wizard \u2014 used to resume an incomplete setup"
     },
     "description": {
       "type": "string",

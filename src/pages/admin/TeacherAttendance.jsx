@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import AdminAttendanceSetupWizard from "@/components/attendance-setup/AdminAttendanceSetupWizard";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { format, endOfMonth } from "date-fns";
@@ -41,6 +42,7 @@ function getAllTerms(academicYears) {
 export default function AdminTeacherAttendance() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { calendarData } = useSchoolCalendar();
+  const qc = useQueryClient();
   const [mode, setMode] = useState("daily"); // "daily" | "month" | "term"
   const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [monthYear, setMonthYear] = useState(format(new Date(), "yyyy-MM"));
@@ -108,7 +110,7 @@ export default function AdminTeacherAttendance() {
   });
 
   // Attendance config
-  const { data: configs = [] } = useQuery({
+  const { data: configs = [], isLoading: configLoading } = useQuery({
     queryKey: ["attendance-config", school?.id],
     queryFn: () =>
       school
@@ -145,6 +147,34 @@ export default function AdminTeacherAttendance() {
       <div className="flex items-center justify-center h-64">
         <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
       </div>
+    );
+  }
+
+  if (configLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
+      </div>
+    );
+  }
+
+  // School must be loaded before we can check setup or show the wizard
+  if (!school) {
+    return (
+      <div className="flex items-center justify-center h-64 text-sm text-muted-foreground">
+        School not found. Please complete your school registration first.
+      </div>
+    );
+  }
+
+  // First-time setup wizard — gates the normal attendance menu until complete
+  if (!config?.setup_completed) {
+    return (
+      <AdminAttendanceSetupWizard
+        school={school}
+        config={config}
+        onComplete={() => qc.invalidateQueries({ queryKey: ["attendance-config"] })}
+      />
     );
   }
 
