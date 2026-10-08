@@ -12,11 +12,9 @@ import { Button } from "@/components/ui/button";
 import { MapPin, Clock, Save, CheckCircle2, Lock, School } from "@/lib/icons";
 import { toast } from "sonner";
 import GeoFenceMap from "@/components/admin/GeoFenceMap";
+import { getAvailableCampuses } from "@/lib/teacherGeofence";
 
 const DEFAULTS = {
-  latitude: "",
-  longitude: "",
-  radius_feet: 66,
   primary_latitude: "",
   primary_longitude: "",
   primary_radius_feet: 66,
@@ -31,11 +29,10 @@ const DEFAULTS = {
 const metersToFeet = (m) => Math.round(m * 3.28084);
 const feetToMeters = (ft) => Math.round(ft / 3.28084);
 
-const FENCE_TABS = [
-  { key: "default", label: "Default", hint: "Used when a teacher's campus is not set or no campus fence is set up" },
-  { key: "primary", label: "Primary Campus", hint: "Used for teachers assigned to the primary campus" },
-  { key: "secondary", label: "Secondary Campus", hint: "Used for teachers assigned to the secondary campus" },
-];
+const CAMPUS_LABELS = {
+  primary: { label: "Primary Campus", hint: "Used for teachers assigned to the primary campus" },
+  secondary: { label: "Secondary Campus", hint: "Used for teachers assigned to the secondary campus" },
+};
 
 export default function TeacherAttendanceConfig() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -47,7 +44,18 @@ export default function TeacherAttendanceConfig() {
   const [locating, setLocating] = useState(false);
   const [gpsAccuracy, setGpsAccuracy] = useState(null);
   const [savedSnapshot, setSavedSnapshot] = useState(null);
-  const [activeFence, setActiveFence] = useState("default");
+
+  const availableCampuses = getAvailableCampuses(school?.school_type);
+  const [activeFence, setActiveFence] = useState(availableCampuses[0]);
+
+  // Keep activeFence valid when school type changes or school loads
+  useEffect(() => {
+    if (!availableCampuses.includes(activeFence)) {
+      setActiveFence(availableCampuses[0]);
+    }
+  }, [school?.school_type]);
+
+  const fenceTabs = availableCampuses.map((key) => ({ key, ...CAMPUS_LABELS[key] }));
 
   const { data: configs = [] } = useQuery({
     queryKey: ["attendance-config", school?.id],
@@ -60,9 +68,6 @@ export default function TeacherAttendanceConfig() {
   useEffect(() => {
     if (config) {
       setForm({
-        latitude: config.latitude ?? "",
-        longitude: config.longitude ?? "",
-        radius_feet: metersToFeet(config.radius_meters ?? 200),
         primary_latitude: config.primary_latitude ?? "",
         primary_longitude: config.primary_longitude ?? "",
         primary_radius_feet: metersToFeet(config.primary_radius_meters ?? 200),
@@ -80,9 +85,6 @@ export default function TeacherAttendanceConfig() {
     mutationFn: (data) => {
       const payload = {
         school_id: school.id,
-        latitude: data.latitude ? parseFloat(data.latitude) : null,
-        longitude: data.longitude ? parseFloat(data.longitude) : null,
-        radius_meters: feetToMeters(parseInt(data.radius_feet) || 656),
         primary_latitude: data.primary_latitude ? parseFloat(data.primary_latitude) : null,
         primary_longitude: data.primary_longitude ? parseFloat(data.primary_longitude) : null,
         primary_radius_meters: feetToMeters(parseInt(data.primary_radius_feet) || 656),
@@ -110,9 +112,7 @@ export default function TeacherAttendanceConfig() {
       (pos) => {
         const lat = pos.coords.latitude.toFixed(6);
         const lng = pos.coords.longitude.toFixed(6);
-        if (activeFence === "default") {
-          setForm((f) => ({ ...f, latitude: lat, longitude: lng }));
-        } else if (activeFence === "primary") {
+        if (activeFence === "primary") {
           setForm((f) => ({ ...f, primary_latitude: lat, primary_longitude: lng }));
         } else {
           setForm((f) => ({ ...f, secondary_latitude: lat, secondary_longitude: lng }));
@@ -155,12 +155,11 @@ export default function TeacherAttendanceConfig() {
   }
 
   const fenceFields = {
-    default: { lat: "latitude", lng: "longitude", rad: "radius_feet" },
     primary: { lat: "primary_latitude", lng: "primary_longitude", rad: "primary_radius_feet" },
     secondary: { lat: "secondary_latitude", lng: "secondary_longitude", rad: "secondary_radius_feet" },
   };
   const active = fenceFields[activeFence];
-  const activeTab = FENCE_TABS.find((t) => t.key === activeFence);
+  const activeTab = fenceTabs.find((t) => t.key === activeFence);
 
   return (
     <div>
@@ -178,9 +177,9 @@ export default function TeacherAttendanceConfig() {
             </div>
           </div>
 
-          {/* Campus selector */}
+          {/* Campus selector — only shows campuses applicable to this school's type */}
           <div className="flex gap-1.5 p-1 bg-muted rounded-xl">
-            {FENCE_TABS.map((tab) => (
+            {fenceTabs.map((tab) => (
               <button
                 key={tab.key}
                 onClick={() => setActiveFence(tab.key)}
@@ -190,12 +189,12 @@ export default function TeacherAttendanceConfig() {
                     : "text-muted-foreground hover:text-foreground"
                 }`}
               >
-                {tab.key !== "default" && <School className="h-3.5 w-3.5" />}
+                <School className="h-3.5 w-3.5" />
                 {tab.label}
               </button>
             ))}
           </div>
-          <p className="text-xs text-muted-foreground -mt-2">{activeTab.hint}</p>
+          <p className="text-xs text-muted-foreground -mt-2">{activeTab?.hint}</p>
 
           <GeoFenceMap
             latitude={form[active.lat]}
@@ -212,9 +211,6 @@ export default function TeacherAttendanceConfig() {
             }}
             gpsAccuracyMeters={gpsAccuracy}
           />
-          {activeFence === "default" && config?.radius_meters ? (
-            <p className="text-xs text-muted-foreground">Previously saved: {metersToFeet(config.radius_meters)} ft</p>
-          ) : null}
         </Card>
 
         <Card className="border shadow-sm p-6 space-y-4">
@@ -257,7 +253,6 @@ export default function TeacherAttendanceConfig() {
           <div>
             <p className="font-semibold mb-1">Settings saved successfully</p>
             <ul className="text-xs text-emerald-700 space-y-0.5">
-              {savedSnapshot.latitude && <li>📍 Default: {savedSnapshot.latitude}, {savedSnapshot.longitude} (radius: {savedSnapshot.radius_feet} ft)</li>}
               {savedSnapshot.primary_latitude && <li>📍 Primary: {savedSnapshot.primary_latitude}, {savedSnapshot.primary_longitude} (radius: {savedSnapshot.primary_radius_feet} ft)</li>}
               {savedSnapshot.secondary_latitude && <li>📍 Secondary: {savedSnapshot.secondary_latitude}, {savedSnapshot.secondary_longitude} (radius: {savedSnapshot.secondary_radius_feet} ft)</li>}
               <li>⏰ Clock-in window: {savedSnapshot.clock_in_start} – {savedSnapshot.clock_in_end}</li>

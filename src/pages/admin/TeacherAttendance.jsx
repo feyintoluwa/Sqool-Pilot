@@ -175,13 +175,30 @@ export default function AdminTeacherAttendance() {
       {/* Config summary */}
       {config ? (
         <Card className="border shadow-sm p-4 mb-6 flex flex-wrap gap-4 text-sm">
-          <div className="flex items-center gap-2 text-muted-foreground">
-            <MapPin className="h-4 w-4 text-primary" />
-            <span>
-              Geo-fence: <strong className="text-foreground">{config.radius_meters ?? 200}m</strong>{" "}
-              radius @ {config.latitude?.toFixed(5)}, {config.longitude?.toFixed(5)}
-            </span>
-          </div>
+          {config.primary_latitude != null && (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <MapPin className="h-4 w-4 text-primary" />
+              <span>
+                Primary: <strong className="text-foreground">{config.primary_radius_meters ?? 200}m</strong>{" "}
+                @ {config.primary_latitude?.toFixed(5)}, {config.primary_longitude?.toFixed(5)}
+              </span>
+            </div>
+          )}
+          {config.secondary_latitude != null && (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <MapPin className="h-4 w-4 text-primary" />
+              <span>
+                Secondary: <strong className="text-foreground">{config.secondary_radius_meters ?? 200}m</strong>{" "}
+                @ {config.secondary_latitude?.toFixed(5)}, {config.secondary_longitude?.toFixed(5)}
+              </span>
+            </div>
+          )}
+          {!config.primary_latitude && !config.secondary_latitude && (
+            <div className="flex items-center gap-2 text-muted-foreground">
+              <MapPin className="h-4 w-4 text-primary" />
+              <span>No campus geo-fence configured yet</span>
+            </div>
+          )}
           <div className="flex items-center gap-2 text-muted-foreground">
             <Clock className="h-4 w-4 text-primary" />
             <span>

@@ -1,10 +1,31 @@
 /**
+ * Derives which attendance campuses are available for a school based on its
+ * registered school type. There is no "default" campus — only Primary and/or
+ * Secondary, determined by the school type selected during registration.
+ *
+ * @param {string|null} schoolType - School.school_type value
+ * @returns {string[]} Array of campus keys: "primary" and/or "secondary"
+ */
+export function getAvailableCampuses(schoolType) {
+  switch (schoolType) {
+    case "nursery_primary":
+      return ["primary"];
+    case "secondary":
+      return ["secondary"];
+    case "nursery_primary_secondary":
+    case "other":
+    default:
+      return ["primary", "secondary"];
+  }
+}
+
+/**
  * Resolves the correct geo-fence for a teacher based on their campus level.
  *
- * Priority:
- * 1. If the teacher has an explicit level ("primary" / "secondary") and a
- *    level-specific fence is configured, use it.
- * 2. Otherwise fall back to the default (general) fence.
+ * Uses only the campus-specific fence configured for the teacher's assigned
+ * level. There is no default/general fallback — a teacher must be assigned to
+ * a campus (explicitly or via their class level) and that campus must have a
+ * configured fence.
  *
  * @param {Object|null} config - AttendanceConfig record
  * @param {string|null} teacherLevel - "primary" | "secondary" | null
@@ -17,7 +38,7 @@ export function resolveFence(config, teacherLevel) {
     return {
       latitude: config.primary_latitude,
       longitude: config.primary_longitude,
-      radius_meters: config.primary_radius_meters ?? config.radius_meters ?? 200,
+      radius_meters: config.primary_radius_meters ?? 200,
     };
   }
 
@@ -25,16 +46,7 @@ export function resolveFence(config, teacherLevel) {
     return {
       latitude: config.secondary_latitude,
       longitude: config.secondary_longitude,
-      radius_meters: config.secondary_radius_meters ?? config.radius_meters ?? 200,
-    };
-  }
-
-  // Default / general fence
-  if (config.latitude != null && config.longitude != null) {
-    return {
-      latitude: config.latitude,
-      longitude: config.longitude,
-      radius_meters: config.radius_meters ?? 200,
+      radius_meters: config.secondary_radius_meters ?? 200,
     };
   }
 
