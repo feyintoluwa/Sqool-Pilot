@@ -11,6 +11,7 @@ import Pricing from "@/components/landing/Pricing";
 import FAQ from "@/components/landing/FAQ";
 import CtaBand from "@/components/landing/CtaBand";
 import LandingFooter from "@/components/landing/LandingFooter";
+import FloatingWhatsApp from "@/components/landing/FloatingWhatsApp";
 
 export default function Landing() {
   return (
@@ -30,6 +31,7 @@ export default function Landing() {
         <CtaBand />
       </main>
       <LandingFooter />
+      <FloatingWhatsApp />
     </div>
   );
 }
