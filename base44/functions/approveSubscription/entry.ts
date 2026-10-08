@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { checkReferralConversion } from "../../shared/referralReward.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -35,20 +36,8 @@ Deno.serve(async (req) => {
       updates.expiry_date = expiry.toISOString().split('T')[0];
 
       // Check referral conversion: if this school was referred, mark the referral successful
-      try {
-        const referrals = await base44.asServiceRole.entities.Referral.filter({ referred_school_id: existing.school_id });
-        for (const ref of referrals) {
-          if (ref.status === 'pending') {
-            await base44.asServiceRole.entities.Referral.update(ref.id, {
-              status: 'successful',
-              date_converted: new Date().toISOString().split('T')[0],
-              reward_status: 'pending',
-            });
-          }
-        }
-      } catch (e) {
-        console.error('Referral conversion check failed:', e.message);
-      }
+      // and automatically apply the free-month reward to the referrer
+      await checkReferralConversion(base44, existing.school_id);
 
     } else if (action === 'reject') {
       updates.subscription_status = 'pending_payment';

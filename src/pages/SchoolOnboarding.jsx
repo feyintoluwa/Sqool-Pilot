@@ -87,6 +87,9 @@ export default function SchoolOnboarding() {
         await checkUserAuth();
       }
 
+      // Attribute referral if a code is still stored (handles interrupted onboarding)
+      await attributeReferral(base44, existingSchool.id, existingSchool.name);
+
       // Ensure SchoolAdmin record exists
       const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: existingSchool.id, user_id: authUser.id });
       const adminList = adminRecords?.items || adminRecords;
@@ -157,11 +160,13 @@ export default function SchoolOnboarding() {
         name: school.name, username, school_type: school.school_type, state: school.state, city: school.city,
         admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone, referral_code: referralCode,
       });
-      await attributeReferral(base44, newSchool.id, newSchool.name);
     }
 
     await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
     await checkUserAuth();
+
+    // Attribute referral AFTER app_role is set so RLS allows the Referral.create
+    await attributeReferral(base44, newSchool.id, newSchool.name);
 
     // Ensure SchoolAdmin record exists (skip if already created)
     const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: newSchool.id, user_id: user.id });

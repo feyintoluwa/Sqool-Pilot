@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { applyReferralReward } from "../../shared/referralReward.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -23,40 +24,11 @@ Deno.serve(async (req) => {
 
     if (action === 'approve_reward') {
       // Admin approves the referral reward — add 1 free month to the referrer's subscription
-      if (referral.reward_status === 'applied') {
-        return Response.json({ error: 'Reward already applied' }, { status: 400 });
+      const result = await applyReferralReward(base44, referral_id, user.email, notes || referral.notes);
+      if (result.error) {
+        return Response.json({ error: result.error }, { status: 400 });
       }
-
-      // Find the referrer's subscription
-      const referrerSubs = await base44.asServiceRole.entities.Subscription.filter({ school_id: referral.referrer_school_id });
-      const referrerSub = referrerSubs[0];
-
-      let appliedDate = null;
-      let rewardStatus = 'approved';
-
-      if (referrerSub && referrerSub.subscription_status === 'active' && referrerSub.expiry_date) {
-        // Referrer has an active subscription — add 1 month to the expiry
-        const expiry = new Date(referrerSub.expiry_date);
-        const today = new Date();
-        const base = expiry > today ? expiry : today;
-        base.setMonth(base.getMonth() + 1);
-        await base44.asServiceRole.entities.Subscription.update(referrerSub.id, {
-          expiry_date: base.toISOString().split('T')[0],
-        });
-        appliedDate = new Date().toISOString().split('T')[0];
-        rewardStatus = 'applied';
-      }
-      // If referrer has no active subscription, the reward stays as 'approved' for admin to apply later
-
-      await base44.asServiceRole.entities.Referral.update(referral_id, {
-        reward_status: rewardStatus,
-        reward_approved_by: user.email,
-        reward_approved_at: now,
-        reward_applied_date: appliedDate,
-        free_months_earned: 1,
-        notes: notes || referral.notes,
-      });
-      return Response.json({ success: true, action: 'approve_reward', reward_status: rewardStatus });
+      return Response.json({ success: true, action: 'approve_reward', reward_status: result.reward_status });
 
     } else if (action === 'reject_reward') {
       await base44.asServiceRole.entities.Referral.update(referral_id, {

@@ -103,7 +103,7 @@ export default function PlanCard({ planId, currentPlan, status, billingMode = "m
             onClick={() => onSelect?.(planId)}
             className={`w-full h-11 rounded-xl font-semibold ${isPro ? "bg-primary hover:bg-primary-deep text-primary-foreground shadow-lg shadow-primary/20" : ""}`}
           >
-            {status !== "trial" && currentPlan === "basic" && planId === "pro" ? "Upgrade" : "Subscribe"}
+            {status !== "trial" && currentPlan === "basic" && planId === "pro" ? "Upgrade" : "Start a two weeks free trial"}
             <ArrowRight className="h-4 w-4 ml-2" />
           </Button>
         )}

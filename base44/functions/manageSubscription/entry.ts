@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { checkReferralConversion } from "../../shared/referralReward.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -115,25 +116,3 @@ Deno.serve(async (req) => {
     return Response.json({ error: error.message }, { status: 500 });
   }
 });
-
-/**
- * When a school gets its first active subscription, check if it was referred.
- * If so, mark the referral as successful and set reward_status to pending.
- */
-async function checkReferralConversion(base44, schoolId) {
-  try {
-    const referrals = await base44.asServiceRole.entities.Referral.filter({ referred_school_id: schoolId });
-    for (const ref of referrals) {
-      if (ref.status === 'pending') {
-        await base44.asServiceRole.entities.Referral.update(ref.id, {
-          status: 'successful',
-          date_converted: new Date().toISOString().split('T')[0],
-          reward_status: 'pending',
-        });
-      }
-    }
-  } catch (e) {
-    // Non-critical — don't fail the subscription action
-    console.error('Referral conversion check failed:', e.message);
-  }
-}

@@ -1,3 +1,5 @@
+import { checkReferralConversion } from "./referralReward.ts";
+
 export const subscriptionPrices = {
   basic: { monthly: 8000, annual: 60000 },
   pro: { monthly: 20000, annual: 150000 }
@@ -96,6 +98,8 @@ export async function verifyAndApplyPayment(base44, payment) {
     }], { key: "school_id" });
   }
   await base44.asServiceRole.entities.SubscriptionPayment.update(payment.id, { status: "paid", provider_mode: "live", paid_at: paidAt });
+  // Auto-convert referral and apply free-month reward to the referrer
+  await checkReferralConversion(base44, payment.school_id);
   return { success: true, applied: !newerPayment || alreadyApplied };
 }
 

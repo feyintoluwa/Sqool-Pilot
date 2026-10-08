@@ -111,6 +111,8 @@ export async function attributeReferral(base44, newSchoolId, newSchoolName) {
     });
   } catch (err) {
     console.error("Referral attribution failed:", err);
+    // Don't clear the code on error — allow retry on resume
+    return;
   }
 
   clearStoredReferralCode();
