@@ -12,6 +12,7 @@ import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
 import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
 import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
 import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
+import TeacherPunctualityCard from "@/components/dashboard/TeacherPunctualityCard";
 import PendingActionsCard from "@/components/dashboard/PendingActionsCard";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -81,6 +82,24 @@ export default function AdminDashboard() {
   const { data: teacherAttendance = [] } = useQuery({
     queryKey: ["teacher-attendance-today", school?.id],
     queryFn: () => base44.entities.TeacherAttendance.filter({ school_id: school.id, date: today }, { limit: 500, fields: ["date", "teacher_id", "status", "clock_in_time"] }).then(r => r.items),
+    enabled: !!school,
+  });
+
+  // Teacher punctuality — aggregate total and late clock-ins per teacher over 30 days
+  const { data: teacherPunctualityTotal = { rows: [] } } = useQuery({
+    queryKey: ["teacher-punctuality-total", school?.id, thirtyDaysAgo],
+    queryFn: () => base44.entities.TeacherAttendance.aggregate({
+      query: { school_id: school.id, date: { $gte: thirtyDaysAgo } },
+      groupBy: "teacher_id",
+    }),
+    enabled: !!school,
+  });
+  const { data: teacherPunctualityLate = { rows: [] } } = useQuery({
+    queryKey: ["teacher-punctuality-late", school?.id, thirtyDaysAgo],
+    queryFn: () => base44.entities.TeacherAttendance.aggregate({
+      query: { school_id: school.id, date: { $gte: thirtyDaysAgo }, status: "late" },
+      groupBy: "teacher_id",
+    }),
     enabled: !!school,
   });
 
@@ -163,6 +182,15 @@ export default function AdminDashboard() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
         <TeacherComplianceCard classes={classes} attendance={attendance} teachers={teachers} />
         <TeacherActivityCard teachers={teachers} attendance={attendance} gradeEntries={gradeEntries} />
+      </div>
+
+      {/* Punctuality rankings */}
+      <div className="mb-6">
+        <TeacherPunctualityCard
+          teachers={teachers}
+          totalStats={teacherPunctualityTotal}
+          lateStats={teacherPunctualityLate}
+        />
       </div>
     </div>
     </PullToRefresh>
