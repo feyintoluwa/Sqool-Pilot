@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { Container } from "./primitives";
 
 const WHATSAPP_NUMBER = "2349120363518";
@@ -21,6 +22,15 @@ const cols = [
       { label: "How it works", href: "#how" },
       { label: "Pricing", href: "#pricing" },
       { label: "FAQ", href: "#faq" },
+    ],
+  },
+  {
+    title: "Get started",
+    links: [
+      { label: "Register your school", to: "/school-register" },
+      { label: "Join as a teacher", to: "/teacher-register" },
+      { label: "I'm a Parent", to: "/parent-register" },
+      { label: "Login", to: "/login" },
     ],
   },
 ];
@@ -50,12 +60,21 @@ export default function LandingFooter() {
               <ul className="space-y-2">
                 {c.links.map((l) => (
                   <li key={l.label}>
-                    <a
-                      href={l.href}
-                      className="text-sm text-muted-foreground hover:text-primary transition-colors"
-                    >
-                      {l.label}
-                    </a>
+                    {l.to ? (
+                      <Link
+                        to={l.to}
+                        className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        {l.label}
+                      </Link>
+                    ) : (
+                      <a
+                        href={l.href}
+                        className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        {l.label}
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>

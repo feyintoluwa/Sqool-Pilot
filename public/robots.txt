@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /teacher
+Disallow: /parent
+Disallow: /login
+Disallow: /signup
+Disallow: /payment
+Disallow: /reset-password
+Disallow: /parent-connect
+
+Sitemap: https://sqoolpilot.base44.app/sitemap.xml
