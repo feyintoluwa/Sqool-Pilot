@@ -22,10 +22,12 @@ import { toast } from "sonner";
 import { Link, useNavigate } from "react-router-dom";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import { useAuth } from "@/lib/AuthContext";
+import { useAdminPermissions } from "@/hooks/useAdminPermissions";
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { user } = useAuth();
+  const { isOwner } = useAdminPermissions(school);
   const { subscription, userRole } = useSubscription(school?.id);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
@@ -134,24 +136,26 @@ export default function Teachers() {
       return;
     }
     setPromoting(true);
-    const user = await base44.auth.me();
-    const permFields = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!form[key]]));
-    await base44.entities.SchoolAdmin.create({
-      school_id: school.id,
-      user_id: promoteTarget.user_id,
-      full_name: promoteTarget.full_name,
-      email: promoteTarget.email,
-      created_by: user.id,
-      is_owner: false,
-      status: "active",
-      title: form.title,
-      level: form.level,
-      ...permFields,
-    });
-    qc.invalidateQueries({ queryKey: ["school-admins"] });
-    setPromoteTarget(null);
-    setPromoting(false);
-    toast.success(`${promoteTarget.full_name} promoted to ${form.title}. They'll see admin access on next login.`);
+    try {
+      const permFields = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!form[key]]));
+      await base44.functions.invoke("manageSchoolAdmin", {
+        action: "create",
+        school_id: school.id,
+        full_name: promoteTarget.full_name,
+        email: promoteTarget.email,
+        user_id: promoteTarget.user_id,
+        title: form.title,
+        level: form.level,
+        permissions: permFields,
+      });
+      qc.invalidateQueries({ queryKey: ["school-admins"] });
+      setPromoteTarget(null);
+      toast.success(`${promoteTarget.full_name} promoted to ${form.title}. They'll see admin access on next login.`);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || "Could not promote this teacher.");
+    } finally {
+      setPromoting(false);
+    }
   };
 
   const columns = [
@@ -188,7 +192,7 @@ export default function Teachers() {
       key: "actions", label: "", align: "center",
       render: (row) => (
         <div className="inline-flex items-center gap-1">
-          {row.user_id && !schoolAdmins.some((a) => a.user_id === row.user_id) && (
+          {isOwner && row.user_id && !schoolAdmins.some((a) => a.user_id === row.user_id) && (
             <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" title="Promote to Admin" onClick={(e) => { e.stopPropagation(); setPromoteTarget(row); }}>
               <ShieldCheck className="h-4 w-4" />
             </Button>

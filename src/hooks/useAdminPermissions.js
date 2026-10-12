@@ -19,7 +19,7 @@ export function useAdminPermissions(school) {
 
   useEffect(() => {
     let cancelled = false;
-    if (!schoolId) return;
+    if (!schoolId) { setLoading(false); return; }
 
     const load = async () => {
       setLoading(true);

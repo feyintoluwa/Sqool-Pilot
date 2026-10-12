@@ -16,14 +16,14 @@ import PageHeader from "@/components/shared/PageHeader";
 import AdminFormDialog from "@/components/admin-mgmt/AdminFormDialog";
 import EditPermissionsDialog from "@/components/admin-mgmt/EditPermissionsDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
+import { isPendingAdmin } from "@/lib/adminPermissions";
 import { format } from "date-fns";
-import { archiveAndDelete } from "@/lib/recycleBin";
 import { toast } from "sonner";
 
 export default function AdminManagement() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription, userRole } = useSubscription(school?.id);
-  const { adminRecord, isOwner, can, loading: permLoading } = useAdminPermissions(school?.id);
+  const { isOwner, loading: permLoading } = useAdminPermissions(school);
   const qc = useQueryClient();
 
   const [showAdd, setShowAdd] = useState(false);
@@ -45,87 +45,121 @@ export default function AdminManagement() {
 
   const getUser = () => base44.auth.me();
 
-  // Guard: only owner can manage admins
-  if (!schoolLoading && !permLoading && !isOwner && !can("can_manage_admins")) {
+  // Only the school owner can see or manage sub-admins
+  if (!schoolLoading && !permLoading && !isOwner) {
     return (
       <div className="flex flex-col items-center justify-center h-64 gap-3">
         <ShieldAlert className="h-12 w-12 text-muted-foreground" />
-        <p className="text-muted-foreground font-medium">You don't have permission to manage admins.</p>
+        <p className="text-muted-foreground font-medium">Only the school owner can manage sub-admins.</p>
       </div>
     );
   }
 
   const handleAddAdmin = async (form) => {
     setSaving(true);
-    const user = await getUser();
-    const permFields = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!form[key]]));
-    const newAdmin = await base44.entities.SchoolAdmin.create({
-      school_id: school.id,
-      user_id: form.email, // placeholder until user logs in; matched by email in hook
-      full_name: form.full_name,
-      email: form.email,
-      created_by: user.id,
-      is_owner: false,
-      status: "active",
-      ...permFields,
-    });
-    logAuditAction({
-      schoolId: school.id, actor: user,
-      action: "CREATE_ADMIN", targetType: "SchoolAdmin",
-      targetId: newAdmin.id, targetName: form.full_name,
-      details: { email: form.email, permissions: permFields },
-    });
-    qc.invalidateQueries({ queryKey: ["school-admins"] });
-    setShowAdd(false);
-    setSaving(false);
-    toast.success(`${form.full_name} added as sub-admin`);
+    try {
+      const user = await getUser();
+      const permFields = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!form[key]]));
+      const res = await base44.functions.invoke("manageSchoolAdmin", {
+        action: "create",
+        school_id: school.id,
+        full_name: form.full_name,
+        email: form.email,
+        permissions: permFields,
+      });
+      logAuditAction({
+        schoolId: school.id, actor: user,
+        action: "CREATE_ADMIN", targetType: "SchoolAdmin",
+        targetId: res.data?.record?.id, targetName: form.full_name,
+        details: { email: form.email, permissions: permFields },
+      });
+      qc.invalidateQueries({ queryKey: ["school-admins"] });
+      setShowAdd(false);
+      toast.success(res.data?.invited
+        ? `Invite sent to ${form.email}`
+        : `${form.full_name} added. Ask them to sign up with ${form.email} to activate their access.`);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || "Could not add this sub-admin.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleSavePermissions = async (perms) => {
     if (!editAdmin) return;
     if (editAdmin.is_owner) { toast.error("Cannot edit owner permissions"); return; }
     setSaving(true);
-    const user = await getUser();
-    await base44.entities.SchoolAdmin.update(editAdmin.id, perms);
-    logAuditAction({
-      schoolId: school.id, actor: user,
-      action: "UPDATE_PERMISSIONS", targetType: "SchoolAdmin",
-      targetId: editAdmin.id, targetName: editAdmin.full_name,
-      details: perms,
-    });
-    qc.invalidateQueries({ queryKey: ["school-admins"] });
-    setEditAdmin(null);
-    setSaving(false);
-    toast.success("Permissions updated");
+    try {
+      const user = await getUser();
+      const { title, level, ...permissionFields } = perms;
+      await base44.functions.invoke("manageSchoolAdmin", {
+        action: "update_permissions",
+        school_id: school.id,
+        admin_id: editAdmin.id,
+        permissions: permissionFields,
+        title,
+        level,
+      });
+      logAuditAction({
+        schoolId: school.id, actor: user,
+        action: "UPDATE_PERMISSIONS", targetType: "SchoolAdmin",
+        targetId: editAdmin.id, targetName: editAdmin.full_name,
+        details: permissionFields,
+      });
+      qc.invalidateQueries({ queryKey: ["school-admins"] });
+      setEditAdmin(null);
+      toast.success("Permissions updated");
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || "Could not update permissions.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   const handleToggleSuspend = async (admin) => {
     if (admin.is_owner) { toast.error("Cannot suspend the school owner"); return; }
     if (!isOwner) { toast.error("Only the owner can suspend admins"); return; }
-    const user = await getUser();
-    const newStatus = admin.status === "suspended" ? "active" : "suspended";
-    await base44.entities.SchoolAdmin.update(admin.id, { status: newStatus });
-    logAuditAction({
-      schoolId: school.id, actor: user,
-      action: newStatus === "suspended" ? "SUSPEND_ADMIN" : "UNSUSPEND_ADMIN",
-      targetType: "SchoolAdmin", targetId: admin.id, targetName: admin.full_name,
-    });
-    qc.invalidateQueries({ queryKey: ["school-admins"] });
-    toast.success(`${admin.full_name} ${newStatus === "suspended" ? "suspended" : "reactivated"}`);
+    try {
+      const user = await getUser();
+      const newStatus = admin.status === "suspended" ? "active" : "suspended";
+      await base44.functions.invoke("manageSchoolAdmin", {
+        action: "set_status",
+        school_id: school.id,
+        admin_id: admin.id,
+        status: newStatus,
+      });
+      logAuditAction({
+        schoolId: school.id, actor: user,
+        action: newStatus === "suspended" ? "SUSPEND_ADMIN" : "UNSUSPEND_ADMIN",
+        targetType: "SchoolAdmin", targetId: admin.id, targetName: admin.full_name,
+      });
+      qc.invalidateQueries({ queryKey: ["school-admins"] });
+      toast.success(`${admin.full_name} ${newStatus === "suspended" ? "suspended" : "reactivated"}`);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || "Could not update this sub-admin.");
+    }
   };
 
   const handleDelete = async (admin) => {
     if (admin.is_owner) { toast.error("Cannot delete the school owner"); return; }
     if (!isOwner) { toast.error("Only the owner can remove admins"); return; }
-    const user = await getUser();
-    await archiveAndDelete("SchoolAdmin", admin, user);
-    logAuditAction({
-      schoolId: school.id, actor: user,
-      action: "DELETE_ADMIN", targetType: "SchoolAdmin",
-      targetId: admin.id, targetName: admin.full_name,
-    });
-    qc.invalidateQueries({ queryKey: ["school-admins"] });
-    toast.success(`${admin.full_name} moved to Recycle Bin`);
+    try {
+      const user = await getUser();
+      await base44.functions.invoke("manageSchoolAdmin", {
+        action: "remove",
+        school_id: school.id,
+        admin_id: admin.id,
+      });
+      logAuditAction({
+        schoolId: school.id, actor: user,
+        action: "DELETE_ADMIN", targetType: "SchoolAdmin",
+        targetId: admin.id, targetName: admin.full_name,
+      });
+      qc.invalidateQueries({ queryKey: ["school-admins"] });
+      toast.success(`${admin.full_name} moved to Recycle Bin`);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || "Could not remove this sub-admin.");
+    }
   };
 
   if (schoolLoading || permLoading) return (
@@ -179,6 +213,7 @@ export default function AdminManagement() {
                         {!admin.is_owner && <Badge variant="secondary" className="text-xs"><Shield className="h-3 w-3 mr-1" />Sub-Admin</Badge>}
                         {!admin.is_owner && admin.level && admin.level !== "all" && <Badge variant="outline" className="text-xs capitalize">{admin.level}</Badge>}
                         {admin.status === "suspended" && <Badge className="bg-red-100 text-red-700 text-xs">Suspended</Badge>}
+                        {!admin.is_owner && isPendingAdmin(admin) && <Badge variant="outline" className="text-xs text-muted-foreground">Invite pending</Badge>}
                       </div>
                       <p className="text-xs text-muted-foreground truncate">{admin.email}</p>
                     </div>

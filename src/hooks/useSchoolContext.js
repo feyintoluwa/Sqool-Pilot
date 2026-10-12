@@ -48,7 +48,8 @@ export function useSchoolContext() {
             const subSchools = await base44.entities.School.filter({ id: subAdminRecord.school_id });
             s = subSchools[0] || null;
             if (subAdminRecord.user_id !== user.id) {
-              await base44.entities.SchoolAdmin.update(subAdminRecord.id, { user_id: user.id });
+              // Owner-verified link of an invited sub-admin to their account
+              await base44.functions.invoke("manageSchoolAdmin", { action: "link_self" }).catch(() => {});
             }
           }
         }
@@ -62,7 +63,12 @@ export function useSchoolContext() {
         if (s) {
           const [adminRecords, myTeachers, allClasses] = await Promise.all([
             s.admin_user_id !== user.id
-              ? base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" })
+              ? base44.entities.SchoolAdmin.filter({ school_id: s.id }).then((r) =>
+                  (r || []).filter((a) => a.status === "active" && (
+                    a.user_id === user.id ||
+                    (a.email || "").toLowerCase() === (user.email || "").toLowerCase()
+                  ))
+                )
               : Promise.resolve([{ _placeholder: true }]),
             base44.entities.Teacher.filter({ user_id: user.id }),
             base44.entities.Class.filter({ school_id: s.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }).then(r => r.items),

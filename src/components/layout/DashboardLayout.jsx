@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 import Sidebar from "./Sidebar";
 import BottomTabBar from "./BottomTabBar";
+import AccessDenied from "@/components/admin/AccessDenied";
+import { resolveAdminAccess } from "@/lib/adminPermissions";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
@@ -16,6 +18,11 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useRealtimeSync();
   const location = useLocation();
+
+  // Sub-admins only reach the areas granted to them — direct links included
+  const access = role === "admin"
+    ? resolveAdminAccess(location.pathname, { isSchoolOwner, isPlatformOwner, adminRecord })
+    : { allowed: true };
 
   const _now = new Date();
   const _hour = _now.getHours();
@@ -106,7 +113,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               }>
-                <Outlet />
+                {access.allowed ? <Outlet /> : <AccessDenied reason={access.reason} />}
               </Suspense>
             </motion.div>
           </AnimatePresence>

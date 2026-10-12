@@ -11,6 +11,7 @@ import { base44 } from "@/api/base44Client";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import { isTrustedAdminRecord, resolveIsSchoolOwner } from "@/lib/adminPermissions";
 import { Loader2 } from "@/lib/icons";
 
 // Pages — lazy-loaded so the initial bundle stays small and the first screen renders fast
@@ -128,10 +129,10 @@ function RoleRouter() {
       try {
         if (appRole === "admin" && user?.school_id) {
           // These three queries are independent — run them in parallel
-          const [schools, myTeachers, adminRecords, academicYears] = await Promise.all([
+          const [schools, myTeachers, schoolAdmins, academicYears] = await Promise.all([
             base44.entities.School.filter({ id: user.school_id }),
             base44.entities.Teacher.filter({ user_id: user.id }),
-            base44.entities.SchoolAdmin.filter({ school_id: user.school_id, user_id: user.id }),
+            base44.entities.SchoolAdmin.filter({ school_id: user.school_id }),
             base44.entities.AcademicYear.filter({ school_id: user.school_id }),
           ]);
           const school = (schools?.items?.[0] || schools?.[0]);
@@ -139,12 +140,18 @@ function RoleRouter() {
           setDisplayName(composedName);
           const teacherList = myTeachers?.items || myTeachers;
           setHasTeacherRole(teacherList.length > 0);
-          const adminList = adminRecords?.items || adminRecords;
-          const myAdminRecord = adminList?.[0] || null;
-          setAdminRecord(myAdminRecord);
-          setAdminTitle(myAdminRecord?.title || "");
+          const adminList = schoolAdmins?.items || schoolAdmins || [];
+          const myEmail = (user.email || "").toLowerCase();
+          const myAdminRecord =
+            adminList.find((a) => a.user_id === user.id) ||
+            adminList.find((a) => (a.email || "").toLowerCase() === myEmail) ||
+            null;
+          // Only owner-issued grants carry permissions
+          const trustedAdminRecord = isTrustedAdminRecord(myAdminRecord, school);
+          setAdminRecord(trustedAdminRecord);
+          setAdminTitle(trustedAdminRecord?.title || "");
           adminRecordIdRef.current = myAdminRecord?.id || null;
-          setIsSchoolOwner(school?.admin_user_id === user.id || myAdminRecord?.is_owner === true);
+          setIsSchoolOwner(resolveIsSchoolOwner(school, trustedAdminRecord, user));
           // Detect incomplete onboarding — school missing or no academic year
           const yearList = academicYears?.items || academicYears;
           setNeedsOnboarding(!school || yearList.length === 0);

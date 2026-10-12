@@ -28,10 +28,12 @@ export function resolveIsSchoolOwner(school, adminRecord, user) {
 export function isTrustedAdminRecord(record, school) {
   if (!record) return null;
   const ownerId = school?.admin_user_id;
-  if (!ownerId) return record;
-  const issuer = record.created_by || record.created_by_id;
-  if (!issuer) return record;
-  return issuer === ownerId ? record : null;
+  const ownerEmail = school?.admin_email;
+  if (!ownerId && !ownerEmail) return record;
+  // created_by_id is the creator's account id; created_by is their email
+  if (record.created_by_id && ownerId) return record.created_by_id === ownerId ? record : null;
+  if (record.created_by && ownerEmail) return sameEmail(record.created_by, ownerEmail) ? record : null;
+  return record;
 }
 
 /** A record that has been created but whose person has no linked account yet. */
