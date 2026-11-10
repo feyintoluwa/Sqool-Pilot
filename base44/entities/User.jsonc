@@ -49,7 +49,14 @@
       "items": {
         "type": "string"
       },
-      "description": "Link to Student entities if role is parent"
+      "description": "Children linked to this parent \u2014 rebuilt from verified ParentStudentLink records by the server only",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "first_name": {
       "type": "string",

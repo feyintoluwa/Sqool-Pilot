@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { syncParentStudentIds } from '../../shared/parentStudentIds.ts';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -35,6 +36,9 @@ export default async function(req: Request): Promise<Response> {
       student_name: student.full_name,
       relationship: 'Guardian',
     });
+
+    // The parent's linked children are derived from the verified link records
+    await syncParentStudentIds(base44, { id: user.id, email: user.email });
 
     return Response.json({
       success: true,

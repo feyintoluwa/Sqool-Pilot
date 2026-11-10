@@ -1,11 +1,27 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { syncParentStudentIds } from '../../shared/parentStudentIds.ts';
 
-// app_role and school_id are trusted by access rules, so they can no longer be
-// written by the account holder. This function derives them from records the
-// user cannot forge (school ownership, admin grants, teacher records, verified
-// parent links) and writes them with the service role.
+// app_role, school_id and a parent's student_ids are trusted by access rules, so
+// they can no longer be written by the account holder. This function derives them
+// from records the user cannot forge (school ownership, admin grants, teacher
+// records, verified parent links) and writes them with the service role.
 
 const sameEmail = (a, b) => String(a || '').toLowerCase().trim() === String(b || '').toLowerCase().trim();
+
+const findSchool = async (svc, schoolId) => {
+  try {
+    const rows = await svc.entities.School.filter({ id: schoolId });
+    return (rows || [])[0] || null;
+  } catch (_) {
+    return null;
+  }
+};
+
+const canManageParents = async (svc, school, user) => {
+  if (school.admin_user_id === user.id || sameEmail(school.admin_email, user.email)) return true;
+  const adminRecords = await svc.entities.SchoolAdmin.filter({ school_id: school.id, status: 'active' });
+  return (adminRecords || []).some((record) => record.user_id === user.id && record.can_manage_parents === true);
+};
 
 const withValues = (fields) => {
   const out = {};
@@ -34,16 +50,10 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'email and school_id are required' }, { status: 400 });
       }
 
-      const schools = await svc.entities.School.filter({ id: schoolId });
-      const school = schools[0] || null;
+      const school = await findSchool(svc, schoolId);
       if (!school) return Response.json({ error: 'School not found' }, { status: 404 });
 
-      let allowed = school.admin_user_id === user.id || sameEmail(school.admin_email, user.email);
-      if (!allowed) {
-        const adminRecords = await svc.entities.SchoolAdmin.filter({ school_id: schoolId, status: 'active' });
-        allowed = (adminRecords || []).some((record) => record.user_id === user.id && record.can_manage_parents === true);
-      }
-      if (!allowed) {
+      if (!(await canManageParents(svc, school, user))) {
         return Response.json({ error: 'You are not allowed to manage parents for this school' }, { status: 403 });
       }
 
@@ -54,7 +64,27 @@ export default async function (req: Request): Promise<Response> {
       }
 
       await svc.entities.User.update(target.id, withValues({ app_role: 'parent', school_id: schoolId }));
-      return Response.json({ success: true, updated: true });
+      // The parent's linked children are derived from the verified link records
+      const studentIds = await syncParentStudentIds(base44, { id: target.id, email });
+      return Response.json({ success: true, updated: true, student_ids: studentIds });
+    }
+
+    // A school administrator added or removed one of a parent's child links
+    if (role === 'sync_parent_links') {
+      const email = String(body.email || '').toLowerCase().trim();
+      const schoolId = String(body.school_id || '').trim();
+      if (!email || !schoolId) {
+        return Response.json({ error: 'email and school_id are required' }, { status: 400 });
+      }
+
+      const school = await findSchool(svc, schoolId);
+      if (!school) return Response.json({ error: 'School not found' }, { status: 404 });
+      if (!(await canManageParents(svc, school, user))) {
+        return Response.json({ error: 'You are not allowed to manage parents for this school' }, { status: 403 });
+      }
+
+      const studentIds = await syncParentStudentIds(base44, { email });
+      return Response.json({ success: true, student_ids: studentIds });
     }
 
     // School administrator: ownership or an owner-issued admin record
@@ -135,7 +165,8 @@ export default async function (req: Request): Promise<Response> {
       const schoolId = user.school_id || (links[0] ? links[0].school_id : null);
 
       await svc.entities.User.update(user.id, withValues({ app_role: 'parent', school_id: schoolId }));
-      return Response.json({ app_role: 'parent', school_id: schoolId || null });
+      const studentIds = await syncParentStudentIds(base44, { id: user.id, email: user.email });
+      return Response.json({ app_role: 'parent', school_id: schoolId || null, student_ids: studentIds });
     }
 
     return Response.json({ error: 'Unknown role' }, { status: 400 });

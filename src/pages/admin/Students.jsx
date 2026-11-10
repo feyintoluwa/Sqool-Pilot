@@ -75,6 +75,14 @@ export default function Students() {
         student_name: studentName || "",
         relationship: "Guardian",
       });
+      // The parent's linked children are rebuilt from the link records server-side
+      try {
+        await base44.functions.invoke("claimAppRole", {
+          role: "sync_parent_links",
+          email,
+          school_id: school.id,
+        });
+      } catch (_) {}
     }
   };
 

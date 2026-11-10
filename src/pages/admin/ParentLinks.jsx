@@ -87,6 +87,15 @@ export default function ParentLinks() {
       const record = links.find((l) => l.id === id);
       if (!record) throw new Error("Link not found");
       await archiveAndDelete("ParentStudentLink", record, user);
+
+      // The parent's linked children are rebuilt from the remaining links server-side
+      try {
+        await base44.functions.invoke("claimAppRole", {
+          role: "sync_parent_links",
+          email: record.parent_email,
+          school_id: school.id,
+        });
+      } catch (_) {}
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["parent-links"] });
