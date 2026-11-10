@@ -9,4 +9,4 @@ Disallow: /payment
 Disallow: /reset-password
 Disallow: /parent-connect
 
-Sitemap: https://sqoolpilot.base44.app/sitemap.xml
+Sitemap: https://sqoolpilot.com/sitemap.xml
