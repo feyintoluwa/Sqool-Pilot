@@ -27,6 +27,7 @@ export default function ParentConnect() {
   const [error, setError] = useState("");
   const [parentName, setParentName] = useState("");
   const [match, setMatch] = useState(null);
+  const [credentials, setCredentials] = useState(null);
 
   useEffect(() => {
     const init = async () => {
@@ -64,6 +65,7 @@ export default function ParentConnect() {
         return;
       }
       setMatch(result);
+      setCredentials(data);
       setStep("confirm");
       setLoading(false);
     } catch (err) {
@@ -84,8 +86,11 @@ export default function ParentConnect() {
     setError("");
     setConnecting(true);
     try {
+      // The link is created from the verified details entered during search — never from a bare student ID
       const res = await base44.functions.invoke("connectParentStudent", {
-        studentId: match.student.id,
+        schoolUsername: credentials?.schoolUsername,
+        admissionNumber: credentials?.admissionNumber,
+        dateOfBirth: credentials?.dateOfBirth,
       });
       const result = res.data || res;
       if (result.error) {
