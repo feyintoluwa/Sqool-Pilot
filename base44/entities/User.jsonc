@@ -42,7 +42,14 @@
     },
     "teacher_id": {
       "type": "string",
-      "description": "Link to Teacher entity if role is teacher"
+      "description": "Link to Teacher entity if role is teacher \u2014 trusted by access rules, set only by trusted server flows",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "student_ids": {
       "type": "array",
@@ -72,7 +79,7 @@
     },
     "_delete_code_expires": {
       "type": "string",
-      "description": "ISO datetime when the deletion code expires"
+      "description": "Temporary deletion code expiry"
     }
   },
   "required": []
