@@ -41,7 +41,7 @@ export default function ParentConnect() {
         return;
       }
       if (!user?.app_role) {
-        await base44.auth.updateMe({ app_role: "parent" });
+        await base44.functions.invoke("claimAppRole", { role: "parent" });
       }
       const name = (user?.first_name || user?.last_name)
         ? `${user.first_name || ""} ${user.last_name || ""}`.trim()
@@ -95,7 +95,7 @@ export default function ParentConnect() {
       }
       const me = await base44.auth.me();
       if (!me.school_id && result.school_id) {
-        await base44.auth.updateMe({ school_id: result.school_id });
+        await base44.functions.invoke("claimAppRole", { role: "parent" });
       }
       setStep("success");
       setConnecting(false);

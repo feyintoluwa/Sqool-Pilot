@@ -46,7 +46,8 @@ export default function ParentRegister() {
     try {
       await base44.auth.verifyOtp({ email, otpCode: otp });
       await base44.auth.loginViaEmailPassword(email, password);
-      await base44.auth.updateMe({ app_role: "parent", phone: phone.trim() });
+      await base44.functions.invoke("claimAppRole", { role: "parent" });
+      await base44.auth.updateMe({ phone: phone.trim() });
       // Wait for the parent role to propagate before redirecting
       let attempts = 0;
       let me = await base44.auth.me();

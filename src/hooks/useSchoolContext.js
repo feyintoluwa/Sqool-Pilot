@@ -57,7 +57,7 @@ export function useSchoolContext() {
         setSchool(s);
         // Keep school_id on user data in sync
         if (s && user.school_id !== s.id) {
-          await base44.auth.updateMe({ school_id: s.id });
+          await base44.functions.invoke("claimAppRole", { role: "admin" });
         }
         // Self-demotion safety + hybrid teacher load — both need records, run in parallel
         if (s) {
@@ -75,7 +75,7 @@ export function useSchoolContext() {
           ]);
           // Self-demotion safety
           if (s.admin_user_id !== user.id && adminRecords.length === 0) {
-            await base44.auth.updateMe({ app_role: "teacher" });
+            await base44.functions.invoke("claimAppRole", { role: "teacher" });
             window.location.reload();
             return;
           }
@@ -105,7 +105,7 @@ export function useSchoolContext() {
             base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" }),
           ]);
           if (needsUpdate) {
-            await base44.auth.updateMe({ school_id: t.school_id, teacher_id: t.id });
+            await base44.functions.invoke("claimAppRole", { role: "teacher" });
           }
           // Sync my_class_ids so teacher RLS on Attendance/Student/GradeEntry works
           const myClassIds = allClasses.filter((c) => c.teacher_id === t.id || (c.teacher_ids || []).includes(t.id)).map((c) => c.id);
@@ -119,7 +119,7 @@ export function useSchoolContext() {
           setSchool(schools.find((s) => s.id === t.school_id) || null);
           // Check if this teacher has been promoted to admin
           if (adminRecords.length > 0) {
-            await base44.auth.updateMe({ app_role: "admin" });
+            await base44.functions.invoke("claimAppRole", { role: "admin" });
             window.location.reload();
             return;
           }

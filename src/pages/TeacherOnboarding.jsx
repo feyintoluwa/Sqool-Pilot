@@ -46,11 +46,7 @@ export default function TeacherOnboarding() {
     try {
       const res = await base44.functions.invoke("registerTeacher", { inviteCode: code });
       const data = res.data || res;
-      await base44.auth.updateMe({
-        app_role: "teacher",
-        school_id: data.school_id,
-        teacher_id: data.teacher_id || "",
-      });
+      await base44.functions.invoke("claimAppRole", { role: "teacher" });
       setLinkedSchool(data.school_name);
       setStep(6);
     } catch (err) {
@@ -125,11 +121,7 @@ export default function TeacherOnboarding() {
         phone: account.phone.trim(),
       });
       const data = res.data || res;
-      await base44.auth.updateMe({
-        app_role: "teacher",
-        school_id: data.school_id,
-        teacher_id: data.teacher_id || "",
-      });
+      await base44.functions.invoke("claimAppRole", { role: "teacher" });
       setLinkedSchool(data.school_name);
       setStep(6);
     } catch (err) {

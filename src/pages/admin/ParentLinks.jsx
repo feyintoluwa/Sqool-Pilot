@@ -61,12 +61,14 @@ export default function ParentLinks() {
         relationship: data.relationship,
       });
 
-      // If the parent already has a User account, update their school_id for RLS
+      // If the parent already has a User account, link the school on their
+      // account through the server so the field is never client-written
       try {
-        const parentUsers = await base44.entities.User.filter({ email: data.parent_email });
-        if (parentUsers.length > 0 && !parentUsers[0].school_id) {
-          await base44.entities.User.update(parentUsers[0].id, { school_id: school.id, app_role: "parent" });
-        }
+        await base44.functions.invoke("claimAppRole", {
+          role: "assign_parent",
+          email: data.parent_email,
+          school_id: school.id,
+        });
       } catch (_) {}
 
       return link;

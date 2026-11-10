@@ -75,8 +75,8 @@ export default function SchoolRegister() {
     // Attribute referral if the user arrived via a referral link
     await attributeReferral(base44, newSchool.id, newSchool.name);
 
-    // Store app role and school_id in user data for RLS
-    await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
+    // Store app role and school_id in user data for RLS (server-verified)
+    await base44.functions.invoke("claimAppRole", { role: "admin" });
 
     // Create owner SchoolAdmin record
     await base44.entities.SchoolAdmin.create({

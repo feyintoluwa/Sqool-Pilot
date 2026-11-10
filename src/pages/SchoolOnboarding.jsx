@@ -84,7 +84,7 @@ export default function SchoolOnboarding() {
       // Ensure app_role and school_id are set on the user (may be missing if
       // createSchoolAndAdmin was interrupted before updateMe completed)
       if (!authUser?.app_role || !authUser?.school_id) {
-        await base44.auth.updateMe({ app_role: "admin", school_id: existingSchool.id });
+        await base44.functions.invoke("claimAppRole", { role: "admin" });
         await checkUserAuth();
       }
 
@@ -163,7 +163,7 @@ export default function SchoolOnboarding() {
       });
     }
 
-    await base44.auth.updateMe({ app_role: "admin", school_id: newSchool.id });
+    await base44.functions.invoke("claimAppRole", { role: "admin" });
     await checkUserAuth();
 
     // Attribute referral AFTER app_role is set so RLS allows the Referral.create

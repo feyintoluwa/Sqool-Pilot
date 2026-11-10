@@ -54,7 +54,7 @@ export default function ClaimChildCard({ onLinked, compact = false }) {
       // Persist school_id on the user if not already set
       const me = await base44.auth.me();
       if (!me.school_id && data.school_id) {
-        await base44.auth.updateMe({ school_id: data.school_id });
+        await base44.functions.invoke("claimAppRole", { role: "parent" });
       }
       toast({
         title: "Child linked",

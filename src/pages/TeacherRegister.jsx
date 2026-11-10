@@ -66,12 +66,8 @@ export default function TeacherRegister() {
         return;
       }
 
-      // Store app role, school_id, teacher_id in user data for RLS
-      await base44.auth.updateMe({
-        app_role: "teacher",
-        school_id: data.school_id,
-        teacher_id: data.teacher_id || ""
-      });
+      // Store app role, school_id, teacher_id in user data for RLS (server-verified)
+      await base44.functions.invoke("claimAppRole", { role: "teacher" });
 
       window.location.href = "/teacher";
     } catch (err) {

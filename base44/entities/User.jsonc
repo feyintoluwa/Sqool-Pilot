@@ -12,7 +12,14 @@
     },
     "school_id": {
       "type": "string",
-      "description": "ID of the school this user belongs to \u2014 used for RLS"
+      "description": "ID of the school this user belongs to \u2014 used for RLS",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "school_name": {
       "type": "string"
@@ -24,7 +31,14 @@
         "teacher",
         "parent"
       ],
-      "description": "Role within the Sqool Pilot app"
+      "description": "Role within the Sqool Pilot app \u2014 set only by trusted server flows",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
     },
     "teacher_id": {
       "type": "string",
