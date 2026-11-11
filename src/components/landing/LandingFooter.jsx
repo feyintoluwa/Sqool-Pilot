@@ -56,6 +56,27 @@ export default function LandingFooter() {
               attendance, results, fees and parent access in one platform.
             </p>
             <SocialLinks className="mt-5" />
+            <div className="mt-6 space-y-2">
+              <p className="label-mono text-muted-foreground">Contact</p>
+              <p className="text-sm text-muted-foreground">
+                General enquiries{" "}
+                <a
+                  href="mailto:hello@sqoolpilot.com"
+                  className="font-medium text-primary hover:text-primary-deep transition-colors"
+                >
+                  hello@sqoolpilot.com
+                </a>
+              </p>
+              <p className="text-sm text-muted-foreground">
+                School support{" "}
+                <a
+                  href="mailto:support@sqoolpilot.com"
+                  className="font-medium text-primary hover:text-primary-deep transition-colors"
+                >
+                  support@sqoolpilot.com
+                </a>
+              </p>
+            </div>
           </div>
           {cols.map((c) => (
             <div key={c.title}>
