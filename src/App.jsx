@@ -50,6 +50,7 @@ const TeacherProfile = lazy(() => import("./pages/admin/TeacherProfile"));
 // Auth
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
+const CreateAccount = lazy(() => import("./pages/CreateAccount"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const ParentRegister = lazy(() => import("./pages/ParentRegister"));
@@ -224,6 +225,7 @@ function RoleRouter() {
         <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : needsOnboarding ? "/school-register" : `/${role}`} /> : <Landing />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
+        <Route path="/create-account" element={<CreateAccount />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/parent-register" element={<ParentRegister />} />

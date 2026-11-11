@@ -29,10 +29,8 @@ const cols = [
   {
     title: "Get started",
     links: [
-      { label: "Register your school", to: "/school-register" },
-      { label: "Join as a teacher", to: "/teacher-register" },
-      { label: "I'm a Parent", to: "/parent-register" },
-      { label: "Login", to: "/login" },
+      { label: "Create an account", to: "/create-account" },
+      { label: "Log in", to: "/login" },
     ],
   },
 ];

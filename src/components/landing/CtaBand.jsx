@@ -18,20 +18,14 @@ export default function CtaBand({
             </p>
           </div>
           <div className="flex flex-col gap-2.5 sm:flex-row md:flex-col md:items-stretch">
-            <AppButton to="/school-register" variant="inverse">
-              Register your school
-            </AppButton>
-            <AppButton to="/teacher-register" variant="inverse">
-              Join as a teacher
-            </AppButton>
-            <AppButton to="/parent-register" variant="inverse">
-              I'm a Parent
+            <AppButton to="/create-account" variant="inverse">
+              Create an account
             </AppButton>
             <AppButton
               to="/login"
               className="border border-band-foreground/25 bg-transparent text-band-foreground hover:border-band-foreground hover:bg-transparent"
             >
-              Login
+              Log in
             </AppButton>
           </div>
         </div>

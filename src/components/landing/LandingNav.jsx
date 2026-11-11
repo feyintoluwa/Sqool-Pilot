@@ -52,10 +52,10 @@ export default function LandingNav() {
             </button>
             <div className="hidden items-center gap-2 lg:flex">
               <AppButton to="/login" variant="ghost" className="px-3">
-                Login
+                Log in
               </AppButton>
-              <AppButton to="/school-register" className="px-4">
-                Register your school
+              <AppButton to="/create-account" className="px-4">
+                Create an account
               </AppButton>
             </div>
 
@@ -88,15 +88,11 @@ export default function LandingNav() {
             )}
             </nav>
             <div className="flex flex-col gap-2 pb-5 pt-4">
-              <AppButton to="/school-register" onClick={() => setOpen(false)}>Register your school</AppButton>
-              <AppButton to="/teacher-register" variant="outline" onClick={() => setOpen(false)}>
-                Join as a teacher
-              </AppButton>
-              <AppButton to="/parent-register" variant="outline" onClick={() => setOpen(false)}>
-                I'm a Parent
+              <AppButton to="/create-account" onClick={() => setOpen(false)}>
+                Create an account
               </AppButton>
               <AppButton to="/login" variant="outline" onClick={() => setOpen(false)}>
-                Login
+                Log in
               </AppButton>
             </div>
           </Container>

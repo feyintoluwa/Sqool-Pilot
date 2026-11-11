@@ -72,12 +72,8 @@ export default function Login() {
       footer={
         <span>
           New to Sqool Pilot?{" "}
-          <a href="/school-register" className="font-semibold text-primary hover:underline">
-            Create a school account
-          </a>
-          {" or "}
-          <a href="/parent-register" className="font-semibold text-primary hover:underline">
-            join as a parent
+          <a href="/create-account" className="font-semibold text-primary hover:underline">
+            Create an account
           </a>
         </span>
       }

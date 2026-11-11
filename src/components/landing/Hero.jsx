@@ -18,9 +18,8 @@ export default function Hero() {
               schools.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-2.5">
-              <AppButton to="/school-register">Register your school</AppButton>
-              <AppButton to="/teacher-register" variant="outline">Join as a teacher</AppButton>
-              <AppButton to="/parent-register" variant="outline">I'm a Parent</AppButton>
+              <AppButton to="/create-account">Create an account</AppButton>
+              <AppButton to="/login" variant="outline">Log in</AppButton>
               <LinkButton href="#product" className="sm:ml-1">See how it works</LinkButton>
             </div>
             <dl className="mt-10 grid max-w-lg grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-6 sm:grid-cols-3">
