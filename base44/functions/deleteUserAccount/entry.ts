@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { deleteSchoolAndData } from '../../shared/schoolDeletion.ts';
+import { isSchoolOwner } from '../../shared/schoolAdminAccess.ts';
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -31,10 +32,27 @@ export default async function(req: Request): Promise<Response> {
     const teacherId = user?.teacher_id || user?.data?.teacher_id;
     const userId = user.id;
 
-    // Admin: delete the entire school and all associated data/accounts
+    // Admin: only the school owner may delete the whole school and all associated
+    // data/accounts. An invited sub-admin may only remove their own account access.
     if (appRole === 'admin' && schoolId) {
-      await deleteSchoolAndData(base44, schoolId, 'account');
-      return Response.json({ success: true, deleted: 'school_account' });
+      const owner = await isSchoolOwner(base44, user, schoolId);
+      if (owner) {
+        await deleteSchoolAndData(base44, schoolId, 'account');
+        return Response.json({ success: true, deleted: 'school_account' });
+      }
+
+      try {
+        await base44.asServiceRole.entities.SchoolAdmin.deleteMany({
+          school_id: schoolId,
+          user_id: userId,
+        });
+      } catch (_) {}
+
+      try {
+        await base44.asServiceRole.entities.User.delete(userId);
+      } catch (_) {}
+
+      return Response.json({ success: true, deleted: 'admin_account' });
     }
 
     // Teacher: delete teacher record, remove class assignments, delete user account

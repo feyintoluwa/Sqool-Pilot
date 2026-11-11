@@ -8,6 +8,25 @@ function sameEmail(a, b) {
   return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
 }
 
+/**
+ * True only for the account that owns the school — the creator or the recorded
+ * admin_user_id / admin_email. Invited sub-admins never count as the owner.
+ */
+export async function isSchoolOwner(base44, user, schoolId) {
+  if (!user || !schoolId) return false;
+  const { items: schools } = await base44.asServiceRole.entities.School.filter(
+    { id: schoolId },
+    { limit: 1 }
+  );
+  const school = schools[0] || null;
+  if (!school) return false;
+
+  const ownerId = school.admin_user_id;
+  if (school.created_by_id === user.id || ownerId === user.id) return true;
+  if (!ownerId && sameEmail(school.admin_email, user.email)) return true;
+  return false;
+}
+
 /** True when this signed-in user may manage fees for the given school. */
 export async function canManageFees(base44, user, schoolId) {
   if (!user) return false;
