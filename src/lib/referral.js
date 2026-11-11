@@ -67,47 +67,17 @@ export function clearStoredReferralCode() {
 
 /**
  * Attribute a referral after a new school is created.
- * Reads the stored referral code, validates it, and creates a Referral record.
- * Prevents self-referrals, duplicate referrers, and rewards for existing schools.
+ * The server validates the code, confirms the caller owns the new school,
+ * rejects self-referrals / same-owner schools / duplicates, and creates the record.
  */
-export async function attributeReferral(base44, newSchoolId, newSchoolName) {
+export async function attributeReferral(base44, newSchoolId) {
   const refCode = getStoredReferralCode();
-  if (!refCode) return;
+  if (!refCode || !newSchoolId) return;
 
   try {
-    // Look up the referrer school by referral code
-    const referrerRes = await base44.entities.School.filter({ referral_code: refCode });
-    const referrer = referrerRes?.items?.[0] || referrerRes?.[0];
-    if (!referrer) {
-      clearStoredReferralCode();
-      return;
-    }
-
-    // Prevent self-referral
-    if (referrer.id === newSchoolId) {
-      clearStoredReferralCode();
-      return;
-    }
-
-    // Prevent multiple referrers for the same school
-    const existingRes = await base44.entities.Referral.filter({ referred_school_id: newSchoolId });
-    const existing = existingRes?.items || existingRes || [];
-    if (existing.length > 0) {
-      clearStoredReferralCode();
-      return;
-    }
-
-    // Create the pending referral record
-    await base44.entities.Referral.create({
-      referrer_school_id: referrer.id,
-      referrer_school_name: referrer.name,
-      referred_school_id: newSchoolId,
-      referred_school_name: newSchoolName,
+    await base44.functions.invoke("attributeReferral", {
+      school_id: newSchoolId,
       referral_code: refCode,
-      status: "pending",
-      date_referred: new Date().toISOString().split("T")[0],
-      reward_status: "none",
-      free_months_earned: 0,
     });
   } catch (err) {
     console.error("Referral attribution failed:", err);

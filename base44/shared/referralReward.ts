@@ -9,6 +9,25 @@ function unwrap(result) {
   return result?.items || [];
 }
 
+function normEmail(value) {
+  return (value || '').trim().toLowerCase();
+}
+
+/**
+ * True when two schools are controlled by the same owner — the same user account
+ * or the same admin email. Such a pair can never earn a referral reward.
+ */
+export function schoolsShareOwner(referrer, referred, user) {
+  if (!referrer || !referred) return false;
+  const referrerIds = [referrer.created_by_id, referrer.admin_user_id].filter(Boolean);
+  const referredIds = [referred.created_by_id, referred.admin_user_id].filter(Boolean);
+  if (referrerIds.some((id) => referredIds.includes(id))) return true;
+
+  const emails = [referrer.admin_email, user?.email].map(normEmail).filter(Boolean);
+  const referredEmails = [referred.admin_email].map(normEmail).filter(Boolean);
+  return emails.some((email) => referredEmails.includes(email));
+}
+
 /**
  * When a school gets its first active subscription, check if it was referred.
  * If so, mark the referral as successful and automatically apply the reward
@@ -21,6 +40,24 @@ export async function checkReferralConversion(base44, schoolId) {
     );
     for (const ref of referrals) {
       if (ref.status === "pending") {
+        // Guard against forged referrals: a referrer and a referred school
+        // controlled by the same owner never earn a free month.
+        const schools = unwrap(
+          await base44.asServiceRole.entities.School.filter({
+            id: { $in: [ref.referrer_school_id, schoolId] },
+          })
+        );
+        const referrerSchool = schools.find((s) => s.id === ref.referrer_school_id);
+        const referredSchool = schools.find((s) => s.id === schoolId);
+        if (!referrerSchool || !referredSchool || schoolsShareOwner(referrerSchool, referredSchool)) {
+          await base44.asServiceRole.entities.Referral.update(ref.id, {
+            status: "rejected",
+            reward_status: "rejected",
+            notes: "Rejected automatically: referring and referred schools are not independent.",
+          });
+          continue;
+        }
+
         await base44.asServiceRole.entities.Referral.update(ref.id, {
           status: "successful",
           date_converted: new Date().toISOString().split("T")[0],
