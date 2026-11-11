@@ -71,13 +71,12 @@ export default async function (req) {
     const school = asList(await svc.entities.School.filter({ id: schoolId }))[0];
     if (!school) return Response.json({ error: 'School not found' }, { status: 404 });
 
-    // The school owner is the account that created the school.
-    let isOwner =
-      (!!school.admin_user_id && school.admin_user_id === user.id) ||
-      sameEmail(school.admin_email, user.email);
+    // The school owner is the account the platform recorded as creating the school.
+    // Mutable fields like admin_email/admin_user_id are never used as proof.
+    let isOwner = !!school.created_by_id && school.created_by_id === user.id;
 
-    // Legacy schools that never stored an owner id: trust the original owner record.
-    if (!isOwner && !school.admin_user_id) {
+    // Legacy schools with no recorded creator: trust the original owner record.
+    if (!isOwner && !school.created_by_id) {
       const ownerRecords = await svc.entities.SchoolAdmin.filter({ school_id: schoolId, is_owner: true });
       isOwner = asList(ownerRecords).some((r) => sameEmail(r.email, user.email));
     }

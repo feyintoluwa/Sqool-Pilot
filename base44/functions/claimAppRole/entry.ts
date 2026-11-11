@@ -6,8 +6,6 @@ import { syncParentStudentIds } from '../../shared/parentStudentIds.ts';
 // from records the user cannot forge (school ownership, admin grants, teacher
 // records, verified parent links) and writes them with the service role.
 
-const sameEmail = (a, b) => String(a || '').toLowerCase().trim() === String(b || '').toLowerCase().trim();
-
 const findSchool = async (svc, schoolId) => {
   try {
     const rows = await svc.entities.School.filter({ id: schoolId });
@@ -18,7 +16,7 @@ const findSchool = async (svc, schoolId) => {
 };
 
 const canManageParents = async (svc, school, user) => {
-  if (school.admin_user_id === user.id || sameEmail(school.admin_email, user.email)) return true;
+  if (school.created_by_id === user.id) return true;
   const adminRecords = await svc.entities.SchoolAdmin.filter({ school_id: school.id, status: 'active' });
   return (adminRecords || []).some((record) => record.user_id === user.id && record.can_manage_parents === true);
 };
@@ -89,13 +87,23 @@ export default async function (req: Request): Promise<Response> {
 
     // School administrator: ownership or an owner-issued admin record
     if (role === 'admin') {
-      const [owned, byEmail, adminRecords] = await Promise.all([
-        svc.entities.School.filter({ admin_user_id: user.id }),
-        svc.entities.School.filter({ admin_email: user.email }),
+      // Ownership is proven only by the server-set creator of the school record —
+      // the mutable admin_email / admin_user_id fields are never trusted here.
+      const [owned, ownerRecords, adminRecords] = await Promise.all([
+        svc.entities.School.filter({ created_by_id: user.id }),
+        svc.entities.SchoolAdmin.filter({ user_id: user.id, is_owner: true, status: 'active' }),
         svc.entities.SchoolAdmin.filter({ user_id: user.id, status: 'active' }),
       ]);
 
-      let school = (owned || [])[0] || (byEmail || []).find((record) => sameEmail(record.admin_email, user.email)) || null;
+      let school = (owned || [])[0] || null;
+
+      if (!school) {
+        const ownerRecord = (ownerRecords || []).find((record) => record.school_id);
+        if (ownerRecord) {
+          const schools = await svc.entities.School.filter({ id: ownerRecord.school_id });
+          school = schools[0] || null;
+        }
+      }
 
       if (!school) {
         const invited = (adminRecords || []).find((record) => record.school_id);
@@ -124,7 +132,7 @@ export default async function (req: Request): Promise<Response> {
     // Teacher: a teacher record must exist, and staff are never downgraded here
     if (role === 'teacher') {
       const [owned, adminRecords] = await Promise.all([
-        svc.entities.School.filter({ admin_user_id: user.id }),
+        svc.entities.School.filter({ created_by_id: user.id }),
         svc.entities.SchoolAdmin.filter({ user_id: user.id, status: 'active' }),
       ]);
 

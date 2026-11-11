@@ -19,7 +19,7 @@ export async function requireSchoolBillingAccess(base44, schoolId) {
   const { items: schools } = await base44.entities.School.filter({ id: schoolId }, { limit: 1 });
   const school = schools[0];
   if (!school) throw new PaymentError(404, "The school record could not be found. Check your school settings before paying.");
-  if (school.admin_user_id !== user.id) {
+  if (school.created_by_id !== user.id) {
     const { items: admins } = await base44.entities.SchoolAdmin.filter({ school_id: schoolId, user_id: user.id, status: "active" }, { limit: 1 });
     if (!admins[0]) throw new PaymentError(403, "You cannot manage this school's subscription.");
   }
