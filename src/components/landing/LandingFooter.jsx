@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Container } from "./primitives";
+import SocialLinks from "./SocialLinks";
 import { openCookieSettings } from "@/lib/cookieConsent";
 
 const WHATSAPP_NUMBER = "2349120363518";
@@ -54,6 +55,7 @@ export default function LandingFooter() {
               School management software built for Nigerian private schools — students,
               attendance, results, fees and parent access in one platform.
             </p>
+            <SocialLinks className="mt-5" />
           </div>
           {cols.map((c) => (
             <div key={c.title}>
