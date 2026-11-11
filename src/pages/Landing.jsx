@@ -7,6 +7,7 @@ import HowItWorks from "@/components/landing/HowItWorks";
 import WhoItsFor from "@/components/landing/WhoItsFor";
 import RemoteMonitoring from "@/components/landing/RemoteMonitoring";
 import HowItsBuilt from "@/components/landing/HowItsBuilt";
+import FounderSection from "@/components/landing/FounderSection";
 import Pricing from "@/components/landing/Pricing";
 import FAQ from "@/components/landing/FAQ";
 import CtaBand from "@/components/landing/CtaBand";
@@ -26,6 +27,7 @@ export default function Landing() {
         <WhoItsFor />
         <RemoteMonitoring />
         <HowItsBuilt />
+        <FounderSection />
         <Pricing />
         <FAQ />
         <CtaBand />
