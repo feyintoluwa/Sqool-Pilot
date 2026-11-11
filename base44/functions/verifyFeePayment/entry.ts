@@ -1,12 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { canManageFees } from '../../shared/schoolAdminAccess.ts';
 
 export default async function(req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { payment_id, action, rejection_reason } = await req.json();
+    const { payment_id, action, rejection_reason } = await req.json().catch(() => ({}));
 
     if (!payment_id || !action) {
       return Response.json({ error: 'payment_id and action are required' }, { status: 400 });
@@ -21,6 +22,12 @@ export default async function(req) {
     const payment = payments[0];
     if (!payment) {
       return Response.json({ error: 'Payment not found' }, { status: 404 });
+    }
+
+    // Only a school admin who may manage fees can verify payments.
+    const allowed = await canManageFees(base44, user, payment.school_id);
+    if (!allowed) {
+      return Response.json({ error: 'Only a school admin can verify fee payments' }, { status: 403 });
     }
 
     if (payment.verification_status !== 'pending') {
