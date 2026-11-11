@@ -3,16 +3,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import OnboardingShell from "./OnboardingShell";
-
-const NIGERIAN_STATES = [
-  "Abia", "Adamawa", "Akwa Ibom", "Anambra", "Bauchi", "Bayelsa", "Benue",
-  "Borno", "Cross River", "Delta", "Ebonyi", "Edo", "Ekiti", "Enugu",
-  "FCT (Abuja)", "Gombe", "Imo", "Jigawa", "Kaduna", "Kano", "Katsina",
-  "Kebbi", "Kogi", "Kwara", "Lagos", "Nasarawa", "Niger", "Ogun", "Ondo",
-  "Osun", "Oyo", "Plateau", "Rivers", "Sokoto", "Taraba", "Yobe", "Zamfara",
-];
+import { NIGERIA_STATES, getLgasForState } from "@/lib/nigeriaLgas";
 
 export default function SchoolDetailsStep({ data, onChange, onNext, onBack }) {
+  const lgas = getLgasForState(data.state);
+  // Keep a previously saved value visible if it isn't an official LGA
+  const legacyCity = data.city && !lgas.includes(data.city) ? data.city : null;
+
   return (
     <OnboardingShell title="Let's get to know your school" subtitle="This information will be used to personalize your school's Sqool Pilot workspace." onBack={onBack}>
       <div className="space-y-4">
@@ -32,22 +29,32 @@ export default function SchoolDetailsStep({ data, onChange, onNext, onBack }) {
             </SelectContent>
           </Select>
         </div>
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div>
             <Label>State</Label>
-            <Select value={data.state} onValueChange={(v) => onChange({ ...data, state: v })}>
+            <Select value={data.state} onValueChange={(v) => onChange({ ...data, state: v, city: "" })}>
               <SelectTrigger className="mt-1.5 h-11"><SelectValue placeholder="Select state" /></SelectTrigger>
               <SelectContent>
-                {NIGERIAN_STATES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                {NIGERIA_STATES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div>
-            <Label>City / Town</Label>
-            <Input value={data.city} onChange={(e) => onChange({ ...data, city: e.target.value })} placeholder="Enter city" className="mt-1.5 h-11" />
+            <Label>LGA</Label>
+            <Select
+              value={data.city || ""}
+              onValueChange={(v) => onChange({ ...data, city: v })}
+              disabled={!data.state}
+            >
+              <SelectTrigger className="mt-1.5 h-11"><SelectValue placeholder={data.state ? "Select LGA" : "Select state first"} /></SelectTrigger>
+              <SelectContent>
+                {legacyCity && <SelectItem value={legacyCity}>{legacyCity}</SelectItem>}
+                {lgas.map((lga) => <SelectItem key={lga} value={lga}>{lga}</SelectItem>)}
+              </SelectContent>
+            </Select>
           </div>
         </div>
-        <Button onClick={onNext} disabled={!data.name || !data.school_type || !data.state} className="w-full h-11">Continue</Button>
+        <Button onClick={onNext} disabled={!data.name || !data.school_type || !data.state || !data.city} className="w-full h-11">Continue</Button>
       </div>
     </OnboardingShell>
   );
