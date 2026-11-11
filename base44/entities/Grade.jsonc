@@ -43,16 +43,25 @@
       "$or": [
         {
           "user_condition": {
-            "app_role": "admin"
-          },
-          "data.school_id": "{{user.data.school_id}}"
+            "role": "admin"
+          }
         },
         {
           "user_condition": {
-            "app_role": "teacher"
-          },
-          "data.school_id": "{{user.data.school_id}}",
-          "data.teacher_id": "{{user.data.teacher_id}}"
+            "data.app_role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "teacher"
+              }
+            },
+            {
+              "data.teacher_id": "{{user.data.teacher_id}}"
+            }
+          ]
         }
       ]
     },
@@ -60,25 +69,39 @@
       "$or": [
         {
           "user_condition": {
-            "app_role": "admin"
-          },
-          "data.school_id": "{{user.data.school_id}}"
-        },
-        {
-          "user_condition": {
-            "app_role": "teacher"
-          },
-          "data.school_id": "{{user.data.school_id}}",
-          "data.teacher_id": "{{user.data.teacher_id}}"
-        },
-        {
-          "user_condition": {
-            "app_role": "parent"
-          },
-          "data.school_id": "{{user.data.school_id}}",
-          "data.student_id": {
-            "$in": "{{user.data.student_ids}}"
+            "role": "admin"
           }
+        },
+        {
+          "user_condition": {
+            "data.app_role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "teacher"
+              }
+            },
+            {
+              "data.teacher_id": "{{user.data.teacher_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "parent"
+              }
+            },
+            {
+              "data.student_id": {
+                "$in": "{{user.data.student_ids}}"
+              }
+            }
+          ]
         }
       ]
     },
@@ -86,24 +109,41 @@
       "$or": [
         {
           "user_condition": {
-            "app_role": "admin"
-          },
-          "data.school_id": "{{user.data.school_id}}"
+            "role": "admin"
+          }
         },
         {
           "user_condition": {
-            "app_role": "teacher"
-          },
-          "data.school_id": "{{user.data.school_id}}",
-          "data.teacher_id": "{{user.data.teacher_id}}"
+            "data.app_role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "teacher"
+              }
+            },
+            {
+              "data.teacher_id": "{{user.data.teacher_id}}"
+            }
+          ]
         }
       ]
     },
     "delete": {
-      "user_condition": {
-        "app_role": "admin"
-      },
-      "data.school_id": "{{user.data.school_id}}"
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_condition": {
+            "data.app_role": "admin"
+          }
+        }
+      ]
     }
   }
 }
