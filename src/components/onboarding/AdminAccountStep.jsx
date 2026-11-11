@@ -3,6 +3,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import OnboardingShell from "./OnboardingShell";
 import { formatNigerianPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/email";
+import EmailInput from "@/components/shared/EmailInput";
 
 export default function AdminAccountStep({ data, onChange, onNext, onBack, isAuthed, loading, error }) {
   return (
@@ -25,9 +27,9 @@ export default function AdminAccountStep({ data, onChange, onNext, onBack, isAut
         </div>
         <div>
           <Label>Email address</Label>
-          <Input value={data.email} onChange={(e) => onChange({ ...data, email: e.target.value })} placeholder="school@example.com" disabled={isAuthed} className="mt-1.5 h-11" type="email" autoComplete="email" />
+          <EmailInput value={data.email} onChange={(v) => onChange({ ...data, email: v })} placeholder="school@example.com" disabled={isAuthed} className="mt-1.5 h-11" />
         </div>
-        <Button onClick={onNext} disabled={!data.first_name || !data.surname || !data.phone || !data.email} loading={loading} className="w-full h-11">Continue</Button>
+        <Button onClick={onNext} disabled={!data.first_name || !data.surname || !data.phone || !isValidEmail(data.email)} loading={loading} className="w-full h-11">Continue</Button>
       </div>
     </OnboardingShell>
   );

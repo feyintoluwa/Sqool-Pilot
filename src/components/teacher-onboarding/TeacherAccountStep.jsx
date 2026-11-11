@@ -4,13 +4,11 @@ import { Label } from "@/components/ui/label";
 import { ArrowRight } from "@/lib/icons";
 import OnboardingShell from "@/components/onboarding/OnboardingShell";
 import { formatNigerianPhone } from "@/lib/phone";
-
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+import { isValidEmail } from "@/lib/email";
+import EmailInput from "@/components/shared/EmailInput";
 
 export default function TeacherAccountStep({ account, onChange, onNext, onBack }) {
-  const emailTouched = account.email.trim().length > 0;
-  const emailValid = EMAIL_REGEX.test(account.email.trim());
-  const emailError = emailTouched && !emailValid ? "Enter a valid email address (e.g. name@example.com)" : "";
+  const emailValid = isValidEmail(account.email);
 
   const canContinue =
     account.first_name.trim() &&
@@ -44,16 +42,12 @@ export default function TeacherAccountStep({ account, onChange, onNext, onBack }
         </div>
         <div>
           <Label>Email address</Label>
-          <Input
-            type="email"
+          <EmailInput
             value={account.email}
-            onChange={(e) => onChange({ ...account, email: e.target.value })}
+            onChange={(v) => onChange({ ...account, email: v })}
             placeholder="teacher@example.com"
-            className={`mt-1.5 h-11 ${emailError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+            className="mt-1.5 h-11"
           />
-          {emailError && (
-            <p className="mt-1.5 text-sm text-destructive">{emailError}</p>
-          )}
         </div>
         <div>
           <Label>Phone number</Label>

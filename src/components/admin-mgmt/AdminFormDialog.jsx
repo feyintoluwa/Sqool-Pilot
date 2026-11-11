@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import PermissionToggle, { PERMISSIONS } from "./PermissionToggle";
+import EmailInput from "@/components/shared/EmailInput";
 
 const DEFAULT_PERMS = Object.fromEntries(PERMISSIONS.map((p) => [p.key, false]));
 
@@ -37,7 +38,7 @@ export default function AdminFormDialog({ open, onOpenChange, onSubmit, saving }
           </div>
           <div>
             <Label>Email Address</Label>
-            <Input className="mt-1.5 h-10 rounded-xl" type="email" value={form.email} onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))} placeholder="john@school.com" />
+            <EmailInput className="mt-1.5 h-10 rounded-xl" value={form.email} onChange={(v) => setForm((f) => ({ ...f, email: v }))} placeholder="chukwu@school.com" />
           </div>
           <div>
             <p className="text-sm font-medium mb-2">Permissions</p>

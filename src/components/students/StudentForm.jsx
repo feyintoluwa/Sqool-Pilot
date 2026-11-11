@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Textarea } from "@/components/ui/textarea";
 import { DialogFooter } from "@/components/ui/dialog";
 import { formatNigerianPhone } from "@/lib/phone";
+import EmailInput from "@/components/shared/EmailInput";
 import { findSimilarStudents } from "@/lib/smartChecks";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 
@@ -122,7 +123,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Parent / Guardian 1</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div><Label>Name</Label><Input value={form.parent_name} onChange={(e) => set("parent_name", e.target.value)} placeholder="Parent name" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Email</Label><Input value={form.parent_email} onChange={(e) => set("parent_email", e.target.value)} placeholder="parent@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Email</Label><EmailInput value={form.parent_email} onChange={(v) => set("parent_email", v)} placeholder="parent@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Phone</Label><Input value={form.parent_phone} onChange={(e) => set("parent_phone", formatNigerianPhone(e.target.value))} placeholder="+234..." inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
         </div>
       </section>
@@ -132,7 +133,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Guardian 2 (Optional)</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div><Label>Name</Label><Input value={form.guardian2_name} onChange={(e) => set("guardian2_name", e.target.value)} placeholder="Guardian name" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Email</Label><Input value={form.guardian2_email} onChange={(e) => set("guardian2_email", e.target.value)} placeholder="guardian@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Email</Label><EmailInput value={form.guardian2_email} onChange={(v) => set("guardian2_email", v)} placeholder="guardian@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Phone</Label><Input value={form.guardian2_phone} onChange={(e) => set("guardian2_phone", formatNigerianPhone(e.target.value))} placeholder="+234..." inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
         </div>
       </section>

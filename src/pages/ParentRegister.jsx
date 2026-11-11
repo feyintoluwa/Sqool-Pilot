@@ -6,6 +6,8 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { UserPlus, CheckCircle2, Phone, Info } from "@/lib/icons";
 import { formatNigerianPhone } from "@/lib/phone";
+import { isValidEmail, suggestEmail } from "@/lib/email";
+import EmailInput from "@/components/shared/EmailInput";
 import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
@@ -27,6 +29,11 @@ export default function ParentRegister() {
     setError("");
     if (!firstName.trim() || !surname.trim()) { setError("Please enter your first name and surname."); return; }
     if (!phone.trim()) { setError("Please enter your phone number."); return; }
+    if (!isValidEmail(email)) {
+      const suggestion = suggestEmail(email);
+      setError(suggestion ? `That email looks incomplete. Did you mean ${suggestion}?` : "Add a full email address, like chukwu@gmail.com.");
+      return;
+    }
     if (password !== confirmPassword) { setError("Passwords do not match."); return; }
     if (password.length < 8) { setError("Password must be at least 8 characters."); return; }
     setLoading(true);
@@ -162,14 +169,11 @@ export default function ParentRegister() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
-          <Input
+          <EmailInput
             id="email"
-            type="email"
             placeholder="you@example.com"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
+            onChange={setEmail}
             className="h-11"
           />
         </div>

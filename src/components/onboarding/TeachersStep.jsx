@@ -5,6 +5,8 @@ import { Label } from "@/components/ui/label";
 import { Plus, Trash2 } from "@/lib/icons";
 import OnboardingShell from "./OnboardingShell";
 import { formatNigerianPhone } from "@/lib/phone";
+import { isValidEmail } from "@/lib/email";
+import EmailInput from "@/components/shared/EmailInput";
 import SetupProgress from "./SetupProgress";
 
 export default function TeachersStep({ onNext, onBack, loading, error }) {
@@ -40,7 +42,7 @@ export default function TeachersStep({ onNext, onBack, loading, error }) {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label className="text-xs">Email</Label>
-                <Input value={t.email} onChange={(e) => update(i, "email", e.target.value)} placeholder="Email" className="mt-1 h-10" type="email" />
+                <EmailInput value={t.email} onChange={(v) => update(i, "email", v)} placeholder="Email" className="mt-1 h-10" />
               </div>
               <div>
                 <Label className="text-xs">Phone</Label>
@@ -52,7 +54,7 @@ export default function TeachersStep({ onNext, onBack, loading, error }) {
         <Button variant="outline" onClick={add} className="w-full h-11"><Plus className="h-4 w-4 mr-2" /> Add teacher</Button>
         <div className="flex gap-2">
           <Button variant="ghost" onClick={() => onNext([])} className="flex-1 h-11">Do this later</Button>
-          <Button onClick={handleContinue} disabled={teachers.length > 0 && teachers.some((t) => !t.first_name || !t.surname || !t.email)} loading={loading} className="flex-1 h-11">Continue</Button>
+          <Button onClick={handleContinue} disabled={teachers.length > 0 && teachers.some((t) => !t.first_name || !t.surname || !isValidEmail(t.email))} loading={loading} className="flex-1 h-11">Continue</Button>
         </div>
       </div>
     </OnboardingShell>

@@ -9,6 +9,8 @@ import { Loader2, UserPlus, CheckCircle2 } from "@/lib/icons";
 import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import { captureReferralCode } from "@/lib/referral";
+import { isValidEmail, suggestEmail } from "@/lib/email";
+import EmailInput from "@/components/shared/EmailInput";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -33,6 +35,11 @@ export default function Register() {
     setError("");
     if (!firstName.trim() || !surname.trim()) {
       setError("Please enter your first name and surname.");
+      return;
+    }
+    if (!isValidEmail(email)) {
+      const suggestion = suggestEmail(email);
+      setError(suggestion ? `That email looks incomplete. Did you mean ${suggestion}?` : "Add a full email address, like chukwu@gmail.com.");
       return;
     }
     if (password !== confirmPassword) {
@@ -162,14 +169,11 @@ export default function Register() {
         </div>
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
-          <Input
+          <EmailInput
             id="email"
-            type="email"
             placeholder="you@school.edu.ng"
             value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            autoComplete="email"
+            onChange={setEmail}
             className="h-11"
           />
         </div>

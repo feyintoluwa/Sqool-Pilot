@@ -5,6 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Plus, Trash2, Upload } from "@/lib/icons";
 import OnboardingShell from "./OnboardingShell";
 import { formatNigerianPhone } from "@/lib/phone";
+import EmailInput from "@/components/shared/EmailInput";
 import SetupProgress from "./SetupProgress";
 
 export default function StudentsStep({ onNext, onBack, loading, error }) {
@@ -55,7 +56,7 @@ export default function StudentsStep({ onNext, onBack, loading, error }) {
             <div className="grid grid-cols-2 gap-2">
               <div>
                 <Label className="text-xs">Parent email</Label>
-                <Input value={s.parent_email} onChange={(e) => update(i, "parent_email", e.target.value)} placeholder="Email" className="mt-1 h-10" type="email" />
+                <EmailInput value={s.parent_email} onChange={(v) => update(i, "parent_email", v)} placeholder="Email" className="mt-1 h-10" />
               </div>
               <div>
                 <Label className="text-xs">Parent phone</Label>
