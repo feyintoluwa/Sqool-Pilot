@@ -84,6 +84,13 @@ export default function TeacherProfile() {
     enabled: !!school,
   });
 
+  const { data: faceDescriptor } = useQuery({
+    queryKey: ["teacher-face-descriptor", id],
+    queryFn: () => base44.entities.TeacherFaceDescriptor.filter({ teacher_id: id }),
+    select: (rows) => (rows?.items || rows || [])[0] || null,
+    enabled: !!id,
+  });
+
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.Teacher.update(id, data),
     onSuccess: () => {
@@ -200,8 +207,8 @@ export default function TeacherProfile() {
                  teacher.photo_status === "pending_approval" ? "Pending Approval" :
                  teacher.photo_status === "rejected" ? "Rejected" : "Not Set"}
               </Badge>
-              {teacher.face_embedding_date && (
-                <p className="text-xs text-muted-foreground mt-1.5">Updated {formatDate(teacher.face_embedding_date)}</p>
+              {faceDescriptor?.captured_at && (
+                <p className="text-xs text-muted-foreground mt-1.5">Descriptor updated {formatDate(faceDescriptor.captured_at)}</p>
               )}
             </div>
           </div>

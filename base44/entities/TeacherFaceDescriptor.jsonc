@@ -1,0 +1,93 @@
+{
+  "name": "TeacherFaceDescriptor",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "School this descriptor belongs to"
+    },
+    "teacher_id": {
+      "type": "string",
+      "description": "Teacher this descriptor identifies \u2014 one record per teacher"
+    },
+    "embedding": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "description": "128-dimensional face descriptor generated in the browser from the teacher's approved reference photo. Biometric data \u2014 never displayed in the UI."
+    },
+    "model": {
+      "type": "string",
+      "default": "facenet-v1",
+      "description": "Descriptor model identifier, so descriptors only ever compare like-for-like"
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "enrollment",
+        "photo_update",
+        "legacy_migration",
+        "backfill"
+      ],
+      "default": "enrollment",
+      "description": "How this descriptor was produced"
+    },
+    "captured_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO datetime when the descriptor was generated"
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional free-form note",
+      "maxLength": 1000
+    }
+  },
+  "required": [
+    "school_id",
+    "teacher_id",
+    "embedding"
+  ],
+  "rls": {
+    "read": {
+      "$or": [
+        {
+          "data.teacher_id": "{{user.data.teacher_id}}"
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      ]
+    },
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}

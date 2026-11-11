@@ -47,7 +47,7 @@
     },
     "reference_photo_url": {
       "type": "string",
-      "description": "URL of the teacher's approved reference photo for facial recognition"
+      "description": "URL of the teacher's approved reference photo \u2014 shown to admins for review only. The face descriptor used for clock-in lives in the TeacherFaceDescriptor entity, not here."
     },
     "pending_photo_url": {
       "type": "string",
@@ -63,22 +63,6 @@
       ],
       "default": "none",
       "description": "State of the face reference photo: none=pending_approval=awaiting admin, approved=active, rejected=needs resubmit"
-    },
-    "face_embedding": {
-      "type": "array",
-      "items": {
-        "type": "number"
-      },
-      "description": "128-dimensional face embedding generated locally from the approved reference photo. Used for browser-side face matching during attendance."
-    },
-    "face_embedding_model": {
-      "type": "string",
-      "description": "Model identifier for the face embedding (e.g. facenet-v1)"
-    },
-    "face_embedding_date": {
-      "type": "string",
-      "format": "date-time",
-      "description": "ISO datetime when the face embedding was last generated"
     },
     "description": {
       "type": "string",

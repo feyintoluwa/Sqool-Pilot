@@ -1,12 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { validateImageUrl, compareEmbeddings } from "../../shared/faceVerification.ts";
+import { getTeacherDescriptor, saveTeacherDescriptor } from "../../shared/faceDescriptors.ts";
 
 // Handles teacher reference photo submission with two flows:
 // 1. INITIAL (no reference_photo_url yet): stores as pending_photo_url and
 //    sets photo_status to "pending_approval" — admin must approve before use.
-//    The client also sends a face_embedding generated locally from the selfie.
+//    The client also sends a face descriptor generated locally from the selfie.
 // 2. UPDATE (reference_photo_url exists): the client sends a selfie_embedding
-//    generated locally. Server compares it against the stored face_embedding
+//    generated locally. Server compares it against the stored descriptor
 //    (pure cosine similarity — no AI API). If matched, updates photo + embedding.
 //
 // All notifications are in-app only — no email sends.
@@ -50,18 +51,21 @@ export default async function(req: Request): Promise<Response> {
 
     if (!teacher.reference_photo_url) {
       // ── INITIAL submission — goes to pending approval ──
-      const updateData = {
+      await base44.asServiceRole.entities.Teacher.update(teacher.id, {
         pending_photo_url: selfie_url,
         photo_status: 'pending_approval' as const,
-      };
+      });
+
+      // The descriptor is stored in the admin-only TeacherFaceDescriptor entity,
+      // never on the teacher record. It becomes usable once the photo is approved.
       if (selfie_embedding && Array.isArray(selfie_embedding)) {
-        Object.assign(updateData, {
-          face_embedding: selfie_embedding,
-          face_embedding_model: 'facenet-v1',
-          face_embedding_date: new Date().toISOString(),
+        await saveTeacherDescriptor(base44, {
+          school_id: teacher.school_id,
+          teacher_id: teacher.id,
+          embedding: selfie_embedding,
+          source: 'enrollment',
         });
       }
-      await base44.asServiceRole.entities.Teacher.update(teacher.id, updateData);
 
       // In-app notification for the teacher
       if (teacher.email) {
@@ -101,11 +105,12 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Missing selfie_embedding for verification' }, { status: 400 });
     }
 
-    if (!teacher.face_embedding || !Array.isArray(teacher.face_embedding)) {
-      return Response.json({ error: 'No existing face embedding to verify against. Please contact your school administrator.' }, { status: 400 });
+    const current = await getTeacherDescriptor(base44, teacher.id);
+    if (!current?.embedding) {
+      return Response.json({ error: 'No existing face descriptor to verify against. Please contact your school administrator.' }, { status: 400 });
     }
 
-    const result = compareEmbeddings(teacher.face_embedding, selfie_embedding);
+    const result = compareEmbeddings(current.embedding, selfie_embedding);
 
     if (!result.matched) {
       return Response.json({
@@ -117,9 +122,13 @@ export default async function(req: Request): Promise<Response> {
     // Face matched — update the reference photo and embedding
     await base44.asServiceRole.entities.Teacher.update(teacher.id, {
       reference_photo_url: selfie_url,
-      face_embedding: selfie_embedding,
-      face_embedding_model: 'facenet-v1',
-      face_embedding_date: new Date().toISOString(),
+    });
+
+    await saveTeacherDescriptor(base44, {
+      school_id: teacher.school_id,
+      teacher_id: teacher.id,
+      embedding: selfie_embedding,
+      source: 'photo_update',
     });
 
     await base44.asServiceRole.entities.AuditLog.create({

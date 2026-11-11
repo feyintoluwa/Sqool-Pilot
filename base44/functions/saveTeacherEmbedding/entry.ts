@@ -1,25 +1,26 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { saveTeacherDescriptor } from "../../shared/faceDescriptors.ts";
 
-// Saves a locally-generated face embedding to the teacher's record.
-// Used during legacy migration: when a teacher with an approved reference photo
-// but no stored embedding visits attendance, the browser generates the embedding
-// from the reference photo and sends it here for secure storage.
+// Saves a locally-generated face descriptor for the signed-in teacher.
+// Used when a teacher has an approved reference photo but no descriptor yet:
+// the browser generates it from that photo and sends it here for storage.
 //
-// No AI API is called — the embedding is generated client-side.
+// The descriptor is written to the admin-only TeacherFaceDescriptor entity —
+// never onto the teacher record. No AI API is called.
 
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth.me().catch((e) => (e.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { teacher_id, embedding } = await req.json();
-    if (!teacher_id || !embedding || !Array.isArray(embedding)) {
-      return Response.json({ error: 'Missing teacher_id or embedding' }, { status: 400 });
+    const { teacher_id, embedding } = await req.json().catch(() => ({}));
+    if (!teacher_id || !Array.isArray(embedding) || embedding.length !== 128) {
+      return Response.json({ error: 'Missing teacher_id or a valid 128-value descriptor' }, { status: 400 });
     }
 
-    const teachers = await base44.asServiceRole.entities.Teacher.filter({ id: teacher_id });
-    const teacher = teachers[0];
+    const teacherRes = await base44.asServiceRole.entities.Teacher.filter({ id: teacher_id });
+    const teacher = teacherRes?.[0];
     if (!teacher) return Response.json({ error: 'Teacher not found' }, { status: 404 });
 
     // Security: verify the caller owns this teacher record
@@ -27,15 +28,16 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Not authorized to update this teacher' }, { status: 403 });
     }
 
-    // Only save embedding if the teacher has an approved reference photo
+    // Only save a descriptor for an approved reference photo
     if (teacher.photo_status !== 'approved' || !teacher.reference_photo_url) {
       return Response.json({ error: 'Reference photo not approved' }, { status: 400 });
     }
 
-    await base44.asServiceRole.entities.Teacher.update(teacher.id, {
-      face_embedding: embedding,
-      face_embedding_model: 'facenet-v1',
-      face_embedding_date: new Date().toISOString(),
+    await saveTeacherDescriptor(base44, {
+      school_id: teacher.school_id,
+      teacher_id: teacher.id,
+      embedding,
+      source: 'backfill',
     });
 
     return Response.json({ status: 'saved' });

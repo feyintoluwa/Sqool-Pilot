@@ -1,9 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { compareEmbeddings } from "../../shared/faceVerification.ts";
+import { getTeacherDescriptor } from "../../shared/faceDescriptors.ts";
 
 // Server-side face embedding comparison (no Gemini, no AI API).
 // Compares a client-provided selfie embedding against the teacher's stored
-// face_embedding. This is a pure math operation — no integration credits used.
+// stored face descriptor. This is a pure math operation — no integration credits used.
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -29,11 +30,12 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Not authorized to verify this teacher' }, { status: 403 });
     }
 
-    if (!teacher.face_embedding || !Array.isArray(teacher.face_embedding)) {
-      return Response.json({ error: 'No face embedding set for this teacher. Please set up face recognition first.' }, { status: 400 });
+    const descriptor = await getTeacherDescriptor(base44, teacher.id);
+    if (!descriptor?.embedding) {
+      return Response.json({ error: 'No face descriptor set for this teacher. Please set up face recognition first.' }, { status: 400 });
     }
 
-    const result = compareEmbeddings(teacher.face_embedding, selfie_embedding);
+    const result = compareEmbeddings(descriptor.embedding, selfie_embedding);
     return Response.json(result);
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { deleteTeacherDescriptor } from "../../shared/faceDescriptors.ts";
 
 // Admin-only: approves or rejects a teacher's pending reference photo.
 // Approve moves pending_photo_url → reference_photo_url and sets status to "approved".
@@ -78,10 +79,10 @@ export default async function(req: Request): Promise<Response> {
       await base44.asServiceRole.entities.Teacher.update(teacher.id, {
         pending_photo_url: null,
         photo_status: 'rejected',
-        face_embedding: null,
-        face_embedding_model: null,
-        face_embedding_date: null,
       });
+
+      // A rejected photo leaves no usable descriptor behind.
+      await deleteTeacherDescriptor(base44, teacher.id);
 
       // In-app notification for the teacher
       if (teacher.email) {

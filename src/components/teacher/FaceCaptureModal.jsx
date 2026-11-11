@@ -210,12 +210,15 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         return;
       }
 
-      // 4. Get the teacher's stored descriptor — the only thing needed to compare.
-      let referenceEmbedding = teacher?.face_embedding;
+      // 4. Load the teacher's stored descriptor — the only thing needed to compare.
+      //    It lives in its own admin-only record, readable by this teacher.
+      const descriptorRows = await base44.entities.TeacherFaceDescriptor.filter({ teacher_id: teacher.id });
+      const descriptor = (descriptorRows?.items || descriptorRows || [])[0];
+      let referenceEmbedding = descriptor?.embedding || null;
 
-      // 5. One-time backfill: teachers who were approved before descriptors were
-      //    stored get one generated from their existing reference photo, so the
-      //    photo never has to be read again on later clock-ins.
+      // 5. One-time backfill: teachers approved before descriptors were stored
+      //    get one generated from their existing reference photo, so the photo
+      //    never has to be read again on later clock-ins.
       if (!referenceEmbedding && teacher?.reference_photo_url && teacher?.photo_status === "approved") {
         setStatusText("Setting up face recognition from your reference photo…");
         try {
