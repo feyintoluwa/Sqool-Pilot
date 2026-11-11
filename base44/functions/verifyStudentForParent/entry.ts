@@ -36,7 +36,7 @@ export default async function(req: Request): Promise<Response> {
     // Return verified details — do NOT create the link yet (parent must confirm)
     return Response.json({
       success: true,
-      school: { id: school.id, name: school.name, admin_email: school.admin_email || '' },
+      school: { id: school.id, name: school.name },
       student: { id: student.id, full_name: student.full_name, class_id: student.class_id, class_name: className },
     });
   } catch (error) {

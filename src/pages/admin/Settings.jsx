@@ -58,7 +58,7 @@ export default function AdminSettings() {
         { label: "School Type", value: SCHOOL_TYPE_LABELS[school.school_type] || school.school_type || "" },
         { label: "State", value: school.state },
         { label: "LGA", value: school.city },
-        { label: "Admin Email", value: school.admin_email },
+        ...(school.admin_email ? [{ label: "Admin Email", value: school.admin_email }] : []),
         ...(school.admin_phone ? [{ label: "Admin Phone", value: school.admin_phone }] : []),
       ]
     : [];

@@ -122,7 +122,7 @@ export default function DeleteSchoolDialog({ open, onOpenChange, school, deleteT
               />
             </div>
             <p className="text-xs text-muted-foreground">
-              A 6-digit verification code will be sent to <strong>{school?.admin_email}</strong>.
+              A 6-digit verification code will be sent to <strong>{school?.admin_email || "your registered email address"}</strong>.
             </p>
           </div>
         )}

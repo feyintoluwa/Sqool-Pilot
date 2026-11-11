@@ -41,7 +41,6 @@ export default function TeacherSettings() {
         { label: "School Type", value: SCHOOL_TYPE_LABELS[school.school_type] || school.school_type || "" },
         { label: "State", value: school.state },
         { label: "City", value: school.city },
-        { label: "Admin Email", value: school.admin_email },
       ]
     : [];
 

@@ -20,12 +20,6 @@ export default function NoMatchFallback({ match, onTryAgain }) {
             <p className="text-sm">
               <span className="text-muted-foreground">Contact </span>
               <span className="font-medium text-foreground">{match.school.name}</span>
-              {match.school.admin_email && (
-                <>
-                  <span className="text-muted-foreground"> at </span>
-                  <span className="font-medium text-primary">{match.school.admin_email}</span>
-                </>
-              )}
               {" "}to confirm your child's details.
             </p>
           </div>

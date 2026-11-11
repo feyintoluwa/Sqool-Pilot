@@ -30,7 +30,21 @@
     },
     "admin_email": {
       "type": "string",
-      "description": "Email of the admin user who registered the school"
+      "description": "Email of the admin user who registered the school",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "admin_user_id": {
       "type": "string",
@@ -68,7 +82,21 @@
     },
     "_delete_code": {
       "type": "string",
-      "description": "Temporary deletion verification code"
+      "description": "Temporary deletion verification code",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "_delete_code_expires": {
       "type": "string",
