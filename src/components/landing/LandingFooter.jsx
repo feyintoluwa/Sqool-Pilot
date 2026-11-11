@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import { Container } from "./primitives";
+import { openCookieSettings } from "@/lib/cookieConsent";
 
 const WHATSAPP_NUMBER = "2349120363518";
 const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
@@ -83,14 +84,23 @@ export default function LandingFooter() {
         </div>
         <div className="flex flex-col items-center justify-between gap-3 border-t border-border py-6 text-xs text-muted-foreground sm:flex-row">
           <p>© 2026 Sqool Pilot. All rights reserved.</p>
-          <a
-            href={waLink}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-sm font-medium text-primary hover:text-primary-deep transition-colors"
-          >
-            Chat with us on WhatsApp
-          </a>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={openCookieSettings}
+              className="text-xs text-muted-foreground hover:text-primary transition-colors"
+            >
+              Cookie settings
+            </button>
+            <a
+              href={waLink}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm font-medium text-primary hover:text-primary-deep transition-colors"
+            >
+              Chat with us on WhatsApp
+            </a>
+          </div>
         </div>
       </Container>
     </footer>

@@ -9,6 +9,7 @@ import UserNotRegisteredError from "@/components/UserNotRegisteredError";
 import { useState, useEffect, useRef, lazy, Suspense } from "react";
 import { base44 } from "@/api/base44Client";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
+import CookieConsentBanner from "@/components/shared/CookieConsentBanner";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 import { isTrustedAdminRecord, resolveIsSchoolOwner } from "@/lib/adminPermissions";
@@ -317,6 +318,7 @@ function App() {
             <Toaster />
             <SonnerToaster position="top-right" richColors closeButton />
             <NetworkStatusToast />
+            <CookieConsentBanner />
           </QueryClientProvider>
         </AuthProvider>
       </Router>
