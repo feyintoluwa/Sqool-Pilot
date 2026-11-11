@@ -47,7 +47,7 @@ export default function AdminSettings() {
   const personalFields = [
     { label: "Full Name", value: fullName },
     { label: "Email", value: me?.email || authUser?.email || school?.admin_email || "" },
-    { label: "Phone", value: school?.admin_phone || "" },
+    ...(school?.admin_phone ? [{ label: "Phone", value: school.admin_phone }] : []),
     { label: "Role", value: isOwner ? "School Owner" : "Admin" },
   ];
 
@@ -59,7 +59,7 @@ export default function AdminSettings() {
         { label: "State", value: school.state },
         { label: "LGA", value: school.city },
         { label: "Admin Email", value: school.admin_email },
-        { label: "Admin Phone", value: school.admin_phone },
+        ...(school.admin_phone ? [{ label: "Admin Phone", value: school.admin_phone }] : []),
       ]
     : [];
 

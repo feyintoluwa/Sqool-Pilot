@@ -38,7 +38,21 @@
     },
     "admin_phone": {
       "type": "string",
-      "description": "Phone number of the school administrator"
+      "description": "Phone number of the school administrator",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "logo_url": {
       "type": "string",

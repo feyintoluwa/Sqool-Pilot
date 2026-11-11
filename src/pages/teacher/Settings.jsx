@@ -42,7 +42,6 @@ export default function TeacherSettings() {
         { label: "State", value: school.state },
         { label: "City", value: school.city },
         { label: "Admin Email", value: school.admin_email },
-        { label: "Admin Phone", value: school.admin_phone },
       ]
     : [];
 
