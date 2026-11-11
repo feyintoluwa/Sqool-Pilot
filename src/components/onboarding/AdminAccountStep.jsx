@@ -2,6 +2,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import OnboardingShell from "./OnboardingShell";
+import { formatNigerianPhone } from "@/lib/phone";
 
 export default function AdminAccountStep({ data, onChange, onNext, onBack, isAuthed, loading, error }) {
   return (
@@ -20,7 +21,7 @@ export default function AdminAccountStep({ data, onChange, onNext, onBack, isAut
         </div>
         <div>
           <Label>Phone number</Label>
-          <Input value={data.phone} onChange={(e) => onChange({ ...data, phone: e.target.value })} placeholder="080…" className="mt-1.5 h-11" inputMode="tel" />
+          <Input value={data.phone} onChange={(e) => onChange({ ...data, phone: formatNigerianPhone(e.target.value) })} placeholder="+2348012345678" className="mt-1.5 h-11" inputMode="tel" />
         </div>
         <div>
           <Label>Email address</Label>

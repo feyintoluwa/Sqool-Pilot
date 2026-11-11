@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { formatNigerianPhone } from "@/lib/phone";
 
 export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPending, submitLabel }) {
   const existingParts = (initial.full_name || "").trim().split(/\s+/);
@@ -34,7 +35,7 @@ export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPendin
           <div><Label>First Name *</Label><Input value={form.first_name} onChange={(e) => set("first_name", e.target.value)} placeholder="Chukwu" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Surname *</Label><Input value={form.surname} onChange={(e) => set("surname", e.target.value)} placeholder="Eze" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Email</Label><Input type="email" value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="chukwu@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="08012345678" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => set("phone", formatNigerianPhone(e.target.value))} placeholder="+2348012345678" inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => set("subject", e.target.value)} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>
           <div>
             <Label>Status</Label>

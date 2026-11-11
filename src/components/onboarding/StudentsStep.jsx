@@ -4,6 +4,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Plus, Trash2, Upload } from "@/lib/icons";
 import OnboardingShell from "./OnboardingShell";
+import { formatNigerianPhone } from "@/lib/phone";
 import SetupProgress from "./SetupProgress";
 
 export default function StudentsStep({ onNext, onBack, loading, error }) {
@@ -58,7 +59,7 @@ export default function StudentsStep({ onNext, onBack, loading, error }) {
               </div>
               <div>
                 <Label className="text-xs">Parent phone</Label>
-                <Input value={s.parent_phone} onChange={(e) => update(i, "parent_phone", e.target.value)} placeholder="Phone" className="mt-1 h-10" />
+                <Input value={s.parent_phone} onChange={(e) => update(i, "parent_phone", formatNigerianPhone(e.target.value))} placeholder="+2348012345678" inputMode="tel" className="mt-1 h-10" />
               </div>
             </div>
           </div>

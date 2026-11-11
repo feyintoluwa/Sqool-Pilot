@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { UserPlus, CheckCircle2, Phone, Info } from "@/lib/icons";
+import { formatNigerianPhone } from "@/lib/phone";
 import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 
@@ -151,9 +152,9 @@ export default function ParentRegister() {
           <Input
             id="phone"
             type="tel"
-            placeholder="e.g. 08012345678"
+            placeholder="+2348012345678"
             value={phone}
-            onChange={(e) => setPhone(e.target.value)}
+            onChange={(e) => setPhone(formatNigerianPhone(e.target.value))}
             required
             autoComplete="tel"
             className="h-11"

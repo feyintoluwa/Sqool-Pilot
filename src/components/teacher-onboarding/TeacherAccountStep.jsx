@@ -3,6 +3,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowRight } from "@/lib/icons";
 import OnboardingShell from "@/components/onboarding/OnboardingShell";
+import { formatNigerianPhone } from "@/lib/phone";
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -59,8 +60,8 @@ export default function TeacherAccountStep({ account, onChange, onNext, onBack }
           <Input
             type="tel"
             value={account.phone}
-            onChange={(e) => onChange({ ...account, phone: e.target.value })}
-            placeholder="080..."
+            onChange={(e) => onChange({ ...account, phone: formatNigerianPhone(e.target.value) })}
+            placeholder="+2348012345678"
             className="mt-1.5 h-11"
           />
         </div>

@@ -23,6 +23,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import { useAuth } from "@/lib/AuthContext";
 import { useAdminPermissions } from "@/hooks/useAdminPermissions";
+import { formatNigerianPhone } from "@/lib/phone";
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -314,7 +315,7 @@ export default function Teachers() {
             </div>
             <div><Label>Email</Label><Input value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} placeholder="chukwu@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
             <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="08012345678" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: formatNigerianPhone(e.target.value) })} placeholder="+2348012345678" inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
             <div>
               <Label>Campus</Label>
               <p className="text-xs text-muted-foreground mt-1 mb-1.5">Used to select the correct geo-fence for clock-in. Leave blank to derive from the teacher's assigned class.</p>
