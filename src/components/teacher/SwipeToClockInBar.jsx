@@ -10,6 +10,7 @@ import { Link } from "react-router-dom";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SlideToConfirm from "@/components/teacher/SlideToConfirm";
 import { resolveFence } from "@/lib/teacherGeofence";
+import { loadFaceModels } from "@/lib/faceRecognition";
 import { toast } from "sonner";
 
 function timeToMinutes(hhmm) {
@@ -86,6 +87,12 @@ export default function SwipeToClockInBar() {
     if (shouldShow) start();
     else stop();
   }, [shouldShow, start, stop]);
+
+  // Warm the face models while the teacher is still sliding, so verification
+  // runs entirely locally without waiting on the one-time model download.
+  useEffect(() => {
+    if (shouldShow && faceReady) loadFaceModels().catch(() => {});
+  }, [shouldShow, faceReady]);
 
   const clockInMutation = useMutation({
     mutationFn: (data) => base44.entities.TeacherAttendance.create(data),

@@ -29,6 +29,13 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
     }
   }, [open]);
 
+  // Warm the face models as soon as the dialog opens. They are a one-time,
+  // browser-cached download, so doing it here keeps verification local and fast
+  // and stops the slow cold load from being mistaken for a failed match.
+  useEffect(() => {
+    if (open) loadFaceModels().catch(() => {});
+  }, [open]);
+
   const startCamera = async () => {
     setCameraStarted(true);
     setError(null);
@@ -84,10 +91,29 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
     setStep("camera");
   };
 
-  // Called when face verification times out (>10s) — uploads the captured
-  // selfie privately and submits a pending clock-in approval request to admins.
+  // Called only when local recognition could not finish (models unavailable or
+  // analysis timed out). Uploads the captured selfie privately and submits a
+  // pending clock-in approval request to admins. Never used for a normal match.
   const submitForAdminApproval = async () => {
     try {
+      const today = new Date().toISOString().split("T")[0];
+      const nowTime = new Date().toTimeString().slice(0, 8);
+
+      // Check for an existing request before uploading, so a retry never
+      // produces another leftover selfie in storage.
+      const pending = await base44.entities.ClockInApproval.filter({
+        teacher_id: teacher.id,
+        date: today,
+        status: "pending",
+      });
+      if ((pending?.items || pending || []).length > 0) {
+        toast.info("Your clock-in is already waiting for admin approval today.");
+        stopCamera();
+        setStatusText("");
+        onAdminApprovalSubmitted?.();
+        return;
+      }
+
       setStatusText("Uploading photo for admin review…");
       const canvas = canvasRef.current;
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
@@ -95,8 +121,6 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
 
       setStatusText("Submitting for admin approval…");
-      const today = new Date().toISOString().split("T")[0];
-      const nowTime = new Date().toTimeString().slice(0, 8);
 
       const res = await base44.functions.invoke("submitClockInApproval", {
         teacher_id: teacher.id,
@@ -141,25 +165,44 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       canvas.height = img.height;
       canvas.getContext("2d").drawImage(img, 0, 0);
 
-      // 2. Race model loading + embedding generation against a 10s timeout.
-      //    If the model takes too long, fall back to admin approval instead of
-      //    blocking the teacher indefinitely.
-      const verificationResult = await Promise.race([
-        (async () => {
-          await loadFaceModels();
-          setStatusText("Analyzing your photo…");
-          const embedding = await getFaceEmbedding(canvas);
-          return { type: "done", embedding };
-        })(),
-        new Promise((resolve) => setTimeout(() => resolve({ type: "timeout" }), 10000)),
+      // 2. Wait for the models BEFORE starting the verification clock. They are a
+      //    one-time download, so a cold cache must never be read as a failed
+      //    match (which would send the teacher to admin approval unnecessarily).
+      setStatusText("Loading face recognition model…");
+      const modelsReady = await Promise.race([
+        loadFaceModels().then(() => true).catch(() => false),
+        new Promise((resolve) => setTimeout(() => resolve("timeout"), 30000)),
       ]);
 
-      if (verificationResult.type === "timeout") {
+      if (modelsReady !== true) {
         await submitForAdminApproval();
         return;
       }
 
-      const selfieEmbedding = verificationResult.embedding;
+      // 3. Generate the descriptor locally and compare it locally. Only a genuinely
+      //    stalled analysis falls back to admin approval — the image itself is
+      //    never sent anywhere for face comparison.
+      setStatusText("Analyzing your photo…");
+      const analysis = await Promise.race([
+        getFaceEmbedding(canvas)
+          .then((embedding) => ({ type: "done", embedding }))
+          .catch(() => ({ type: "failed" })),
+        new Promise((resolve) => setTimeout(() => resolve({ type: "timeout" }), 10000)),
+      ]);
+
+      if (analysis.type === "timeout") {
+        await submitForAdminApproval();
+        return;
+      }
+
+      if (analysis.type === "failed") {
+        setError("Could not read your photo on this device. Please check your lighting and try again.");
+        setStep("preview");
+        setStatusText("");
+        return;
+      }
+
+      const selfieEmbedding = analysis.embedding;
       if (!selfieEmbedding) {
         setError("No face detected in the photo. Please ensure your face is clearly visible and try again.");
         setStep("preview");
@@ -167,11 +210,12 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         return;
       }
 
-      // 3. Get the teacher's stored embedding
+      // 4. Get the teacher's stored descriptor — the only thing needed to compare.
       let referenceEmbedding = teacher?.face_embedding;
 
-      // 4. Migration: if no stored embedding but has approved reference photo,
-      //    generate one from the reference photo and save it
+      // 5. One-time backfill: teachers who were approved before descriptors were
+      //    stored get one generated from their existing reference photo, so the
+      //    photo never has to be read again on later clock-ins.
       if (!referenceEmbedding && teacher?.reference_photo_url && teacher?.photo_status === "approved") {
         setStatusText("Setting up face recognition from your reference photo…");
         try {
@@ -194,7 +238,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         return;
       }
 
-      // 5. Compare embeddings locally (no upload, no AI API)
+      // 6. Compare descriptors locally — no upload, no server comparison.
       setStatusText("Verifying identity…");
       const result = compareEmbeddings(referenceEmbedding, selfieEmbedding);
 
