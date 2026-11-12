@@ -131,7 +131,15 @@
   }
 }
 
+@keyframes face-scan {
+  0% { top: 4%; opacity: 0; }
+  12% { opacity: 1; }
+  88% { opacity: 1; }
+  100% { top: 96%; opacity: 0; }
+}
+
 @layer utilities {
+  .face-scan-line { animation: face-scan 1.8s ease-in-out infinite; }
   .leaflet-container { isolation: isolate; }
   .scrollbar-thin {
     scrollbar-width: thin;

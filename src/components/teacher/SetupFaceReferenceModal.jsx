@@ -6,6 +6,8 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
+import FaceCameraStage from "@/components/teacher/FaceCameraStage";
+import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
 
 export default function SetupFaceReferenceModal({ open, onClose, teacher, onSaved }) {
   const videoRef = useRef(null);
@@ -28,6 +30,37 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
       setStatusText("");
     }
   }, [open]);
+
+  const cameraActive = open && step === "camera" && cameraStarted && !error;
+
+  // Grabs the raw, un-mirrored frame so the stored reference photo and its
+  // descriptor keep the same orientation as later clock-in captures.
+  const grabFrame = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return null;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    const url = canvas.toDataURL("image/jpeg", 0.9);
+
+    setCapturedUrl(url);
+    setStep("preview");
+    stopCamera();
+    return url;
+  };
+
+  // Once the guide confirms a steady, well-lit, well-framed face, capture and
+  // continue straight into the existing save flow.
+  const readiness = useFaceCameraReadiness({
+    videoRef,
+    active: cameraActive,
+    onReady: () => {
+      const url = grabFrame();
+      if (url) save(url);
+    },
+  });
 
   const startCamera = async () => {
     setCameraStarted(true);
@@ -59,17 +92,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
     }
   };
 
-  const capturePhoto = () => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-    setCapturedUrl(canvas.toDataURL("image/jpeg", 0.9));
-    setStep("preview");
-    stopCamera();
-  };
+  const capturePhoto = () => grabFrame();
 
   const retake = () => {
     setCapturedUrl(null);
@@ -79,8 +102,9 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
 
   const isUpdate = !!(teacher?.reference_photo_url);
 
-  const save = async () => {
-    if (!capturedUrl || !teacher) return;
+  const save = async (imageUrl) => {
+    const source = imageUrl || capturedUrl;
+    if (!source || !teacher) return;
     setStep("saving");
     setError(null);
     setStatusText("Loading face recognition model…");
@@ -93,7 +117,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
       setStatusText("Analyzing photo…");
       const canvas = canvasRef.current;
       const img = new Image();
-      img.src = capturedUrl;
+      img.src = source;
       await new Promise((resolve) => { img.onload = resolve; });
       canvas.width = img.width;
       canvas.height = img.height;
@@ -173,9 +197,14 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
           )}
 
           <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
-            {step === "camera" && cameraStarted && !error && (
-              <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-            )}
+            <FaceCameraStage
+              videoRef={videoRef}
+              active={cameraActive}
+              ready={readiness.status === "ready"}
+              guidance={readiness.message}
+              lighting={readiness.lighting}
+              lightingOk={readiness.lightingOk}
+            />
             {step === "camera" && !cameraStarted && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
                 <Camera className="h-10 w-10 opacity-60" />
@@ -191,12 +220,11 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
                 <p className="text-sm font-medium">{statusText || "Saving…"}</p>
               </div>
             )}
-            {step === "camera" && cameraStarted && !error && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-40 h-48 rounded-full border-2 border-white/60 border-dashed" />
-              </div>
-            )}
           </div>
+
+          {cameraActive && readiness.status !== "dark" && (
+            <p className="text-center text-xs text-muted-foreground -mt-1">Position your face inside the oval.</p>
+          )}
 
           <canvas ref={canvasRef} className="hidden" />
 
@@ -207,8 +235,13 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
               </Button>
             )}
             {step === "camera" && cameraStarted && !error && (
-              <Button className="flex-1 rounded-xl" onClick={capturePhoto}>
-                <Camera className="h-4 w-4 mr-2" />Take Photo
+              <Button
+                className="flex-1 rounded-xl"
+                onClick={capturePhoto}
+                disabled={!readiness.lightingOk}
+              >
+                <Camera className="h-4 w-4 mr-2" />
+                {readiness.status === "ready" ? "Capturing…" : "Take Photo"}
               </Button>
             )}
             {step === "camera" && error && (

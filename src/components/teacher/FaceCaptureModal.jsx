@@ -7,6 +7,8 @@ import { toast } from "sonner";
 import { getFaceEmbedding, getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
 import { resolvePhotoUrl, uploadTeacherPhoto } from "@/lib/photoStorage";
 import { compareEmbeddings } from "@/lib/faceEmbedding";
+import FaceCameraStage from "@/components/teacher/FaceCameraStage";
+import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
 
 export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApprovalSubmitted, teacher, clockInLat, clockInLng }) {
   const videoRef = useRef(null);
@@ -36,6 +38,37 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
   useEffect(() => {
     if (open) loadFaceModels().catch(() => {});
   }, [open]);
+
+  const cameraActive = open && step === "camera" && cameraStarted && !error;
+
+  // Grabs the raw, un-mirrored frame so the descriptor matches the reference
+  // photo, then leaves the camera step for the existing preview/verify flow.
+  const grabFrame = () => {
+    const video = videoRef.current;
+    const canvas = canvasRef.current;
+    if (!video || !canvas || !video.videoWidth) return null;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d").drawImage(video, 0, 0);
+    const url = canvas.toDataURL("image/jpeg", 0.9);
+
+    setCapturedUrl(url);
+    setStep("preview");
+    stopCamera();
+    return url;
+  };
+
+  // Once the guide confirms a steady, well-lit, well-framed face, capture and
+  // continue straight into the existing local verification flow.
+  const readiness = useFaceCameraReadiness({
+    videoRef,
+    active: cameraActive,
+    onReady: () => {
+      const url = grabFrame();
+      if (url) verify(url);
+    },
+  });
 
   const startCamera = async () => {
     setCameraStarted(true);
@@ -72,19 +105,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
     }
   };
 
-  const capturePhoto = () => {
-    const video = videoRef.current;
-    const canvas = canvasRef.current;
-    if (!video || !canvas) return;
-
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-
-    setCapturedUrl(canvas.toDataURL("image/jpeg", 0.9));
-    setStep("preview");
-    stopCamera();
-  };
+  const capturePhoto = () => grabFrame();
 
   const retake = () => {
     setCapturedUrl(null);
@@ -150,8 +171,9 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
     }
   };
 
-  const verify = async () => {
-    if (!capturedUrl) return;
+  const verify = async (imageUrl) => {
+    const source = imageUrl || capturedUrl;
+    if (!source) return;
     setStep("verifying");
     setError(null);
     setStatusText("Loading face recognition model…");
@@ -160,7 +182,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       // 1. Prepare canvas with the captured image
       const canvas = canvasRef.current;
       const img = new Image();
-      img.src = capturedUrl;
+      img.src = source;
       await new Promise((resolve) => { img.onload = resolve; });
       canvas.width = img.width;
       canvas.height = img.height;
@@ -285,9 +307,14 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
 
           {/* Camera / preview area */}
           <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
-            {step === "camera" && cameraStarted && !error && (
-              <video ref={videoRef} autoPlay playsInline muted className="w-full h-full object-cover" />
-            )}
+            <FaceCameraStage
+              videoRef={videoRef}
+              active={cameraActive}
+              ready={readiness.status === "ready"}
+              guidance={readiness.message}
+              lighting={readiness.lighting}
+              lightingOk={readiness.lightingOk}
+            />
             {step === "camera" && !cameraStarted && (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
                 <Camera className="h-10 w-10 opacity-60" />
@@ -304,13 +331,11 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
                 <p className="text-sm font-medium">{statusText || "Verifying identity…"}</p>
               </div>
             )}
-            {/* Face guide overlay */}
-            {step === "camera" && cameraStarted && !error && (
-              <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                <div className="w-40 h-48 rounded-full border-2 border-white/60 border-dashed" />
-              </div>
-            )}
           </div>
+
+          {cameraActive && readiness.status !== "dark" && (
+            <p className="text-center text-xs text-muted-foreground -mt-1">Position your face inside the oval.</p>
+          )}
 
           <canvas ref={canvasRef} className="hidden" />
 
@@ -322,8 +347,13 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
               </Button>
             )}
             {step === "camera" && cameraStarted && !error && (
-              <Button className="flex-1 rounded-xl" onClick={capturePhoto}>
-                <Camera className="h-4 w-4 mr-2" />Take Photo
+              <Button
+                className="flex-1 rounded-xl"
+                onClick={capturePhoto}
+                disabled={!readiness.lightingOk}
+              >
+                <Camera className="h-4 w-4 mr-2" />
+                {readiness.status === "ready" ? "Capturing…" : "Take Photo"}
               </Button>
             )}
             {step === "camera" && error && (
