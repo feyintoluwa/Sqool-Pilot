@@ -6,24 +6,26 @@ import { Badge } from "@/components/ui/badge";
 import { Check, X, Loader2, Clock, MapPin } from "@/lib/icons";
 import { toast } from "sonner";
 import { useEffect, useState } from "react";
+import { isR2PhotoKey, resolvePhotoUrl } from "@/lib/photoStorage";
 
 export default function PendingClockInApprovals({ approvals }) {
   const qc = useQueryClient();
   const [signedUrls, setSignedUrls] = useState({});
 
-  // Fetch signed URLs for private photos when approvals change
+  // Resolve each selfie to a short-lived viewing link. New photos are stored in
+  // private photo storage (object keys); older ones are Base44 private files.
   useEffect(() => {
     if (!approvals || approvals.length === 0) return;
     approvals.forEach(async (a) => {
-      if (a.photo_uri && !signedUrls[a.id]) {
-        try {
-          const { signed_url } = await base44.integrations.Core.CreateFileSignedUrl({
-            file_uri: a.photo_uri,
-          });
-          setSignedUrls((prev) => ({ ...prev, [a.id]: signed_url }));
-        } catch {
-          // noop — admin will see a placeholder
-        }
+      if (!a.photo_uri || signedUrls[a.id]) return;
+      try {
+        const url = isR2PhotoKey(a.photo_uri)
+          ? await resolvePhotoUrl(a.photo_uri)
+          : (await base44.integrations.Core.CreateFileSignedUrl({ file_uri: a.photo_uri })).signed_url;
+        if (!url) return;
+        setSignedUrls((prev) => (prev[a.id] ? prev : { ...prev, [a.id]: url }));
+      } catch {
+        // noop — admin will see a placeholder
       }
     });
   }, [approvals]);

@@ -1,8 +1,10 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { isR2Key, keyBelongsTo } from '../../shared/r2Storage.ts';
 
 // Teacher submits a pending clock-in approval request when face verification
-// times out (>10s). The client uploads the captured selfie via UploadPrivateFile
-// and passes the resulting file_uri here. This function:
+// times out (>10s). The client uploads the captured selfie straight to private
+// photo storage and passes the stored object key here (older requests carry a
+// Base44 private file_uri instead). This function:
 // 1. Verifies the caller owns the teacher record
 // 2. Prevents duplicates (existing pending approval or already-clocked-in today)
 // 3. Creates a ClockInApproval record
@@ -27,6 +29,11 @@ export default async function(req: Request): Promise<Response> {
     // Security: verify the caller owns this teacher record
     if (teacher.user_id !== user.id && teacher.email !== user.email) {
       return Response.json({ error: 'Not authorized' }, { status: 403 });
+    }
+
+    // A stored photo key must live in this teacher's own folder
+    if (isR2Key(photo_uri) && !keyBelongsTo(photo_uri, teacher.school_id, teacher.id)) {
+      return Response.json({ error: 'Invalid photo' }, { status: 400 });
     }
 
     // Prevent duplicate: check for existing pending approval today

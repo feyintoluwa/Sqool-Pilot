@@ -5,7 +5,7 @@ import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle } from "@/lib/ico
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { getFaceEmbedding, getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
-import { resolvePhotoUrl } from "@/lib/photoStorage";
+import { resolvePhotoUrl, uploadTeacherPhoto } from "@/lib/photoStorage";
 import { compareEmbeddings } from "@/lib/faceEmbedding";
 
 export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApprovalSubmitted, teacher, clockInLat, clockInLng }) {
@@ -118,14 +118,14 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       setStatusText("Uploading photo for admin review…");
       const canvas = canvasRef.current;
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
-      const file = new File([blob], "clock-in.jpg", { type: "image/jpeg" });
-      const { file_uri } = await base44.integrations.Core.UploadPrivateFile({ file });
+      // Uploaded straight to private photo storage — returns the stored object key.
+      const photoKey = await uploadTeacherPhoto(teacher.id, blob);
 
       setStatusText("Submitting for admin approval…");
 
       const res = await base44.functions.invoke("submitClockInApproval", {
         teacher_id: teacher.id,
-        photo_uri: file_uri,
+        photo_uri: photoKey,
         date: today,
         requested_time: nowTime,
         clock_in_lat: clockInLat,
