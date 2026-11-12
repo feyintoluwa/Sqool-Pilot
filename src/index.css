@@ -146,6 +146,36 @@
     background-color: hsl(var(--border));
     border-radius: 9999px;
   }
+  .legal-prose {
+    font-size: 0.9375rem;
+    line-height: 1.75;
+  }
+  .legal-prose p + p {
+    margin-top: 0.85rem;
+  }
+  .legal-prose ul {
+    margin-top: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+  }
+  .legal-prose li {
+    position: relative;
+    padding-left: 1.1rem;
+  }
+  .legal-prose li::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 0.7em;
+    width: 0.4rem;
+    height: 1px;
+    background-color: hsl(var(--primary));
+  }
+  .legal-prose strong {
+    font-weight: 600;
+    color: hsl(var(--ink));
+  }
   .label-mono {
     font-family: var(--font-mono);
     font-size: 0.6875rem;
