@@ -5,6 +5,7 @@ import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle, ShieldCheck } fr
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
+import { uploadTeacherPhoto } from "@/lib/photoStorage";
 
 export default function SetupFaceReferenceModal({ open, onClose, teacher, onSaved }) {
   const videoRef = useRef(null);
@@ -105,17 +106,16 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
         return;
       }
 
-      // 3. Upload the photo (for admin review / display)
+      // 3. Upload the photo straight to private storage (for admin review / display)
       setStatusText("Uploading photo…");
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
-      const file = new File([blob], "reference.jpg", { type: "image/jpeg" });
-      const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
+      const photoKey = await uploadTeacherPhoto(teacher.id, blob);
 
-      // 4. Submit photo + embedding to backend (no Gemini call)
+      // 4. Submit photo key + embedding to backend (no Gemini call)
       setStatusText("Saving…");
       const res = await base44.functions.invoke("submitTeacherPhoto", {
         teacher_id: teacher.id,
-        selfie_url: file_url,
+        selfie_url: photoKey,
         selfie_embedding: embedding,
       });
 
@@ -127,7 +127,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
       } else if (res.data?.status === "updated") {
         toast.success("Reference photo updated successfully.");
         stopCamera();
-        onSaved?.({ status: "updated", url: file_url });
+        onSaved?.({ status: "updated", url: photoKey });
         onClose();
       } else if (res.data?.error) {
         setError(res.data.error);

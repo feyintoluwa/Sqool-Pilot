@@ -13,6 +13,8 @@ import TeacherForm from "@/components/teachers/TeacherForm";
 import { toast } from "sonner";
 import PageHeader from "@/components/shared/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { uploadTeacherPhoto } from "@/lib/photoStorage";
+import usePhotoUrls from "@/hooks/usePhotoUrls";
 
 const photoStatusBadge = {
   approved: "bg-success/10 text-success",
@@ -91,6 +93,8 @@ export default function TeacherProfile() {
     enabled: !!id,
   });
 
+  const resolvePhoto = usePhotoUrls([teacher?.reference_photo_url]);
+
   const updateMutation = useMutation({
     mutationFn: ({ id, data }) => base44.entities.Teacher.update(id, data),
     onSuccess: () => {
@@ -106,8 +110,8 @@ export default function TeacherProfile() {
     if (!file || !teacher) return;
     setPhotoUploading(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadPublicFile({ file });
-      await base44.entities.Teacher.update(teacher.id, { reference_photo_url: file_url, photo_status: "approved" });
+      const photoKey = await uploadTeacherPhoto(teacher.id, file);
+      await base44.entities.Teacher.update(teacher.id, { reference_photo_url: photoKey, photo_status: "approved" });
       qc.invalidateQueries({ queryKey: ["teachers"] });
       setPhotoOpen(false);
       toast.success("Reference photo updated");
@@ -194,8 +198,8 @@ export default function TeacherProfile() {
           }
         >
           <div className="flex items-center gap-4 py-3">
-            {teacher.reference_photo_url ? (
-              <img src={teacher.reference_photo_url} alt="Reference" className="h-16 w-16 rounded-xl object-cover border border-border" />
+            {resolvePhoto(teacher.reference_photo_url) ? (
+              <img src={resolvePhoto(teacher.reference_photo_url)} alt="Reference" className="h-16 w-16 rounded-xl object-cover border border-border" />
             ) : (
               <div className="h-16 w-16 rounded-xl bg-muted flex items-center justify-center">
                 <ScanFace className="h-7 w-7 text-muted-foreground" />
@@ -273,9 +277,9 @@ export default function TeacherProfile() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">Upload a clear face photo for <strong>{teacher.full_name}</strong>. This is used to verify identity at clock-in.</p>
-            {teacher.reference_photo_url && (
+            {resolvePhoto(teacher.reference_photo_url) && (
               <div className="flex items-center gap-3">
-                <img src={teacher.reference_photo_url} alt="current" className="h-16 w-16 rounded-xl object-cover border border-border" />
+                <img src={resolvePhoto(teacher.reference_photo_url)} alt="current" className="h-16 w-16 rounded-xl object-cover border border-border" />
                 <span className="text-xs text-muted-foreground">Current photo</span>
               </div>
             )}

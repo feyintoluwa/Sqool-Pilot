@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { validateImageUrl, compareEmbeddings } from "../../shared/faceVerification.ts";
 import { getTeacherDescriptor, saveTeacherDescriptor } from "../../shared/faceDescriptors.ts";
+import { isR2Key, keyBelongsTo, headObject, deleteObject, MAX_PHOTO_BYTES } from "../../shared/r2Storage.ts";
 
 // Handles teacher reference photo submission with two flows:
 // 1. INITIAL (no reference_photo_url yet): stores as pending_photo_url and
@@ -23,8 +24,6 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Missing teacher_id or selfie_url' }, { status: 400 });
     }
 
-    validateImageUrl(selfie_url);
-
     // Fetch teacher record via service role (bypasses RLS)
     const teachers = await base44.asServiceRole.entities.Teacher.filter({ id: teacher_id });
     const teacher = teachers[0];
@@ -33,6 +32,24 @@ export default async function(req: Request): Promise<Response> {
     // Security: verify the caller owns this teacher record
     if (teacher.user_id !== user.id && teacher.email !== user.email) {
       return Response.json({ error: 'Not authorized to update this teacher' }, { status: 403 });
+    }
+
+    // The photo is either a private stored key (current flow) or a legacy hosted URL.
+    const storedKey = isR2Key(selfie_url);
+    if (storedKey) {
+      if (!keyBelongsTo(selfie_url, teacher.school_id, teacher.id)) {
+        return Response.json({ error: 'Invalid photo reference' }, { status: 403 });
+      }
+      const stored = await headObject(selfie_url);
+      if (!stored.exists) {
+        return Response.json({ error: 'The uploaded photo could not be found. Please try again.' }, { status: 400 });
+      }
+      if (stored.size > MAX_PHOTO_BYTES) {
+        await deleteObject(selfie_url);
+        return Response.json({ error: 'That photo is too large. Please take a new one.' }, { status: 400 });
+      }
+    } else {
+      validateImageUrl(selfie_url);
     }
 
     // Fetch school + admin emails once (used by both flows)
@@ -102,17 +119,21 @@ export default async function(req: Request): Promise<Response> {
 
     // ── UPDATE — compare embeddings server-side (no AI API) ──
     if (!selfie_embedding || !Array.isArray(selfie_embedding)) {
+      if (storedKey) await deleteObject(selfie_url);
       return Response.json({ error: 'Missing selfie_embedding for verification' }, { status: 400 });
     }
 
     const current = await getTeacherDescriptor(base44, teacher.id);
     if (!current?.embedding) {
+      if (storedKey) await deleteObject(selfie_url);
       return Response.json({ error: 'No existing face descriptor to verify against. Please contact your school administrator.' }, { status: 400 });
     }
 
     const result = compareEmbeddings(current.embedding, selfie_embedding);
 
     if (!result.matched) {
+      // The shot was not the teacher — it is never kept.
+      if (storedKey) await deleteObject(selfie_url);
       return Response.json({
         error: 'Face verification failed. The captured photo does not match your current reference photo. If you are unable to update your photo, please contact your school administrator.',
         similarity: result.similarity,
@@ -120,9 +141,15 @@ export default async function(req: Request): Promise<Response> {
     }
 
     // Face matched — update the reference photo and embedding
+    const previousPhoto = teacher.reference_photo_url;
     await base44.asServiceRole.entities.Teacher.update(teacher.id, {
       reference_photo_url: selfie_url,
     });
+
+    // Drop the photo this one replaced
+    if (isR2Key(previousPhoto) && previousPhoto !== selfie_url) {
+      await deleteObject(previousPhoto);
+    }
 
     await saveTeacherDescriptor(base44, {
       school_id: teacher.school_id,

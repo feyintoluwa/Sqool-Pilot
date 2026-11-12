@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { deleteTeacherDescriptor } from "../../shared/faceDescriptors.ts";
+import { isR2Key, deleteObject } from "../../shared/r2Storage.ts";
 
 // Admin-only: approves or rejects a teacher's pending reference photo.
 // Approve moves pending_photo_url → reference_photo_url and sets status to "approved".
@@ -83,6 +84,11 @@ export default async function(req: Request): Promise<Response> {
 
       // A rejected photo leaves no usable descriptor behind.
       await deleteTeacherDescriptor(base44, teacher.id);
+
+      // Remove the rejected photo from private storage.
+      if (isR2Key(teacher.pending_photo_url)) {
+        await deleteObject(teacher.pending_photo_url);
+      }
 
       // In-app notification for the teacher
       if (teacher.email) {

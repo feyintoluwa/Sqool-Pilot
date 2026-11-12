@@ -5,9 +5,11 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Check, X, Loader2, ScanFace } from "@/lib/icons";
 import { toast } from "sonner";
+import usePhotoUrls from "@/hooks/usePhotoUrls";
 
 export default function PendingPhotoApprovals({ teachers }) {
   const qc = useQueryClient();
+  const resolvePhoto = usePhotoUrls((teachers || []).map((t) => t.pending_photo_url));
 
   const reviewMutation = useMutation({
     mutationFn: ({ teacherId, action }) =>
@@ -35,11 +37,17 @@ export default function PendingPhotoApprovals({ teachers }) {
         {teachers.map((t) => (
           <div key={t.id} className="p-4 flex flex-col sm:flex-row sm:items-center gap-4">
             <div className="flex items-center gap-3 flex-1 min-w-0">
-              <img
-                src={t.pending_photo_url}
-                alt={t.full_name}
-                className="h-16 w-16 rounded-xl object-cover border border-border shrink-0"
-              />
+              {resolvePhoto(t.pending_photo_url) ? (
+                <img
+                  src={resolvePhoto(t.pending_photo_url)}
+                  alt={t.full_name}
+                  className="h-16 w-16 rounded-xl object-cover border border-border shrink-0"
+                />
+              ) : (
+                <div className="h-16 w-16 rounded-xl bg-muted flex items-center justify-center shrink-0">
+                  <ScanFace className="h-6 w-6 text-muted-foreground" />
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="font-medium truncate">{t.full_name}</p>
                 <p className="text-xs text-muted-foreground truncate">{t.email}</p>

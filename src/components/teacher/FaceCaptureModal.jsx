@@ -5,6 +5,7 @@ import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle } from "@/lib/ico
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { getFaceEmbedding, getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
+import { resolvePhotoUrl } from "@/lib/photoStorage";
 import { compareEmbeddings } from "@/lib/faceEmbedding";
 
 export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApprovalSubmitted, teacher, clockInLat, clockInLng }) {
@@ -222,7 +223,8 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       if (!referenceEmbedding && teacher?.reference_photo_url && teacher?.photo_status === "approved") {
         setStatusText("Setting up face recognition from your reference photo…");
         try {
-          referenceEmbedding = await getEmbeddingFromUrl(teacher.reference_photo_url);
+          const referencePhotoUrl = await resolvePhotoUrl(teacher.reference_photo_url);
+          referenceEmbedding = referencePhotoUrl ? await getEmbeddingFromUrl(referencePhotoUrl) : null;
           if (referenceEmbedding) {
             await base44.functions.invoke("saveTeacherEmbedding", {
               teacher_id: teacher.id,

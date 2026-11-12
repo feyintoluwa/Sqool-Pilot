@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Loader2, ScanFace, CheckCircle2, AlertCircle } from "@/lib/icons";
 import { getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
+import { resolvePhotoUrl } from "@/lib/photoStorage";
 
 // Generates the missing face descriptors from each teacher's approved reference
 // photo. The face model runs in this browser, so this dialog does the work and
@@ -57,7 +58,8 @@ export default function FaceDescriptorBackfillDialog({ open, onClose }) {
     for (const teacher of queue) {
       setProgress((p) => ({ ...p, current: teacher.full_name }));
       try {
-        const embedding = await getEmbeddingFromUrl(teacher.reference_photo_url);
+        const photoUrl = await resolvePhotoUrl(teacher.reference_photo_url);
+        const embedding = photoUrl ? await getEmbeddingFromUrl(photoUrl) : null;
         if (!embedding) {
           failed.push({ name: teacher.full_name, reason: "No face found in the reference photo" });
         } else {

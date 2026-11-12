@@ -26,6 +26,8 @@ import { useAuth } from "@/lib/AuthContext";
 import { useAdminPermissions } from "@/hooks/useAdminPermissions";
 import { formatNigerianPhone } from "@/lib/phone";
 import EmailInput from "@/components/shared/EmailInput";
+import { uploadTeacherPhoto } from "@/lib/photoStorage";
+import usePhotoUrls from "@/hooks/usePhotoUrls";
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -51,6 +53,8 @@ export default function Teachers() {
     queryFn: () => school ? base44.entities.Teacher.filter({ school_id: school.id }) : [],
     enabled: !!school,
   });
+
+  const resolvePhoto = usePhotoUrls(teachers.map((t) => t.reference_photo_url));
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -125,8 +129,8 @@ export default function Teachers() {
     const file = e.target.files[0];
     if (!file || !photoTeacher) return;
     setPhotoUploading(true);
-    const { file_url } = await base44.integrations.Core.UploadFile({ file });
-    await base44.entities.Teacher.update(photoTeacher.id, { reference_photo_url: file_url });
+    const photoKey = await uploadTeacherPhoto(photoTeacher.id, file);
+    await base44.entities.Teacher.update(photoTeacher.id, { reference_photo_url: photoKey });
     qc.invalidateQueries({ queryKey: ["teachers"] });
     setPhotoUploading(false);
     setPhotoTeacher(null);
@@ -182,8 +186,8 @@ export default function Teachers() {
       key: "photo", label: "Face ID", align: "center",
       render: (row) => (
         <div className="inline-flex items-center gap-2">
-          {row.reference_photo_url
-            ? <img src={row.reference_photo_url} alt="ref" className="h-8 w-8 rounded-full object-cover border border-border" />
+          {resolvePhoto(row.reference_photo_url)
+            ? <img src={resolvePhoto(row.reference_photo_url)} alt="ref" className="h-8 w-8 rounded-full object-cover border border-border" />
             : <span className="text-xs text-muted-foreground">Not set</span>
           }
           <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" title="Upload reference photo" onClick={(e) => { e.stopPropagation(); setPhotoTeacher(row); }}>
@@ -281,9 +285,9 @@ export default function Teachers() {
           </DialogHeader>
           <div className="space-y-4 py-2">
             <p className="text-sm text-muted-foreground">Upload a clear face photo for <strong>{photoTeacher?.full_name}</strong>. This will be used to verify their identity at clock-in.</p>
-            {photoTeacher?.reference_photo_url && (
+            {resolvePhoto(photoTeacher?.reference_photo_url) && (
               <div className="flex items-center gap-3">
-                <img src={photoTeacher.reference_photo_url} alt="current" className="h-16 w-16 rounded-xl object-cover border border-border" />
+                <img src={resolvePhoto(photoTeacher.reference_photo_url)} alt="current" className="h-16 w-16 rounded-xl object-cover border border-border" />
                 <span className="text-xs text-muted-foreground">Current photo</span>
               </div>
             )}
