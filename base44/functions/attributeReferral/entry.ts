@@ -31,8 +31,9 @@ export default async function (req) {
       .catch((e) => (e.status === 404 ? null : Promise.reject(e)));
     if (!newSchool) return Response.json({ error: 'School not found' }, { status: 404 });
 
-    // The caller must actually own the school being credited.
-    const ownsNewSchool = newSchool.created_by_id === user.id || newSchool.admin_user_id === user.id;
+    // The caller must actually own the school being credited — proven only by the
+    // server-recorded creator. admin_user_id is client-writable, so it is not proof.
+    const ownsNewSchool = !!newSchool.created_by_id && newSchool.created_by_id === user.id;
     if (!ownsNewSchool) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
     const referrer = unwrap(

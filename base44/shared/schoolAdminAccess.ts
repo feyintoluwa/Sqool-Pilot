@@ -1,19 +1,18 @@
 // Server-side school permission checks.
 //
-// Mirrors the app's client rules in src/lib/adminPermissions.js: the school owner
-// is the account that created the school (or the recorded admin_user_id), and an
-// admin's permission grants only count when the grant was issued by the owner.
-
-function sameEmail(a, b) {
-  return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
-}
+// Ownership is proven ONLY by School.created_by_id — the account the platform
+// stamped as having created the school. admin_user_id and admin_email on School
+// are ordinary, client-writable fields (School update RLS lets any admin in the
+// school change them), so they are never accepted as proof of ownership here.
+// Anything that destroys school data or grants owner-level financial control
+// must go through these helpers.
 
 /**
- * True only for the account that owns the school — the creator or the recorded
- * admin_user_id / admin_email. Invited sub-admins never count as the owner.
+ * True only for the account that created the school. Invited sub-admins never
+ * count as the owner, whatever the mutable admin_user_id / admin_email say.
  */
 export async function isSchoolOwner(base44, user, schoolId) {
-  if (!user || !schoolId) return false;
+  if (!user?.id || !schoolId) return false;
   const { items: schools } = await base44.asServiceRole.entities.School.filter(
     { id: schoolId },
     { limit: 1 }
@@ -21,10 +20,8 @@ export async function isSchoolOwner(base44, user, schoolId) {
   const school = schools[0] || null;
   if (!school) return false;
 
-  const ownerId = school.admin_user_id;
-  if (school.created_by_id === user.id || ownerId === user.id) return true;
-  if (!ownerId && sameEmail(school.admin_email, user.email)) return true;
-  return false;
+  // Server-stamped creator only — fails closed when the record has none.
+  return !!school.created_by_id && school.created_by_id === user.id;
 }
 
 /** True when this signed-in user may manage fees for the given school. */
@@ -42,12 +39,11 @@ export async function canManageFees(base44, user, schoolId) {
   const school = schools[0] || null;
   if (!school) return false;
 
-  const ownerId = school.admin_user_id;
-  const ownerEmail = school.admin_email;
+  const ownerId = school.created_by_id;
+  if (!ownerId) return false;
 
-  // School owner — trusted from the School record itself
-  if (school.created_by_id === user.id || ownerId === user.id) return true;
-  if (!ownerId && sameEmail(ownerEmail, user.email)) return true;
+  // School owner — proven by the server-recorded creator, never by admin_user_id
+  if (ownerId === user.id) return true;
 
   const { items: adminRows } = await base44.asServiceRole.entities.SchoolAdmin.filter(
     { school_id: schoolId, user_id: user.id, status: "active" },
@@ -56,8 +52,6 @@ export async function canManageFees(base44, user, schoolId) {
   const adminRow = adminRows[0] || null;
   if (!adminRow || adminRow.can_manage_fees !== true) return false;
 
-  // Only an owner-issued grant carries permissions
-  if (ownerId) return adminRow.created_by_id === ownerId;
-  if (ownerEmail) return sameEmail(adminRow.created_by, ownerEmail);
-  return true;
+  // Only a grant stamped by the school's creator carries permissions
+  return adminRow.created_by_id === ownerId;
 }
