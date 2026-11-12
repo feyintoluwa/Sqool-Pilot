@@ -36,15 +36,23 @@ export function AuthorizationProvider({ children }) {
     }
   }, []);
 
+  // The server-set identity fields changing (new role, new school) means the
+  // context must be re-derived — never carried over from the previous state.
+  const signatureRef = useRef("");
+
   useEffect(() => {
     if (isLoadingAuth || isLoadingPublicSettings) return;
     if (!isAuthenticated) {
       requestRef.current += 1;
+      signatureRef.current = "";
       setState(IDLE);
       return;
     }
-    load();
-  }, [isAuthenticated, isLoadingAuth, isLoadingPublicSettings, load, user?.id]);
+    const signature = `${user?.id || ""}|${user?.app_role || ""}|${user?.school_id || ""}`;
+    const changed = signatureRef.current !== "" && signatureRef.current !== signature;
+    signatureRef.current = signature;
+    load({ force: changed });
+  }, [isAuthenticated, isLoadingAuth, isLoadingPublicSettings, load, user?.id, user?.app_role, user?.school_id]);
 
   // Permission or position changes refresh the context instead of being guessed.
   useEffect(() => {

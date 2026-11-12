@@ -23,6 +23,9 @@ export default function ShellGuard({ shell, allow, children }) {
   if (!context) return <Navigate to="/login" replace />;
   if (context.auth_state === "needs_owner_review") return <AccessReviewPending context={context} />;
 
+  // No school relationship yet (still onboarding): let the root route decide.
+  if (!context.account_type) return <Navigate to="/" replace />;
+
   const allowed = context.shell === shell || (allow ? allow(context) : false);
   if (!allowed) return <AccessDeniedScreen context={context} />;
 
