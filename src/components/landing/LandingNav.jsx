@@ -4,6 +4,7 @@ import { Menu, X, Moon, Sun, Download } from "@/lib/icons";
 import { useTheme } from "@/lib/ThemeContext";
 import { Container, AppButton } from "./primitives";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import { authLinkProps } from "@/lib/appDomain";
 
 const navLinks = [
 { label: "Product", href: "#product" },
@@ -61,10 +62,10 @@ export default function LandingNav() {
               <Download className="h-4 w-4" />
             </button>
             <div className="hidden items-center gap-2 lg:flex">
-              <AppButton to="/login" variant="ghost" className="px-3">
+              <AppButton {...authLinkProps("/login")} variant="ghost" className="px-3">
                 Log in
               </AppButton>
-              <AppButton to="/create-account" className="px-4">
+              <AppButton {...authLinkProps("/create-account")} className="px-4">
                 Create an account
               </AppButton>
             </div>
@@ -105,10 +106,10 @@ export default function LandingNav() {
             )}
             </nav>
             <div className="flex flex-col gap-2 pb-5 pt-4">
-              <AppButton to="/create-account" onClick={() => setOpen(false)}>
+              <AppButton {...authLinkProps("/create-account")} onClick={() => setOpen(false)}>
                 Create an account
               </AppButton>
-              <AppButton to="/login" variant="outline" onClick={() => setOpen(false)}>
+              <AppButton {...authLinkProps("/login")} variant="outline" onClick={() => setOpen(false)}>
                 Log in
               </AppButton>
             </div>

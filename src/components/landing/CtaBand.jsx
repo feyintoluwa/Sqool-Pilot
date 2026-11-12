@@ -1,4 +1,5 @@
 import { AppButton, Container, Eyebrow } from "./primitives";
+import { authLinkProps } from "@/lib/appDomain";
 
 export default function CtaBand({
   title = "Start running your school from one place.",
@@ -18,11 +19,11 @@ export default function CtaBand({
             </p>
           </div>
           <div className="flex flex-col gap-2.5 sm:flex-row md:flex-col md:items-stretch">
-            <AppButton to="/create-account" variant="inverse">
+            <AppButton {...authLinkProps("/create-account")} variant="inverse">
               Create an account
             </AppButton>
             <AppButton
-              to="/login"
+              {...authLinkProps("/login")}
               className="border border-band-foreground/25 bg-transparent text-band-foreground hover:border-band-foreground hover:bg-transparent"
             >
               Log in

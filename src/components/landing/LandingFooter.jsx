@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { Container } from "./primitives";
 import SocialLinks from "./SocialLinks";
 import { openCookieSettings } from "@/lib/cookieConsent";
+import { appAuthUrl } from "@/lib/appDomain";
 
 const WHATSAPP_NUMBER = "2349120363518";
 const waLink = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(
@@ -31,8 +32,8 @@ const cols = [
   {
     title: "Get started",
     links: [
-      { label: "Create an account", to: "/create-account" },
-      { label: "Log in", to: "/login" },
+      { label: "Create an account", authPath: "/create-account" },
+      { label: "Log in", authPath: "/login" },
     ],
   },
 ];
@@ -84,7 +85,14 @@ export default function LandingFooter() {
               <ul className="space-y-2">
                 {c.links.map((l) => (
                   <li key={l.label}>
-                    {l.to ? (
+                    {l.authPath ? (
+                      <a
+                        href={appAuthUrl(l.authPath)}
+                        className="text-sm text-muted-foreground hover:text-primary transition-colors"
+                      >
+                        {l.label}
+                      </a>
+                    ) : l.to ? (
                       <Link
                         to={l.to}
                         className="text-sm text-muted-foreground hover:text-primary transition-colors"

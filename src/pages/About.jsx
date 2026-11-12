@@ -2,6 +2,7 @@ import LandingNav from "@/components/landing/LandingNav";
 import LandingFooter from "@/components/landing/LandingFooter";
 import { Container, Eyebrow, AppButton, Panel } from "@/components/landing/primitives";
 import useDocumentMeta from "@/hooks/useDocumentMeta";
+import { authLinkProps } from "@/lib/appDomain";
 
 const whatWeDo = [
   "Sqool Pilot is school management software built for the way Nigerian private schools actually run. It brings student records, class lists, daily attendance, results and report cards, school fees, notices and parent communication into one place, so an administrator no longer has to juggle paper registers, spreadsheets and three different WhatsApp groups to keep a school moving.",
@@ -113,7 +114,7 @@ export default function About() {
                   <p className="text-[0.9375rem] leading-relaxed text-ink">
                     Want to see it running with your own school&rsquo;s classes?
                   </p>
-                  <AppButton to="/create-account" className="mt-4 w-full">
+                  <AppButton {...authLinkProps("/create-account")} className="mt-4 w-full">
                     Create an account
                   </AppButton>
                   <AppButton to="/contact" variant="outline" className="mt-2 w-full">
