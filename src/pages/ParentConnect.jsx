@@ -37,8 +37,9 @@ export default function ParentConnect() {
         return;
       }
       const user = await base44.auth.me();
+      // A staff account has its own dashboard; only parents connect children.
       if (user?.app_role && user.app_role !== "parent") {
-        navigate(`/${user.app_role}`);
+        navigate("/");
         return;
       }
       if (!user?.app_role) {

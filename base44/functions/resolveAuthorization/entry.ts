@@ -12,13 +12,26 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const body = await req.json().catch(() => ({}));
-    const { context, patch } = await resolveAuthorizationContext(base44, user, {
+    const isPlatformAdmin = user.role === 'admin' || user.account_type === 'platform_admin';
+
+    // Platform staff may inspect another account (support and verification only).
+    let target = user;
+    if (typeof body.user_id === 'string' && body.user_id && body.user_id !== user.id) {
+      if (!isPlatformAdmin) {
+        return Response.json({ error: 'Only a platform admin can inspect another account' }, { status: 403 });
+      }
+      const rows = await base44.asServiceRole.entities.User.filter({ id: body.user_id }, '-created_date', 1, 0);
+      target = (Array.isArray(rows) ? rows : rows?.items || [])[0] || null;
+      if (!target) return Response.json({ error: 'Account not found' }, { status: 404 });
+    }
+
+    const { context, patch } = await resolveAuthorizationContext(base44, target, {
       force: body?.force === true,
     });
 
     if (patch && Object.keys(patch).length) {
       // Persisted with the service role: the account holder can never write these.
-      await base44.asServiceRole.entities.User.update(user.id, patch).catch(() => ({}));
+      await base44.asServiceRole.entities.User.update(target.id, patch).catch(() => ({}));
     }
 
     return Response.json({ authenticated: true, context });
