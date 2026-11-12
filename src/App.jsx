@@ -47,6 +47,10 @@ const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
 const StudentProfile = lazy(() => import("./pages/admin/StudentProfile"));
 const TeacherProfile = lazy(() => import("./pages/admin/TeacherProfile"));
 
+// Public pages
+const About = lazy(() => import("./pages/About"));
+const Contact = lazy(() => import("./pages/Contact"));
+
 // Auth
 const Login = lazy(() => import("./pages/Login"));
 const Register = lazy(() => import("./pages/Register"));
@@ -223,6 +227,8 @@ function RoleRouter() {
     <Suspense fallback={<DefaultSpinner />}>
       <Routes>
         <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : needsOnboarding ? "/school-register" : `/${role}`} /> : <Landing />} />
+        <Route path="/about" element={<About />} />
+        <Route path="/contact" element={<Contact />} />
         <Route path="/login" element={<Login />} />
         <Route path="/register" element={<Register />} />
         <Route path="/create-account" element={<CreateAccount />} />

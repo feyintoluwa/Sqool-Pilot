@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link, useLocation } from "react-router-dom";
 import { Menu, X, Moon, Sun, Download } from "@/lib/icons";
 import { useTheme } from "@/lib/ThemeContext";
 import { Container, AppButton } from "./primitives";
@@ -9,12 +10,15 @@ const navLinks = [
 { label: "Solutions", href: "#how" },
 { label: "Pricing", href: "#pricing" },
 { label: "Resources", href: "#faq" },
-{ label: "About", href: "#how-its-built" }];
+{ label: "About", to: "/about" },
+{ label: "Contact", to: "/contact" }];
 
 
 export default function LandingNav() {
   const [open, setOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { pathname } = useLocation();
+  const isHome = pathname === "/";
 
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-background/92 backdrop-blur-sm">
@@ -26,11 +30,17 @@ export default function LandingNav() {
 
           <nav className="hidden items-center gap-1 lg:flex" aria-label="Main">
             {navLinks.map((item) =>
-            <a
-              key={item.href}
-              href={item.href}
-              className="relative px-3 py-2 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-primary">
-              
+            item.to ?
+              <Link
+                key={item.to}
+                to={item.to}
+                className="relative px-3 py-2 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-primary">
+                {item.label}
+              </Link> :
+              <a
+                key={item.href}
+                href={isHome ? item.href : `/${item.href}`}
+                className="relative px-3 py-2 text-[0.9375rem] font-medium text-muted-foreground transition-colors hover:text-primary">
                 {item.label}
               </a>
             )}
@@ -77,14 +87,21 @@ export default function LandingNav() {
           <Container>
             <nav className="flex flex-col py-2" aria-label="Mobile">
               {navLinks.map((item) =>
-            <a
-              key={item.href}
-              href={item.href}
-              onClick={() => setOpen(false)}
-              className="border-b border-border py-3.5 text-base font-medium text-ink">
-              
-                  {item.label}
-                </a>
+            item.to ?
+              <Link
+                key={item.to}
+                to={item.to}
+                onClick={() => setOpen(false)}
+                className="border-b border-border py-3.5 text-base font-medium text-ink">
+                {item.label}
+              </Link> :
+              <a
+                key={item.href}
+                href={isHome ? item.href : `/${item.href}`}
+                onClick={() => setOpen(false)}
+                className="border-b border-border py-3.5 text-base font-medium text-ink">
+                {item.label}
+              </a>
             )}
             </nav>
             <div className="flex flex-col gap-2 pb-5 pt-4">
