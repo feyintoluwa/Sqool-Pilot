@@ -4,36 +4,26 @@
 // from a flag another record could set. Permission grants are only trusted when
 // the grant record was stamped by the school owner.
 
-function sameEmail(a, b) {
-  return !!a && !!b && String(a).toLowerCase() === String(b).toLowerCase();
-}
-
 /**
- * The school owner is the account that created the school.
- * Falls back to the original owner record for legacy schools with no
- * admin_user_id stored.
+ * The school owner is ONLY the account the platform stamped as having created
+ * the school (School.created_by_id). admin_user_id and admin_email are ordinary
+ * fields a user can edit, so they never prove ownership. Fails closed when the
+ * school has no recorded creator.
  */
 export function resolveIsSchoolOwner(school, adminRecord, user) {
-  if (!school || !user) return false;
-  if (school.admin_user_id && school.admin_user_id === user.id) return true;
-  if (school.admin_email && sameEmail(school.admin_email, user.email)) return true;
-  if (!school.admin_user_id && adminRecord?.is_owner === true) return true;
-  return false;
+  if (!school || !user?.id) return false;
+  return !!school.created_by_id && school.created_by_id === user.id;
 }
 
 /**
- * Only owner-issued admin records carry permissions. Returns the record when it
- * is trustworthy, otherwise null so the app grants nothing.
+ * Only grants stamped by the school's creator carry permissions. Returns the
+ * record when it is trustworthy, otherwise null so the app grants nothing.
  */
 export function isTrustedAdminRecord(record, school) {
   if (!record) return null;
-  const ownerId = school?.admin_user_id;
-  const ownerEmail = school?.admin_email;
-  if (!ownerId && !ownerEmail) return record;
-  // created_by_id is the creator's account id; created_by is their email
-  if (record.created_by_id && ownerId) return record.created_by_id === ownerId ? record : null;
-  if (record.created_by && ownerEmail) return sameEmail(record.created_by, ownerEmail) ? record : null;
-  return record;
+  const ownerId = school?.created_by_id;
+  if (!ownerId) return null;
+  return record.created_by_id === ownerId ? record : null;
 }
 
 /** A record that has been created but whose person has no linked account yet. */

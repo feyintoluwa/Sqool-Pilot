@@ -15,7 +15,7 @@ export function useAdminPermissions(school) {
   const [loading, setLoading] = useState(true);
 
   const schoolId = school?.id;
-  const ownerId = school?.admin_user_id;
+  const ownerId = school?.created_by_id;
 
   useEffect(() => {
     let cancelled = false;

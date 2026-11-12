@@ -36,7 +36,8 @@ export default function AdminSettings() {
     }
   }, [school]);
 
-  const isOwner = school?.admin_user_id === (me?.id || authUser?.id);
+  // Owner = the account the platform recorded as creating the school
+  const isOwner = !!school?.created_by_id && school.created_by_id === (me?.id || authUser?.id);
 
   const fullName =
     `${me?.first_name || ""} ${me?.last_name || ""}`.trim() ||

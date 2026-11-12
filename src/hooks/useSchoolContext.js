@@ -61,8 +61,10 @@ export function useSchoolContext() {
         }
         // Self-demotion safety + hybrid teacher load — both need records, run in parallel
         if (s) {
+          // Ownership comes only from the recorded school creator, never admin_user_id
+          const isOwner = !!s.created_by_id && s.created_by_id === user.id;
           const [adminRecords, myTeachers, allClasses] = await Promise.all([
-            s.admin_user_id !== user.id
+            !isOwner
               ? base44.entities.SchoolAdmin.filter({ school_id: s.id }).then((r) =>
                   (r || []).filter((a) => a.status === "active" && (
                     a.user_id === user.id ||
@@ -74,7 +76,7 @@ export function useSchoolContext() {
             base44.entities.Class.filter({ school_id: s.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }).then(r => r.items),
           ]);
           // Self-demotion safety
-          if (s.admin_user_id !== user.id && adminRecords.length === 0) {
+          if (!isOwner && adminRecords.length === 0) {
             await base44.functions.invoke("claimAppRole", { role: "teacher" });
             window.location.reload();
             return;
