@@ -13,6 +13,13 @@ const PERMISSION_KEYS = [
 
 const LEVELS = ['all', 'primary', 'secondary'];
 
+// Positions available inside the single School Admin/Management shell.
+const SCHOOL_ROLES = ['admin', 'principal', 'vice_principal', 'accountant', 'hr', 'custom_subadmin'];
+
+function cleanSchoolRole(value, fallback) {
+  return SCHOOL_ROLES.includes(value) ? value : fallback;
+}
+
 function cleanPermissions(input) {
   const src = input && typeof input === 'object' ? input : {};
   const out = {};
@@ -108,6 +115,7 @@ export default async function (req) {
         is_owner: false,
         status: 'active',
         title: typeof body.title === 'string' ? body.title.trim().slice(0, 60) : '',
+        school_role: cleanSchoolRole(body.school_role, 'custom_subadmin'),
         level: LEVELS.includes(body.level) ? body.level : 'all',
         ...cleanPermissions(body.permissions),
       });
@@ -135,6 +143,7 @@ export default async function (req) {
     if (action === 'update_permissions') {
       const record = await svc.entities.SchoolAdmin.update(adminId, {
         ...cleanPermissions(body.permissions),
+        school_role: cleanSchoolRole(body.school_role, target.school_role || 'custom_subadmin'),
         title: typeof body.title === 'string' ? body.title.trim().slice(0, 60) : target.title || '',
         level: LEVELS.includes(body.level) ? body.level : target.level || 'all',
       });

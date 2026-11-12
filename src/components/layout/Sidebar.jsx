@@ -14,6 +14,8 @@ import { useTheme } from "@/lib/ThemeContext";
 import { useState } from "react";
 import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { hasPermission } from "@/lib/authorization/model";
 
 const roleNavSections = {
   admin: [
@@ -59,9 +61,16 @@ const roleNavSections = {
     { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes", perm: "can_manage_teachers" },
     { label: "Recycle Bin", icon: RecycleBin, path: "/admin/recycle-bin", perm: "can_delete_records" },
     { label: "Refer a School", icon: UserPlus, path: "/admin/refer" },
-    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" },
-    { label: "All Subscriptions", icon: School, path: "/admin/platform-subscriptions", platformOnly: true },
-    { label: "Referrals", icon: Award, path: "/admin/referrals", platformOnly: true }]
+    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" }]
+
+  }],
+
+  platform: [
+  {
+    section: "Platform",
+    items: [
+    { label: "All Subscriptions", icon: School, path: "/platform/subscriptions" },
+    { label: "Referrals", icon: Award, path: "/platform/referrals" }]
 
   }],
 
@@ -137,19 +146,25 @@ const pathToNotifType = {
   "/parent/fees": "fee"
 };
 
-export default function Sidebar({ role, isOpen, onToggle, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole, adminRecord, isSchoolOwner }) {
+export default function Sidebar({ role, isOpen, onToggle }) {
   const location = useLocation();
+  const { context } = useAuthorization();
+  const userName = context?.display_name || "";
+  const displayName = context?.display_name || "";
+  const userEmail = context?.email || "";
+  const schoolName =
+    context?.account_type === "platform_admin" ? "Sqool Pilot" : context?.school_name || "School";
   const navSections = (roleNavSections[role] || []).map((section) => ({
     ...section,
     items: section.items.filter((item) => {
-      if (item.platformOnly && !isPlatformOwner) return false;
-      if (item.ownerOnly && !isSchoolOwner) return false;
-      if (item.perm && !isSchoolOwner && !(adminRecord && adminRecord[item.perm])) return false;
+      if (item.platformOnly && context?.account_type !== "platform_admin") return false;
+      if (item.ownerOnly && context?.role !== "owner") return false;
+      if (item.perm && !hasPermission(context, item.perm)) return false;
       return true;
     })
   }));
   // For hybrid admins who also teach, add a "My Teaching" section
-  if (role === "admin" && hasTeacherRole) {
+  if (role === "admin" && context?.teacher_id) {
     navSections.push({
       section: "My Teaching",
       items: [

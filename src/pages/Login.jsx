@@ -25,39 +25,9 @@ export default function Login() {
     setLoading(true);
     try {
       await base44.auth.loginViaEmailPassword(email, password);
-      // If there's an explicit returnTo, respect it
-      if (returnTo && returnTo !== "/") {
-        window.location.href = returnTo;
-        return;
-      }
-      // No returnTo — go straight to the user's dashboard based on their role
-      const user = await base44.auth.me();
-      const appRole = user?.app_role;
-      if (appRole === "parent") {
-        const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
-        window.location.href = links.length > 0 ? "/parent" : "/parent-connect";
-      } else if (appRole === "admin") {
-        // Check if school setup is complete — if the school or academic year
-        // is missing, resume onboarding instead of going to the dashboard
-        if (user?.school_id) {
-          const [schoolRes, yearRes] = await Promise.all([
-            base44.entities.School.filter({ id: user.school_id }),
-            base44.entities.AcademicYear.filter({ school_id: user.school_id }),
-          ]);
-          const school = schoolRes?.items?.[0] || schoolRes?.[0];
-          const yearList = yearRes?.items || yearRes;
-          if (!school || yearList.length === 0) {
-            window.location.href = "/school-register";
-            return;
-          }
-        }
-        window.location.href = "/admin";
-      } else if (appRole) {
-        window.location.href = `/${appRole}`;
-      } else {
-        // Account exists but school setup was never completed — resume onboarding
-        window.location.href = "/school-register";
-      }
+      // Sign-in never guesses a dashboard. The app resolves the account's
+      // authorization context once and routes from that single source.
+      window.location.href = returnTo && returnTo !== "/" ? returnTo : "/";
     } catch (err) {
       setError(err?.message || "Could not sign in. Check your email and password.");
       setLoading(false);

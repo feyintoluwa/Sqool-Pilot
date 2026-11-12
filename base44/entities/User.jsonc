@@ -10,6 +10,97 @@
       ],
       "default": "user"
     },
+    "account_type": {
+      "type": "string",
+      "enum": [
+        "platform_admin",
+        "school_user"
+      ],
+      "description": "Explicit account level. platform_admin = Sqool Pilot internal staff and is never treated as a school user. school_user = any user belonging to a school. Set only by trusted server flows.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "school_role": {
+      "type": "string",
+      "enum": [
+        "owner",
+        "admin",
+        "principal",
+        "vice_principal",
+        "accountant",
+        "hr",
+        "custom_subadmin",
+        "teacher",
+        "parent",
+        "student"
+      ],
+      "description": "Resolved role inside the school. Set only by trusted server flows.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "auth_permissions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Resolved permission keys for this account. Set only by trusted server flows.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "auth_state": {
+      "type": "string",
+      "enum": [
+        "active",
+        "needs_owner_review",
+        "unassigned"
+      ],
+      "description": "active = authorized, needs_owner_review = ambiguous account flagged for the school owner or platform admin, unassigned = no school relationship yet. Set only by trusted server flows.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "auth_review_reason": {
+      "type": "string",
+      "description": "Why an account is flagged for review. Set only by trusted server flows.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
+    "auth_resolved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the authorization context was last resolved. Set only by trusted server flows.",
+      "rls": {
+        "update": {
+          "user_condition": {
+            "collaborator_role": "editor"
+          }
+        }
+      }
+    },
     "school_id": {
       "type": "string",
       "description": "ID of the school this user belongs to \u2014 used for RLS",
@@ -29,9 +120,10 @@
       "enum": [
         "admin",
         "teacher",
-        "parent"
+        "parent",
+        "student"
       ],
-      "description": "Role within the Sqool Pilot app \u2014 set only by trusted server flows",
+      "description": "Coarse role used by row-level security \u2014 set only by trusted server flows",
       "rls": {
         "update": {
           "user_condition": {

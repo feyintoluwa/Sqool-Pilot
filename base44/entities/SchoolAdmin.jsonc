@@ -34,6 +34,19 @@
       "type": "string",
       "description": "Job title e.g. Principal, Vice Principal, Head Mistress, Bursar"
     },
+    "school_role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "principal",
+        "vice_principal",
+        "accountant",
+        "hr",
+        "custom_subadmin"
+      ],
+      "default": "custom_subadmin",
+      "description": "Extensible sub-admin position. Every administrator uses the same management shell; this only decides the default permission set."
+    },
     "level": {
       "type": "string",
       "enum": [

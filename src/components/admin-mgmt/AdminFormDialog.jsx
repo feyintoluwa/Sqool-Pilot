@@ -3,18 +3,46 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PermissionToggle, { PERMISSIONS } from "./PermissionToggle";
 import EmailInput from "@/components/shared/EmailInput";
+import { SUBADMIN_ROLE_OPTIONS, defaultPermissionsForRole } from "@/lib/authorization/model";
 
-const DEFAULT_PERMS = Object.fromEntries(PERMISSIONS.map((p) => [p.key, false]));
+const emptyForm = (role = "custom_subadmin") => {
+  const option = SUBADMIN_ROLE_OPTIONS.find((item) => item.value === role);
+  const permissions = defaultPermissionsForRole(role);
+  return {
+    first_name: "",
+    surname: "",
+    email: "",
+    school_role: role,
+    title: option?.title || "",
+    ...Object.fromEntries(PERMISSIONS.map(({ key }) => [key, permissions.includes(key)])),
+  };
+};
 
 export default function AdminFormDialog({ open, onOpenChange, onSubmit, saving }) {
-  const [form, setForm] = useState({ first_name: "", surname: "", email: "", ...DEFAULT_PERMS });
+  const [form, setForm] = useState(emptyForm());
 
-  const reset = () => setForm({ first_name: "", surname: "", email: "", ...DEFAULT_PERMS });
+  const reset = () => setForm(emptyForm());
+
+  // Choosing a position only prefills its usual permissions — the owner can
+  // still adjust every toggle before saving.
+  const applyRole = (role) => {
+    const option = SUBADMIN_ROLE_OPTIONS.find((item) => item.value === role);
+    const permissions = defaultPermissionsForRole(role);
+    setForm((f) => ({
+      ...f,
+      school_role: role,
+      title: option?.title || "",
+      ...Object.fromEntries(PERMISSIONS.map(({ key }) => [key, permissions.includes(key)])),
+    }));
+  };
+
+  const canSubmit = form.first_name.trim() && form.surname.trim() && form.email.trim();
 
   const handleSubmit = () => {
-    if (!form.first_name.trim() || !form.surname.trim() || !form.email.trim()) return;
+    if (!canSubmit) return;
     onSubmit({ ...form, full_name: `${form.first_name} ${form.surname}`.trim() });
     reset();
   };
@@ -41,6 +69,22 @@ export default function AdminFormDialog({ open, onOpenChange, onSubmit, saving }
             <EmailInput className="mt-1.5 h-10 rounded-xl" value={form.email} onChange={(v) => setForm((f) => ({ ...f, email: v }))} placeholder="chukwu@school.com" />
           </div>
           <div>
+            <Label>Position</Label>
+            <p className="text-xs text-muted-foreground mt-1 mb-1.5">
+              Sub-admins share one management dashboard. The position sets the usual permissions.
+            </p>
+            <Select value={form.school_role} onValueChange={applyRole}>
+              <SelectTrigger className="h-10 rounded-xl">
+                <SelectValue placeholder="Choose a position" />
+              </SelectTrigger>
+              <SelectContent>
+                {SUBADMIN_ROLE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div>
             <p className="text-sm font-medium mb-2">Permissions</p>
             <PermissionToggle
               permissions={form}
@@ -50,7 +94,7 @@ export default function AdminFormDialog({ open, onOpenChange, onSubmit, saving }
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={() => { reset(); onOpenChange(false); }} className="rounded-xl">Cancel</Button>
-          <Button onClick={handleSubmit} disabled={saving || !form.first_name.trim() || !form.surname.trim() || !form.email.trim()} className="rounded-xl">
+          <Button onClick={handleSubmit} disabled={saving || !canSubmit} className="rounded-xl">
             {saving ? "Adding..." : "Add Admin"}
           </Button>
         </DialogFooter>

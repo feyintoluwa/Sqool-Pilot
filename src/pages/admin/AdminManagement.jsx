@@ -65,6 +65,8 @@ export default function AdminManagement() {
         school_id: school.id,
         full_name: form.full_name,
         email: form.email,
+        school_role: form.school_role,
+        title: form.title,
         permissions: permFields,
       });
       logAuditAction({
@@ -91,12 +93,13 @@ export default function AdminManagement() {
     setSaving(true);
     try {
       const user = await getUser();
-      const { title, level, ...permissionFields } = perms;
+      const { title, level, school_role, ...permissionFields } = perms;
       await base44.functions.invoke("manageSchoolAdmin", {
         action: "update_permissions",
         school_id: school.id,
         admin_id: editAdmin.id,
         permissions: permissionFields,
+        school_role,
         title,
         level,
       });

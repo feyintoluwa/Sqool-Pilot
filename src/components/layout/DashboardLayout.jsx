@@ -9,20 +9,37 @@ import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 import Sidebar from "./Sidebar";
 import BottomTabBar from "./BottomTabBar";
 import AccessDenied from "@/components/admin/AccessDenied";
-import { resolveAdminAccess } from "@/lib/adminPermissions";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { resolveRouteAccess, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 
-export default function DashboardLayout({ role, userName, userEmail, displayName, schoolName, isPlatformOwner, hasTeacherRole, adminRecord, isSchoolOwner, adminTitle }) {
+export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   useRealtimeSync();
   const location = useLocation();
+  const { context } = useAuthorization();
+
+  // Shell, identity and permissions all come from the resolved context only.
+  const role =
+    context?.shell === "school"
+      ? "admin"
+      : context?.shell === "teacher"
+        ? "teacher"
+        : context?.shell === "parent"
+          ? "parent"
+          : context?.shell === "platform"
+            ? "platform"
+            : "parent";
+  const displayName = context?.display_name || "";
+  const userName = context?.display_name || "";
+  const userEmail = context?.email || "";
+  const schoolName =
+    context?.account_type === "platform_admin" ? "Sqool Pilot" : context?.school_name || "School";
 
   // Sub-admins only reach the areas granted to them — direct links included
-  const access = role === "admin"
-    ? resolveAdminAccess(location.pathname, { isSchoolOwner, isPlatformOwner, adminRecord })
-    : { allowed: true };
+  const access = resolveRouteAccess(context, location.pathname);
 
   const _now = new Date();
   const _hour = _now.getHours();
@@ -30,10 +47,10 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
   const firstName = (displayName || userName || "").trim().split(/\s+/)[0] || "there";
   const todayStr = format(_now, "MMM d, yyyy");
   const roleLabel = role === "admin" ?
-  adminTitle ? adminTitle : "Admin" :
-  role === "teacher" ? "Teacher" : "Parent";
+  SCHOOL_ROLE_LABELS[context?.role] || "Admin" :
+  role === "teacher" ? "Teacher" : role === "platform" ? "Platform" : "Parent";
   const rolePillClass =
-  role === "admin" ?
+  role === "admin" || role === "platform" ?
   "bg-primary/10 text-primary" :
   role === "teacher" ?
   "bg-success/10 text-success" :
@@ -41,18 +58,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
 
   return (
     <div className="h-[100dvh] flex bg-background overflow-hidden">
-      <Sidebar
-        role={role}
-        isOpen={sidebarOpen}
-        onToggle={() => setSidebarOpen(false)}
-        userName={userName}
-        userEmail={userEmail}
-        displayName={displayName}
-        schoolName={schoolName}
-        isPlatformOwner={isPlatformOwner}
-        hasTeacherRole={hasTeacherRole}
-        adminRecord={adminRecord}
-        isSchoolOwner={isSchoolOwner} />
+      <Sidebar role={role} isOpen={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
       
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
         {/* Mobile header */}
@@ -121,7 +127,7 @@ export default function DashboardLayout({ role, userName, userEmail, displayName
       </div>
 
       {/* Bottom tab bar — mobile only */}
-      <BottomTabBar role={role} adminRecord={adminRecord} isSchoolOwner={isSchoolOwner} />
+      <BottomTabBar role={role} />
 
       {/* Teacher swipe-to-clock-in bar */}
       {role === "teacher" && <SwipeToClockInBar />}

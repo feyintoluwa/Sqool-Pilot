@@ -5,11 +5,14 @@ import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import PermissionToggle, { PERMISSIONS } from "./PermissionToggle";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { SUBADMIN_ROLE_OPTIONS } from "@/lib/authorization/model";
 
 export default function EditPermissionsDialog({ open, onOpenChange, admin, onSave, saving }) {
   const [perms, setPerms] = useState({});
   const [title, setTitle] = useState("");
   const [level, setLevel] = useState("all");
+  const [schoolRole, setSchoolRole] = useState("custom_subadmin");
 
   useEffect(() => {
     if (admin) {
@@ -18,13 +21,14 @@ export default function EditPermissionsDialog({ open, onOpenChange, admin, onSav
       setPerms(p);
       setTitle(admin.title || "");
       setLevel(admin.level || "all");
+      setSchoolRole(admin.school_role || "custom_subadmin");
     }
   }, [admin]);
 
   if (!admin) return null;
 
   const handleSave = () => {
-    onSave({ ...perms, title, level });
+    onSave({ ...perms, title, level, school_role: schoolRole });
   };
 
   return (
@@ -37,6 +41,19 @@ export default function EditPermissionsDialog({ open, onOpenChange, admin, onSav
           <div className="flex items-center gap-2">
             <Badge variant="secondary">{admin.email}</Badge>
             {admin.status === "suspended" && <Badge className="bg-red-100 text-red-700">Suspended</Badge>}
+          </div>
+          <div>
+            <Label>Position</Label>
+            <Select value={schoolRole} onValueChange={setSchoolRole}>
+              <SelectTrigger className="mt-1.5 h-10 rounded-xl">
+                <SelectValue placeholder="Choose a position" />
+              </SelectTrigger>
+              <SelectContent>
+                {SUBADMIN_ROLE_OPTIONS.map((option) => (
+                  <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
           <div>
             <Label>Post / Title</Label>

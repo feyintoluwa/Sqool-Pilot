@@ -6,6 +6,8 @@ import {
 import { useNotifications } from "@/hooks/useNotifications";
 import { useState } from "react";
 import NotificationPanel from "@/components/shared/NotificationPanel";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { hasPermission } from "@/lib/authorization/model";
 
 const TAB_CONFIG = {
   admin: [
@@ -28,12 +30,13 @@ const TAB_CONFIG = {
   ],
 };
 
-export default function BottomTabBar({ role, adminRecord, isSchoolOwner }) {
+export default function BottomTabBar({ role }) {
   const location = useLocation();
   const navigate = useNavigate();
+  const { context } = useAuthorization();
   const allTabs = TAB_CONFIG[role] || [];
   const tabs = allTabs.filter(tab => {
-    if (tab.perm && !isSchoolOwner && !(adminRecord && adminRecord[tab.perm])) return false;
+    if (tab.perm && !hasPermission(context, tab.perm)) return false;
     return true;
   });
   const { totalUnread } = useNotifications();

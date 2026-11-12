@@ -1,0 +1,30 @@
+import { Navigate } from "react-router-dom";
+import { Loader2 } from "@/lib/icons";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import AccessDeniedScreen from "./AccessDeniedScreen";
+import AccessReviewPending from "./AccessReviewPending";
+
+/**
+ * Renders a dashboard shell only when the resolved account belongs to it.
+ * While the authorization context is loading nothing else is rendered, so a
+ * user can never see another dashboard flash before their own.
+ */
+export default function ShellGuard({ shell, allow, children }) {
+  const { status, context } = useAuthorization();
+
+  if (status === "loading" || (status === "refreshing" && !context)) {
+    return (
+      <div className="fixed inset-0 flex items-center justify-center bg-background">
+        <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      </div>
+    );
+  }
+
+  if (!context) return <Navigate to="/login" replace />;
+  if (context.auth_state === "needs_owner_review") return <AccessReviewPending context={context} />;
+
+  const allowed = context.shell === shell || (allow ? allow(context) : false);
+  if (!allowed) return <AccessDeniedScreen context={context} />;
+
+  return children;
+}

@@ -5,15 +5,16 @@ import { queryClientInstance } from "@/lib/query-client";
 import { BrowserRouter as Router, Route, Routes, Navigate } from "react-router-dom";
 import PageNotFound from "./lib/PageNotFound";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
+import { AuthorizationProvider, useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import UserNotRegisteredError from "@/components/UserNotRegisteredError";
-import { useState, useEffect, useRef, lazy, Suspense } from "react";
-import { base44 } from "@/api/base44Client";
+import { lazy, Suspense } from "react";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
 import CookieConsentBanner from "@/components/shared/CookieConsentBanner";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
-import { isTrustedAdminRecord, resolveIsSchoolOwner } from "@/lib/adminPermissions";
 import { Loader2 } from "@/lib/icons";
+import ShellGuard from "@/components/authz/ShellGuard";
+import AuthorizationErrorScreen from "@/components/authz/AuthorizationErrorScreen";
 
 // Pages — lazy-loaded so the initial bundle stays small and the first screen renders fast
 const Landing = lazy(() => import("./pages/Landing"));
@@ -80,6 +81,9 @@ const ParentNotices = lazy(() => import("./pages/parent/Notices"));
 const ParentFees = lazy(() => import("./pages/parent/Fees"));
 const ParentSettings = lazy(() => import("./pages/parent/Settings"));
 
+// Student
+const StudentDashboard = lazy(() => import("./pages/student/Dashboard"));
+
 // Layout
 const DashboardLayout = lazy(() => import("./components/layout/DashboardLayout"));
 
@@ -99,136 +103,35 @@ function StartupScreen() {
   );
 }
 
-function RoleRouter() {
-  const { user: authUser, isAuthenticated } = useAuth();
-  const [role, setRole] = useState(null);
-  const [userName, setUserName] = useState("");
-  const [userEmail, setUserEmail] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [schoolName, setSchoolName] = useState("");
-  const [isPlatformOwner, setIsPlatformOwner] = useState(false);
-  const [hasTeacherRole, setHasTeacherRole] = useState(false);
-  const [adminRecord, setAdminRecord] = useState(null);
-  const [adminTitle, setAdminTitle] = useState("");
-  const [isSchoolOwner, setIsSchoolOwner] = useState(false);
-  const [hasLinkedChildren, setHasLinkedChildren] = useState(false);
-  const [needsOnboarding, setNeedsOnboarding] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const adminRecordIdRef = useRef(null);
-  const userIdRef = useRef(null);
+// "/" sends a signed-in account to the route its resolved context names.
+function HomeRoute() {
+  const { isAuthenticated } = useAuth();
+  const { status, context } = useAuthorization();
 
-  useEffect(() => {
-    let cleanedUp = false;
-    let unsubscribeRef = null;
+  if (!isAuthenticated) return <Landing />;
+  if (status === "loading" || status === "refreshing") return <StartupScreen />;
+  if (status === "error") return <AuthorizationErrorScreen />;
+  if (context?.home_route) return <Navigate to={context.home_route} replace />;
 
-    const load = async () => {
-      if (!isAuthenticated || !authUser) {
-        setLoading(false);
-        return;
-      }
-      const user = authUser;
-      const appRole = user?.app_role || null;
-      setRole(appRole);
-      const composedName = (user?.first_name || user?.last_name) ? `${user.first_name || ""} ${user.last_name || ""}`.trim() : (user?.full_name || "");
-      setUserName(composedName);
-      setUserEmail(user?.email || "");
-      setIsPlatformOwner(user?.role === "admin");
+  // Signed in with no school relationship yet: resume school onboarding.
+  if (context && !context.account_type) return <Navigate to="/school-register" replace />;
+  return <Landing />;
+}
 
-      try {
-        if (appRole === "admin" && user?.school_id) {
-          // These three queries are independent — run them in parallel
-          const [schools, myTeachers, schoolAdmins, academicYears] = await Promise.all([
-            base44.entities.School.filter({ id: user.school_id }),
-            base44.entities.Teacher.filter({ user_id: user.id }),
-            base44.entities.SchoolAdmin.filter({ school_id: user.school_id }),
-            base44.entities.AcademicYear.filter({ school_id: user.school_id }),
-          ]);
-          const school = (schools?.items?.[0] || schools?.[0]);
-          setSchoolName(school?.name || "");
-          setDisplayName(composedName);
-          const teacherList = myTeachers?.items || myTeachers;
-          setHasTeacherRole(teacherList.length > 0);
-          const adminList = schoolAdmins?.items || schoolAdmins || [];
-          const myEmail = (user.email || "").toLowerCase();
-          const myAdminRecord =
-            adminList.find((a) => a.user_id === user.id) ||
-            adminList.find((a) => (a.email || "").toLowerCase() === myEmail) ||
-            null;
-          // Only owner-issued grants carry permissions
-          const trustedAdminRecord = isTrustedAdminRecord(myAdminRecord, school);
-          setAdminRecord(trustedAdminRecord);
-          setAdminTitle(trustedAdminRecord?.title || "");
-          adminRecordIdRef.current = myAdminRecord?.id || null;
-          setIsSchoolOwner(resolveIsSchoolOwner(school, trustedAdminRecord, user));
-          // Detect incomplete onboarding — school missing or no academic year
-          const yearList = academicYears?.items || academicYears;
-          setNeedsOnboarding(!school || yearList.length === 0);
-        } else if (appRole === "admin") {
-          // Admin with no school_id — onboarding was interrupted before the school was created
-          setNeedsOnboarding(true);
-          setDisplayName(composedName);
-        } else if (appRole === "teacher" && user?.teacher_id) {
-          const [teachers, schools] = await Promise.all([
-            base44.entities.Teacher.filter({ id: user.teacher_id }),
-            user?.school_id ? base44.entities.School.filter({ id: user.school_id }) : Promise.resolve([]),
-          ]);
-          const teacher = teachers?.items?.[0] || teachers?.[0];
-          setDisplayName(teacher?.full_name || user?.full_name || "");
-          const school = schools?.items?.[0] || schools?.[0];
-          setSchoolName(school?.name || "");
-        } else if (appRole === "parent" && user?.email) {
-          const links = await base44.entities.ParentStudentLink.filter({ parent_email: user.email });
-          const linkList = links?.items || links;
-          setHasLinkedChildren(linkList.length > 0);
-          if (linkList[0]?.school_id) {
-            const schools = await base44.entities.School.filter({ id: linkList[0].school_id });
-            const school = schools?.items?.[0] || schools?.[0];
-            setSchoolName(school?.name || "");
-          }
-          setDisplayName(composedName);
-        }
-      } catch (err) {
-        console.error("RoleRouter data load failed:", err);
-      }
+// A hybrid school admin who also teaches may open the teacher shell.
+const allowTeachingStaff = (context) => !!context?.teacher_id;
 
-      userIdRef.current = user?.id || null;
-      setLoading(false);
+function AppRoutes() {
+  const { status } = useAuthorization();
 
-      // Realtime sync: react immediately to promotion / suspension / demotion
-      // Only reload on update/delete — NOT create — to avoid reload loops
-      // when the user's own SchoolAdmin record was just created during onboarding
-      if (user?.id && !cleanedUp) {
-        unsubscribeRef = base44.entities.SchoolAdmin.subscribe((event) => {
-          if (event.type === "create") return;
-          const evtUserId = event.data?.user_id;
-          const evtRecordId = event.data?.id;
-          const myId = userIdRef.current;
-          const myAdminId = adminRecordIdRef.current;
-          if (evtUserId === myId || (event.type === "delete" && evtRecordId === myAdminId)) {
-            window.location.reload();
-          }
-        });
-      }
-    };
-
-    load();
-
-    return () => {
-      cleanedUp = true;
-      if (unsubscribeRef) {
-        try { unsubscribeRef(); } catch { /* noop */ }
-      }
-    };
-  }, [isAuthenticated, authUser?.id, authUser?.app_role, authUser?.school_id]);
-
-  if (loading) {
-    return <DefaultSpinner />;
-  }
+  // Fail closed: no shell is rendered until the authorization context resolves.
+  if (status === "loading") return <StartupScreen />;
+  if (status === "error") return <AuthorizationErrorScreen />;
 
   return (
     <Suspense fallback={<DefaultSpinner />}>
       <Routes>
-        <Route path="/" element={role ? <Navigate to={role === "parent" && !hasLinkedChildren ? "/parent-connect" : needsOnboarding ? "/school-register" : `/${role}`} /> : <Landing />} />
+        <Route path="/" element={<HomeRoute />} />
         <Route path="/about" element={<About />} />
         <Route path="/contact" element={<Contact />} />
         <Route path="/terms" element={<Terms />} />
@@ -245,54 +148,68 @@ function RoleRouter() {
         <Route path="/school-register" element={<SchoolOnboarding />} />
         <Route path="/teacher-register" element={<TeacherOnboarding />} />
 
-        {/* Admin routes */}
-        <Route element={<DashboardLayout role="admin" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} isPlatformOwner={isPlatformOwner} hasTeacherRole={hasTeacherRole} adminRecord={adminRecord} isSchoolOwner={isSchoolOwner} adminTitle={adminTitle} />}>
-          <Route path="/admin" element={role === "admin" ? <AdminDashboard /> : <Navigate to="/" />} />
-          <Route path="/admin/teachers" element={role === "admin" ? <Teachers /> : <Navigate to="/" />} />
-          <Route path="/admin/students" element={role === "admin" ? <Students /> : <Navigate to="/" />} />
-          <Route path="/admin/classes" element={role === "admin" ? <Classes /> : <Navigate to="/" />} />
-          <Route path="/admin/attendance" element={role === "admin" ? <AdminAttendance /> : <Navigate to="/" />} />
-          <Route path="/admin/grades" element={role === "admin" ? <AdminGrades /> : <Navigate to="/" />} />
-          <Route path="/admin/notices" element={role === "admin" ? <AdminNotices /> : <Navigate to="/" />} />
-          <Route path="/admin/settings" element={role === "admin" ? <AdminSettings /> : <Navigate to="/" />} />
-          <Route path="/admin/invite-codes" element={role === "admin" ? <InviteCodes /> : <Navigate to="/" />} />
-          <Route path="/admin/academic-years" element={role === "admin" ? <AcademicYears /> : <Navigate to="/" />} />
-          <Route path="/admin/subjects" element={role === "admin" ? <Subjects /> : <Navigate to="/" />} />
-          <Route path="/admin/calendar" element={role === "admin" ? <SchoolCalendar /> : <Navigate to="/" />} />
-          <Route path="/admin/fee-structure" element={role === "admin" ? <FeeStructure /> : <Navigate to="/" />} />
-          <Route path="/admin/fee-records" element={role === "admin" ? <FeeRecords /> : <Navigate to="/" />} />
-          <Route path="/admin/teacher-attendance" element={role === "admin" ? <AdminTeacherAttendance /> : <Navigate to="/" />} />
-          <Route path="/admin/teacher-attendance-config" element={role === "admin" ? <TeacherAttendanceConfig /> : <Navigate to="/" />} />
-          <Route path="/admin/parent-links" element={role === "admin" ? <ParentLinks /> : <Navigate to="/" />} />
-          <Route path="/admin/admin-management" element={role === "admin" ? <AdminManagement /> : <Navigate to="/" />} />
-          <Route path="/admin/subscription" element={role === "admin" ? <AdminSubscription /> : <Navigate to="/" />} />
-          <Route path="/admin/platform-subscriptions" element={role === "admin" ? <PlatformSubscriptions /> : <Navigate to="/" />} />
-          <Route path="/admin/refer" element={role === "admin" ? <ReferSchool /> : <Navigate to="/" />} />
-          <Route path="/admin/referrals" element={role === "admin" ? <Referrals /> : <Navigate to="/" />} />
-          <Route path="/admin/recycle-bin" element={role === "admin" ? <RecycleBin /> : <Navigate to="/" />} />
-          <Route path="/admin/students/:id" element={role === "admin" ? <StudentProfile /> : <Navigate to="/" />} />
-          <Route path="/admin/teachers/:id" element={role === "admin" ? <TeacherProfile /> : <Navigate to="/" />} />
+        {/* Platform admin routes moved off the school shell */}
+        <Route path="/admin/platform-subscriptions" element={<Navigate to="/platform/subscriptions" replace />} />
+        <Route path="/admin/referrals" element={<Navigate to="/platform/referrals" replace />} />
+
+        {/* Platform Admin Shell — Sqool Pilot staff only */}
+        <Route element={<ShellGuard shell="platform"><DashboardLayout /></ShellGuard>}>
+          <Route path="/platform" element={<Navigate to="/platform/subscriptions" replace />} />
+          <Route path="/platform/subscriptions" element={<PlatformSubscriptions />} />
+          <Route path="/platform/referrals" element={<Referrals />} />
         </Route>
 
-        {/* Teacher routes */}
-        <Route element={<DashboardLayout role="teacher" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
-          <Route path="/teacher" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherDashboard /> : <Navigate to="/" />} />
-          <Route path="/teacher/class" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <MyClass /> : <Navigate to="/" />} />
-          <Route path="/teacher/attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendance /> : <Navigate to="/" />} />
-          <Route path="/teacher/grades" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherGrades /> : <Navigate to="/" />} />
-          <Route path="/teacher/my-attendance" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherAttendancePage /> : <Navigate to="/" />} />
-          <Route path="/teacher/notices" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherNotices /> : <Navigate to="/" />} />
-          <Route path="/teacher/settings" element={(role === "teacher" || (role === "admin" && hasTeacherRole)) ? <TeacherSettings /> : <Navigate to="/" />} />
+        {/* School Admin/Management Shell — owners and permitted sub-admins */}
+        <Route element={<ShellGuard shell="school"><DashboardLayout /></ShellGuard>}>
+          <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/teachers" element={<Teachers />} />
+          <Route path="/admin/students" element={<Students />} />
+          <Route path="/admin/classes" element={<Classes />} />
+          <Route path="/admin/attendance" element={<AdminAttendance />} />
+          <Route path="/admin/grades" element={<AdminGrades />} />
+          <Route path="/admin/notices" element={<AdminNotices />} />
+          <Route path="/admin/settings" element={<AdminSettings />} />
+          <Route path="/admin/invite-codes" element={<InviteCodes />} />
+          <Route path="/admin/academic-years" element={<AcademicYears />} />
+          <Route path="/admin/subjects" element={<Subjects />} />
+          <Route path="/admin/calendar" element={<SchoolCalendar />} />
+          <Route path="/admin/fee-structure" element={<FeeStructure />} />
+          <Route path="/admin/fee-records" element={<FeeRecords />} />
+          <Route path="/admin/teacher-attendance" element={<AdminTeacherAttendance />} />
+          <Route path="/admin/teacher-attendance-config" element={<TeacherAttendanceConfig />} />
+          <Route path="/admin/parent-links" element={<ParentLinks />} />
+          <Route path="/admin/admin-management" element={<AdminManagement />} />
+          <Route path="/admin/subscription" element={<AdminSubscription />} />
+          <Route path="/admin/refer" element={<ReferSchool />} />
+          <Route path="/admin/recycle-bin" element={<RecycleBin />} />
+          <Route path="/admin/students/:id" element={<StudentProfile />} />
+          <Route path="/admin/teachers/:id" element={<TeacherProfile />} />
         </Route>
 
-        {/* Parent routes */}
-        <Route element={<DashboardLayout role="parent" userName={userName} userEmail={userEmail} displayName={displayName} schoolName={schoolName} adminTitle={adminTitle} />}>
-          <Route path="/parent" element={role === "parent" ? (hasLinkedChildren ? <ParentDashboard /> : <Navigate to="/parent-connect" />) : <Navigate to="/" />} />
-          <Route path="/parent/attendance" element={role === "parent" ? <ParentAttendance /> : <Navigate to="/" />} />
-          <Route path="/parent/grades" element={role === "parent" ? <ParentGrades /> : <Navigate to="/" />} />
-          <Route path="/parent/notices" element={role === "parent" ? <ParentNotices /> : <Navigate to="/" />} />
-          <Route path="/parent/fees" element={role === "parent" ? <ParentFees /> : <Navigate to="/" />} />
-          <Route path="/parent/settings" element={role === "parent" ? <ParentSettings /> : <Navigate to="/" />} />
+        {/* Teacher Shell */}
+        <Route element={<ShellGuard shell="teacher" allow={allowTeachingStaff}><DashboardLayout /></ShellGuard>}>
+          <Route path="/teacher" element={<TeacherDashboard />} />
+          <Route path="/teacher/class" element={<MyClass />} />
+          <Route path="/teacher/attendance" element={<TeacherAttendance />} />
+          <Route path="/teacher/grades" element={<TeacherGrades />} />
+          <Route path="/teacher/my-attendance" element={<TeacherAttendancePage />} />
+          <Route path="/teacher/notices" element={<TeacherNotices />} />
+          <Route path="/teacher/settings" element={<TeacherSettings />} />
+        </Route>
+
+        {/* Parent Shell */}
+        <Route element={<ShellGuard shell="parent"><DashboardLayout /></ShellGuard>}>
+          <Route path="/parent" element={<ParentDashboard />} />
+          <Route path="/parent/attendance" element={<ParentAttendance />} />
+          <Route path="/parent/grades" element={<ParentGrades />} />
+          <Route path="/parent/notices" element={<ParentNotices />} />
+          <Route path="/parent/fees" element={<ParentFees />} />
+          <Route path="/parent/settings" element={<ParentSettings />} />
+        </Route>
+
+        {/* Student Shell */}
+        <Route element={<ShellGuard shell="student"><DashboardLayout /></ShellGuard>}>
+          <Route path="/student" element={<StudentDashboard />} />
         </Route>
 
         <Route path="*" element={<PageNotFound />} />
@@ -317,7 +234,11 @@ const AuthenticatedApp = () => {
     }
   }
 
-  return <RoleRouter />;
+  return (
+    <AuthorizationProvider>
+      <AppRoutes />
+    </AuthorizationProvider>
+  );
 };
 
 function App() {
