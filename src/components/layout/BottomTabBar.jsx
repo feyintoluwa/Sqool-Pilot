@@ -1,7 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
-  LayoutDashboard, GraduationCap, BookCopy, ClipboardList, Trophy, Receipt, Bell,
+  LayoutDashboard, GraduationCap, BookCopy, ClipboardList, Trophy, Receipt, Bell, School, ShieldCheck,
 } from "@/lib/icons";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useState } from "react";
@@ -27,6 +27,11 @@ const TAB_CONFIG = {
     { label: "Attendance", icon: ClipboardList, path: "/parent/attendance" },
     { label: "Grades", icon: Trophy, path: "/parent/grades" },
     { label: "Fees", icon: Receipt, path: "/parent/fees" },
+  ],
+  platform: [
+    { label: "Overview", icon: LayoutDashboard, path: "/platform" },
+    { label: "Schools", icon: School, path: "/platform/schools" },
+    { label: "Audit", icon: ShieldCheck, path: "/platform/audit" },
   ],
 };
 

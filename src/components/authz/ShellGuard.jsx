@@ -3,6 +3,7 @@ import { Loader2 } from "@/lib/icons";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import AccessDeniedScreen from "./AccessDeniedScreen";
 import AccessReviewPending from "./AccessReviewPending";
+import SuspendedSchoolScreen from "./SuspendedSchoolScreen";
 
 /**
  * Renders a dashboard shell only when the resolved account belongs to it.
@@ -21,6 +22,7 @@ export default function ShellGuard({ shell, allow, children }) {
   }
 
   if (!context) return <Navigate to="/login" replace />;
+  if (context.auth_state === "platform_suspended") return <SuspendedSchoolScreen context={context} />;
   if (context.auth_state === "needs_owner_review") return <AccessReviewPending context={context} />;
 
   // No school relationship yet (still onboarding): let the root route decide.

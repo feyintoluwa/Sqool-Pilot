@@ -67,10 +67,23 @@ const roleNavSections = {
 
   platform: [
   {
-    section: "Platform",
+    section: "Overview",
     items: [
-    { label: "All Subscriptions", icon: School, path: "/platform/subscriptions" },
+    { label: "Dashboard", icon: LayoutDashboard, path: "/platform" }]
+
+  },
+  {
+    section: "Management",
+    items: [
+    { label: "Schools", icon: School, path: "/platform/schools" },
+    { label: "All Subscriptions", icon: CreditCard, path: "/platform/subscriptions" },
     { label: "Referrals", icon: Award, path: "/platform/referrals" }]
+
+  },
+  {
+    section: "System",
+    items: [
+    { label: "Activity & Audit Logs", icon: ShieldCheck, path: "/platform/audit" }]
 
   }],
 
@@ -217,7 +230,10 @@ export default function Sidebar({ role, isOpen, onToggle }) {
               <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">{section.section}</p>
               <div className="space-y-0.5">
                 {section.items.map((item) => {
-                const isActive = location.pathname === item.path;
+                // Nested routes (e.g. a school detail page) keep their section lit.
+                const isActive =
+                  location.pathname === item.path ||
+                  (item.path !== "/" && location.pathname.startsWith(`${item.path}/`));
                 const notifType = pathToNotifType[item.path];
                 const unread = notifType ? countByType[notifType] || 0 : 0;
                 const photoBadge = item.path === "/admin/teacher-attendance" ? pendingPhotoCount : 0;

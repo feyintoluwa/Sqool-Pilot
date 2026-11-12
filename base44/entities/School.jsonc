@@ -68,6 +68,31 @@
         }
       }
     },
+    "platform_status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "suspended"
+      ],
+      "default": "active",
+      "description": "Platform-level standing of the school account. Suspended schools cannot sign in. Absent means active."
+    },
+    "platform_suspended_reason": {
+      "type": "string",
+      "description": "Why the platform suspended this school",
+      "rls": {
+        "read": {
+          "user_condition": {
+            "role": "admin"
+          }
+        }
+      }
+    },
+    "platform_suspended_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the platform suspended this school"
+    },
     "logo_url": {
       "type": "string",
       "description": "URL of the school logo image"

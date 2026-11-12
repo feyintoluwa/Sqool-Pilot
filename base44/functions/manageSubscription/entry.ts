@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { checkReferralConversion } from "../../shared/referralReward.ts";
+import { recordPlatformAudit } from "../../shared/platform.ts";
 
 Deno.serve(async (req) => {
   try {
@@ -17,6 +18,24 @@ Deno.serve(async (req) => {
     }
 
     const now = new Date().toISOString();
+
+    // Best effort: every platform subscription change lands in the audit trail.
+    const auditSubscription = async (actionKey, subscriptionId, schoolId, detail) => {
+      const school = schoolId
+        ? await base44.asServiceRole.entities.School.get(schoolId).catch(() => null)
+        : null;
+      await recordPlatformAudit(base44, {
+        user,
+        req,
+        action: actionKey,
+        category: 'subscription',
+        school,
+        targetType: 'Subscription',
+        targetId: subscriptionId,
+        targetName: school?.name || '',
+        details: detail,
+      }).catch(() => null);
+    };
 
     if (action === 'activate') {
       // Manually activate a subscription for a school
@@ -49,6 +68,7 @@ Deno.serve(async (req) => {
       if (sub) {
         await base44.asServiceRole.entities.Subscription.update(sub.id, updates);
         await checkReferralConversion(base44, school_id);
+        await auditSubscription('SUBSCRIPTION_ACTIVATED', sub.id, school_id, `Activated ${plan} for ${duration_months || 1} month(s)${notes ? ` — ${notes}` : ''}`);
         return Response.json({ success: true, action: 'activate', subscription_id: sub.id });
       } else {
         const created = await base44.asServiceRole.entities.Subscription.create({
@@ -64,6 +84,7 @@ Deno.serve(async (req) => {
           notes,
         });
         await checkReferralConversion(base44, school_id);
+        await auditSubscription('SUBSCRIPTION_ACTIVATED', created.id, school_id, `Activated ${plan} for ${duration_months || 1} month(s)${notes ? ` — ${notes}` : ''}`);
         return Response.json({ success: true, action: 'activate', subscription_id: created.id });
       }
 
@@ -87,6 +108,7 @@ Deno.serve(async (req) => {
         subscription_status: 'active',
         notes: notes || sub.notes,
       });
+      await auditSubscription('SUBSCRIPTION_EXTENDED', subscription_id, sub.school_id, `Extended by ${duration_months} month(s)${notes ? ` — ${notes}` : ''}`);
       return Response.json({ success: true, action: 'extend' });
 
     } else if (action === 'suspend') {
@@ -97,6 +119,10 @@ Deno.serve(async (req) => {
         subscription_status: 'suspended',
         notes,
       });
+      const suspendedRow = (
+        await base44.asServiceRole.entities.Subscription.filter({ id: subscription_id }, '-created_date', 1)
+      )[0];
+      await auditSubscription('SUBSCRIPTION_SUSPENDED', subscription_id, suspendedRow?.school_id, `Suspended${notes ? ` — ${notes}` : ''}`);
       return Response.json({ success: true, action: 'suspend' });
 
     } else if (action === 'cancel') {
@@ -107,6 +133,10 @@ Deno.serve(async (req) => {
         subscription_status: 'expired',
         notes,
       });
+      const cancelledRow = (
+        await base44.asServiceRole.entities.Subscription.filter({ id: subscription_id }, '-created_date', 1)
+      )[0];
+      await auditSubscription('SUBSCRIPTION_EXPIRED', subscription_id, cancelledRow?.school_id, `Cancelled${notes ? ` — ${notes}` : ''}`);
       return Response.json({ success: true, action: 'cancel' });
 
     } else {

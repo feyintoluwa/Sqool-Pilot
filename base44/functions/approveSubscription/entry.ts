@@ -1,5 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { checkReferralConversion } from "../../shared/referralReward.ts";
+import { recordPlatformAudit } from "../../shared/platform.ts";
+
+const AUDIT_ACTIONS = {
+  approve: 'SUBSCRIPTION_APPROVED',
+  reject: 'SUBSCRIPTION_REJECTED',
+  suspend: 'SUBSCRIPTION_SUSPENDED',
+  expire: 'SUBSCRIPTION_EXPIRED',
+};
 
 Deno.serve(async (req) => {
   try {
@@ -51,6 +59,26 @@ Deno.serve(async (req) => {
     }
 
     await base44.asServiceRole.entities.Subscription.update(subscription_id, updates);
+
+    // Best effort: a failed audit write must never fail the payment decision.
+    const subscriptionRow = (
+      await base44.asServiceRole.entities.Subscription.filter({ id: subscription_id }, '-created_date', 1)
+    )[0];
+    const school = subscriptionRow
+      ? await base44.asServiceRole.entities.School.get(subscriptionRow.school_id).catch(() => null)
+      : null;
+    await recordPlatformAudit(base44, {
+      user,
+      req,
+      action: AUDIT_ACTIONS[action] || 'SUBSCRIPTION_UPDATED',
+      category: 'subscription',
+      school,
+      targetType: 'Subscription',
+      targetId: subscription_id,
+      targetName: school?.name || '',
+      details: `${action}${notes ? ` — ${notes}` : ''}`,
+    }).catch(() => null);
+
     return Response.json({ success: true, action });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });

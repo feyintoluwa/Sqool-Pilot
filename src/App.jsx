@@ -42,6 +42,10 @@ const ParentLinks = lazy(() => import("./pages/admin/ParentLinks"));
 const AdminManagement = lazy(() => import("./pages/admin/AdminManagement"));
 const AdminSubscription = lazy(() => import("./pages/admin/Subscription"));
 const PlatformSubscriptions = lazy(() => import("./pages/admin/PlatformSubscriptions"));
+const PlatformOverview = lazy(() => import("./pages/platform/Overview"));
+const PlatformSchools = lazy(() => import("./pages/platform/Schools"));
+const PlatformSchoolDetail = lazy(() => import("./pages/platform/SchoolDetail"));
+const PlatformAuditLog = lazy(() => import("./pages/platform/AuditLog"));
 const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
 const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
@@ -154,7 +158,10 @@ function AppRoutes() {
 
         {/* Platform Admin Shell — Sqool Pilot staff only */}
         <Route element={<ShellGuard shell="platform"><DashboardLayout /></ShellGuard>}>
-          <Route path="/platform" element={<Navigate to="/platform/subscriptions" replace />} />
+          <Route path="/platform" element={<PlatformOverview />} />
+          <Route path="/platform/schools" element={<PlatformSchools />} />
+          <Route path="/platform/schools/:id" element={<PlatformSchoolDetail />} />
+          <Route path="/platform/audit" element={<PlatformAuditLog />} />
           <Route path="/platform/subscriptions" element={<PlatformSubscriptions />} />
           <Route path="/platform/referrals" element={<Referrals />} />
         </Route>

@@ -1,0 +1,90 @@
+{
+  "name": "PlatformAuditLog",
+  "type": "object",
+  "properties": {
+    "actor_id": {
+      "type": "string",
+      "description": "user_id of the platform administrator"
+    },
+    "actor_name": {
+      "type": "string"
+    },
+    "actor_email": {
+      "type": "string"
+    },
+    "action": {
+      "type": "string",
+      "description": "Machine action key, e.g. SCHOOL_SUSPENDED, SUBSCRIPTION_EXTENDED, SCHOOL_INSPECTED"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "school",
+        "subscription",
+        "inspection",
+        "settings",
+        "access"
+      ],
+      "default": "school",
+      "description": "Grouping used by the audit screens"
+    },
+    "target_type": {
+      "type": "string",
+      "description": "e.g. School, Subscription"
+    },
+    "target_id": {
+      "type": "string"
+    },
+    "target_name": {
+      "type": "string"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "School the action affected, when applicable"
+    },
+    "school_name": {
+      "type": "string"
+    },
+    "details": {
+      "type": "string",
+      "description": "Human readable summary of what changed",
+      "maxLength": 2000
+    },
+    "previous_value": {
+      "type": "string",
+      "description": "JSON of the values before the change",
+      "maxLength": 2000
+    },
+    "new_value": {
+      "type": "string",
+      "description": "JSON of the values after the change",
+      "maxLength": 2000
+    },
+    "ip_address": {
+      "type": "string"
+    },
+    "user_agent": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "actor_id",
+    "action"
+  ],
+  "rls": {
+    "create": {
+      "id": null
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "id": null
+    },
+    "delete": {
+      "id": null
+    }
+  }
+}

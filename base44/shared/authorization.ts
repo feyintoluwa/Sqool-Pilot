@@ -115,7 +115,7 @@ export function shellForRole(role) {
 }
 
 function homeRouteFor({ account_type, shell, role, has_linked_children, needs_onboarding }) {
-  if (account_type === 'platform_admin') return '/platform/subscriptions';
+  if (account_type === 'platform_admin') return '/platform';
   if (needs_onboarding) return '/school-register';
   if (shell === 'school') return '/admin';
   if (shell === 'teacher') return '/teacher';
@@ -218,6 +218,11 @@ async function deriveSchoolContext(base44, user) {
     : [];
   const schoolById = new Map(schoolRows.map((school) => [school.id, school]));
 
+  // A platform suspension blocks every account at that school.
+  const suspendedSchoolIds = new Set(
+    schoolRows.filter((school) => school?.platform_status === 'suspended').map((school) => school.id)
+  );
+
   const candidates = [];
   const suspended = [];
 
@@ -261,6 +266,7 @@ async function deriveSchoolContext(base44, user) {
 
   if (staff.length) {
     const schoolId = staffSchools[0];
+    if (suspendedSchoolIds.has(schoolId)) return { state: 'platform_suspended', school_id: schoolId };
     const best = staff
       .slice()
       .sort((a, b) => (ROLE_PRECEDENCE[b.role] || 0) - (ROLE_PRECEDENCE[a.role] || 0))[0];
@@ -285,6 +291,8 @@ async function deriveSchoolContext(base44, user) {
   }
 
   if (parentLinks.length) {
+    const suspendedLink = parentLinks.find((link) => link.school_id && suspendedSchoolIds.has(link.school_id));
+    if (suspendedLink) return { state: 'platform_suspended', school_id: suspendedLink.school_id };
     const ordered = parentLinks
       .slice()
       .sort((a, b) => String(a.created_date || '').localeCompare(String(b.created_date || '')));
@@ -368,6 +376,17 @@ async function resolvedFromStored(base44, user) {
   // Missing school (or no name) means the stored link is stale — re-derive.
   if (!school || !school.name) return null;
 
+  // Suspended by the platform: refuse the shell without re-deriving anything.
+  if (school.platform_status === 'suspended') {
+    return buildContext(user, {
+      account_type: 'school_user',
+      school_id: user.school_id,
+      school_name: school.name || null,
+      role: user.school_role,
+      auth_state: 'platform_suspended',
+    });
+  }
+
   const isParentRole = user.school_role === 'parent';
   let hasLinkedChildren = Array.isArray(user.student_ids) && user.student_ids.length > 0;
   if (isParentRole && !hasLinkedChildren) {
@@ -450,6 +469,23 @@ export async function resolveAuthorizationContext(base44, user, options = {}) {
         account_type: 'school_user',
         auth_state: 'needs_owner_review',
         auth_review_reason: derived.reason,
+        auth_resolved_at: context.resolved_at,
+      }),
+    };
+  }
+
+  if (derived.state === 'platform_suspended') {
+    const context = buildContext(user, {
+      account_type: 'school_user',
+      school_id: derived.school_id || stored.school_id,
+      auth_state: 'platform_suspended',
+    });
+    return {
+      context,
+      patch: changed(user, {
+        account_type: 'school_user',
+        auth_state: 'platform_suspended',
+        auth_review_reason: '',
         auth_resolved_at: context.resolved_at,
       }),
     };
