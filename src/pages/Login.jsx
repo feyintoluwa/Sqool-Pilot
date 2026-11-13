@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Loader2, LogIn } from "@/lib/icons";
 import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
+import { sanitizeReturnTo } from "@/lib/safeRedirect";
 
 export default function Login() {
   const navigate = useNavigate();
@@ -16,8 +17,10 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const returnTo = new URLSearchParams(window.location.search).get("returnTo") ||
-    new URLSearchParams(window.location.search).get("from_url") || "/";
+  // The query string is attacker-controlled: only an in-app path is followed,
+  // never a scheme (javascript:, https://…) or another origin.
+  const searchParams = new URLSearchParams(window.location.search);
+  const returnTo = sanitizeReturnTo(searchParams.get("returnTo") || searchParams.get("from_url"));
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -27,7 +30,7 @@ export default function Login() {
       await base44.auth.loginViaEmailPassword(email, password);
       // Sign-in never guesses a dashboard. The app resolves the account's
       // authorization context once and routes from that single source.
-      window.location.href = returnTo && returnTo !== "/" ? returnTo : "/";
+      window.location.href = returnTo;
     } catch (err) {
       setError(err?.message || "Could not sign in. Check your email and password.");
       setLoading(false);
