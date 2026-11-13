@@ -103,6 +103,28 @@ export default function ParentLinks() {
     },
   });
 
+  // A parent who found their child from admission number + date of birth waits
+  // here until the school approves the link.
+  const reviewMutation = useMutation({
+    mutationFn: async ({ link, action }) => {
+      const res = await base44.functions.invoke("reviewParentLink", { link_id: link.id, action });
+      const data = res.data || res;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
+    onSuccess: (_data, variables) => {
+      qc.invalidateQueries({ queryKey: ["parent-links"] });
+      toast.success(
+        variables.action === "approve"
+          ? "Link approved — the parent can now see this child's records."
+          : "Request rejected."
+      );
+    },
+    onError: (e) => toast.error(e.message),
+  });
+
+  const pendingLinks = links.filter((l) => l.status === "pending");
+
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
 
   const filtered = links.filter((l) =>
@@ -141,6 +163,49 @@ export default function ParentLinks() {
         />
       </div>
 
+      {pendingLinks.length > 0 && (
+        <Card className="border border-warning/40 shadow-sm p-5 mb-5">
+          <div className="flex items-center gap-2 mb-1">
+            <Link2 className="h-4 w-4 text-warning" />
+            <h3 className="font-semibold text-sm">
+              {pendingLinks.length} link request{pendingLinks.length !== 1 ? "s" : ""} awaiting approval
+            </h3>
+          </div>
+          <p className="text-xs text-muted-foreground mb-4">
+            These parents matched a child with the admission number and date of birth. Approve only people you know are the child's guardian.
+          </p>
+          <div className="space-y-2">
+            {pendingLinks.map((link) => (
+              <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 bg-muted/40 rounded-xl px-4 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-sm font-medium">{getStudentName(link.student_id)}</p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {link.parent_email} · {link.relationship || "Guardian"}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    disabled={reviewMutation.isPending}
+                    onClick={() => reviewMutation.mutate({ link, action: "approve" })}
+                  >
+                    Approve
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    disabled={reviewMutation.isPending}
+                    onClick={() => reviewMutation.mutate({ link, action: "reject" })}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {isLoading ? (
         <div className="text-muted-foreground text-sm">Loading…</div>
       ) : Object.keys(grouped).length === 0 ? (
@@ -171,6 +236,12 @@ export default function ParentLinks() {
                       <Users className="h-4 w-4 text-muted-foreground" />
                       <span className="text-sm font-medium">{getStudentName(link.student_id)}</span>
                       <Badge variant="outline" className="text-xs">{link.relationship}</Badge>
+                      {link.status === "pending" && (
+                        <Badge variant="outline" className="text-xs border-warning/50 text-warning">Pending</Badge>
+                      )}
+                      {link.status === "rejected" && (
+                        <Badge variant="outline" className="text-xs text-muted-foreground">Rejected</Badge>
+                      )}
                     </div>
                     <Button
                       variant="ghost"

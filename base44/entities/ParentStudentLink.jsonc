@@ -32,6 +32,35 @@
       "default": "Guardian",
       "description": "Relationship between parent and student"
     },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected"
+      ],
+      "default": "approved",
+      "description": "Only an approved link grants the parent access to the child. Self-claims start as pending until a school administrator approves them; links created by the school are approved at creation. Records without a status are treated as approved."
+    },
+    "claimed_self": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when the parent created this request themselves from admission number + date of birth"
+    },
+    "approved_by": {
+      "type": "string",
+      "description": "School administrator email who approved or rejected the request"
+    },
+    "approved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the school approved or rejected the request"
+    },
+    "decision_note": {
+      "type": "string",
+      "description": "Optional note from the school administrator",
+      "maxLength": 500
+    },
     "description": {
       "type": "string",
       "description": "Optional free-form note",
@@ -46,16 +75,94 @@
   ],
   "rls": {
     "create": {
-      "data.school_id": "{{user.data.school_id}}"
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
     },
     "read": {
-      "data.school_id": "{{user.data.school_id}}"
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "data.parent_email": "{{user.email}}"
+        },
+        {
+          "created_by_id": "{{user.id}}"
+        }
+      ]
     },
     "update": {
-      "data.school_id": "{{user.data.school_id}}"
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
     },
     "delete": {
-      "data.school_id": "{{user.data.school_id}}"
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
     }
   }
 }

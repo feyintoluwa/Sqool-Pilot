@@ -392,9 +392,12 @@ async function resolvedFromStored(base44, user) {
   if (isParentRole && !hasLinkedChildren) {
     const links = await svc.entities.ParentStudentLink.filter(
       { parent_email: lower(user.email) },
-      { limit: 1 }
+      { limit: 20 }
     );
-    hasLinkedChildren = asList(links).length > 0;
+    // Only a school-approved link counts as a linked child
+    hasLinkedChildren = asList(links).some(
+      (link) => !link.status || link.status === 'approved'
+    );
   }
 
   const context = buildContext(user, {

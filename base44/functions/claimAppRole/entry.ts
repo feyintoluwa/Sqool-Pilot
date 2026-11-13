@@ -170,7 +170,12 @@ export default async function (req: Request): Promise<Response> {
       const links = await svc.entities.ParentStudentLink.filter({
         parent_email: String(user.email || '').toLowerCase().trim(),
       });
-      const schoolId = user.school_id || (links[0] ? links[0].school_id : null);
+      // Only a school-approved link attaches the parent to a school; a pending
+      // request is attached by the school when it approves.
+      const approvedSchoolId = (links || []).find(
+        (link) => !link.status || link.status === 'approved'
+      )?.school_id;
+      const schoolId = user.school_id || approvedSchoolId || null;
 
       await svc.entities.User.update(user.id, withValues({ app_role: 'parent', school_id: schoolId }));
       const studentIds = await syncParentStudentIds(base44, { id: user.id, email: user.email });

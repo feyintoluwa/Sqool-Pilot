@@ -1,6 +1,17 @@
-// student_ids on a User is trusted by access rules (a parent's Grade read), so it
-// must never be written by the account holder. Rebuild it from the verified
-// ParentStudentLink records and write it with the service role.
+// student_ids on a User is trusted by access rules (a parent's Grade, FeeRecord
+// and Attendance reads), so it must never be written by the account holder.
+// It is rebuilt from ParentStudentLink records the school has APPROVED and
+// written with the service role.
+//
+// A link is approved only when its status says so. Records created before the
+// approval workflow existed carry no status and count as approved; a self-claim
+// starts as 'pending' and grants nothing until a school administrator approves it.
+
+export function isApprovedLink(link: any): boolean {
+  if (!link) return false;
+  return !link.status || link.status === 'approved';
+}
+
 export async function syncParentStudentIds(base44: any, parent: { id?: string; email?: string } | string): Promise<string[]> {
   const email = String(typeof parent === 'string' ? parent : parent?.email || '')
     .toLowerCase()
@@ -23,7 +34,12 @@ export async function syncParentStudentIds(base44: any, parent: { id?: string; e
 
   const links = await svc.entities.ParentStudentLink.filter({ parent_email: email });
   const ids = Array.from(
-    new Set((links || []).map((link: any) => link.student_id).filter(Boolean))
+    new Set(
+      (links || [])
+        .filter(isApprovedLink)
+        .map((link: any) => link.student_id)
+        .filter(Boolean)
+    )
   );
 
   const current = Array.isArray(target.student_ids) ? target.student_ids : [];

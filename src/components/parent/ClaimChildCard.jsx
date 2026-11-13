@@ -57,8 +57,10 @@ export default function ClaimChildCard({ onLinked, compact = false }) {
         await base44.functions.invoke("claimAppRole", { role: "parent" });
       }
       toast({
-        title: "Child linked",
-        description: `${data.student?.full_name || "Your child"} is now linked to your account.`,
+        title: data.pending_approval ? "Request sent" : "Child linked",
+        description:
+          data.message ||
+          `${data.student?.full_name || "Your child"} is now linked to your account.`,
       });
       setAdmissionNumber("");
       setDateOfBirth("");

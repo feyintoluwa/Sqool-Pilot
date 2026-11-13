@@ -208,7 +208,11 @@ export default function ParentConnect() {
                 )}
 
                 {step === "success" && (
-                  <ConnectSuccess studentName={match?.student?.full_name} onViewDashboard={handleViewDashboard} />
+                  <ConnectSuccess
+                    studentName={match?.student?.full_name}
+                    schoolName={match?.school?.name}
+                    onViewDashboard={handleViewDashboard}
+                  />
                 )}
               </motion.div>
             </AnimatePresence>

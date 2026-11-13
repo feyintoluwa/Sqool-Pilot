@@ -1,5 +1,12 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
-import { findSchoolByUsername, findStudentByCredentials, checkExistingLink } from '../../shared/parentStudentClaim.ts';
+import {
+  findSchoolByUsername,
+  findStudentByCredentials,
+  findExistingLink,
+  consumeClaimAttempt,
+  clearClaimAttempts,
+  rateLimitResponse,
+} from '../../shared/parentStudentClaim.ts';
 import { syncParentStudentIds } from '../../shared/parentStudentIds.ts';
 
 export default async function(req: Request): Promise<Response> {
@@ -20,6 +27,11 @@ export default async function(req: Request): Promise<Response> {
     if (!admissionNumber) return Response.json({ error: 'Admission number is required', field: 'admissionNumber' }, { status: 400 });
     if (!dateOfBirth) return Response.json({ error: 'Date of birth is required', field: 'dateOfBirth' }, { status: 400 });
 
+    // Throttle before any lookup so the endpoint cannot be used to grind
+    // through admission numbers and dates of birth.
+    const limit = await consumeClaimAttempt(base44, user);
+    if (limit.blocked) return Response.json(rateLimitResponse(limit), { status: 429 });
+
     // 1. Find the school by username (service role — parent may not have school_id yet)
     const { error: schoolError, school } = await findSchoolByUsername(base44, schoolUsername);
     if (schoolError) return Response.json(schoolError, { status: schoolError.status });
@@ -28,13 +40,20 @@ export default async function(req: Request): Promise<Response> {
     const { error: studentError, student } = await findStudentByCredentials(base44, school.id, admissionNumber, dateOfBirth);
     if (studentError) return Response.json(studentError, { status: studentError.status });
 
-    // 3. Prevent duplicate links
-    const alreadyLinked = await checkExistingLink(base44, user.email, student.id);
-    if (alreadyLinked) {
-      return Response.json({ error: 'You are already linked to this child', field: 'admissionNumber' }, { status: 400 });
+    // 3. Prevent duplicate requests
+    const existing = await findExistingLink(base44, user.email, student.id);
+    if (existing && (existing.status || 'approved') !== 'rejected') {
+      return Response.json({
+        error: existing.status === 'pending'
+          ? 'Your request to link this child is already waiting for the school to approve it.'
+          : 'You are already linked to this child',
+        field: 'admissionNumber',
+        status: 400,
+      }, { status: 400 });
     }
 
-    // 4. Create the link
+    // 4. Record the request. It stays pending until the school approves it —
+    // knowing the admission number and date of birth is not proof of guardianship.
     await base44.asServiceRole.entities.ParentStudentLink.create({
       school_id: school.id,
       parent_id: user.id,
@@ -42,13 +61,19 @@ export default async function(req: Request): Promise<Response> {
       student_id: student.id,
       student_name: student.full_name,
       relationship: 'Guardian',
+      status: 'pending',
+      claimed_self: true,
     });
 
-    // The parent's linked children are derived from the verified link records
+    await clearClaimAttempts(base44, user.id);
+
+    // Access is rebuilt from approved links only, so this request grants nothing yet
     await syncParentStudentIds(base44, { id: user.id, email: user.email });
 
     return Response.json({
       success: true,
+      pending_approval: true,
+      message: `${school.name} must approve this link before you can see ${student.full_name}'s records.`,
       student_name: student.full_name,
       school_id: school.id,
     });

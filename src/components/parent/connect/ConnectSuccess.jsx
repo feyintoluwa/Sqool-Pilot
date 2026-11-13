@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { motion } from "framer-motion";
 import { CheckCircle2, ArrowRight } from "@/lib/icons";
 
-export default function ConnectSuccess({ studentName, onViewDashboard }) {
+export default function ConnectSuccess({ studentName, schoolName, onViewDashboard }) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 12 }}
@@ -20,14 +20,15 @@ export default function ConnectSuccess({ studentName, onViewDashboard }) {
       </motion.div>
 
       <div>
-        <h2 className="text-2xl font-bold text-foreground">You're connected! 🎉</h2>
+        <h2 className="text-2xl font-bold text-foreground">Request sent</h2>
         <p className="text-sm text-muted-foreground mt-2 max-w-sm mx-auto">
-          Your Sqool Pilot account is now connected to {studentName}'s school. You can view their attendance, grades, fees and school notices in one place.
+          {schoolName || "The school"} has been asked to approve your link to {studentName}.
+          Once it is approved you'll see their attendance, grades, fees and school notices here.
         </p>
       </div>
 
       <Button onClick={onViewDashboard} className="w-full h-11">
-        View my child's dashboard
+        Go to my dashboard
         <ArrowRight className="ml-2 h-4 w-4" />
       </Button>
     </motion.div>
