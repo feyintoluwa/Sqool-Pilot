@@ -9,6 +9,16 @@ Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
 
+    // Platform-admin only. This sweep writes notifications into every school's
+    // admin feed, so it must never run for an anonymous caller: only the
+    // scheduler (which runs as the app owner) or a signed-in platform admin
+    // may trigger it.
+    const user = await base44.auth
+      .me()
+      .catch((e) => (e.status === 401 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+    if (user.role !== 'admin') return Response.json({ error: 'Forbidden' }, { status: 403 });
+
     // Nigeria timezone offset = UTC+1
     const NIGERIA_OFFSET_HOURS = 1;
 
