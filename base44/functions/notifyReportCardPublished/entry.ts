@@ -1,79 +1,93 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { canManageReports } from '../../shared/schoolAdminAccess.ts';
 
 // Called from the admin Grades page when report cards are published.
 // Creates in-app notifications for parents via the service role (no email).
-// Resolves parent emails from BOTH the Student record and ParentStudentLink,
-// so all linked parents are notified (deduplicated).
+// Only an administrator of the school may notify its parents, and every name
+// and parent contact is read from the school's own records — never from the
+// request body — so the notification text cannot be supplied by the caller.
 
-export default async function(req) {
+const MAX_STUDENTS = 300;
+const BULK_LIMIT = 400;
+
+export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
+    const user = await base44.auth
+      .me()
+      .catch((e) => (e.status === 401 || e.status === 403 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { school_id, term, school_name, students } = await req.json();
+    const { school_id, term, students } = await req.json().catch(() => ({}));
 
     if (!school_id || !term || !Array.isArray(students)) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
     }
 
-    const termLabel = term.replace('_', ' ');
-    let notified = 0;
+    // The caller must be able to publish reports for THIS school.
+    const allowed = await canManageReports(base44, user, school_id);
+    if (!allowed) return Response.json({ error: 'Forbidden' }, { status: 403 });
 
-    // Preload all parent-student links for this school in one query
-    const allLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id });
-    const linksByStudent = {};
+    const studentIds = [...new Set(
+      students
+        .map((s) => (typeof s?.student_id === 'string' ? s.student_id : null))
+        .filter((id) => !!id && /^[a-f0-9]{24}$/i.test(id))
+    )].slice(0, MAX_STUDENTS);
+
+    if (studentIds.length === 0) return Response.json({ success: true, notified: 0 });
+
+    const termLabel = String(term).replace('_', ' ');
+
+    // Names and primary parent contacts come from the database, scoped to this school.
+    const studentRows = await base44.asServiceRole.entities.Student.filter({
+      school_id,
+      id: { $in: studentIds },
+    });
+    const studentById = new Map(studentRows.map((s) => [s.id, s]));
+
+    // All linked parents for these students, in one query.
+    const allLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({
+      school_id,
+      student_id: { $in: studentIds },
+    });
+    const linksByStudent = new Map();
     for (const link of allLinks) {
-      if (!linksByStudent[link.student_id]) linksByStudent[link.student_id] = [];
-      linksByStudent[link.student_id].push(link);
+      if (!linksByStudent.has(link.student_id)) linksByStudent.set(link.student_id, []);
+      linksByStudent.get(link.student_id).push(link);
     }
 
-    for (const student of students) {
-      if (!student.student_id) continue;
+    const notifications = [];
+    for (const studentId of studentIds) {
+      const student = studentById.get(studentId);
+      if (!student) continue;
 
-      // Collect all parent emails for this student (deduplicated)
-      const parentRecipients = new Map(); // email -> { name }
-
-      // 1. Primary parent on the Student record
-      if (student.parent_email) {
-        parentRecipients.set(student.parent_email.toLowerCase().trim(), {
-          name: student.parent_name || 'Parent/Guardian',
-        });
+      const recipients = new Set();
+      if (student.parent_email) recipients.add(student.parent_email.toLowerCase().trim());
+      for (const link of linksByStudent.get(studentId) || []) {
+        if (link.parent_email) recipients.add(link.parent_email.toLowerCase().trim());
       }
+      if (recipients.size === 0) continue;
 
-      // 2. All linked parents via ParentStudentLink
-      const links = linksByStudent[student.student_id] || [];
-      for (const link of links) {
-        if (link.parent_email) {
-          const email = link.parent_email.toLowerCase().trim();
-          if (!parentRecipients.has(email)) {
-            parentRecipients.set(email, {
-              name: 'Parent/Guardian',
-            });
-          }
-        }
-      }
-
-      if (parentRecipients.size === 0) continue;
-
-      for (const [email] of parentRecipients) {
-        await base44.asServiceRole.entities.Notification.create({
+      for (const email of recipients) {
+        notifications.push({
           school_id,
           recipient_email: email,
           recipient_role: 'parent',
           type: 'grade',
-          title: `Report card available – ${student.full_name}`,
+          title: `Report card available – ${student.full_name || 'your child'}`,
           message: `${termLabel} results are now published.`,
-          ref_id: student.student_id,
+          ref_id: student.id,
           link: '/parent/grades',
           is_read: false,
         });
-
-        notified++;
       }
     }
 
-    return Response.json({ success: true, notified });
+    for (let i = 0; i < notifications.length; i += BULK_LIMIT) {
+      await base44.asServiceRole.entities.Notification.bulkCreate(notifications.slice(i, i + BULK_LIMIT));
+    }
+
+    return Response.json({ success: true, notified: notifications.length });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

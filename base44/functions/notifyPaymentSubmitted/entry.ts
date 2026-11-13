@@ -1,27 +1,47 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireSchoolBillingAccess, PaymentError } from '../../shared/subscriptionPayments.ts';
 
-Deno.serve(async (req) => {
+// Emails the platform admins when a school submits a payment receipt.
+// Only a school administrator of that subscription's school may trigger it,
+// and only while the subscription is actually awaiting verification — so the
+// endpoint cannot be used to mail-bomb the platform-admin inboxes.
+
+export default async function (req) {
   try {
     const base44 = createClientFromRequest(req);
-    const { subscription_id } = await req.json();
+    const user = await base44.auth
+      .me()
+      .catch((e) => (e.status === 401 || e.status === 403 ? null : Promise.reject(e)));
+    if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+
+    const { subscription_id } = await req.json().catch(() => ({}));
 
     if (!subscription_id) {
       return Response.json({ error: 'subscription_id is required' }, { status: 400 });
     }
 
-    // Fetch subscription
+    if (!/^[a-f0-9]{24}$/i.test(String(subscription_id))) {
+      return Response.json({ error: 'Subscription not found' }, { status: 404 });
+    }
+
     const subscriptions = await base44.asServiceRole.entities.Subscription.filter({ id: subscription_id });
     const subscription = subscriptions[0];
     if (!subscription) {
       return Response.json({ error: 'Subscription not found' }, { status: 404 });
     }
 
-    // Fetch school
+    // Proves the caller administers this subscription's school.
+    await requireSchoolBillingAccess(base44, subscription.school_id);
+
+    // Only a genuinely submitted payment raises the alert.
+    if (subscription.subscription_status !== 'pending_payment') {
+      return Response.json({ success: true, notified: 0, skipped: 'not_pending_payment' });
+    }
+
     const schools = await base44.asServiceRole.entities.School.filter({ id: subscription.school_id });
     const school = schools[0];
     const schoolName = school?.name || 'Unknown School';
 
-    // Fetch all platform admin users
     const platformAdmins = await base44.asServiceRole.entities.User.filter({ role: 'admin' });
 
     const subject = `[Sqool Pilot] New Payment Submitted — ${schoolName}`;
@@ -39,19 +59,24 @@ Please log in to the Sqool Pilot platform dashboard to review and approve this s
 — Sqool Pilot System
     `.trim();
 
-    // Notify all platform admins
-    for (const admin of platformAdmins) {
-      if (admin.email) {
-        await base44.asServiceRole.integrations.Core.SendEmail({
-          to: admin.email,
-          subject,
-          body,
-        });
-      }
+    const recipients = platformAdmins.filter((admin) => admin.email);
+    for (let i = 0; i < recipients.length; i += 6) {
+      await Promise.allSettled(
+        recipients.slice(i, i + 6).map((admin) =>
+          base44.asServiceRole.integrations.Core.SendEmail({
+            to: admin.email,
+            subject,
+            body,
+          })
+        )
+      );
     }
 
-    return Response.json({ success: true, notified: platformAdmins.length });
+    return Response.json({ success: true, notified: recipients.length });
   } catch (error) {
+    if (error instanceof PaymentError) {
+      return Response.json({ error: error.message }, { status: error.status });
+    }
     return Response.json({ error: error.message }, { status: 500 });
   }
-});
+}

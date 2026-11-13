@@ -24,6 +24,36 @@ export async function isSchoolOwner(base44, user, schoolId) {
   return !!school.created_by_id && school.created_by_id === user.id;
 }
 
+/** True when this signed-in user may publish report cards for the given school. */
+export async function canManageReports(base44, user, schoolId) {
+  if (!user) return false;
+  // Platform admin (Base44 workspace admin)
+  if (user.role === "admin") return true;
+  if (user.app_role !== "admin") return false;
+  if (!schoolId || user.school_id !== schoolId) return false;
+
+  const { items: schools } = await base44.asServiceRole.entities.School.filter(
+    { id: schoolId },
+    { limit: 1 }
+  );
+  const school = schools[0] || null;
+  const ownerId = school?.created_by_id;
+  if (!ownerId) return false;
+
+  // School owner — proven by the server-recorded creator
+  if (ownerId === user.id) return true;
+
+  const { items: adminRows } = await base44.asServiceRole.entities.SchoolAdmin.filter(
+    { school_id: schoolId, user_id: user.id, status: "active" },
+    { limit: 1 }
+  );
+  const adminRow = adminRows[0] || null;
+  if (!adminRow || adminRow.can_manage_reports !== true) return false;
+
+  // Only a grant stamped by the school's creator carries permissions
+  return adminRow.created_by_id === ownerId;
+}
+
 /** True when this signed-in user may manage fees for the given school. */
 export async function canManageFees(base44, user, schoolId) {
   if (!user) return false;
