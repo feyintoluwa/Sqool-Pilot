@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 
 // Called from the teacher attendance page after submission.
 // Creates in-app notifications for parents of absent students (no email).
@@ -32,7 +33,10 @@ Deno.serve(async (req) => {
     });
 
     // Preload all parent-student links for this school in one query
-    const allLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id });
+    // Only school-approved guardians are contacted; pending or rejected
+    // self-claims must not learn about a child's attendance.
+    const allLinks = (await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id }))
+      .filter(isApprovedLink);
     const linksByStudent = {};
     for (const link of allLinks) {
       if (!linksByStudent[link.student_id]) linksByStudent[link.student_id] = [];

@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 
 const DEFAULT_SCALE = [
   { grade: "A", min: 70, max: 100, remark: "Excellent" },
@@ -47,7 +48,9 @@ Deno.serve(async (req) => {
         parent_email: user.email,
         student_id,
       });
-      authorized = links.length > 0;
+      // Only a school-approved link grants access — pending and rejected
+      // self-claims must not expose a child's report card.
+      authorized = links.some(isApprovedLink);
     }
 
     if (!authorized) {
