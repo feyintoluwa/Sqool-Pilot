@@ -125,7 +125,21 @@
     },
     "_delete_code_expires": {
       "type": "string",
-      "description": "ISO datetime when the deletion code expires"
+      "description": "ISO datetime when the deletion code expires",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "_delete_type": {
       "type": "string",
