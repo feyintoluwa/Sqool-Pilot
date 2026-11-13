@@ -2,7 +2,11 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isR2Key, presignObject, schoolIdFromKey } from '../../shared/r2Storage.ts';
 
 // Turns stored teacher photo keys into short-lived viewing links.
-// Callers only ever receive links for photos belonging to their own school.
+// Teacher reference photos are biometric enrollment images, so links are only
+// issued to the platform admin, to the school's own administrators, and to a
+// teacher for their own photo. Parents and students never receive them.
+
+const teacherIdFromKey = (key: string): string | null => key.split('/')[2] || null;
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -16,11 +20,26 @@ export default async function (req: Request): Promise<Response> {
     if (keys.length === 0) return Response.json({ urls: {} });
 
     const isPlatformAdmin = user.role === 'admin';
-    const schoolId = user.school_id;
+    const appRole = user.data?.app_role || user.app_role;
+    const schoolId = user.data?.school_id || user.school_id;
+    const isSchoolAdmin = appRole === 'admin' && !!schoolId;
+
+    // A teacher may view their own reference photo (e.g. while re-submitting).
+    let ownTeacherId: string | null = null;
+    if (!isPlatformAdmin && !isSchoolAdmin && schoolId) {
+      const teachers = await base44.asServiceRole.entities.Teacher.filter({ user_id: user.id });
+      ownTeacherId = teachers.find((t: any) => t.school_id === schoolId)?.id || null;
+    }
+
     const urls: Record<string, string> = {};
 
     for (const key of keys) {
-      if (!isPlatformAdmin && (!schoolId || schoolIdFromKey(key) !== schoolId)) continue;
+      const keySchoolId = schoolIdFromKey(key);
+      const allowed =
+        isPlatformAdmin ||
+        (isSchoolAdmin && keySchoolId === schoolId) ||
+        (!!ownTeacherId && keySchoolId === schoolId && teacherIdFromKey(key) === ownTeacherId);
+      if (!allowed) continue;
       urls[key] = await presignObject(key, 'GET', 300);
     }
 

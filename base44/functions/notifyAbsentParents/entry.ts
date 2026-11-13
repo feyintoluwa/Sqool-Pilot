@@ -1,8 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 
-// Called from the teacher attendance page after submission.
-// Creates in-app notifications for parents of absent students (no email).
+// Called from the teacher attendance page after a submission is saved.
+// The caller cannot state who was absent: absences are re-read from the saved
+// attendance ledger for that class and date, and the caller must be a teacher
+// of that class or an administrator of that school. Creates in-app
+// notifications for parents only (no email).
 
 Deno.serve(async (req) => {
   try {
@@ -11,19 +14,64 @@ Deno.serve(async (req) => {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { school_id, class_id, date, attendance_records, school_name } = await req.json();
+    const body = await req.json().catch(() => ({}));
+    const { school_id, class_id, date } = body || {};
 
-    if (!school_id || !class_id || !date || !attendance_records) {
+    if (!class_id || !date) {
       return Response.json({ error: 'Missing required fields' }, { status: 400 });
+    }
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      return Response.json({ error: 'Invalid attendance date' }, { status: 400 });
+    }
+
+    const appRole = user.data?.app_role || user.app_role;
+    const userSchoolId = user.data?.school_id || user.school_id;
+    const isPlatformAdmin = user.role === 'admin';
+
+    // The class record is the source of truth for the school being notified.
+    const classRecord = await base44.asServiceRole.entities.Class.get(class_id).catch(() => null);
+    if (!classRecord) return Response.json({ error: 'Class not found' }, { status: 404 });
+    const schoolId = classRecord.school_id;
+    if (!schoolId) return Response.json({ error: 'Class not found' }, { status: 404 });
+
+    // A caller may not point the notification run at another school.
+    if (school_id && school_id !== schoolId) {
+      return Response.json({ error: 'Not authorized for this school' }, { status: 403 });
+    }
+
+    let authorized = isPlatformAdmin;
+    if (!authorized) {
+      const teachers = await base44.asServiceRole.entities.Teacher.filter({ user_id: user.id });
+      const teacher = teachers.find((t: any) => t.school_id === schoolId);
+      if (teacher) {
+        authorized =
+          classRecord.teacher_id === teacher.id ||
+          (classRecord.teacher_ids || []).includes(teacher.id);
+      }
+    }
+    if (!authorized && appRole === 'admin' && userSchoolId === schoolId) authorized = true;
+    if (!authorized) {
+      return Response.json({ error: 'Not authorized for this class' }, { status: 403 });
+    }
+
+    // Absences come from the saved ledger only, never from the request body.
+    const savedRecords = await base44.asServiceRole.entities.Attendance.filter({
+      school_id: schoolId,
+      class_id,
+      date,
+    });
+    const absentStudentIds = new Set(
+      savedRecords.filter((r: any) => r.status === 'absent').map((r: any) => r.student_id),
+    );
+    if (absentStudentIds.size === 0) {
+      return Response.json({ success: true, notified: 0 });
     }
 
     // Get students for this class
     const students = await base44.asServiceRole.entities.Student.filter({
-      school_id,
+      school_id: schoolId,
       class_id,
     });
-
-    const studentMap = Object.fromEntries(students.map((s) => [s.id, s]));
 
     // Format date nicely
     const [year, month, day] = date.split('-');
@@ -35,7 +83,7 @@ Deno.serve(async (req) => {
     // Preload all parent-student links for this school in one query
     // Only school-approved guardians are contacted; pending or rejected
     // self-claims must not learn about a child's attendance.
-    const allLinks = (await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id }))
+    const allLinks = (await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id: schoolId }))
       .filter(isApprovedLink);
     const linksByStudent = {};
     for (const link of allLinks) {
@@ -46,10 +94,8 @@ Deno.serve(async (req) => {
     let notified = 0;
     const notifiedEmails = new Set();
 
-    for (const record of attendance_records) {
-      if (record.status !== 'absent') continue;
-      const student = studentMap[record.student_id];
-      if (!student) continue;
+    for (const student of students) {
+      if (!absentStudentIds.has(student.id)) continue;
 
       // Collect all parent emails for this student (deduplicated)
       const parentRecipients = new Map();
@@ -75,7 +121,7 @@ Deno.serve(async (req) => {
         notifiedEmails.add(email);
 
         await base44.asServiceRole.entities.Notification.create({
-          school_id,
+          school_id: schoolId,
           recipient_email: email,
           recipient_role: 'parent',
           type: 'attendance',
