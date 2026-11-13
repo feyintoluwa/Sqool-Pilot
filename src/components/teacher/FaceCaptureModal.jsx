@@ -4,8 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { getFaceEmbedding, getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
-import { resolvePhotoUrl, uploadTeacherPhoto } from "@/lib/photoStorage";
+import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
+import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import { compareEmbeddings } from "@/lib/faceEmbedding";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
@@ -239,27 +239,11 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       const descriptor = (descriptorRows?.items || descriptorRows || [])[0];
       let referenceEmbedding = descriptor?.embedding || null;
 
-      // 5. One-time backfill: teachers approved before descriptors were stored
-      //    get one generated from their existing reference photo, so the photo
-      //    never has to be read again on later clock-ins.
-      if (!referenceEmbedding && teacher?.reference_photo_url && teacher?.photo_status === "approved") {
-        setStatusText("Setting up face recognition from your reference photo…");
-        try {
-          const referencePhotoUrl = await resolvePhotoUrl(teacher.reference_photo_url);
-          referenceEmbedding = referencePhotoUrl ? await getEmbeddingFromUrl(referencePhotoUrl) : null;
-          if (referenceEmbedding) {
-            await base44.functions.invoke("saveTeacherEmbedding", {
-              teacher_id: teacher.id,
-              embedding: referenceEmbedding,
-            });
-          }
-        } catch (e) {
-          // Migration failed — fall through to error below
-        }
-      }
-
+      // 5. The template always comes from the school's approval of the reference
+      //    photo, never from this device. If it is missing, an admin has to finish
+      //    the setup — the teacher cannot generate it here.
       if (!referenceEmbedding) {
-        setError("Face recognition is not set up. Please set up a reference photo first.");
+        setError("Face recognition isn't ready for your account yet. Ask your school admin to finish setting up your reference photo.");
         setStep("preview");
         setStatusText("");
         return;

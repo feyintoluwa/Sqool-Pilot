@@ -37,19 +37,24 @@ export default async function(req: Request): Promise<Response> {
       const descriptorRes = await base44.asServiceRole.entities.TeacherFaceDescriptor.filter({ school_id: schoolId });
       const descriptors = descriptorRes?.items || descriptorRes || [];
 
-      const covered = new Set(descriptors.map((d) => d.teacher_id));
+      // A descriptor only counts as ready once it was derived from the photo the
+      // school approved. Older templates came from a browser-submitted vector, so
+      // they are listed here too and regenerated from the approved photo.
+      const byTeacher = new Map(descriptors.map((d) => [d.teacher_id, d]));
+      const isReady = (t) => !!byTeacher.get(t.id)?.certified_at;
       const missing = teachers.filter(
-        (t) => !covered.has(t.id) && t.photo_status === 'approved' && t.reference_photo_url,
+        (t) => !isReady(t) && t.photo_status === 'approved' && t.reference_photo_url,
       );
 
       return Response.json({
         total: teachers.length,
-        covered: teachers.filter((t) => covered.has(t.id)).length,
+        covered: teachers.filter((t) => isReady(t)).length,
         withoutPhoto: teachers.filter((t) => !t.reference_photo_url).length,
         missing: missing.map((t) => ({
           id: t.id,
           full_name: t.full_name,
           reference_photo_url: t.reference_photo_url,
+          had_template: byTeacher.has(t.id),
         })),
       });
     }
@@ -75,6 +80,7 @@ export default async function(req: Request): Promise<Response> {
         teacher_id: teacher.id,
         embedding,
         source: 'backfill',
+        certified: true,
       });
 
       return Response.json({ status: 'saved', teacher_id: teacher.id });

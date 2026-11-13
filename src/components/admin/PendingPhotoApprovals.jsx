@@ -6,16 +6,42 @@ import { Badge } from "@/components/ui/badge";
 import { Check, X, Loader2, ScanFace } from "@/lib/icons";
 import { toast } from "sonner";
 import usePhotoUrls from "@/hooks/usePhotoUrls";
+import { getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
+import { resolvePhotoUrl } from "@/lib/photoStorage";
 
 export default function PendingPhotoApprovals({ teachers }) {
   const qc = useQueryClient();
   const resolvePhoto = usePhotoUrls((teachers || []).map((t) => t.pending_photo_url));
 
   const reviewMutation = useMutation({
-    mutationFn: ({ teacherId, action }) =>
-      base44.functions.invoke("reviewTeacherPhoto", { teacher_id: teacherId, action }),
-    onSuccess: (_data, vars) => {
-      toast.success(vars.action === "approve" ? "Photo approved" : "Photo rejected");
+    // The face template is derived here, from the photo being approved, and sent with
+    // the approval. A teacher's own browser never supplies the template.
+    mutationFn: async ({ teacherId, action, pendingPhotoUrl }) => {
+      let embedding = null;
+      if (action === "approve") {
+        try {
+          await loadFaceModels();
+          const photoUrl = await resolvePhotoUrl(pendingPhotoUrl);
+          embedding = photoUrl ? await getEmbeddingFromUrl(photoUrl) : null;
+        } catch {
+          embedding = null;
+        }
+      }
+      const res = await base44.functions.invoke("reviewTeacherPhoto", {
+        teacher_id: teacherId,
+        action,
+        ...(embedding ? { embedding } : {}),
+      });
+      return res.data;
+    },
+    onSuccess: (data, vars) => {
+      if (vars.action !== "approve") {
+        toast.success("Photo rejected");
+      } else if (data?.descriptor) {
+        toast.success("Photo approved and face recognition set up");
+      } else {
+        toast.warning("Photo approved, but no face could be read from it. Ask the teacher for a clearer photo, then generate it from Face descriptors on the Teachers page.");
+      }
       qc.invalidateQueries({ queryKey: ["pending-photo-approvals"] });
       qc.invalidateQueries({ queryKey: ["teachers"] });
     },
@@ -58,7 +84,7 @@ export default function PendingPhotoApprovals({ teachers }) {
                 size="sm"
                 className="rounded-lg bg-emerald-600 hover:bg-emerald-700"
                 disabled={reviewMutation.isPending}
-                onClick={() => reviewMutation.mutate({ teacherId: t.id, action: "approve" })}
+                onClick={() => reviewMutation.mutate({ teacherId: t.id, action: "approve", pendingPhotoUrl: t.pending_photo_url })}
               >
                 <Check className="h-4 w-4 mr-1" />Approve
               </Button>
@@ -77,7 +103,8 @@ export default function PendingPhotoApprovals({ teachers }) {
       </div>
       {reviewMutation.isPending && (
         <div className="p-2 flex items-center justify-center gap-2 text-sm text-muted-foreground border-t border-border">
-          <Loader2 className="h-4 w-4 animate-spin" />Processing…
+          <Loader2 className="h-4 w-4 animate-spin" />
+          {reviewMutation.variables?.action === "approve" ? "Reading the photo…" : "Processing…"}
         </div>
       )}
     </Card>

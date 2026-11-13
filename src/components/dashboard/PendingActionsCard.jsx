@@ -5,7 +5,7 @@ import { AlertTriangle, UserCheck, BookOpen, CreditCard, ClipboardList, ChevronR
 export default function PendingActionsCard({ teachers = [], classes = [], attendance = [], feeRecords = [] }) {
   const today = new Date().toISOString().slice(0, 10);
 
-  const pendingPhotos = teachers.filter((t) => t.photo_status === "pending_approval").length;
+  const pendingPhotos = teachers.filter((t) => t.photo_status === "pending_approval" || !!t.pending_photo_url).length;
   const unassignedClasses = classes.filter((c) => !c.teacher_id).length;
   const overdueFees = feeRecords.filter((r) => r.status === "overdue" || r.status === "flagged").length;
 

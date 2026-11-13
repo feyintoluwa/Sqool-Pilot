@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle, ShieldCheck } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
+import { loadFaceModels } from "@/lib/faceRecognition";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
@@ -107,14 +107,10 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
     if (!source || !teacher) return;
     setStep("saving");
     setError(null);
-    setStatusText("Loading face recognition model…");
+    setStatusText("Preparing photo…");
 
     try {
-      // 1. Ensure models are loaded
-      await loadFaceModels();
-
-      // 2. Generate embedding locally from the captured photo
-      setStatusText("Analyzing photo…");
+      // 1. Draw the captured frame
       const canvas = canvasRef.current;
       const img = new Image();
       img.src = source;
@@ -123,24 +119,17 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
       canvas.height = img.height;
       canvas.getContext("2d").drawImage(img, 0, 0);
 
-      const embedding = await getFaceEmbedding(canvas);
-      if (!embedding) {
-        setError("No face detected in the photo. Please ensure your face is clearly visible and try again.");
-        setStep("preview");
-        return;
-      }
-
-      // 3. Upload the photo straight to private storage (for admin review / display)
+      // 2. Upload the photo to private storage (for admin review / display)
       setStatusText("Uploading photo…");
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
       const photoKey = await uploadTeacherPhoto(teacher.id, blob);
 
-      // 4. Submit photo key + embedding to backend (no Gemini call)
+      // 3. Submit the photo. The school derives the face template from it when
+      //    they approve it, so nothing about the face is computed on this device.
       setStatusText("Saving…");
       const res = await base44.functions.invoke("submitTeacherPhoto", {
         teacher_id: teacher.id,
         selfie_url: photoKey,
-        selfie_embedding: embedding,
       });
 
       if (res.data?.status === "pending_approval") {
@@ -148,10 +137,10 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
         stopCamera();
         onSaved?.({ status: "pending_approval" });
         onClose();
-      } else if (res.data?.status === "updated") {
-        toast.success("Reference photo updated successfully.");
+      } else if (res.data?.status === "pending_update") {
+        toast.success("New photo sent to your school admin for approval. Your current photo stays in use for clock-in.");
         stopCamera();
-        onSaved?.({ status: "updated", url: photoKey });
+        onSaved?.({ status: "pending_update" });
         onClose();
       } else if (res.data?.error) {
         setError(res.data.error);
@@ -176,7 +165,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Camera className="h-5 w-5" />{isUpdate ? "Update Face Recognition" : "Set Up Face Recognition"}</DialogTitle>
-          <DialogDescription>{isUpdate ? "Take a new selfie. We'll verify it matches your current photo before updating." : "Take a clear selfie for attendance verification. An admin will approve it before use."}</DialogDescription>
+          <DialogDescription>{isUpdate ? "Take a new selfie. An admin will approve it before it replaces your current photo." : "Take a clear selfie for attendance verification. An admin will approve it before use."}</DialogDescription>
         </DialogHeader>
 
         {/* Privacy assurance */}

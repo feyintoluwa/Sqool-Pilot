@@ -98,7 +98,7 @@ export default function FaceDescriptorBackfillDialog({ open, onClose }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><ScanFace className="h-5 w-5" />Face descriptors</DialogTitle>
           <DialogDescription>
-            Clock-in verification needs a stored face descriptor for each teacher. Teachers approved before descriptors were stored can have one generated here from their approved photo.
+            Clock-in verification needs a face descriptor derived from each teacher's approved reference photo. Generate the missing ones here — this also rebuilds any older descriptor that was created before the school approved the photo.
           </DialogDescription>
         </DialogHeader>
 
@@ -114,7 +114,7 @@ export default function FaceDescriptorBackfillDialog({ open, onClose }) {
                 <p className="text-lg font-semibold font-mono">{status.covered}</p>
               </div>
               <div className="px-3 py-2.5">
-                <p className="text-xs text-muted-foreground">Needs descriptor</p>
+                <p className="text-xs text-muted-foreground">Needs setup</p>
                 <p className="text-lg font-semibold font-mono">{missingCount}</p>
               </div>
               <div className="px-3 py-2.5">

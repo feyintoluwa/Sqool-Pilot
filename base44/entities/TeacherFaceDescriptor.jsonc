@@ -15,7 +15,7 @@
       "items": {
         "type": "number"
       },
-      "description": "128-dimensional face descriptor generated in the browser from the teacher's approved reference photo. Biometric data \u2014 never displayed in the UI."
+      "description": "128-dimensional face descriptor derived from the teacher's approved reference photo. Biometric data \u2014 never displayed in the UI."
     },
     "model": {
       "type": "string",
@@ -32,6 +32,11 @@
       ],
       "default": "enrollment",
       "description": "How this descriptor was produced"
+    },
+    "certified_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When a school admin approved the reference photo this descriptor was derived from. Templates without it were created from a browser-submitted vector before approval-certified enrollment and should be regenerated from the approved photo."
     },
     "captured_at": {
       "type": "string",

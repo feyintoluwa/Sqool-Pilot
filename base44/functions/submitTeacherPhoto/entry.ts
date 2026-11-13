@@ -1,15 +1,18 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { validateImageUrl, compareEmbeddings } from "../../shared/faceVerification.ts";
-import { getTeacherDescriptor, saveTeacherDescriptor } from "../../shared/faceDescriptors.ts";
+import { validateImageUrl } from "../../shared/faceVerification.ts";
 import { isR2Key, keyBelongsTo, headObject, deleteObject, MAX_PHOTO_BYTES } from "../../shared/r2Storage.ts";
 
-// Handles teacher reference photo submission with two flows:
-// 1. INITIAL (no reference_photo_url yet): stores as pending_photo_url and
-//    sets photo_status to "pending_approval" — admin must approve before use.
-//    The client also sends a face descriptor generated locally from the selfie.
-// 2. UPDATE (reference_photo_url exists): the client sends a selfie_embedding
-//    generated locally. Server compares it against the stored descriptor
-//    (pure cosine similarity — no AI API). If matched, updates photo + embedding.
+// Handles a teacher's reference photo submission — the first photo or a replacement.
+//
+// Trust boundary: neither the photo nor the face template that guards clock-in is
+// taken from the teacher's browser. Every submitted photo waits for a school admin
+// to approve it, and the stored face descriptor is derived from that approved photo
+// by the approving admin's session (see reviewTeacherPhoto). An embedding sent with
+// this request is ignored, so a hand-crafted or borrowed vector can never become the
+// template a teacher is later checked against.
+//
+// A replacement photo never interrupts clock-in: the current approved photo stays in
+// place (and in use) until an admin approves the new one.
 //
 // All notifications are in-app only — no email sends.
 
@@ -19,7 +22,7 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { teacher_id, selfie_url, selfie_embedding } = await req.json();
+    const { teacher_id, selfie_url } = await req.json();
     if (!teacher_id || !selfie_url) {
       return Response.json({ error: 'Missing teacher_id or selfie_url' }, { status: 400 });
     }
@@ -52,7 +55,7 @@ export default async function(req: Request): Promise<Response> {
       validateImageUrl(selfie_url);
     }
 
-    // Fetch school + admin emails once (used by both flows)
+    // Fetch school + admin emails for the review notifications
     const schools = await base44.asServiceRole.entities.School.filter({ id: teacher.school_id });
     const school = schools[0];
     const schoolName = school?.name || 'your school';
@@ -66,126 +69,56 @@ export default async function(req: Request): Promise<Response> {
       adminEmails.push(school.admin_email);
     }
 
-    if (!teacher.reference_photo_url) {
-      // ── INITIAL submission — goes to pending approval ──
-      await base44.asServiceRole.entities.Teacher.update(teacher.id, {
-        pending_photo_url: selfie_url,
-        photo_status: 'pending_approval' as const,
-      });
+    // A replacement keeps the approved photo (and therefore clock-in) working until
+    // an admin signs off on the new one.
+    const hasApprovedPhoto = teacher.photo_status === 'approved' && !!teacher.reference_photo_url;
+    const previousPending = teacher.pending_photo_url;
 
-      // The descriptor is stored in the admin-only TeacherFaceDescriptor entity,
-      // never on the teacher record. It becomes usable once the photo is approved.
-      if (selfie_embedding && Array.isArray(selfie_embedding)) {
-        await saveTeacherDescriptor(base44, {
-          school_id: teacher.school_id,
-          teacher_id: teacher.id,
-          embedding: selfie_embedding,
-          source: 'enrollment',
-        });
-      }
-
-      // In-app notification for the teacher
-      if (teacher.email) {
-        await base44.asServiceRole.entities.Notification.create({
-          school_id: teacher.school_id,
-          recipient_email: teacher.email,
-          recipient_role: 'teacher',
-          type: 'photo',
-          title: 'Reference photo submitted',
-          message: `Your face reference photo has been submitted to ${schoolName} for verification. A school administrator will review and approve it shortly.`,
-          ref_id: teacher.id,
-          link: '/teacher/my-attendance',
-          is_read: false,
-        }).catch((e) => console.warn(`Teacher notification failed: ${e.message}`));
-      }
-
-      // In-app notification for all admins
-      for (const email of adminEmails) {
-        await base44.asServiceRole.entities.Notification.create({
-          school_id: teacher.school_id,
-          recipient_email: email,
-          recipient_role: 'admin',
-          type: 'photo',
-          title: 'New photo awaiting approval',
-          message: `${teacher.full_name} submitted a face reference photo for review.`,
-          ref_id: teacher.id,
-          link: '/admin/teacher-attendance',
-          is_read: false,
-        }).catch((e) => console.warn(`Admin notification failed: ${e.message}`));
-      }
-
-      return Response.json({ status: 'pending_approval' });
-    }
-
-    // ── UPDATE — compare embeddings server-side (no AI API) ──
-    if (!selfie_embedding || !Array.isArray(selfie_embedding)) {
-      if (storedKey) await deleteObject(selfie_url);
-      return Response.json({ error: 'Missing selfie_embedding for verification' }, { status: 400 });
-    }
-
-    const current = await getTeacherDescriptor(base44, teacher.id);
-    if (!current?.embedding) {
-      if (storedKey) await deleteObject(selfie_url);
-      return Response.json({ error: 'No existing face descriptor to verify against. Please contact your school administrator.' }, { status: 400 });
-    }
-
-    const result = compareEmbeddings(current.embedding, selfie_embedding);
-
-    if (!result.matched) {
-      // The shot was not the teacher — it is never kept.
-      if (storedKey) await deleteObject(selfie_url);
-      return Response.json({
-        error: 'Face verification failed. The captured photo does not match your current reference photo. If you are unable to update your photo, please contact your school administrator.',
-        similarity: result.similarity,
-      }, { status: 403 });
-    }
-
-    // Face matched — update the reference photo and embedding
-    const previousPhoto = teacher.reference_photo_url;
     await base44.asServiceRole.entities.Teacher.update(teacher.id, {
-      reference_photo_url: selfie_url,
+      pending_photo_url: selfie_url,
+      photo_status: hasApprovedPhoto ? 'approved' : 'pending_approval',
     });
 
-    // Drop the photo this one replaced
-    if (isR2Key(previousPhoto) && previousPhoto !== selfie_url) {
-      await deleteObject(previousPhoto);
+    // Drop a superseded, never-approved photo
+    if (isR2Key(previousPending) && previousPending !== selfie_url) {
+      await deleteObject(previousPending).catch(() => {});
     }
 
-    await saveTeacherDescriptor(base44, {
-      school_id: teacher.school_id,
-      teacher_id: teacher.id,
-      embedding: selfie_embedding,
-      source: 'photo_update',
-    });
+    // In-app notification for the teacher
+    if (teacher.email) {
+      await base44.asServiceRole.entities.Notification.create({
+        school_id: teacher.school_id,
+        recipient_email: teacher.email,
+        recipient_role: 'teacher',
+        type: 'photo',
+        title: hasApprovedPhoto ? 'New reference photo submitted' : 'Reference photo submitted',
+        message: hasApprovedPhoto
+          ? `Your new face reference photo has been submitted to ${schoolName} for verification. Your current photo stays in use until an administrator approves it.`
+          : `Your face reference photo has been submitted to ${schoolName} for verification. A school administrator will review and approve it shortly.`,
+        ref_id: teacher.id,
+        link: '/teacher/my-attendance',
+        is_read: false,
+      }).catch((e) => console.warn(`Teacher notification failed: ${e.message}`));
+    }
 
-    await base44.asServiceRole.entities.AuditLog.create({
-      school_id: teacher.school_id,
-      actor_id: user.id,
-      actor_name: user.full_name || user.email,
-      actor_email: user.email,
-      action: 'UPDATE_REFERENCE_PHOTO',
-      target_type: 'Teacher',
-      target_id: teacher.id,
-      target_name: teacher.full_name,
-      details: JSON.stringify({ similarity: result.similarity }),
-    });
-
-    // In-app notification for all admins about the photo update
+    // In-app notification for all admins
     for (const email of adminEmails) {
       await base44.asServiceRole.entities.Notification.create({
         school_id: teacher.school_id,
         recipient_email: email,
         recipient_role: 'admin',
         type: 'photo',
-        title: 'Face reference photo updated',
-        message: `${teacher.full_name} updated their face reference photo on ${schoolName}. The new photo was verified with ${result.similarity}% confidence.`,
+        title: 'New photo awaiting approval',
+        message: hasApprovedPhoto
+          ? `${teacher.full_name} submitted a replacement face reference photo for review.`
+          : `${teacher.full_name} submitted a face reference photo for review.`,
         ref_id: teacher.id,
         link: '/admin/teacher-attendance',
         is_read: false,
       }).catch((e) => console.warn(`Admin notification failed: ${e.message}`));
     }
 
-    return Response.json({ status: 'updated', similarity: result.similarity });
+    return Response.json({ status: hasApprovedPhoto ? 'pending_update' : 'pending_approval' });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

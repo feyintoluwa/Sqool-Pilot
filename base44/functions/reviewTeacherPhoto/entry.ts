@@ -1,11 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
-import { deleteTeacherDescriptor } from "../../shared/faceDescriptors.ts";
+import { deleteTeacherDescriptor, saveTeacherDescriptor } from "../../shared/faceDescriptors.ts";
 import { isR2Key, deleteObject } from "../../shared/r2Storage.ts";
 
 // Admin-only: approves or rejects a teacher's pending reference photo.
 // Approve moves pending_photo_url → reference_photo_url and sets status to "approved".
 // Reject clears pending_photo_url and sets status to "rejected".
+//
+// This is the only place a teacher's face template is created: the approving admin's
+// browser derives the descriptor from the photo being approved and sends it here, so
+// a teacher can never plant or shift the biometric template used to verify them.
 // All notifications are in-app only — no email sends.
+
+const isValidDescriptor = (value: unknown): value is number[] =>
+  Array.isArray(value) &&
+  value.length === 128 &&
+  value.every((v) => typeof v === 'number' && Number.isFinite(v));
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -19,7 +28,7 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Only admins can review photos' }, { status: 403 });
     }
 
-    const { teacher_id, action } = await req.json();
+    const { teacher_id, action, embedding } = await req.json();
     if (!teacher_id || !['approve', 'reject'].includes(action)) {
       return Response.json({ error: 'Invalid request' }, { status: 400 });
     }
@@ -33,7 +42,9 @@ export default async function(req: Request): Promise<Response> {
       return Response.json({ error: 'Not authorized' }, { status: 403 });
     }
 
-    if (teacher.photo_status !== 'pending_approval' || !teacher.pending_photo_url) {
+    // A first photo waits as "pending_approval"; a replacement keeps the teacher's
+    // existing approved photo live and is only flagged by pending_photo_url.
+    if (!teacher.pending_photo_url) {
       return Response.json({ error: 'No pending photo to review' }, { status: 400 });
     }
 
@@ -42,11 +53,33 @@ export default async function(req: Request): Promise<Response> {
     const schoolName = schools[0]?.name || 'your school';
 
     if (action === 'approve') {
+      const previousPhoto = teacher.reference_photo_url;
+      const approvedPhoto = teacher.pending_photo_url;
+
       await base44.asServiceRole.entities.Teacher.update(teacher.id, {
-        reference_photo_url: teacher.pending_photo_url,
+        reference_photo_url: approvedPhoto,
         pending_photo_url: null,
         photo_status: 'approved',
       });
+
+      // Store the template the admin's browser derived from this exact photo.
+      // Without one, the teacher has no face template and cannot clock in until
+      // the school generates it (Teachers page → Face descriptors).
+      const descriptor = isValidDescriptor(embedding) ? embedding : null;
+      if (descriptor) {
+        await saveTeacherDescriptor(base44, {
+          school_id: teacher.school_id,
+          teacher_id: teacher.id,
+          embedding: descriptor,
+          source: 'enrollment',
+          certified: true,
+        });
+      }
+
+      // Drop the approved photo this one replaced
+      if (isR2Key(previousPhoto) && previousPhoto !== approvedPhoto) {
+        await deleteObject(previousPhoto).catch(() => {});
+      }
 
       // In-app notification for the teacher
       if (teacher.email) {
@@ -72,18 +105,25 @@ export default async function(req: Request): Promise<Response> {
         target_type: 'Teacher',
         target_id: teacher.id,
         target_name: teacher.full_name,
-        details: JSON.stringify({ approved_photo: teacher.pending_photo_url }),
+        details: JSON.stringify({
+          approved_photo: approvedPhoto,
+          descriptor_generated: !!descriptor,
+        }),
       });
 
-      return Response.json({ status: 'approved' });
+      return Response.json({ status: 'approved', descriptor: !!descriptor });
     } else {
       await base44.asServiceRole.entities.Teacher.update(teacher.id, {
         pending_photo_url: null,
-        photo_status: 'rejected',
+        // A rejected replacement leaves the photo already in use (and clock-in) untouched.
+        photo_status: teacher.reference_photo_url ? 'approved' : 'rejected',
       });
 
-      // A rejected photo leaves no usable descriptor behind.
-      await deleteTeacherDescriptor(base44, teacher.id);
+      // A rejected first photo leaves no usable descriptor behind — but a rejected
+      // replacement must not wipe the template of the photo still in use.
+      if (!teacher.reference_photo_url) {
+        await deleteTeacherDescriptor(base44, teacher.id);
+      }
 
       // Remove the rejected photo from private storage.
       if (isR2Key(teacher.pending_photo_url)) {
@@ -98,7 +138,9 @@ export default async function(req: Request): Promise<Response> {
           recipient_role: 'teacher',
           type: 'photo',
           title: 'Reference photo rejected',
-          message: `Your face reference photo was not approved by ${schoolName}. Please submit a new, clear photo.`,
+          message: teacher.reference_photo_url
+            ? `Your new face reference photo was not approved by ${schoolName}. Your current photo stays in use — you can submit a clearer one any time.`
+            : `Your face reference photo was not approved by ${schoolName}. Please submit a new, clear photo.`,
           ref_id: teacher.id,
           link: '/teacher/my-attendance',
           is_read: false,
