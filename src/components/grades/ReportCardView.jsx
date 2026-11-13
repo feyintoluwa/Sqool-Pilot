@@ -2,6 +2,17 @@ import { useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Printer, X } from "@/lib/icons";
 
+// Student and school names are entered by school staff, so anything written into the
+// print document as markup must be escaped — otherwise a crafted name runs script here.
+const escapeHtml = (value) =>
+  String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;",
+  }[ch]));
+
 export default function ReportCardView({ reportCard, onClose }) {
   const printRef = useRef();
 
@@ -12,7 +23,7 @@ export default function ReportCardView({ reportCard, onClose }) {
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Report Card – ${reportCard.student.full_name}</title>
+        <title>Report Card – ${escapeHtml(reportCard.student.full_name)}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
           body { font-family: 'Times New Roman', serif; font-size: 12px; color: #000; background: #fff; }
