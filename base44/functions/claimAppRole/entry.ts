@@ -18,7 +18,39 @@ const findSchool = async (svc, schoolId) => {
 const canManageParents = async (svc, school, user) => {
   if (school.created_by_id === user.id) return true;
   const adminRecords = await svc.entities.SchoolAdmin.filter({ school_id: school.id, status: 'active' });
-  return (adminRecords || []).some((record) => record.user_id === user.id && record.can_manage_parents === true);
+  // Only a grant stamped by the school's creator carries permissions.
+  return (adminRecords || []).some(
+    (record) =>
+      record.user_id === user.id &&
+      record.can_manage_parents === true &&
+      record.created_by_id === school.created_by_id
+  );
+};
+
+// A SchoolAdmin record proves authority only when the school's recorded creator
+// stamped it. Creating a SchoolAdmin row is allowed for any admin-level account
+// in the school, so an unstamped record (one a sub-admin minted for someone
+// else) must never promote anyone — the same owner-stamp rule enforced in
+// shared/authorization.ts and shared/schoolAdminAccess.ts.
+const schoolFromGrant = async (svc, record, user) => {
+  if (!record?.school_id) return null;
+  const rows = await svc.entities.School.filter({ id: record.school_id });
+  const school = rows[0] || null;
+  if (!school) return null;
+  const ownerStamp = school.created_by_id;
+  const trusted = ownerStamp
+    ? ownerStamp === record.created_by_id || ownerStamp === user.id
+    : record.is_owner === true &&
+      String(record.email || '').toLowerCase() === String(user.email || '').toLowerCase();
+  return trusted ? school : null;
+};
+
+const firstStampedSchool = async (svc, records, user) => {
+  for (const record of records || []) {
+    const school = await schoolFromGrant(svc, record, user);
+    if (school) return school;
+  }
+  return null;
 };
 
 const withValues = (fields) => {
@@ -89,37 +121,19 @@ export default async function (req: Request): Promise<Response> {
     if (role === 'admin') {
       // Ownership is proven only by the server-set creator of the school record —
       // the mutable admin_email / admin_user_id fields are never trusted here.
-      const [owned, ownerRecords, adminRecords] = await Promise.all([
+      const [owned, ownerRecords, adminRecords, adminByEmail] = await Promise.all([
         svc.entities.School.filter({ created_by_id: user.id }),
         svc.entities.SchoolAdmin.filter({ user_id: user.id, is_owner: true, status: 'active' }),
         svc.entities.SchoolAdmin.filter({ user_id: user.id, status: 'active' }),
+        svc.entities.SchoolAdmin.filter({ email: user.email, status: 'active' }),
       ]);
 
-      let school = (owned || [])[0] || null;
-
-      if (!school) {
-        const ownerRecord = (ownerRecords || []).find((record) => record.school_id);
-        if (ownerRecord) {
-          const schools = await svc.entities.School.filter({ id: ownerRecord.school_id });
-          school = schools[0] || null;
-        }
-      }
-
-      if (!school) {
-        const invited = (adminRecords || []).find((record) => record.school_id);
-        if (invited) {
-          const schools = await svc.entities.School.filter({ id: invited.school_id });
-          school = schools[0] || null;
-        }
-      }
-      if (!school) {
-        const invitedByEmail = await svc.entities.SchoolAdmin.filter({ email: user.email, status: 'active' });
-        const record = (invitedByEmail || []).find((item) => item.school_id);
-        if (record) {
-          const schools = await svc.entities.School.filter({ id: record.school_id });
-          school = schools[0] || null;
-        }
-      }
+      // Only the creator's own school, or a grant the creator stamped, counts.
+      const school =
+        (owned || [])[0] ||
+        (await firstStampedSchool(svc, ownerRecords, user)) ||
+        (await firstStampedSchool(svc, adminRecords, user)) ||
+        (await firstStampedSchool(svc, adminByEmail, user));
 
       if (!school) {
         return Response.json({ error: 'No school is assigned to your account' }, { status: 403 });
@@ -137,9 +151,9 @@ export default async function (req: Request): Promise<Response> {
       ]);
 
       const ownedSchool = (owned || [])[0] || null;
-      const adminRecord = (adminRecords || []).find((record) => record.school_id);
-      if (ownedSchool || adminRecord) {
-        const schoolId = ownedSchool ? ownedSchool.id : adminRecord.school_id;
+      const grantedSchool = await firstStampedSchool(svc, adminRecords, user);
+      if (ownedSchool || grantedSchool) {
+        const schoolId = ownedSchool ? ownedSchool.id : grantedSchool.id;
         await svc.entities.User.update(user.id, withValues({ app_role: 'admin', school_id: schoolId }));
         return Response.json({ app_role: 'admin', school_id: schoolId });
       }
