@@ -83,3 +83,16 @@ export async function resolvePhotoUrl(value) {
   const urls = await resolvePhotoUrls([value]);
   return urls[value] || null;
 }
+
+// Resolves a stored photo into an inline data URL. Face detection reads the
+// photo's pixels, which is impossible from a cross-origin storage link, so the
+// server hands the bytes over directly.
+export async function resolvePhotoDataUrl(value) {
+  if (!value) return null;
+  if (!isR2PhotoKey(value)) return value;
+  const { data } = await base44.functions.invoke("r2PhotoViewUrl", {
+    keys: [value],
+    include_data: true,
+  });
+  return data?.data?.[value] || null;
+}

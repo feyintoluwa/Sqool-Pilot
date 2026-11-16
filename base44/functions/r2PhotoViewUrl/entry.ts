@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { isR2Key, presignObject, schoolIdFromKey } from '../../shared/r2Storage.ts';
+import { isR2Key, presignObject, schoolIdFromKey, getObjectDataUrl } from '../../shared/r2Storage.ts';
 
 // Turns stored teacher photo keys into short-lived viewing links.
 // Teacher reference photos are biometric enrollment images, so links are only
@@ -16,8 +16,12 @@ export default async function (req: Request): Promise<Response> {
 
     const body = await req.json().catch(() => ({}));
     const requested = Array.isArray(body?.keys) ? body.keys : [];
-    const keys = [...new Set(requested.filter((k: unknown) => isR2Key(k)))].slice(0, 50) as string[];
-    if (keys.length === 0) return Response.json({ urls: {} });
+    // "include_data" also returns the photo bytes inline, for face detection in
+    // the browser (a storage link's pixels cannot be read cross-origin).
+    const includeData = body?.include_data === true;
+    const limit = includeData ? 5 : 50;
+    const keys = [...new Set(requested.filter((k: unknown) => isR2Key(k)))].slice(0, limit) as string[];
+    if (keys.length === 0) return Response.json({ urls: {}, data: {} });
 
     const isPlatformAdmin = user.role === 'admin';
     const appRole = user.data?.app_role || user.app_role;
@@ -32,6 +36,7 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const urls: Record<string, string> = {};
+    const data: Record<string, string> = {};
 
     for (const key of keys) {
       const keySchoolId = schoolIdFromKey(key);
@@ -40,10 +45,15 @@ export default async function (req: Request): Promise<Response> {
         (isSchoolAdmin && keySchoolId === schoolId) ||
         (!!ownTeacherId && keySchoolId === schoolId && teacherIdFromKey(key) === ownTeacherId);
       if (!allowed) continue;
+      if (includeData) {
+        const inline = await getObjectDataUrl(key).catch(() => null);
+        if (inline) data[key] = inline;
+        continue;
+      }
       urls[key] = await presignObject(key, 'GET', 300);
     }
 
-    return Response.json({ urls });
+    return Response.json(includeData ? { urls, data } : { urls });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
   }

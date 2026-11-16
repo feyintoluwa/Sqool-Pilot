@@ -29,11 +29,12 @@ export function loadFaceModels() {
   return modelsLoaded;
 }
 
-// Loads an image from a URL into an HTMLImageElement (crossOrigin needed for canvas).
+// Loads an image from a URL into an HTMLImageElement. Cross-origin mode is only
+// requested for remote links — a data URL needs no CORS and would fail otherwise.
 function loadImage(url) {
   return new Promise((resolve, reject) => {
     const img = new Image();
-    img.crossOrigin = "anonymous";
+    if (/^https?:/i.test(url)) img.crossOrigin = "anonymous";
     img.onload = () => resolve(img);
     img.onerror = () => reject(new Error("Could not load image"));
     img.src = url;
@@ -41,18 +42,26 @@ function loadImage(url) {
 }
 
 // Detects the largest face in an image/video/canvas and returns a 128-dim embedding.
+// A second, more sensitive pass covers photos where the face is small or dim.
 // Returns null if no face is detected.
 export async function getFaceEmbedding(input) {
   const faceapi = await import("@vladmandic/face-api");
   await loadFaceModels();
 
-  const detection = await faceapi
-    .detectSingleFace(input, new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.4 }))
-    .withFaceLandmarks()
-    .withFaceDescriptor();
+  const passes = [
+    new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 }),
+    new faceapi.TinyFaceDetectorOptions({ inputSize: 512, scoreThreshold: 0.25 }),
+  ];
 
-  if (!detection) return null;
-  return Array.from(detection.descriptor); // 128 floats
+  for (const options of passes) {
+    const detection = await faceapi
+      .detectSingleFace(input, options)
+      .withFaceLandmarks()
+      .withFaceDescriptor();
+    if (detection) return Array.from(detection.descriptor); // 128 floats
+  }
+
+  return null;
 }
 
 // Generates an embedding from an image URL (used for reference photos).

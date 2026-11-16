@@ -7,7 +7,7 @@ import { Check, X, Loader2, ScanFace } from "@/lib/icons";
 import { toast } from "sonner";
 import usePhotoUrls from "@/hooks/usePhotoUrls";
 import { getEmbeddingFromUrl, loadFaceModels } from "@/lib/faceRecognition";
-import { resolvePhotoUrl } from "@/lib/photoStorage";
+import { resolvePhotoDataUrl } from "@/lib/photoStorage";
 
 export default function PendingPhotoApprovals({ teachers }) {
   const qc = useQueryClient();
@@ -18,13 +18,15 @@ export default function PendingPhotoApprovals({ teachers }) {
     // the approval. A teacher's own browser never supplies the template.
     mutationFn: async ({ teacherId, action, pendingPhotoUrl }) => {
       let embedding = null;
+      let photoUnreadable = false;
       if (action === "approve") {
         try {
           await loadFaceModels();
-          const photoUrl = await resolvePhotoUrl(pendingPhotoUrl);
-          embedding = photoUrl ? await getEmbeddingFromUrl(photoUrl) : null;
+          const photoData = await resolvePhotoDataUrl(pendingPhotoUrl);
+          if (!photoData) photoUnreadable = true;
+          else embedding = await getEmbeddingFromUrl(photoData);
         } catch {
-          embedding = null;
+          photoUnreadable = true;
         }
       }
       const res = await base44.functions.invoke("reviewTeacherPhoto", {
@@ -32,11 +34,13 @@ export default function PendingPhotoApprovals({ teachers }) {
         action,
         ...(embedding ? { embedding } : {}),
       });
-      return res.data;
+      return { ...res.data, photo_unreadable: photoUnreadable };
     },
     onSuccess: (data, vars) => {
       if (vars.action !== "approve") {
         toast.success("Photo rejected");
+      } else if (data?.photo_unreadable) {
+        toast.warning("The photo could not be opened, so no face was read from it. Ask the teacher to upload it again.");
       } else if (data?.descriptor) {
         toast.success("Photo approved and face recognition set up");
       } else {

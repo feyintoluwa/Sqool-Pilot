@@ -134,6 +134,38 @@ export async function headObject(key: string): Promise<{ exists: boolean; size: 
   return { exists: true, size: Number(res.headers.get("content-length") || 0) };
 }
 
+const BASE64_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function bytesToBase64(bytes: Uint8Array): string {
+  let out = "";
+  for (let i = 0; i < bytes.length; i += 3) {
+    const b0 = bytes[i];
+    const b1 = bytes[i + 1];
+    const b2 = bytes[i + 2];
+    out += BASE64_ALPHABET[b0 >> 2];
+    out += BASE64_ALPHABET[((b0 & 3) << 4) | ((b1 ?? 0) >> 4)];
+    out += b1 === undefined ? "=" : BASE64_ALPHABET[((b1 & 15) << 2) | ((b2 ?? 0) >> 6)];
+    out += b2 === undefined ? "=" : BASE64_ALPHABET[b2 & 63];
+  }
+  return out;
+}
+
+// Reads a stored photo and returns it as an inline data URL. Browsers cannot read
+// pixels from a presigned storage link (no CORS on the bucket), which is what
+// face detection needs, so the bytes are handed over same-origin instead.
+export async function getObjectDataUrl(
+  key: string,
+  maxBytes = MAX_PHOTO_BYTES
+): Promise<string | null> {
+  const url = await presignObject(key, "GET", 60);
+  const res = await fetch(url, { signal: AbortSignal.timeout(10000) });
+  if (!res.ok) return null;
+  const buffer = await res.arrayBuffer();
+  if (buffer.byteLength === 0 || buffer.byteLength > maxBytes) return null;
+  const contentType = res.headers.get("content-type") || "image/jpeg";
+  return `data:${contentType};base64,${bytesToBase64(new Uint8Array(buffer))}`;
+}
+
 // Best-effort removal of a stored photo (rejected or superseded shots).
 export async function deleteObject(key: string): Promise<void> {
   try {
