@@ -7,35 +7,65 @@ export function isR2PhotoKey(value) {
   return typeof value === "string" && value.startsWith(PREFIX);
 }
 
-// Uploads a captured photo straight to private storage and returns the object key.
-export async function uploadTeacherPhoto(teacherId, blob) {
-  const { data } = await base44.functions.invoke("r2PhotoUploadUrl", { teacher_id: teacherId });
-  if (!data?.upload_url || !data?.key) {
-    throw new Error("Could not prepare the photo upload. Please try again.");
-  }
-  // A stalled upload must fail with a message instead of spinning forever.
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 30000);
-  let res;
+export const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
+
+function blobToBase64(blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = String(reader.result || "");
+      const comma = result.indexOf(",");
+      resolve(comma >= 0 ? result.slice(comma + 1) : "");
+    };
+    reader.onerror = () => reject(new Error("Could not read the photo. Please try again."));
+    reader.readAsDataURL(blob);
+  });
+}
+
+// Large camera photos are shrunk before upload so a big file never stalls the
+// save or gets rejected for size.
+const SHRINK_ABOVE_BYTES = 800 * 1024;
+const MAX_EDGE = 1000;
+
+async function shrinkImage(blob) {
   try {
-    res = await fetch(data.upload_url, {
-      method: "PUT",
-      headers: { "Content-Type": data.content_type || "image/jpeg" },
-      body: blob,
-      signal: controller.signal,
+    const bitmap = await createImageBitmap(blob);
+    const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    canvas.getContext("2d").drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const resized = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.85));
+    return resized && resized.size < blob.size ? resized : blob;
+  } catch {
+    return blob;
+  }
+}
+
+// Uploads a captured photo to private storage: the server writes it to R2
+// directly (the browser is not allowed to PUT there itself) and returns the key.
+export async function uploadTeacherPhoto(teacherId, blob) {
+  if (!blob) throw new Error("Could not prepare the photo. Please try again.");
+  const photo = blob.size > SHRINK_ABOVE_BYTES ? await shrinkImage(blob) : blob;
+  if (photo.size > MAX_PHOTO_BYTES) {
+    throw new Error("That photo is too large. Please use an image under 2MB.");
+  }
+
+  const imageBase64 = await blobToBase64(photo);
+  try {
+    const res = await base44.functions.invoke("r2PhotoUpload", {
+      teacher_id: teacherId,
+      image_base64: imageBase64,
     });
-  } catch (err) {
-    if (err?.name === "AbortError") {
-      throw new Error("The photo upload timed out. Please check your connection and try again.");
+    if (!res?.data?.key) {
+      throw new Error(res?.data?.error || "The photo could not be saved. Please try again.");
     }
-    throw new Error("Could not upload the photo. Please check your connection and try again.");
-  } finally {
-    clearTimeout(timeout);
+    return res.data.key;
+  } catch (err) {
+    throw new Error(
+      err?.response?.data?.error || err?.message || "The photo could not be saved. Please try again."
+    );
   }
-  if (!res.ok) {
-    throw new Error("Could not upload the photo. Please check your connection and try again.");
-  }
-  return data.key;
 }
 
 // Resolves stored photo keys into short-lived viewing links.
