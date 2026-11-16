@@ -112,10 +112,20 @@
   * {
     @apply border-border outline-ring/50;
   }
+  /* The page canvas carries the app's own background, so the area the phone
+     paints for its status bar and around the app is never white. */
+  html {
+    background-color: hsl(var(--background));
+  }
   body {
     @apply bg-background text-foreground font-inter;
+    min-height: 100dvh;
     overflow-x: hidden;
     overscroll-behavior-y: none;
+  }
+  #root {
+    min-height: 100dvh;
+    background-color: hsl(var(--background));
   }
   button, [role="button"] {
     user-select: none;

@@ -17,6 +17,18 @@ export function ThemeProvider({ children }) {
       root.classList.remove("dark");
     }
     localStorage.setItem("sqool-theme", theme);
+
+    // Keep the phone's own status bar in step with the app, so it never shows a
+    // white strip above a dark screen.
+    root.style.colorScheme = theme;
+    const barColor = theme === "dark" ? "#080c16" : "#f5f7fa";
+    let meta = document.querySelector('meta[name="theme-color"]');
+    if (!meta) {
+      meta = document.createElement("meta");
+      meta.setAttribute("name", "theme-color");
+      document.head.appendChild(meta);
+    }
+    meta.setAttribute("content", barColor);
   }, [theme]);
 
   const setTheme = (t) => setThemeState(t);
