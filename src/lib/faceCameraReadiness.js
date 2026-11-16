@@ -9,12 +9,14 @@ import { loadFaceModels } from "@/lib/faceRecognition";
 // Raise it for dim schools, lower it for very bright outdoor light.
 export const MIN_BRIGHTNESS = 60;
 
-// The oval guide, in fractions of the frame. Must match the overlay's shape.
-export const OVAL = { rx: 0.24, ry: 0.34 };
-const FACE_MIN_HEIGHT = 0.3;
-const FACE_MAX_HEIGHT = 0.66;
-const CENTER_TOLERANCE = 0.08;
-const EDGE_MARGIN = 0.02;
+// The oval guide as the teacher sees it: 58% width by 78% height of the
+// preview, centred. Every measurement below is in those same preview
+// fractions, so "inside the oval" on screen is exactly what is checked.
+export const OVAL = { rx: 0.29, ry: 0.39 };
+const FACE_MIN_HEIGHT = 0.24;
+const FACE_MAX_HEIGHT = 0.82;
+// How far the face box may spill past the oval before it is called cropped.
+const OVAL_SLACK = 0.06;
 
 const BRIGHTNESS_W = 64;
 const BRIGHTNESS_H = 48;
@@ -42,13 +44,27 @@ export function measureBrightness(video) {
   return total / (data.length / 4);
 }
 
-function mapFaces(detections, videoWidth, videoHeight) {
+// Converts detection boxes (in video pixels) into fractions of the preview the
+// teacher is looking at. The preview uses object-cover, so the video is scaled
+// up and cropped to fill it — without undoing that crop a centred face can read
+// as off-centre and a face that fits the oval can read as too large.
+function mapFaces(detections, video) {
+  const vw = video.videoWidth || 1;
+  const vh = video.videoHeight || 1;
+  const dw = video.clientWidth || vw;
+  const dh = video.clientHeight || vh;
+  const scale = Math.max(dw / vw, dh / vh); // object-cover
+  const visW = dw / scale; // visible part of the video, in video pixels
+  const visH = dh / scale;
+  const offX = (vw - visW) / 2;
+  const offY = (vh - visH) / 2;
+
   return detections.map((det) => {
     const box = det.box || det;
-    const x = box.x / videoWidth;
-    const y = box.y / videoHeight;
-    const w = box.width / videoWidth;
-    const h = box.height / videoHeight;
+    const x = (box.x - offX) / visW;
+    const y = (box.y - offY) / visH;
+    const w = box.width / visW;
+    const h = box.height / visH;
     // The preview is mirrored, so horizontal positions are flipped to line up
     // with what the teacher actually sees on screen.
     return { cx: 1 - (x + w / 2), cy: y + h / 2, x: 1 - x - w, y, w, h };
@@ -68,32 +84,27 @@ export function evaluateFaceReadiness({ faces, brightness }) {
   }
 
   const face = faces[0];
+
+  // The face has to sit inside the ellipse that is drawn on screen. Mirroring
+  // does not change the distance from centre, so this is unaffected by the
+  // flipped preview.
+  const ox = (face.cx - 0.5) / OVAL.rx;
+  const oy = (face.cy - 0.5) / OVAL.ry;
+  if (ox * ox + oy * oy > 0.85) {
+    return { status: "off_center", message: "Center your face in the oval.", lightingOk };
+  }
   if (face.h < FACE_MIN_HEIGHT) {
     return { status: "far", message: "Move a little closer.", lightingOk };
-  }
-  // Mirroring does not change the horizontal distance from centre, so the
-  // centring check is unaffected by the flipped preview.
-  if (Math.abs(face.cx - 0.5) > CENTER_TOLERANCE || Math.abs(face.cy - 0.5) > CENTER_TOLERANCE) {
-    return { status: "off_center", message: "Center your face in the oval.", lightingOk };
   }
   if (face.h > FACE_MAX_HEIGHT) {
     return { status: "close", message: "Move back a little.", lightingOk };
   }
   if (
-    face.x < EDGE_MARGIN ||
-    face.y < EDGE_MARGIN ||
-    face.x + face.w > 1 - EDGE_MARGIN ||
-    face.y + face.h > 1 - EDGE_MARGIN
+    face.x < 0.5 - OVAL.rx - OVAL_SLACK ||
+    face.y < 0.5 - OVAL.ry - OVAL_SLACK ||
+    face.x + face.w > 0.5 + OVAL.rx + OVAL_SLACK ||
+    face.y + face.h > 0.5 + OVAL.ry + OVAL_SLACK
   ) {
-    return { status: "cropped", message: "Fit your whole face inside the oval.", lightingOk };
-  }
-
-  const withinOval =
-    face.x >= 0.5 - OVAL.rx &&
-    face.x + face.w <= 0.5 + OVAL.rx &&
-    face.y >= 0.5 - OVAL.ry &&
-    face.y + face.h <= 0.5 + OVAL.ry;
-  if (!withinOval) {
     return { status: "cropped", message: "Fit your whole face inside the oval.", lightingOk };
   }
 
@@ -115,11 +126,15 @@ export async function analyzeCameraFrame(video) {
 
   const faceapi = await import("@vladmandic/face-api");
   await loadFaceModels();
+  // A larger input and a lower score threshold: phone front cameras hand back
+  // small, soft faces that the cheapest pass misses entirely, which left the
+  // guide stuck on "position your face inside the oval" while a face was
+  // clearly there.
   const detections = await faceapi.detectAllFaces(
     video,
-    new faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.5 })
+    new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.35 })
   );
-  const faces = mapFaces(detections, video.videoWidth || 1, video.videoHeight || 1);
+  const faces = mapFaces(detections, video);
   const verdict = evaluateFaceReadiness({ faces, brightness });
   return { ...verdict, face: faces[0] || null, lighting };
 }

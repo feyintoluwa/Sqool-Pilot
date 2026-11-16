@@ -8,9 +8,9 @@ const IDLE = {
   lightingOk: false,
 };
 
-const TICK_MS = 400;
-const HOLD_MS = 1000;
-const JITTER = 0.06;
+const TICK_MS = 350;
+const HOLD_MS = 800;
+const JITTER = 0.09;
 
 // Watches the live camera preview and reports whether the face is ready to be
 // captured: one face, centred, close enough, fully inside the oval, well lit
@@ -60,7 +60,16 @@ export default function useFaceCameraReadiness({ videoRef, active, onReady }) {
             lastCenter = null;
           }
         } catch {
-          // A dropped analysis pass must never break the camera.
+          // A dropped analysis pass must never break the camera or leave the
+          // teacher stuck waiting — the photo can always be taken by hand.
+          if (!cancelled) {
+            setState({
+              status: "unavailable",
+              message: "Face detection is struggling on this device. Take the photo when your face is inside the oval.",
+              lighting: null,
+              lightingOk: true,
+            });
+          }
         }
       }
       if (!cancelled) timer = setTimeout(tick, TICK_MS);

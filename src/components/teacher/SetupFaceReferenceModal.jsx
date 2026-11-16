@@ -218,7 +218,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
               <Button
                 className="flex-1 rounded-xl"
                 onClick={capturePhoto}
-                disabled={!readiness.lightingOk}
+                disabled={readiness.status === "ready"}
               >
                 <Camera className="h-4 w-4 mr-2" />
                 {readiness.status === "ready" ? "Capturing…" : "Take Photo"}
