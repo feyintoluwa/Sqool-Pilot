@@ -113,9 +113,14 @@
     @apply border-border outline-ring/50;
   }
   /* The page canvas carries the app's own background, so the area the phone
-     paints for its status bar and around the app is never white. */
+     paints for its status bar and around the app is never white. The app draws
+     behind that status strip, so it must always read as part of the theme. */
   html {
     background-color: hsl(var(--background));
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   body {
     @apply bg-background text-foreground font-inter;

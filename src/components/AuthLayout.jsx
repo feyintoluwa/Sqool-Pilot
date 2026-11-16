@@ -5,7 +5,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
   return (
     <div className="min-h-screen flex flex-col bg-background">
       {/* Top Brand Bar */}
-      <header className="w-full bg-background border-b border-border">
+      <header className="w-full bg-background border-b border-border" style={{ paddingTop: "env(safe-area-inset-top)" }}>
         <div className="h-16 flex items-center justify-center px-4">
           <AppHeaderLogo className="w-[48vw] max-w-64 h-auto" />
         </div>
