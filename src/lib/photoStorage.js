@@ -13,11 +13,25 @@ export async function uploadTeacherPhoto(teacherId, blob) {
   if (!data?.upload_url || !data?.key) {
     throw new Error("Could not prepare the photo upload. Please try again.");
   }
-  const res = await fetch(data.upload_url, {
-    method: "PUT",
-    headers: { "Content-Type": data.content_type || "image/jpeg" },
-    body: blob,
-  });
+  // A stalled upload must fail with a message instead of spinning forever.
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 30000);
+  let res;
+  try {
+    res = await fetch(data.upload_url, {
+      method: "PUT",
+      headers: { "Content-Type": data.content_type || "image/jpeg" },
+      body: blob,
+      signal: controller.signal,
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error("The photo upload timed out. Please check your connection and try again.");
+    }
+    throw new Error("Could not upload the photo. Please check your connection and try again.");
+  } finally {
+    clearTimeout(timeout);
+  }
   if (!res.ok) {
     throw new Error("Could not upload the photo. Please check your connection and try again.");
   }

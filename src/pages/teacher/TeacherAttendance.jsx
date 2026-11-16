@@ -16,6 +16,7 @@ import TeacherFaceSetupGate from "@/components/attendance-setup/TeacherFaceSetup
 import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "@/lib/icons";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
 import { resolveFence } from "@/lib/teacherGeofence";
+import { loadFaceModels } from "@/lib/faceRecognition";
 
 function timeToMinutes(hhmm) {
   if (!hhmm) return null;
@@ -49,6 +50,12 @@ export default function TeacherAttendancePage() {
   const hasApprovedPhoto = !!teacher?.reference_photo_url && teacher?.photo_status !== "pending_approval" && teacher?.photo_status !== "rejected";
   const [photoStatus, setPhotoStatus] = useState(hasApprovedPhoto ? "approved" : (teacher?.photo_status || "none"));
   const [currentMinutes, setCurrentMinutes] = useState(nowMinutes());
+
+  // Warm the face models while the page loads, so opening the clock-in camera
+  // starts verifying straight away instead of downloading model weights.
+  useEffect(() => {
+    loadFaceModels().catch(() => {});
+  }, []);
 
   // Tick every 30 seconds so window/late status stays current
   useEffect(() => {

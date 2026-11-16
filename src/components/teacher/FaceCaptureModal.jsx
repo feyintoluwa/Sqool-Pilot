@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
+import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame";
 import { compareEmbeddings } from "@/lib/faceEmbedding";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
@@ -41,18 +42,14 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
 
   const cameraActive = open && step === "camera" && cameraStarted && !error;
 
-  // Grabs the raw, un-mirrored frame so the descriptor matches the reference
-  // photo, then leaves the camera step for the existing preview/verify flow.
+  // Grabs the raw, un-mirrored frame once, already at upload size, so the
+  // descriptor matches the reference photo and the same canvas can be analysed
+  // locally without a second decode.
   const grabFrame = () => {
-    const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || !video.videoWidth) return null;
+    if (!drawVideoFrame(videoRef.current, canvas)) return null;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-    const url = canvas.toDataURL("image/jpeg", 0.9);
-
+    const url = canvasPreviewUrl(canvas);
     setCapturedUrl(url);
     setStep("preview");
     stopCamera();
@@ -138,7 +135,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
 
       setStatusText("Uploading photo for admin review…");
       const canvas = canvasRef.current;
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
+      const blob = await canvasToBlob(canvas);
       // Uploaded straight to private photo storage — returns the stored object key.
       const photoKey = await uploadTeacherPhoto(teacher.id, blob);
 
@@ -171,23 +168,15 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
     }
   };
 
-  const verify = async (imageUrl) => {
-    const source = imageUrl || capturedUrl;
-    if (!source) return;
+  const verify = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
     setStep("verifying");
     setError(null);
     setStatusText("Loading face recognition model…");
 
     try {
-      // 1. Prepare canvas with the captured image
-      const canvas = canvasRef.current;
-      const img = new Image();
-      img.src = source;
-      await new Promise((resolve) => { img.onload = resolve; });
-      canvas.width = img.width;
-      canvas.height = img.height;
-      canvas.getContext("2d").drawImage(img, 0, 0);
-
+      // 1. The captured frame is already on the canvas — nothing to decode.
       // 2. Wait for the models BEFORE starting the verification clock. They are a
       //    one-time download, so a cold cache must never be read as a failed
       //    match (which would send the teacher to admin approval unnecessarily).
@@ -306,7 +295,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
                 <p className="text-xs opacity-50 px-6 text-center">Face the light and remove sunglasses or hats for best results</p>
               </div>
             )}
-            {(step === "preview" || step === "verifying") && capturedUrl && (
+            {(step === "preview" || step === "verifying") && !!capturedUrl && (
               <img src={capturedUrl} alt="Captured selfie" className="w-full h-full object-cover" />
             )}
             {step === "verifying" && (

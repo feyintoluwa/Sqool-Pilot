@@ -6,6 +6,7 @@ import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { loadFaceModels } from "@/lib/faceRecognition";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
+import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
 
@@ -33,18 +34,14 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
 
   const cameraActive = open && step === "camera" && cameraStarted && !error;
 
-  // Grabs the raw, un-mirrored frame so the stored reference photo and its
-  // descriptor keep the same orientation as later clock-in captures.
+  // Grabs the raw, un-mirrored frame once, already at upload size, so the
+  // stored reference photo and its descriptor keep the same orientation as
+  // later clock-in captures and nothing has to be re-decoded afterwards.
   const grabFrame = () => {
-    const video = videoRef.current;
     const canvas = canvasRef.current;
-    if (!video || !canvas || !video.videoWidth) return null;
+    if (!drawVideoFrame(videoRef.current, canvas)) return null;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
-    canvas.getContext("2d").drawImage(video, 0, 0);
-    const url = canvas.toDataURL("image/jpeg", 0.9);
-
+    const url = canvasPreviewUrl(canvas);
     setCapturedUrl(url);
     setStep("preview");
     stopCamera();
@@ -102,26 +99,20 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
 
   const isUpdate = !!(teacher?.reference_photo_url);
 
-  const save = async (imageUrl) => {
-    const source = imageUrl || capturedUrl;
-    if (!source || !teacher) return;
+  const save = async () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !teacher) return;
     setStep("saving");
     setError(null);
     setStatusText("Preparing photo…");
 
     try {
-      // 1. Draw the captured frame
-      const canvas = canvasRef.current;
-      const img = new Image();
-      img.src = source;
-      await new Promise((resolve) => { img.onload = resolve; });
-      canvas.width = img.width;
-      canvas.height = img.height;
-      canvas.getContext("2d").drawImage(img, 0, 0);
+      // 1. The captured frame already sits on the canvas at upload size.
+      const blob = await canvasToBlob(canvas);
+      if (!blob) throw new Error("Could not prepare the photo. Please try again.");
 
       // 2. Upload the photo to private storage (for admin review / display)
       setStatusText("Uploading photo…");
-      const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", 0.9));
       const photoKey = await uploadTeacherPhoto(teacher.id, blob);
 
       // 3. Submit the photo. The school derives the face template from it when
@@ -200,7 +191,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
                 <p className="text-sm opacity-70">Tap "Start Camera" to begin</p>
               </div>
             )}
-            {(step === "preview" || step === "saving") && capturedUrl && (
+            {(step === "preview" || step === "saving") && !!capturedUrl && (
               <img src={capturedUrl} alt="Captured selfie" className="w-full h-full object-cover" />
             )}
             {step === "saving" && (
