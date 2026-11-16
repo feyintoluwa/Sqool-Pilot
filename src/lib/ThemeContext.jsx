@@ -2,6 +2,23 @@ import { createContext, useContext, useEffect, useState } from "react";
 
 const ThemeContext = createContext({ theme: "light", toggleTheme: () => {}, setTheme: () => {} });
 
+// The phone paints its status-bar strip from the theme-color we declare. The
+// strip sits directly above the app header, so it must use the header's own
+// surface colour (--card) rather than the page canvas, or a seam shows.
+function tokenToHex(value, fallback) {
+  const parts = String(value || "").trim().split(/\s+/);
+  if (parts.length < 3) return fallback;
+  const h = parseFloat(parts[0]);
+  const s = parseFloat(parts[1]) / 100;
+  const l = parseFloat(parts[2]) / 100;
+  if ([h, s, l].some(Number.isNaN)) return fallback;
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const rgb = [[c, x, 0], [x, c, 0], [0, c, x], [0, x, c], [x, 0, c], [c, 0, x]][Math.floor(h / 60) % 6];
+  return "#" + rgb.map((v) => Math.round((v + m) * 255).toString(16).padStart(2, "0")).join("");
+}
+
 export function ThemeProvider({ children }) {
   const [theme, setThemeState] = useState(() => {
     const stored = localStorage.getItem("sqool-theme");
@@ -18,10 +35,13 @@ export function ThemeProvider({ children }) {
     }
     localStorage.setItem("sqool-theme", theme);
 
-    // Keep the phone's own status bar in step with the app, so it never shows a
-    // white strip above a dark screen.
+    // Keep the phone's own status bar identical to the app's header surface, in
+    // whichever theme is active, so the top is never treated differently.
     root.style.colorScheme = theme;
-    const barColor = theme === "dark" ? "#080c16" : "#f5f7fa";
+    const barColor = tokenToHex(
+      getComputedStyle(root).getPropertyValue("--card"),
+      theme === "dark" ? "#0c1322" : "#ffffff"
+    );
     let meta = document.querySelector('meta[name="theme-color"]');
     if (!meta) {
       meta = document.createElement("meta");

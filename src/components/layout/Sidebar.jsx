@@ -210,7 +210,10 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         isOpen ? "translate-x-0" : "-translate-x-full"
       )}>
         {/* Header */}
-        <div className="px-4 py-3 border-b border-border">
+        <div
+          className="px-4 pb-3 border-b border-border shrink-0"
+          style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+        >
           <div className="flex items-center gap-2.5">
             <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Sqool Pilot" className="h-8 w-8 shrink-0" />
             <div className="min-w-0 flex-1">
