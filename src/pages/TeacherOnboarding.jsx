@@ -37,7 +37,12 @@ export default function TeacherOnboarding() {
       }
       // Not authed — pre-fill code and go to code entry
       setStep(1);
+      return;
     }
+
+    // Already signed in (for example with Google) before joining: skip the
+    // welcome screen so the invitation links straight to this account.
+    if (isAuthenticated) setStep(1);
   }, []);
 
   const linkTeacher = async (code) => {
@@ -81,6 +86,16 @@ export default function TeacherOnboarding() {
 
   const handleAccountNext = () => {
     setStep(4);
+  };
+
+  // A teacher who signed up with Google already has a verified account, so the
+  // invitation is linked straight away — no password or email code needed.
+  const handleVerifiedContinue = () => {
+    if (isAuthenticated) {
+      linkTeacher(inviteCode.trim());
+      return;
+    }
+    setStep(3);
   };
 
   const handlePasswordNext = async () => {
@@ -153,8 +168,8 @@ export default function TeacherOnboarding() {
   }
 
   if (step === 0) return <TeacherWelcomeStep onJoin={() => setStep(1)} onLogin={() => navigate("/login")} />;
-  if (step === 1) return <TeacherInviteCodeStep inviteCode={inviteCode} onChange={setInviteCode} onVerify={handleVerifyCode} onBack={() => setStep(0)} loading={submitting} error={error} />;
-  if (step === 2) return <TeacherVerifiedStep schoolName={invitation.school_name} teacherName={invitation.teacher_name} onContinue={() => setStep(3)} onLogin={handleLoginRedirect} onBack={() => setStep(1)} />;
+  if (step === 1) return <TeacherInviteCodeStep inviteCode={inviteCode} onChange={setInviteCode} onVerify={handleVerifyCode} onBack={isAuthenticated ? undefined : () => setStep(0)} loading={submitting} error={error} />;
+  if (step === 2) return <TeacherVerifiedStep schoolName={invitation.school_name} teacherName={invitation.teacher_name} onContinue={handleVerifiedContinue} onLogin={handleLoginRedirect} onBack={() => setStep(1)} />;
   if (step === 3) return <TeacherAccountStep account={account} onChange={setAccount} onNext={handleAccountNext} onBack={() => setStep(2)} />;
   if (step === 4) return <TeacherPasswordStep passwords={passwords} onChange={setPasswords} onNext={handlePasswordNext} onBack={() => setStep(3)} loading={submitting} error={error} />;
   if (step === 5) return <TeacherOtpStep email={account.email} onVerify={handleOtpVerify} onBack={() => setStep(4)} loading={submitting} error={error} />;

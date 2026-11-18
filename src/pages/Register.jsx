@@ -134,6 +134,11 @@ export default function Register() {
       }
     >
       <form onSubmit={handleRegister} className="space-y-4">
+        <SocialAuthButtons
+          returnTo="/school-register"
+          dividerLabel="Or sign up with email"
+          dividerPosition="below"
+        />
         {error && (
           <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
             {error}
@@ -204,7 +209,6 @@ export default function Register() {
         <Button type="submit" className="w-full h-11" loading={loading}>
           Create account
         </Button>
-        <SocialAuthButtons returnTo="/school-register" />
       </form>
     </AuthLayout>
   );

@@ -1,17 +1,19 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { UserPlus, CheckCircle2, Phone, Info } from "@/lib/icons";
+import { UserPlus, CheckCircle2, Info } from "@/lib/icons";
 import { formatNigerianPhone } from "@/lib/phone";
 import { isValidEmail, suggestEmail } from "@/lib/email";
 import EmailInput from "@/components/shared/EmailInput";
 import AuthLayout from "@/components/AuthLayout";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
+import { useAuth } from "@/lib/AuthContext";
 
 export default function ParentRegister() {
+  const { isAuthenticated, user } = useAuth();
   const [firstName, setFirstName] = useState("");
   const [surname, setSurname] = useState("");
   const [phone, setPhone] = useState("");
@@ -23,6 +25,29 @@ export default function ParentRegister() {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [googleUser, setGoogleUser] = useState(false);
+
+  // Returning from Google sign-up: the name and email come from the Google
+  // account, so the parent only has to confirm their phone number.
+  useEffect(() => {
+    if (!isAuthenticated || !user) return;
+    // Already set up as a parent — carry on to connecting their child.
+    if (user.app_role === "parent") {
+      window.location.href = "/parent-connect";
+      return;
+    }
+    // A staff account has its own dashboard; only parents register here.
+    if (user.app_role) {
+      window.location.href = "/";
+      return;
+    }
+    const fullName = (user.full_name || `${user.first_name || ""} ${user.last_name || ""}`).trim();
+    const parts = fullName.split(/\s+/).filter(Boolean);
+    setFirstName(parts[0] || "");
+    setSurname(parts.slice(1).join(" ") || "");
+    setEmail(user.email || "");
+    setGoogleUser(true);
+  }, [isAuthenticated, user]);
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -43,6 +68,30 @@ export default function ParentRegister() {
       setLoading(false);
     } catch (err) {
       setError(err?.message || "Could not create account. Please try again.");
+      setLoading(false);
+    }
+  };
+
+  // Google account is already verified — claim the parent role and continue.
+  const handleGoogleComplete = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!phone.trim()) { setError("Please enter your phone number."); return; }
+    setLoading(true);
+    try {
+      await base44.functions.invoke("claimAppRole", { role: "parent" });
+      await base44.auth.updateMe({ phone: phone.trim() });
+      // Wait for the parent role to propagate before redirecting
+      let attempts = 0;
+      let me = await base44.auth.me();
+      while (me?.app_role !== "parent" && attempts < 5) {
+        await new Promise((r) => setTimeout(r, 400));
+        me = await base44.auth.me();
+        attempts++;
+      }
+      window.location.href = "/parent-connect";
+    } catch (err) {
+      setError(err?.message || "Could not finish your account. Please try again.");
       setLoading(false);
     }
   };
@@ -71,7 +120,7 @@ export default function ParentRegister() {
     }
   };
 
-  if (otpSent) {
+  if (otpSent && !googleUser) {
     return (
       <AuthLayout
         icon={CheckCircle2}
@@ -111,8 +160,12 @@ export default function ParentRegister() {
   return (
     <AuthLayout
       icon={UserPlus}
-      title="Join as a parent"
-      subtitle="Create your account to stay connected to your child's school"
+      title={googleUser ? "Finish your parent account" : "Join as a parent"}
+      subtitle={
+        googleUser
+          ? "Your name and email come from Google. Add your phone number to continue."
+          : "Create your account to stay connected to your child's school"
+      }
       footer={
         <span>
           Already have an account?{" "}
@@ -120,12 +173,22 @@ export default function ParentRegister() {
         </span>
       }
     >
-      <form onSubmit={handleRegister} className="space-y-4">
+      <form onSubmit={googleUser ? handleGoogleComplete : handleRegister} className="space-y-4">
+        {!googleUser && (
+          <SocialAuthButtons
+            returnTo="/parent-register"
+            actionLabel="Sign up"
+            dividerLabel="Or sign up with email"
+            dividerPosition="below"
+          />
+        )}
         {error && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
-        <div className="flex items-start gap-2.5 p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
-          <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-          <p>Your password needs letters, numbers, and at least one special character (e.g. @, #, !).</p>
-        </div>
+        {!googleUser && (
+          <div className="flex items-start gap-2.5 p-3 rounded-lg bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
+            <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+            <p>Your password needs letters, numbers, and at least one special character (e.g. @, #, !).</p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">
             <Label htmlFor="firstName">First name</Label>
@@ -174,37 +237,41 @@ export default function ParentRegister() {
             placeholder="you@example.com"
             value={email}
             onChange={setEmail}
+            disabled={googleUser}
             className="h-11"
           />
         </div>
-        <div className="space-y-2">
-          <Label htmlFor="password">Password</Label>
-          <PasswordInput
-            id="password"
-            placeholder="At least 8 characters"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            autoComplete="new-password"
-            className="h-11"
-          />
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="confirmPassword">Confirm password</Label>
-          <PasswordInput
-            id="confirmPassword"
-            placeholder="Re-enter password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            required
-            autoComplete="new-password"
-            className="h-11"
-          />
-        </div>
+        {!googleUser && (
+          <>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <PasswordInput
+                id="password"
+                placeholder="At least 8 characters"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                autoComplete="new-password"
+                className="h-11"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="confirmPassword">Confirm password</Label>
+              <PasswordInput
+                id="confirmPassword"
+                placeholder="Re-enter password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                required
+                autoComplete="new-password"
+                className="h-11"
+              />
+            </div>
+          </>
+        )}
         <Button type="submit" className="w-full h-11" loading={loading}>
-          Create account
+          {googleUser ? "Continue" : "Create account"}
         </Button>
-        <SocialAuthButtons returnTo="/parent-connect" actionLabel="Sign up" />
       </form>
     </AuthLayout>
   );

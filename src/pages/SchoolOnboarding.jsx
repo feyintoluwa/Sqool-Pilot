@@ -296,7 +296,7 @@ export default function SchoolOnboarding() {
   if (loading) return <div className="min-h-screen flex items-center justify-center"><AppLoader className="h-auto" /></div>;
 
   if (step === 0) return <WelcomeStep onCreate={() => setStep(1)} onLogin={() => navigate("/login")} />;
-  if (step === 1) return <SchoolDetailsStep data={school} onChange={setSchool} onNext={handleSchoolDetailsNext} onBack={() => setStep(0)} />;
+  if (step === 1) return <SchoolDetailsStep data={school} onChange={setSchool} onNext={handleSchoolDetailsNext} onBack={isAuthed ? undefined : () => setStep(0)} />;
   if (step === 2) return <UsernameStep username={username} onChange={setUsername} onNext={() => setStep(3)} onBack={() => setStep(1)} />;
   if (step === 3) return <AdminAccountStep data={admin} onChange={setAdmin} onNext={handleAdminNext} onBack={() => setStep(2)} isAuthed={isAuthed} loading={submitting} error={error} />;
   if (step === 4) return <SecureAccountStep passwords={passwords} onChange={setPasswords} onNext={handleSecureNext} onBack={() => setStep(3)} loading={submitting} error={error} />;
