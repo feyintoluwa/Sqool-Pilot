@@ -35,22 +35,27 @@ export default function CookieConsentBanner() {
       <div className="ml-auto w-full border border-border-strong bg-surface shadow-[0_10px_30px_rgba(15,23,41,0.16)] sm:max-w-[380px]">
         <div className="h-[3px] bg-primary" />
         <div className="flex flex-col gap-3 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-3">
-          <p className="min-w-0 flex-1 text-[0.8125rem] leading-snug text-ink">
-            Accept the{" "}
-            <Link
-              to="/terms"
-              className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
-            >
-              Terms of Service
-            </Link>{" "}
-            and{" "}
-            <Link
-              to="/privacy"
-              className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
-            >
-              Privacy Policy
-            </Link>
-          </p>
+          <div className="min-w-0 flex-1">
+            <p className="text-[0.8125rem] leading-snug text-ink">
+              Accept the{" "}
+              <Link
+                to="/terms"
+                className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
+              >
+                Terms of Service
+              </Link>{" "}
+              and{" "}
+              <Link
+                to="/privacy"
+                className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
+              >
+                Privacy Policy
+              </Link>
+            </p>
+            <p className="mt-1 text-[0.75rem] leading-snug text-muted-foreground">
+              Used to improve your experience and optimise performance.
+            </p>
+          </div>
           <div className="flex shrink-0 gap-2">
             <Button
               variant="outline"

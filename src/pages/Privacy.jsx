@@ -15,7 +15,7 @@ const SECTIONS = [
   { id: "retention", title: "How long we keep it" },
   { id: "rights", title: "Your rights" },
   { id: "children", title: "Children's information" },
-  { id: "cookies", title: "Cookies and consent" },
+  { id: "cookies", title: "Cookies and browser storage" },
   { id: "changes", title: "Changes and contact" },
 ];
 
@@ -290,15 +290,66 @@ export default function Privacy() {
         </p>
       </LegalBlock>
 
-      <LegalBlock id="cookies" title="Cookies and consent">
+      <LegalBlock id="cookies" title="Cookies and browser storage">
         <p>
-          Your cookie choice is stored in your browser, so the banner does not appear on every
-          visit. You can change the choice at any time through Cookie settings in the footer.
+          Sqool Pilot uses cookies and similar browser storage to keep the platform working, to
+          remember the choices you make, and — only with your permission — to understand how the
+          platform is used so we can improve the experience and keep it performing well.
         </p>
         <p>
-          The technology needed to keep you signed in runs as part of the session. Analytics or
-          advertising storage is only used when you have accepted it, and accepting can be withdrawn
-          whenever you like.
+          <strong>Essential.</strong> This storage is needed for the platform to work, so it is used
+          whether or not you accept the banner:
+        </p>
+        <ul>
+          <li>
+            <strong>Sign-in session.</strong> A cookie that keeps you signed in as you move between
+            pages, and ends when you sign out or the session expires.
+          </li>
+          <li>
+            <strong>Your cookie choice.</strong> Stored in your browser so the banner does not
+            appear on every visit.
+          </li>
+          <li>
+            <strong>Theme preference.</strong> Whether you chose the light or the dark view.
+          </li>
+          <li>
+            <strong>Panel and notification state.</strong> Whether a side panel was left open, and
+            which in-app notifications you have already seen.
+          </li>
+          <li>
+            <strong>Attendance marked offline.</strong> Entries taken while a device had no
+            connection are held in the browser until they can be sent.
+          </li>
+          <li>
+            <strong>Pending payment reference.</strong> A reference kept so a Paystack subscription
+            payment can be confirmed when you return to the app.
+          </li>
+          <li>
+            <strong>Referral code.</strong> A code from a referral link, kept so it can be credited
+            if a school registers from that link.
+          </li>
+        </ul>
+        <p>
+          <strong>Performance and usage.</strong> With your permission, we record which parts of the
+          platform are used — for example that a school registered, that a subscription was
+          activated, or that a student record was opened or edited. These are counts of actions
+          inside Sqool Pilot, used to see what works, what is slow and where the platform should
+          improve. They are not used to build an advertising profile of you, and they are not sold
+          or shared with advertisers.
+        </p>
+        <p>
+          <strong>What we do not use.</strong> No advertising or social media tracking cookies, no
+          cross-site tracking pixels, and no profile of your browsing elsewhere. If you decline, only
+          the essential storage listed above is used, and no performance or usage records are kept.
+        </p>
+        <p>
+          Payment pages operated by Paystack may set their own cookies on Paystack&rsquo;s domain,
+          under Paystack&rsquo;s own policy.
+        </p>
+        <p>
+          You can change or withdraw your choice at any time through Cookie settings in the footer.
+          Your choice is kept in your browser, and withdrawing it stops performance and usage
+          storage from being used.
         </p>
       </LegalBlock>
 

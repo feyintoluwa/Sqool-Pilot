@@ -11,6 +11,7 @@ const SECTIONS = [
   { id: "attendance", title: "Attendance and verification" },
   { id: "payment", title: "Subscriptions and payment" },
   { id: "data", title: "Your data and your school's data" },
+  { id: "cookies", title: "Cookies and browser storage" },
   { id: "availability", title: "Availability and changes" },
   { id: "liability", title: "Limitation of liability" },
   { id: "ending", title: "Ending your account" },
@@ -25,7 +26,7 @@ export default function Terms() {
       metaDescription="The terms that govern use of Sqool Pilot school management software by Nigerian private schools, their staff and parents."
       title="Terms of Service"
       lede="The agreement between Sqool Pilot and the schools, staff and parents who use it."
-      updated="12 November 2026"
+      updated="19 November 2026"
       sections={SECTIONS}
     >
       <LegalBlock id="about" title="About these terms">
@@ -163,6 +164,21 @@ export default function Terms() {
         </p>
         <p>
           The platform itself — the software, its design and the Sqool Pilot name — remains ours.
+        </p>
+      </LegalBlock>
+
+      <LegalBlock id="cookies" title="Cookies and browser storage">
+        <p>
+          Sqool Pilot uses cookies and browser storage to keep you signed in, remember your settings
+          and, where you allow it, to record how the platform is used so we can improve the
+          experience and its performance. The storage the platform needs to work is used either way;
+          performance and usage records are only used after you accept the banner.
+        </p>
+        <p>
+          What is stored, and what each item is for, is set out in the{" "}
+          <Link to="/privacy">Privacy Policy</Link>. You can change or withdraw your choice at any
+          time from Cookie settings in the footer, and declining does not stop you using the
+          platform.
         </p>
       </LegalBlock>
 
