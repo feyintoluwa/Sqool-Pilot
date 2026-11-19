@@ -6,6 +6,7 @@ import { PendingDetail } from "@/components/legal/LegalNotice";
 const SECTIONS = [
   { id: "overview", title: "Who we are and what this covers" },
   { id: "collect", title: "Information we hold" },
+  { id: "google", title: "Signing in with Google" },
   { id: "use", title: "How we use it" },
   { id: "face", title: "Face photos and descriptors" },
   { id: "location", title: "Location data" },
@@ -25,7 +26,7 @@ export default function Privacy() {
       metaDescription="What personal information Sqool Pilot holds for Nigerian schools, staff and parents, how teacher face verification and location data are used, and how records are protected."
       title="Privacy Policy"
       lede="What personal information the platform holds, why it is held, and the choices people have over it."
-      updated="12 November 2026"
+      updated="19 November 2026"
       sections={SECTIONS}
     >
       <LegalBlock id="overview" title="Who we are and what this covers">
@@ -78,8 +79,83 @@ export default function Privacy() {
             to, your cookie choice, and the basic traffic and error information that keeps the
             service working and secure.
           </li>
+          <li>
+            <strong>Google account information, if you choose to sign in with Google:</strong> your
+            name, email address and Google account identifier. The next section explains this in
+            full.
+          </li>
         </ul>
         <p>Messages sent to our support addresses are kept so we can answer them.</p>
+      </LegalBlock>
+
+      <LegalBlock id="google" title="Signing in with Google">
+        <p>
+          A school administrator, teacher or parent can create an account or sign in with Google
+          instead of choosing a password. When you pick that option, Google shows you what Sqool
+          Pilot is asking for and you decide whether to continue. Nothing is shared with us unless
+          you agree.
+        </p>
+        <p>From your Google account we receive only three things:</p>
+        <ul>
+          <li>
+            <strong>Your name</strong> &mdash; used to fill in the name on your Sqool Pilot account.
+          </li>
+          <li>
+            <strong>Your email address</strong> &mdash; used as the identity of your account, to work
+            out whether you are signing in as a school owner, a teacher or a parent, and to send the
+            emails the service depends on, such as invitations, verification codes and payment
+            notices.
+          </li>
+          <li>
+            <strong>Your Google account identifier</strong> &mdash; a number Google uses for your
+            account, kept so the same Google account is recognised each time you sign in.
+          </li>
+        </ul>
+        <p>
+          We ask for nothing else. We do not request access to Gmail, Google Drive, Google Calendar,
+          Google Contacts, Google Photos or any other Google service, so we cannot read them. We
+          never receive your Google password. A Google profile picture is not requested or stored.
+        </p>
+        <p>
+          Google account information is used only to create your account, sign you in and secure it.
+          It is not used for advertising, it is not sold or rented, and it is not used to build a
+          profile of you or to work out anything about you beyond who you are inside your school.
+        </p>
+        <p>
+          Your name, email and Google account identifier are stored on your account record inside
+          your school&rsquo;s workspace on the Base44 platform, under the access rules described in
+          &ldquo;How it is protected&rdquo; below. They are not shared with anyone beyond the
+          parties listed in &ldquo;Who we share it with&rdquo;, and they are kept for as long as your
+          account exists. When your account is deleted they are removed with it, and a Google
+          account that has been removed can no longer sign in to Sqool Pilot.
+        </p>
+        <p>
+          You can stop Sqool Pilot using your Google account whenever you like: open your Google
+          Account permissions at{" "}
+          <a
+            href="https://myaccount.google.com/permissions"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            myaccount.google.com/permissions
+          </a>{" "}
+          and remove Sqool Pilot. That ends future sign-in with Google but does not by itself delete
+          a record the school still needs; to have your account and its details deleted, ask us as
+          described in &ldquo;Your rights&rdquo;. If you signed up with a password, your account is
+          not affected.
+        </p>
+        <p>
+          Sqool Pilot&rsquo;s use and transfer to any other app of information received from Google
+          APIs will adhere to the{" "}
+          <a
+            href="https://developers.google.com/terms/api-services-user-data-policy"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            Google API Services User Data Policy
+          </a>
+          , including the Limited Use requirements.
+        </p>
       </LegalBlock>
 
       <LegalBlock id="use" title="How we use it">
