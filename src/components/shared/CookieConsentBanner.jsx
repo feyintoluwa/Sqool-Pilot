@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import {
   applyConsent,
@@ -30,33 +31,39 @@ export default function CookieConsentBanner() {
   if (!open) return null;
 
   return (
-    <div className="fixed inset-x-0 bottom-0 z-[9999] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-5">
-      <div className="mx-auto w-full max-w-[900px] border border-border-strong bg-surface shadow-[0_-8px_30px_rgba(15,23,41,0.12)]">
-        <div className="flex flex-col gap-4 p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-6 sm:p-5">
-          <div className="min-w-0">
-            <p className="label-mono text-primary">Cookies</p>
-            <p className="mt-2 text-[0.9375rem] font-semibold leading-snug text-ink">
-              Can we use cookies on your device?
-            </p>
-            <p className="mt-1.5 text-[0.8125rem] leading-relaxed text-muted-foreground">
-              We use essential cookies to keep Sqool Pilot working and, with your permission,
-              cookies that help us understand how the site is used. You can change your choice
-              any time from the footer.
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-2 sm:w-[260px]">
+    <div className="fixed inset-x-0 bottom-0 z-[9999] px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:inset-x-auto sm:bottom-5 sm:right-5 sm:px-0 sm:pb-0">
+      <div className="ml-auto w-full border border-border-strong bg-surface shadow-[0_10px_30px_rgba(15,23,41,0.16)] sm:max-w-[380px]">
+        <div className="h-[3px] bg-primary" />
+        <div className="flex flex-col gap-3 px-3.5 py-3 sm:flex-row sm:items-center sm:gap-3">
+          <p className="min-w-0 flex-1 text-[0.8125rem] leading-snug text-ink">
+            Accept the{" "}
+            <Link
+              to="/terms"
+              className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
+            >
+              Terms of Service
+            </Link>{" "}
+            and{" "}
+            <Link
+              to="/privacy"
+              className="font-medium text-primary underline underline-offset-2 hover:text-primary-deep"
+            >
+              Privacy Policy
+            </Link>
+          </p>
+          <div className="flex shrink-0 gap-2">
             <Button
               variant="outline"
-              className="h-10 flex-1 rounded-[3px] px-4 text-[0.875rem]"
+              className="h-8 flex-1 rounded-[3px] px-3 text-[0.75rem] sm:flex-none"
               onClick={() => choose(false)}
             >
               Decline
             </Button>
             <Button
-              className="h-10 flex-1 rounded-[3px] px-4 text-[0.875rem]"
+              className="h-8 flex-1 rounded-[3px] px-3 text-[0.75rem] sm:flex-none"
               onClick={() => choose(true)}
             >
-              Accept all
+              Accept
             </Button>
           </div>
         </div>
