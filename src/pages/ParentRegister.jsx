@@ -9,6 +9,7 @@ import { formatNigerianPhone } from "@/lib/phone";
 import { isValidEmail, suggestEmail } from "@/lib/email";
 import EmailInput from "@/components/shared/EmailInput";
 import AuthLayout from "@/components/AuthLayout";
+import ResendCodeButton from "@/components/shared/ResendCodeButton";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -152,6 +153,7 @@ export default function ParentRegister() {
           <Button type="submit" className="w-full h-11" loading={verifying}>
             Verify and continue
           </Button>
+          <ResendCodeButton email={email} />
         </form>
       </AuthLayout>
     );

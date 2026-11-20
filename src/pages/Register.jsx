@@ -11,6 +11,7 @@ import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import { captureReferralCode } from "@/lib/referral";
 import { isValidEmail, suggestEmail } from "@/lib/email";
 import EmailInput from "@/components/shared/EmailInput";
+import ResendCodeButton from "@/components/shared/ResendCodeButton";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -114,6 +115,7 @@ export default function Register() {
           <Button type="submit" className="w-full h-11" loading={verifying}>
             Verify and continue
           </Button>
+          <ResendCodeButton email={email} />
         </form>
       </AuthLayout>
     );

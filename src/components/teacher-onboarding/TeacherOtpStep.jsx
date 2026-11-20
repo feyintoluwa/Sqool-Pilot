@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import OnboardingShell from "@/components/onboarding/OnboardingShell";
+import ResendCodeButton from "@/components/shared/ResendCodeButton";
 
 export default function TeacherOtpStep({ email, onVerify, onBack, loading, error }) {
   const [otp, setOtp] = useState("");
@@ -26,6 +27,7 @@ export default function TeacherOtpStep({ email, onVerify, onBack, loading, error
         <Button onClick={() => onVerify(otp)} disabled={loading || otp.length < 6} loading={loading} className="w-full h-11">
           Verify and continue
         </Button>
+        <ResendCodeButton email={email} />
       </div>
     </OnboardingShell>
   );
