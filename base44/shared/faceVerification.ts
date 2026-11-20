@@ -7,8 +7,12 @@
 // the live capture against it. The stored template is never sent to the client, so
 // one teacher can never compare against, or submit, another teacher's face.
 
-// Same threshold the app has always used for a match (0–1 cosine similarity).
-export const SIMILARITY_THRESHOLD = 0.5;
+// These 128-value descriptors are compared by Euclidean distance, the metric the
+// model is built for: the same person lands below ~0.6, different people above it.
+// Cosine similarity must not be used here — the descriptors carry a large shared
+// component, so two different teachers still score 0.83–0.98 cosine, and any
+// cosine threshold accepts every face. (Measured on this app's own templates.)
+export const MATCH_DISTANCE = 0.6;
 
 export function isValidDescriptor(value: unknown): value is number[] {
   return (
@@ -18,29 +22,24 @@ export function isValidDescriptor(value: unknown): value is number[] {
   );
 }
 
-export function cosineSimilarity(a: number[], b: number[]): number {
-  if (!a || !b || a.length !== b.length) return 0;
-  let dot = 0;
-  let magA = 0;
-  let magB = 0;
+export function euclideanDistance(a: number[], b: number[]): number {
+  if (!a || !b || a.length !== b.length) return Number.POSITIVE_INFINITY;
+  let sum = 0;
   for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    magA += a[i] * a[i];
-    magB += b[i] * b[i];
+    const d = a[i] - b[i];
+    sum += d * d;
   }
-  const denom = Math.sqrt(magA) * Math.sqrt(magB);
-  if (denom === 0) return 0;
-  return dot / denom;
+  return Math.sqrt(sum);
 }
 
-// Returns { matched, similarity } where similarity is a rounded percentage.
+// Returns { matched, distance }. Closer is more similar; below the threshold is a match.
 export function compareDescriptor(
   reference: number[],
   candidate: number[],
-  threshold = SIMILARITY_THRESHOLD,
+  threshold = MATCH_DISTANCE,
 ) {
-  const similarity = cosineSimilarity(reference, candidate);
-  return { matched: similarity >= threshold, similarity: Math.round(similarity * 100) };
+  const distance = euclideanDistance(reference, candidate);
+  return { matched: distance <= threshold, distance: Math.round(distance * 1000) / 1000 };
 }
 
 // Validates an image URL to prevent SSRF: must be https, host on a trusted

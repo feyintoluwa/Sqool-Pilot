@@ -1,26 +1,24 @@
-// Embedding comparison utilities for browser-side face matching.
+// Embedding comparison utility for browser-side face matching.
 // Mirrors the logic in base44/shared/faceVerification.ts (which runs in Deno).
 
-// Conservative cosine similarity threshold (0–1 scale).
-// 0.50 is the standard FaceNet threshold; we use 0.50 to reject uncertain matches.
-export const SIMILARITY_THRESHOLD = 0.5;
+// Descriptors are compared by Euclidean distance, the metric the face model is
+// built for: the same person lands below ~0.6, different people above it.
+// Cosine similarity must not be used — these descriptors share a large common
+// component, so different people still score 0.83–0.98 cosine.
+export const MATCH_DISTANCE = 0.6;
 
-// Returns cosine similarity between two equal-length numeric arrays (-1 to 1).
-export function cosineSimilarity(a, b) {
-  if (!a || !b || a.length !== b.length) return 0;
-  let dot = 0, magA = 0, magB = 0;
+export function euclideanDistance(a, b) {
+  if (!a || !b || a.length !== b.length) return Number.POSITIVE_INFINITY;
+  let sum = 0;
   for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    magA += a[i] * a[i];
-    magB += b[i] * b[i];
+    const d = a[i] - b[i];
+    sum += d * d;
   }
-  const denom = Math.sqrt(magA) * Math.sqrt(magB);
-  if (denom === 0) return 0;
-  return dot / denom;
+  return Math.sqrt(sum);
 }
 
-// Compares two embeddings and returns { matched, similarity }.
-export function compareEmbeddings(reference, candidate, threshold = SIMILARITY_THRESHOLD) {
-  const similarity = cosineSimilarity(reference, candidate);
-  return { matched: similarity >= threshold, similarity: Math.round(similarity * 100) };
+// Compares two embeddings and returns { matched, distance }.
+export function compareEmbeddings(reference, candidate, threshold = MATCH_DISTANCE) {
+  const distance = euclideanDistance(reference, candidate);
+  return { matched: distance <= threshold, distance: Math.round(distance * 1000) / 1000 };
 }

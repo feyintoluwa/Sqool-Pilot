@@ -245,7 +245,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       }
 
       if (result?.status === "clocked_in") {
-        toast.success(`Identity verified (${result.similarity}% match). Clocked in.`);
+        toast.success("Identity verified. Clocked in.");
         stopCamera();
         onVerified?.(result);
       } else {

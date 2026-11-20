@@ -1,6 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { getTeacherDescriptor } from '../../shared/faceDescriptors.ts';
-import { compareDescriptor, isValidDescriptor } from '../../shared/faceVerification.ts';
+import { compareDescriptor, euclideanDistance, isValidDescriptor } from '../../shared/faceVerification.ts';
 
 // Records a teacher's clock-in only after the server has matched the live face
 // capture against that teacher's own stored template.
@@ -142,12 +142,33 @@ export default async function (req: Request): Promise<Response> {
     if (!result.matched) {
       return Response.json(
         {
-          error: `This face does not match the account you are signed in as (${result.similarity}% match). Clock-in denied.`,
+          error: 'This face does not match the account you are signed in as. Clock-in denied.',
           code: 'face_mismatch',
-          similarity: result.similarity,
         },
         { status: 403 },
       );
+    }
+
+    // …and it must not be a better match for a colleague. A face that sits closer
+    // to another teacher's template is that teacher's face, so it is refused even
+    // when it is also close to this one.
+    const schoolDescriptors = await base44.asServiceRole.entities.TeacherFaceDescriptor.filter({
+      school_id: teacher.school_id,
+    });
+    for (const other of schoolDescriptors || []) {
+      if (other.teacher_id === teacher.id) continue;
+      if (!isValidDescriptor(other.embedding)) continue;
+      if (other.model && other.model !== 'facenet-v1') continue;
+      const otherDistance = euclideanDistance(other.embedding, embedding);
+      if (otherDistance < result.distance) {
+        return Response.json(
+          {
+            error: 'This face matches a different teacher on this account list. Clock-in denied — ask your admin to check your face setup.',
+            code: 'other_teacher_face',
+          },
+          { status: 403 },
+        );
+      }
     }
 
     const now = lagosNow();
@@ -219,7 +240,6 @@ export default async function (req: Request): Promise<Response> {
       status: 'clocked_in',
       record_id: record.id,
       attendance_status: attendanceStatus,
-      similarity: result.similarity,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
