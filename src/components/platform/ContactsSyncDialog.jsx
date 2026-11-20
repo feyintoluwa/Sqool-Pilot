@@ -101,9 +101,12 @@ export default function ContactsSyncDialog({ open, onOpenChange }) {
               </div>
             )}
 
-            {!result.needs_reconnect && failures.length === 0 && result.synced > 0 && (
+            {!result.needs_reconnect && failures.length === 0 && (
               <p className="flex items-center gap-1.5 text-[11px] text-emerald-700">
-                <CheckCircle2 className="h-3.5 w-3.5" /> Every school is in your Google Contacts.
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                {result.synced > 0
+                  ? "Every school is in your Google Contacts."
+                  : "Every school was already up to date."}
               </p>
             )}
           </div>
