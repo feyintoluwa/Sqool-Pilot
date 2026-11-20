@@ -1,7 +1,8 @@
 {
   "type": "google_contacts",
   "scopes": [
-    "https://www.googleapis.com/auth/contacts.readonly",
-    "email"
+    "https://www.googleapis.com/auth/contacts",
+    "email",
+    "https://www.googleapis.com/auth/contacts.readonly"
   ]
 }
