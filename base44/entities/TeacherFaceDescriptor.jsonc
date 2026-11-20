@@ -15,7 +15,7 @@
       "items": {
         "type": "number"
       },
-      "description": "128-dimensional face descriptor derived from the teacher's approved reference photo. Biometric data \u2014 never displayed in the UI."
+      "description": "128-dimensional face descriptor derived from the teacher's approved reference photo. Biometric data \u2014 never displayed in the UI and never sent to a teacher's device; only the server compares against it."
     },
     "model": {
       "type": "string",
@@ -57,9 +57,6 @@
   "rls": {
     "read": {
       "$or": [
-        {
-          "data.teacher_id": "{{user.data.teacher_id}}"
-        },
         {
           "$and": [
             {

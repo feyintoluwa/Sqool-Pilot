@@ -7,7 +7,6 @@ import { toast } from "sonner";
 import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame";
-import { compareEmbeddings } from "@/lib/faceEmbedding";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
 
@@ -222,31 +221,35 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         return;
       }
 
-      // 4. Load the teacher's stored descriptor — the only thing needed to compare.
-      //    It lives in its own admin-only record, readable by this teacher.
-      const descriptorRows = await base44.entities.TeacherFaceDescriptor.filter({ teacher_id: teacher.id });
-      const descriptor = (descriptorRows?.items || descriptorRows || [])[0];
-      let referenceEmbedding = descriptor?.embedding || null;
-
-      // 5. The template comes from the teacher's own face setup. If it is missing,
-      //    the setup has to be done again — nothing can be compared without it.
-      if (!referenceEmbedding) {
-        setError("Your face setup is incomplete. Please set up face recognition again from the Face Recognition card.");
+      // 4. The comparison and the clock-in happen together on the server. It reads
+      //    this teacher's own template, matches the live capture against it, and
+      //    only records attendance when they match — so the face in front of the
+      //    camera has to belong to the signed-in teacher. The template itself is
+      //    never sent to this device.
+      setStatusText("Verifying identity…");
+      let result;
+      try {
+        const res = await base44.functions.invoke("clockInWithFace", {
+          teacher_id: teacher.id,
+          embedding: selfieEmbedding,
+          clock_in_lat: clockInLat ?? null,
+          clock_in_lng: clockInLng ?? null,
+        });
+        result = res.data;
+      } catch (err) {
+        const data = err?.response?.data || err?.data || {};
+        setError(data.error || "Verification failed. Please try again.");
         setStep("preview");
         setStatusText("");
         return;
       }
 
-      // 6. Compare descriptors locally — no upload, no server comparison.
-      setStatusText("Verifying identity…");
-      const result = compareEmbeddings(referenceEmbedding, selfieEmbedding);
-
-      if (result.matched) {
-        toast.success(`Identity verified (${result.similarity}% match)`);
+      if (result?.status === "clocked_in") {
+        toast.success(`Identity verified (${result.similarity}% match). Clocked in.`);
         stopCamera();
-        onVerified();
+        onVerified?.(result);
       } else {
-        setError(`Face not recognized (${result.similarity}% match). Please try again in good lighting.`);
+        setError("Verification failed. Please try again.");
         setStep("preview");
       }
     } catch (err) {

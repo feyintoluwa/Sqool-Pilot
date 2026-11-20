@@ -50,7 +50,7 @@
         "admin_approved"
       ],
       "default": "face_verified",
-      "description": "How clock-in was verified: face_verified = local face recognition, admin_approved = school admin manually approved after face verification timed out"
+      "description": "How clock-in was verified: face_verified = the server matched the live capture against this teacher's own face template, admin_approved = school admin manually approved after face verification timed out"
     },
     "description": {
       "type": "string",
@@ -66,7 +66,25 @@
   ],
   "rls": {
     "create": {
-      "data.school_id": "{{user.data.school_id}}"
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
     },
     "read": {
       "data.school_id": "{{user.data.school_id}}"

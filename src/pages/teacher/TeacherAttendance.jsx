@@ -104,15 +104,6 @@ export default function TeacherAttendancePage() {
     useGeolocationWatch(fenceConfig);
   const gpsDistance = distanceMeters != null ? metersToFeet(distanceMeters) : null;
 
-  const clockInMutation = useMutation({
-    mutationFn: (data) => base44.entities.TeacherAttendance.create(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
-      qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
-      toast.success("Clocked in successfully!");
-    },
-  });
-
   const clockOutMutation = useMutation({
     mutationFn: ({ id, lat, lng }) =>
       base44.entities.TeacherAttendance.update(id, {
@@ -139,22 +130,6 @@ export default function TeacherAttendancePage() {
     }
 
     setShowFaceModal(true);
-  };
-
-  const doClockIn = () => {
-    const lateAfter = timeToMinutes(config.late_after);
-    const status = lateAfter !== null && currentMinutes > lateAfter ? "late" : "on_time";
-
-    clockInMutation.mutate({
-      teacher_id: teacher.id,
-      teacher_name: teacher.full_name,
-      school_id: school.id,
-      date: today,
-      clock_in_time: nowTimeString(),
-      clock_in_lat: bestCoords?.lat ?? null,
-      clock_in_lng: bestCoords?.lng ?? null,
-      status,
-    });
   };
 
   const handleClockOut = () => {
@@ -306,8 +281,8 @@ export default function TeacherAttendancePage() {
           {/* Action buttons */}
           <div className="flex gap-3">
             {!todayRecord && (
-              <Button className="flex-1 rounded-xl" onClick={handleClockIn} loading={clockInMutation.isPending} disabled={!canClockIn}>
-                <LogIn className="h-4 w-4" />{clockInMutation.isPending ? "Clocking in…" : "Clock In"}
+              <Button className="flex-1 rounded-xl" onClick={handleClockIn} disabled={!canClockIn}>
+                <LogIn className="h-4 w-4" />Clock In
               </Button>
             )}
             {todayRecord && !todayRecord.clock_out_time && (
@@ -326,7 +301,8 @@ export default function TeacherAttendancePage() {
           clockInLng={bestCoords?.lng ?? null}
           onVerified={() => {
             setShowFaceModal(false);
-            doClockIn();
+            qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
+            qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
           }}
           onAdminApprovalSubmitted={() => {
             setShowFaceModal(false);

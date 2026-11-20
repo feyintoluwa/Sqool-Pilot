@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
@@ -94,21 +94,6 @@ export default function SwipeToClockInBar() {
     if (shouldShow && faceReady) loadFaceModels().catch(() => {});
   }, [shouldShow, faceReady]);
 
-  const clockInMutation = useMutation({
-    mutationFn: (data) => base44.entities.TeacherAttendance.create(data),
-    onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
-      qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
-      toast.success("Clocked in successfully!");
-      setBusy(false);
-    },
-    onError: () => {
-      toast.error("Clock-in failed. Please try again.");
-      setBusy(false);
-      setResetTrigger((t) => t + 1);
-    },
-  });
-
   const handleSlideComplete = () => {
     if (status === "error") {
       toast.error(errorMsg || "Unable to get GPS location.");
@@ -125,23 +110,8 @@ export default function SwipeToClockInBar() {
       setResetTrigger((t) => t + 1);
       return;
     }
-    setShowFaceModal(true);
-  };
-
-  const doClockIn = () => {
-    const lateAfter = timeToMinutes(config.late_after);
-    const late = lateAfter !== null && currentMinutes > lateAfter;
     setBusy(true);
-    clockInMutation.mutate({
-      teacher_id: teacher.id,
-      teacher_name: teacher.full_name,
-      school_id: school.id,
-      date: today,
-      clock_in_time: nowTimeString(),
-      clock_in_lat: bestCoords?.lat ?? null,
-      clock_in_lng: bestCoords?.lng ?? null,
-      status: late ? "late" : "on_time",
-    });
+    setShowFaceModal(true);
   };
 
   // GPS status chip
@@ -242,12 +212,17 @@ export default function SwipeToClockInBar() {
         open={showFaceModal}
         onClose={() => {
           setShowFaceModal(false);
+          setBusy(false);
           setResetTrigger((t) => t + 1);
         }}
         teacher={teacher}
+        clockInLat={bestCoords?.lat ?? null}
+        clockInLng={bestCoords?.lng ?? null}
         onVerified={() => {
           setShowFaceModal(false);
-          doClockIn();
+          setBusy(false);
+          qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
+          qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
         }}
       />
     </>

@@ -1,10 +1,47 @@
-// Shared image helpers used by the teacher photo functions.
+// Shared face-matching helpers.
 //
-// There is deliberately no server-side embedding comparison here: a descriptor
-// sent by a browser can always be chosen by its sender, so comparing two
-// client-supplied vectors proves nothing. The stored descriptor is derived from
-// an admin-approved reference photo (see reviewTeacherPhoto) and clock-in
-// matching stays on the device.
+// A descriptor sent by a browser can always be chosen by its sender, so a bare
+// vector comparison proves nothing. It only means something together with an
+// identity binding the server controls: clockInWithFace resolves the teacher from
+// the signed-in account, loads that teacher's stored template itself, and compares
+// the live capture against it. The stored template is never sent to the client, so
+// one teacher can never compare against, or submit, another teacher's face.
+
+// Same threshold the app has always used for a match (0–1 cosine similarity).
+export const SIMILARITY_THRESHOLD = 0.5;
+
+export function isValidDescriptor(value: unknown): value is number[] {
+  return (
+    Array.isArray(value) &&
+    value.length === 128 &&
+    value.every((v) => typeof v === 'number' && Number.isFinite(v))
+  );
+}
+
+export function cosineSimilarity(a: number[], b: number[]): number {
+  if (!a || !b || a.length !== b.length) return 0;
+  let dot = 0;
+  let magA = 0;
+  let magB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    magA += a[i] * a[i];
+    magB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(magA) * Math.sqrt(magB);
+  if (denom === 0) return 0;
+  return dot / denom;
+}
+
+// Returns { matched, similarity } where similarity is a rounded percentage.
+export function compareDescriptor(
+  reference: number[],
+  candidate: number[],
+  threshold = SIMILARITY_THRESHOLD,
+) {
+  const similarity = cosineSimilarity(reference, candidate);
+  return { matched: similarity >= threshold, similarity: Math.round(similarity * 100) };
+}
 
 // Validates an image URL to prevent SSRF: must be https, host on a trusted
 // storage domain, and not resolve to private/internal or metadata addresses.
