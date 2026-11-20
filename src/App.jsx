@@ -67,6 +67,7 @@ const ResetPassword = lazy(() => import("./pages/ResetPassword"));
 const ParentRegister = lazy(() => import("./pages/ParentRegister"));
 const ParentConnect = lazy(() => import("./pages/ParentConnect"));
 const PaymentCallback = lazy(() => import("./pages/PaymentCallback"));
+const OAuthConsent = lazy(() => import("./pages/OAuthConsent"));
 
 // Teacher
 const TeacherAttendancePage = lazy(() => import("./pages/teacher/TeacherAttendance"));
@@ -149,6 +150,8 @@ function AppRoutes() {
         <Route path="/parent-connect" element={<ParentConnect />} />
         <Route path="/signup" element={<Navigate to={`/register${window.location.search}`} replace />} />
         <Route path="/payment/callback" element={<PaymentCallback />} />
+        {/* MCP consent page — must stay outside every auth guard */}
+        <Route path="/oauth/consent" element={<OAuthConsent />} />
         <Route path="/school-register" element={<SchoolOnboarding />} />
         <Route path="/teacher-register" element={<TeacherOnboarding />} />
 
