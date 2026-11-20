@@ -15,8 +15,7 @@ import SecureAccountStep from "@/components/onboarding/SecureAccountStep";
 import OtpStep from "@/components/onboarding/OtpStep";
 import AcademicSessionStep from "@/components/onboarding/AcademicSessionStep";
 import ClassesStep from "@/components/onboarding/ClassesStep";
-import TeachersStep from "@/components/onboarding/TeachersStep";
-import StudentsStep from "@/components/onboarding/StudentsStep";
+import SchoolModeStep from "@/components/onboarding/SchoolModeStep";
 import CompleteStep from "@/components/onboarding/CompleteStep";
 import { generateReferralCode, attributeReferral } from "@/lib/referral";
 import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
@@ -34,7 +33,7 @@ export default function SchoolOnboarding() {
   const [admin, setAdmin] = useState({ first_name: "", surname: "", phone: "", email: "" });
   const [passwords, setPasswords] = useState({ password: "", confirm: "" });
   const [schoolId, setSchoolId] = useState(null);
-  const [summary, setSummary] = useState({ classes: 0, teachers: 0, students: 0 });
+  const [summary, setSummary] = useState({ classes: 0 });
   const hasResumedRef = useRef(false);
 
   // Resume detection: check what setup records already exist and jump to the
@@ -269,27 +268,13 @@ export default function SchoolOnboarding() {
     setSubmitting(false);
   };
 
-  const handleTeachersNext = async (teachers) => {
+  const handleSchoolModeNext = async ({ school_mode, motto }) => {
     setSubmitting(true); setError("");
     try {
-      if (teachers.length > 0) {
-        await base44.entities.Teacher.bulkCreate(teachers.map((t) => ({ full_name: t.full_name, email: t.email, phone: t.phone, school_id: schoolId, status: "active" })));
-      }
-      setSummary((s) => ({ ...s, teachers: teachers.length }));
+      await base44.entities.School.update(schoolId, { school_mode, motto });
+      setSchool((s) => ({ ...s, school_mode, motto }));
       setStep(10);
-    } catch (err) { setError(err?.message || "Could not save teachers."); }
-    setSubmitting(false);
-  };
-
-  const handleStudentsNext = async (students) => {
-    setSubmitting(true); setError("");
-    try {
-      if (students.length > 0) {
-        await base44.entities.Student.bulkCreate(students.map((s) => ({ full_name: s.full_name, school_id: schoolId, parent_name: s.parent_name, parent_email: s.parent_email, parent_phone: s.parent_phone })));
-      }
-      setSummary((s) => ({ ...s, students: students.length }));
-      setStep(11);
-    } catch (err) { setError(err?.message || "Could not save students."); }
+    } catch (err) { setError(err?.message || "Could not save your school details."); }
     setSubmitting(false);
   };
 
@@ -306,7 +291,7 @@ export default function SchoolOnboarding() {
     <OnboardingShell title="Let's set up your school" subtitle="We'll get the basics ready so you can start using Sqool Pilot.">
       <SetupProgress current="school" />
       <div className="space-y-3 mb-6">
-        {["School information", "Academic session", "Classes", "Staff", "Students"].map((label, i) => (
+        {["School information", "Academic session", "Classes", "School type"].map((label, i) => (
           <div key={label} className="flex items-center gap-3">
             <div className={`h-7 w-7 rounded-full flex items-center justify-center text-sm font-semibold shrink-0 ${i === 0 ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
               {i === 0 ? <Check className="h-4 w-4" /> : i + 1}
@@ -321,9 +306,8 @@ export default function SchoolOnboarding() {
 
   if (step === 7) return <AcademicSessionStep onNext={handleAcademicSessionNext} onBack={() => setStep(6)} loading={submitting} error={error} />;
   if (step === 8) return <ClassesStep schoolType={school.school_type} onNext={handleClassesNext} onBack={() => setStep(7)} loading={submitting} error={error} />;
-  if (step === 9) return <TeachersStep onNext={handleTeachersNext} onBack={() => setStep(8)} loading={submitting} error={error} />;
-  if (step === 10) return <StudentsStep onNext={handleStudentsNext} onBack={() => setStep(9)} loading={submitting} error={error} />;
-  if (step === 11) return <CompleteStep schoolName={school.name} username={username} summary={summary} onGoToDashboard={() => navigate("/admin")} />;
+  if (step === 9) return <SchoolModeStep data={school} onChange={setSchool} onNext={handleSchoolModeNext} onBack={() => setStep(8)} loading={submitting} error={error} />;
+  if (step === 10) return <CompleteStep schoolName={school.name} username={username} summary={summary} schoolMode={school.school_mode} motto={school.motto} onGoToDashboard={() => navigate("/admin")} />;
 
   return null;
 }

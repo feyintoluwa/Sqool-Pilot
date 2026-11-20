@@ -20,6 +20,19 @@
       ],
       "description": "Type of school offering"
     },
+    "school_mode": {
+      "type": "string",
+      "enum": [
+        "day",
+        "boarding"
+      ],
+      "description": "How the school runs: day school or boarding school"
+    },
+    "motto": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "School motto, shown on report cards and school documents"
+    },
     "state": {
       "type": "string",
       "description": "Nigerian state where the school is located"

@@ -4,8 +4,7 @@ const STEPS = [
   { label: "School info", key: "school" },
   { label: "Session", key: "session" },
   { label: "Classes", key: "classes" },
-  { label: "Staff", key: "staff" },
-  { label: "Students", key: "students" },
+  { label: "School type", key: "mode" },
 ];
 
 export default function SetupProgress({ current }) {
