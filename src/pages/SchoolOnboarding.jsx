@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import AppLoader from "@/components/shared/AppLoader";
 import { Button } from "@/components/ui/button";
 import { Check, ArrowRight } from "@/lib/icons";
@@ -17,12 +18,15 @@ import AcademicSessionStep from "@/components/onboarding/AcademicSessionStep";
 import ClassesStep from "@/components/onboarding/ClassesStep";
 import SchoolModeStep from "@/components/onboarding/SchoolModeStep";
 import CompleteStep from "@/components/onboarding/CompleteStep";
+import ResumeSetupNotice from "@/components/onboarding/ResumeSetupNotice";
+import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors";
 import { generateReferralCode, attributeReferral } from "@/lib/referral";
 import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
 
 export default function SchoolOnboarding() {
   const navigate = useNavigate();
   const { isAuthenticated, user: authUser, checkUserAuth } = useAuth();
+  const { refresh: refreshAuthorization } = useAuthorization();
   const [step, setStep] = useState(0);
   const [isAuthed, setIsAuthed] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -34,6 +38,8 @@ export default function SchoolOnboarding() {
   const [passwords, setPasswords] = useState({ password: "", confirm: "" });
   const [schoolId, setSchoolId] = useState(null);
   const [summary, setSummary] = useState({ classes: 0 });
+  const [resumed, setResumed] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(false);
   const hasResumedRef = useRef(false);
 
   // Resume detection: check what setup records already exist and jump to the
@@ -124,10 +130,13 @@ export default function SchoolOnboarding() {
       if (cancelled) return;
 
       if (yearList.length > 0) {
-        // Academic year exists — essential setup is complete, go to dashboard
+        // Academic year exists — essential setup is complete, go to dashboard.
+        // Re-resolve first so the dashboard guard no longer sees an unfinished setup.
+        await refreshAuthorization();
         navigate("/admin");
       } else {
         // Resume at academic session step (first unfinished after school creation)
+        setResumed(true);
         setStep(7);
       }
       setLoading(false);
@@ -212,11 +221,18 @@ export default function SchoolOnboarding() {
   };
 
   const handleSecureNext = async () => {
-    setSubmitting(true); setError("");
+    setSubmitting(true); setError(""); setEmailTaken(false);
     try {
       await base44.auth.register({ email: admin.email, password: passwords.password, full_name: `${admin.first_name} ${admin.surname}`.trim() });
       setStep(5);
-    } catch (err) { setError(err?.message || "Could not create your account."); }
+    } catch (err) {
+      if (isEmailAlreadyRegistered(err)) {
+        setEmailTaken(true);
+        setError(EMAIL_TAKEN_MESSAGE);
+      } else {
+        setError(err?.message || "Could not create your account.");
+      }
+    }
     setSubmitting(false);
   };
 
@@ -268,6 +284,13 @@ export default function SchoolOnboarding() {
     setSubmitting(false);
   };
 
+  // Setup is finished: refresh the resolved context before the dashboard opens,
+  // otherwise its guard still reads the setup as incomplete and sends them back.
+  const handleGoToDashboard = async () => {
+    await refreshAuthorization();
+    navigate("/admin");
+  };
+
   const handleSchoolModeNext = async ({ school_mode, motto }) => {
     setSubmitting(true); setError("");
     try {
@@ -280,11 +303,13 @@ export default function SchoolOnboarding() {
 
   if (loading) return <div className="min-h-screen flex items-center justify-center"><AppLoader className="h-auto" /></div>;
 
+  const resumeNotice = resumed ? <ResumeSetupNotice /> : null;
+
   if (step === 0) return <WelcomeStep onCreate={() => setStep(1)} onLogin={() => navigate("/login")} />;
   if (step === 1) return <SchoolDetailsStep data={school} onChange={setSchool} onNext={handleSchoolDetailsNext} onBack={isAuthed ? undefined : () => setStep(0)} />;
   if (step === 2) return <UsernameStep username={username} onChange={setUsername} onNext={() => setStep(3)} onBack={() => setStep(1)} />;
   if (step === 3) return <AdminAccountStep data={admin} onChange={setAdmin} onNext={handleAdminNext} onBack={() => setStep(2)} isAuthed={isAuthed} loading={submitting} error={error} />;
-  if (step === 4) return <SecureAccountStep passwords={passwords} onChange={setPasswords} onNext={handleSecureNext} onBack={() => setStep(3)} loading={submitting} error={error} />;
+  if (step === 4) return <SecureAccountStep passwords={passwords} onChange={setPasswords} onNext={handleSecureNext} onBack={() => setStep(3)} loading={submitting} error={error} emailTaken={emailTaken} />;
   if (step === 5) return <OtpStep email={admin.email} onVerify={handleOtpVerify} onBack={() => setStep(4)} loading={submitting} error={error} />;
 
   if (step === 6) return (
@@ -304,10 +329,10 @@ export default function SchoolOnboarding() {
     </OnboardingShell>
   );
 
-  if (step === 7) return <AcademicSessionStep onNext={handleAcademicSessionNext} onBack={() => setStep(6)} loading={submitting} error={error} />;
-  if (step === 8) return <ClassesStep schoolType={school.school_type} onNext={handleClassesNext} onBack={() => setStep(7)} loading={submitting} error={error} />;
-  if (step === 9) return <SchoolModeStep data={school} onChange={setSchool} onNext={handleSchoolModeNext} onBack={() => setStep(8)} loading={submitting} error={error} />;
-  if (step === 10) return <CompleteStep schoolName={school.name} username={username} summary={summary} schoolMode={school.school_mode} motto={school.motto} onGoToDashboard={() => navigate("/admin")} />;
+  if (step === 7) return <AcademicSessionStep onNext={handleAcademicSessionNext} onBack={() => setStep(6)} loading={submitting} error={error} notice={resumeNotice} />;
+  if (step === 8) return <ClassesStep schoolType={school.school_type} onNext={handleClassesNext} onBack={() => setStep(7)} loading={submitting} error={error} notice={resumeNotice} />;
+  if (step === 9) return <SchoolModeStep data={school} onChange={setSchool} onNext={handleSchoolModeNext} onBack={() => setStep(8)} loading={submitting} error={error} notice={resumeNotice} />;
+  if (step === 10) return <CompleteStep schoolName={school.name} username={username} summary={summary} schoolMode={school.school_mode} motto={school.motto} onGoToDashboard={handleGoToDashboard} />;
 
   return null;
 }

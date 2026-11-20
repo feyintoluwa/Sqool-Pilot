@@ -5,7 +5,7 @@ import { Label } from "@/components/ui/label";
 import { Info } from "@/lib/icons";
 import OnboardingShell from "./OnboardingShell";
 
-export default function SecureAccountStep({ passwords, onChange, onNext, onBack, loading, error }) {
+export default function SecureAccountStep({ passwords, onChange, onNext, onBack, loading, error, emailTaken }) {
   const [localError, setLocalError] = useState("");
 
   const handleSubmit = () => {
@@ -26,6 +26,11 @@ export default function SecureAccountStep({ passwords, onChange, onNext, onBack,
           </div>
         </div>
         {(localError || error) && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{localError || error}</div>}
+        {emailTaken && (
+          <a href="/login" className="block text-center text-sm font-semibold text-primary hover:underline">
+            Log in and continue your school setup
+          </a>
+        )}
         <div>
           <Label>Password</Label>
           <PasswordInput value={passwords.password} onChange={(e) => onChange({ ...passwords, password: e.target.value })} placeholder="Create password" className="mt-1.5 h-11" />

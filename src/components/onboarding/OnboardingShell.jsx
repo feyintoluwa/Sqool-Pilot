@@ -1,7 +1,7 @@
 import { ArrowLeft } from "@/lib/icons";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 
-export default function OnboardingShell({ title, subtitle, children, onBack, footer }) {
+export default function OnboardingShell({ title, subtitle, children, onBack, footer, notice }) {
   return (
     <div className="min-h-screen flex flex-col bg-background">
       <header className="w-full border-b border-border">
@@ -16,6 +16,7 @@ export default function OnboardingShell({ title, subtitle, children, onBack, foo
               <ArrowLeft className="h-4 w-4" /> Back
             </button>
           )}
+          {notice}
           {title && (
             <div className="mb-6">
               <h1 className="text-2xl font-bold tracking-tight">{title}</h1>

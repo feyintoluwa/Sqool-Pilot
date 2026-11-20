@@ -20,7 +20,7 @@ function defaultSelection(schoolType) {
   return [];
 }
 
-export default function ClassesStep({ schoolType, onNext, onBack, loading, error }) {
+export default function ClassesStep({ schoolType, onNext, onBack, loading, error, notice }) {
   const [classes, setClasses] = useState(defaultSelection(schoolType));
 
   const toggle = (cls) => {
@@ -29,7 +29,7 @@ export default function ClassesStep({ schoolType, onNext, onBack, loading, error
   };
 
   return (
-    <OnboardingShell title="Set up your classes" subtitle="We've prepared a basic class structure for you. You can change it anytime." onBack={onBack}>
+    <OnboardingShell title="Set up your classes" subtitle="We've prepared a basic class structure for you. You can change it anytime." onBack={onBack} notice={notice}>
       <SetupProgress current="classes" />
       <div className="space-y-5">
         {error && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}

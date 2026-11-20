@@ -12,6 +12,7 @@ import { captureReferralCode } from "@/lib/referral";
 import { isValidEmail, suggestEmail } from "@/lib/email";
 import EmailInput from "@/components/shared/EmailInput";
 import ResendCodeButton from "@/components/shared/ResendCodeButton";
+import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors";
 
 export default function Register() {
   const navigate = useNavigate();
@@ -25,6 +26,7 @@ export default function Register() {
   const [otpSent, setOtpSent] = useState(false);
   const [otp, setOtp] = useState("");
   const [verifying, setVerifying] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(false);
 
   // Capture referral code from URL on mount
   useEffect(() => {
@@ -52,12 +54,18 @@ export default function Register() {
       return;
     }
     setLoading(true);
+    setEmailTaken(false);
     try {
       await base44.auth.register({ email, password, full_name: `${firstName} ${surname}`.trim() });
       setOtpSent(true);
       setLoading(false);
     } catch (err) {
-      setError(err?.message || "Could not create account. Please try again.");
+      if (isEmailAlreadyRegistered(err)) {
+        setEmailTaken(true);
+        setError(EMAIL_TAKEN_MESSAGE);
+      } else {
+        setError(err?.message || "Could not create account. Please try again.");
+      }
       setLoading(false);
     }
   };
@@ -145,6 +153,11 @@ export default function Register() {
           <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
             {error}
           </div>
+        )}
+        {emailTaken && (
+          <a href="/login" className="block text-center text-sm font-semibold text-primary hover:underline">
+            Log in and continue your school setup
+          </a>
         )}
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-2">

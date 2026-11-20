@@ -10,7 +10,7 @@ const MODES = [
   { value: "boarding", label: "Boarding school", hint: "Students live on campus during the term", Icon: Moon },
 ];
 
-export default function SchoolModeStep({ data, onChange, onNext, onBack, loading, error }) {
+export default function SchoolModeStep({ data, onChange, onNext, onBack, loading, error, notice }) {
   const set = (patch) => onChange({ ...data, ...patch });
 
   return (
@@ -18,6 +18,7 @@ export default function SchoolModeStep({ data, onChange, onNext, onBack, loading
       title="How does your school run?"
       subtitle="Tell us how your school operates and what it stands for."
       onBack={onBack}
+      notice={notice}
     >
       <SetupProgress current="mode" />
       <div className="space-y-5">

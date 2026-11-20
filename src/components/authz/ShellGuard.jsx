@@ -28,6 +28,9 @@ export default function ShellGuard({ shell, allow, children }) {
   // No school relationship yet (still onboarding): let the root route decide.
   if (!context.account_type) return <Navigate to="/" replace />;
 
+  // A school administrator whose setup is unfinished continues it, never the dashboard.
+  if (context.needs_onboarding) return <Navigate to="/school-register" replace />;
+
   const allowed = context.shell === shell || (allow ? allow(context) : false);
   if (!allowed) return <AccessDeniedScreen context={context} />;
 

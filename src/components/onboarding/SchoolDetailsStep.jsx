@@ -5,13 +5,13 @@ import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@
 import OnboardingShell from "./OnboardingShell";
 import { NIGERIA_STATES, getLgasForState } from "@/lib/nigeriaLgas";
 
-export default function SchoolDetailsStep({ data, onChange, onNext, onBack }) {
+export default function SchoolDetailsStep({ data, onChange, onNext, onBack, notice }) {
   const lgas = getLgasForState(data.state);
   // Keep a previously saved value visible if it isn't an official LGA
   const legacyCity = data.city && !lgas.includes(data.city) ? data.city : null;
 
   return (
-    <OnboardingShell title="Let's get to know your school" subtitle="This information will be used to personalize your school's Sqool Pilot workspace." onBack={onBack}>
+    <OnboardingShell title="Let's get to know your school" subtitle="This information will be used to personalize your school's Sqool Pilot workspace." onBack={onBack} notice={notice}>
       <div className="space-y-4">
         <div>
           <Label>School name</Label>
