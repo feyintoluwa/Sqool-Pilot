@@ -8,6 +8,7 @@ import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2, ShieldCheck, ScanFace } from "@/lib/icons";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import FaceDescriptorBackfillDialog from "@/components/admin/FaceDescriptorBackfillDialog";
+import { upperName } from "@/lib/nameCase";
 import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
 import AppLoader from "@/components/shared/AppLoader";
@@ -106,7 +107,7 @@ export default function Teachers() {
     let failed = 0;
     const errors = [];
     for (const row of rows) {
-      const name = row.full_name || row.name || "";
+      const name = upperName(row.full_name || row.name || "");
       const email = row.email || "";
       if (!name || !email) { failed++; errors.push(`Row skipped: missing full_name or email (${name || email || "unknown"})`); continue; }
       const levelVal = row.level || "";

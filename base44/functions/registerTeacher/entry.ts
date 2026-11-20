@@ -17,7 +17,7 @@ export default async function(req: Request): Promise<Response> {
 
     // Derive teacher name from request or fall back to user's existing name
     const composedName = (firstName || lastName) ? `${firstName} ${lastName}`.trim() : fullName;
-    const teacherName = composedName || user.full_name || `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email;
+    const teacherName = (composedName || user.full_name || `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email).toUpperCase();
 
     // 1. Look up the invitation code directly (service role bypasses RLS —
     //    the teacher may not have school_id yet)

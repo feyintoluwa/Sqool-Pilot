@@ -10,6 +10,7 @@ import { useNavigate } from "react-router-dom";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import AppLoader from "@/components/shared/AppLoader";
+import { upperName } from "@/lib/nameCase";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -162,7 +163,7 @@ export default function Students() {
     for (const row of rows) {
       const first = (row.first_name || "").trim();
       const last = (row.surname || row.last_name || "").trim();
-      const name = `${first} ${last}`.trim() || (row.full_name || row.name || "").trim();
+      const name = upperName(`${first} ${last}`.trim() || (row.full_name || row.name || "").trim());
       if (!name) { failed++; errors.push(`Row skipped: missing first_name and surname`); continue; }
       const admNum = (row.admission_number || "").trim();
       if (admNum) {
@@ -180,7 +181,7 @@ export default function Students() {
         religion: row.religion || undefined,
         admission_number: row.admission_number || undefined,
         date_of_birth: row.date_of_birth || undefined,
-        parent_name: row.parent_name || undefined,
+        parent_name: row.parent_name ? upperName(row.parent_name) : undefined,
         parent_email: row.parent_email || undefined,
         parent_phone: row.parent_phone || undefined,
         address: row.address || undefined,

@@ -126,7 +126,8 @@ function homeRouteFor({ account_type, shell, role, has_linked_children, needs_on
 
 function displayNameOf(user) {
   const composed = `${user.first_name || ''} ${user.last_name || ''}`.trim();
-  return composed || user.full_name || '';
+  // Names are shown in capitals everywhere in the app.
+  return (composed || user.full_name || '').toUpperCase();
 }
 
 function buildContext(user, fields) {

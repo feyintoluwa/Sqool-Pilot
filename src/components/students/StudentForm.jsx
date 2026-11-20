@@ -9,6 +9,7 @@ import { DialogFooter } from "@/components/ui/dialog";
 import { formatNigerianPhone } from "@/lib/phone";
 import EmailInput from "@/components/shared/EmailInput";
 import { findSimilarStudents } from "@/lib/smartChecks";
+import { upperName } from "@/lib/nameCase";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
@@ -39,7 +40,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
   const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "Unassigned";
 
   const handleSubmit = () => {
-    const fullName = `${form.first_name} ${form.surname}`.trim();
+    const fullName = upperName(`${form.first_name} ${form.surname}`.trim());
     const data = { ...form, full_name: fullName };
     const matches = findSimilarStudents(data, existingStudents, initial?.id);
     if (matches.length > 0) {
@@ -67,8 +68,8 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
       <section>
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Personal Information</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div><Label>First Name *</Label><Input value={form.first_name} onChange={(e) => set("first_name", e.target.value)} placeholder="Chukwu" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Surname *</Label><Input value={form.surname} onChange={(e) => set("surname", e.target.value)} placeholder="Eze" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>First Name *</Label><Input value={form.first_name} onChange={(e) => set("first_name", upperName(e.target.value))} placeholder="CHUKWU" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Surname *</Label><Input value={form.surname} onChange={(e) => set("surname", upperName(e.target.value))} placeholder="EZE" className="mt-1.5 h-10 rounded-xl" /></div>
           <div>
             <Label>Gender</Label>
             <Select value={form.gender} onValueChange={(v) => set("gender", v)}>
@@ -114,7 +115,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
               <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
             </Select>
           </div>
-          <div className="sm:col-span-2"><Label>Previous School</Label><Input value={form.previous_school} onChange={(e) => set("previous_school", e.target.value)} placeholder="Name of previous school" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div className="sm:col-span-2"><Label>Previous School</Label><Input value={form.previous_school} onChange={(e) => set("previous_school", upperName(e.target.value))} placeholder="NAME OF PREVIOUS SCHOOL" className="mt-1.5 h-10 rounded-xl" /></div>
         </div>
       </section>
 
@@ -122,7 +123,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
       <section>
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Parent / Guardian 1</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div><Label>Name</Label><Input value={form.parent_name} onChange={(e) => set("parent_name", e.target.value)} placeholder="Parent name" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Name</Label><Input value={form.parent_name} onChange={(e) => set("parent_name", upperName(e.target.value))} placeholder="PARENT NAME" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Email</Label><EmailInput value={form.parent_email} onChange={(v) => set("parent_email", v)} placeholder="parent@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Phone</Label><Input value={form.parent_phone} onChange={(e) => set("parent_phone", formatNigerianPhone(e.target.value))} placeholder="+234..." inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
         </div>
@@ -132,7 +133,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
       <section>
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Guardian 2 (Optional)</h3>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div><Label>Name</Label><Input value={form.guardian2_name} onChange={(e) => set("guardian2_name", e.target.value)} placeholder="Guardian name" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Name</Label><Input value={form.guardian2_name} onChange={(e) => set("guardian2_name", upperName(e.target.value))} placeholder="GUARDIAN NAME" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Email</Label><EmailInput value={form.guardian2_email} onChange={(v) => set("guardian2_email", v)} placeholder="guardian@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Phone</Label><Input value={form.guardian2_phone} onChange={(e) => set("guardian2_phone", formatNigerianPhone(e.target.value))} placeholder="+234..." inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
         </div>

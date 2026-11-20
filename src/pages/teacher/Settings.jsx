@@ -8,6 +8,7 @@ import ProfileCard, { SCHOOL_TYPE_LABELS } from "@/components/settings/ProfileCa
 import { Card } from "@/components/ui/card";
 import { useTheme } from "@/lib/ThemeContext";
 import { cn } from "@/lib/utils";
+import { upperName } from "@/lib/nameCase";
 
 export default function TeacherSettings() {
   const { school, teacher } = useSchoolContext();
@@ -27,7 +28,7 @@ export default function TeacherSettings() {
     "";
 
   const personalFields = [
-    { label: "Full Name", value: fullName },
+    { label: "Full Name", value: upperName(fullName) },
     { label: "Email", value: me?.email || authUser?.email || teacher?.email || "" },
     { label: "Phone", value: teacher?.phone || "" },
     { label: "Primary Subject", value: teacher?.subject || "" },

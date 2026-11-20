@@ -7,6 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import PermissionToggle, { PERMISSIONS } from "./PermissionToggle";
 import EmailInput from "@/components/shared/EmailInput";
 import { SUBADMIN_ROLE_OPTIONS, defaultPermissionsForRole } from "@/lib/authorization/model";
+import { upperName } from "@/lib/nameCase";
 
 const emptyForm = (role = "custom_subadmin") => {
   const option = SUBADMIN_ROLE_OPTIONS.find((item) => item.value === role);
@@ -43,7 +44,7 @@ export default function AdminFormDialog({ open, onOpenChange, onSubmit, saving }
 
   const handleSubmit = () => {
     if (!canSubmit) return;
-    onSubmit({ ...form, full_name: `${form.first_name} ${form.surname}`.trim() });
+    onSubmit({ ...form, full_name: upperName(`${form.first_name} ${form.surname}`.trim()) });
     reset();
   };
 
@@ -57,11 +58,11 @@ export default function AdminFormDialog({ open, onOpenChange, onSubmit, saving }
           <div className="grid grid-cols-2 gap-3">
             <div>
               <Label>First Name</Label>
-              <Input className="mt-1.5 h-10 rounded-xl" value={form.first_name} onChange={(e) => setForm((f) => ({ ...f, first_name: e.target.value }))} placeholder="John" />
+              <Input className="mt-1.5 h-10 rounded-xl" value={form.first_name} onChange={(e) => setForm((f) => ({ ...f, first_name: upperName(e.target.value) }))} placeholder="JOHN" />
             </div>
             <div>
               <Label>Surname</Label>
-              <Input className="mt-1.5 h-10 rounded-xl" value={form.surname} onChange={(e) => setForm((f) => ({ ...f, surname: e.target.value }))} placeholder="Doe" />
+              <Input className="mt-1.5 h-10 rounded-xl" value={form.surname} onChange={(e) => setForm((f) => ({ ...f, surname: upperName(e.target.value) }))} placeholder="DOE" />
             </div>
           </div>
           <div>

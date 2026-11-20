@@ -217,7 +217,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
           <div className="flex items-center gap-2.5">
             <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Sqool Pilot" className="h-8 w-8 shrink-0" />
             <div className="min-w-0 flex-1">
-              <h2 className="font-semibold text-sm leading-tight truncate text-foreground">{schoolName || "School"}</h2>
+              <h2 className="font-semibold text-sm leading-tight truncate text-foreground uppercase">{schoolName || "School"}</h2>
               <p className="text-[11px] text-muted-foreground leading-tight">Sqool Pilot</p>
             </div>
             <Button variant="ghost" size="icon" className="lg:hidden shrink-0 h-7 w-7 hover:bg-muted" onClick={onToggle}>
@@ -284,7 +284,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
               {(displayName || userName)?.charAt(0)?.toUpperCase() || "U"}
             </div>
             <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-medium truncate">{displayName || userName || "User"}</p>
+              <p className="text-[13px] font-medium truncate uppercase">{displayName || userName || "User"}</p>
               <p className="text-[11px] text-muted-foreground truncate">{userEmail || role}</p>
             </div>
           </div>

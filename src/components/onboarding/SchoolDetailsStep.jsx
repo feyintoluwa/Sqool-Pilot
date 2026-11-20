@@ -4,6 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from "@/components/ui/select";
 import OnboardingShell from "./OnboardingShell";
 import { NIGERIA_STATES, getLgasForState } from "@/lib/nigeriaLgas";
+import { upperName } from "@/lib/nameCase";
 
 export default function SchoolDetailsStep({ data, onChange, onNext, onBack, notice }) {
   const lgas = getLgasForState(data.state);
@@ -15,7 +16,7 @@ export default function SchoolDetailsStep({ data, onChange, onNext, onBack, noti
       <div className="space-y-4">
         <div>
           <Label>School name</Label>
-          <Input value={data.name} onChange={(e) => onChange({ ...data, name: e.target.value })} placeholder="e.g. Bright Future Academy" className="mt-1.5 h-11" />
+          <Input value={data.name} onChange={(e) => onChange({ ...data, name: upperName(e.target.value) })} placeholder="e.g. BRIGHT FUTURE ACADEMY" className="mt-1.5 h-11" />
         </div>
         <div>
           <Label>School type</Label>

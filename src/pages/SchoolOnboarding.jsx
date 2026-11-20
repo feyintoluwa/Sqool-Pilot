@@ -20,6 +20,7 @@ import SchoolModeStep from "@/components/onboarding/SchoolModeStep";
 import CompleteStep from "@/components/onboarding/CompleteStep";
 import ResumeSetupNotice from "@/components/onboarding/ResumeSetupNotice";
 import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors";
+import { upperName } from "@/lib/nameCase";
 import { generateReferralCode, attributeReferral } from "@/lib/referral";
 import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
 
@@ -102,7 +103,7 @@ export default function SchoolOnboarding() {
       if (adminList.length === 0) {
         await base44.entities.SchoolAdmin.create({
           school_id: existingSchool.id, user_id: authUser.id,
-          full_name: `${parts[0]} ${parts.slice(1).join(" ")}`.trim() || authUser?.full_name || authUser?.email,
+          full_name: upperName(`${parts[0]} ${parts.slice(1).join(" ")}`.trim() || authUser?.full_name || authUser?.email),
           email: authUser.email, created_by: authUser.id, is_owner: true, status: "active",
           can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
           can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
@@ -166,7 +167,7 @@ export default function SchoolOnboarding() {
         codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
       }
       newSchool = await base44.entities.School.create({
-        name: school.name, username, school_type: school.school_type, state: school.state, city: school.city,
+        name: upperName(school.name), username, school_type: school.school_type, state: school.state, city: school.city,
         admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone, referral_code: referralCode,
       });
     }
@@ -182,7 +183,7 @@ export default function SchoolOnboarding() {
     const adminList = adminRecords?.items || adminRecords;
     if (adminList.length === 0) {
       await base44.entities.SchoolAdmin.create({
-        school_id: newSchool.id, user_id: user.id, full_name: `${admin.first_name} ${admin.surname}`.trim() || user.full_name || user.email,
+        school_id: newSchool.id, user_id: user.id, full_name: upperName(`${admin.first_name} ${admin.surname}`.trim() || user.full_name || user.email),
         email: user.email, created_by: user.id, is_owner: true, status: "active",
         can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
         can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
@@ -223,7 +224,7 @@ export default function SchoolOnboarding() {
   const handleSecureNext = async () => {
     setSubmitting(true); setError(""); setEmailTaken(false);
     try {
-      await base44.auth.register({ email: admin.email, password: passwords.password, full_name: `${admin.first_name} ${admin.surname}`.trim() });
+      await base44.auth.register({ email: admin.email, password: passwords.password, full_name: upperName(`${admin.first_name} ${admin.surname}`.trim()) });
       setStep(5);
     } catch (err) {
       if (isEmailAlreadyRegistered(err)) {

@@ -12,6 +12,7 @@ import AuthLayout from "@/components/AuthLayout";
 import ResendCodeButton from "@/components/shared/ResendCodeButton";
 import SocialAuthButtons from "@/components/auth/SocialAuthButtons";
 import { useAuth } from "@/lib/AuthContext";
+import { upperName } from "@/lib/nameCase";
 
 export default function ParentRegister() {
   const { isAuthenticated, user } = useAuth();
@@ -44,8 +45,8 @@ export default function ParentRegister() {
     }
     const fullName = (user.full_name || `${user.first_name || ""} ${user.last_name || ""}`).trim();
     const parts = fullName.split(/\s+/).filter(Boolean);
-    setFirstName(parts[0] || "");
-    setSurname(parts.slice(1).join(" ") || "");
+    setFirstName(upperName(parts[0] || ""));
+    setSurname(upperName(parts.slice(1).join(" ") || ""));
     setEmail(user.email || "");
     setGoogleUser(true);
   }, [isAuthenticated, user]);
@@ -64,7 +65,7 @@ export default function ParentRegister() {
     if (password.length < 8) { setError("Password must be at least 8 characters."); return; }
     setLoading(true);
     try {
-      await base44.auth.register({ email, password, full_name: `${firstName} ${surname}`.trim() });
+      await base44.auth.register({ email, password, full_name: upperName(`${firstName} ${surname}`.trim()) });
       setOtpSent(true);
       setLoading(false);
     } catch (err) {
@@ -199,7 +200,7 @@ export default function ParentRegister() {
               type="text"
               placeholder="Adaeze"
               value={firstName}
-              onChange={(e) => setFirstName(e.target.value)}
+              onChange={(e) => setFirstName(upperName(e.target.value))}
               required
               autoComplete="given-name"
               className="h-11"
@@ -212,7 +213,7 @@ export default function ParentRegister() {
               type="text"
               placeholder="Okonkwo"
               value={surname}
-              onChange={(e) => setSurname(e.target.value)}
+              onChange={(e) => setSurname(upperName(e.target.value))}
               required
               autoComplete="family-name"
               className="h-11"

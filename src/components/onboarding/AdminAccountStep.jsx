@@ -6,6 +6,7 @@ import OnboardingShell from "./OnboardingShell";
 import { formatNigerianPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/email";
 import EmailInput from "@/components/shared/EmailInput";
+import { upperName } from "@/lib/nameCase";
 
 export default function AdminAccountStep({ data, onChange, onNext, onBack, isAuthed, loading, error }) {
   return (
@@ -25,11 +26,11 @@ export default function AdminAccountStep({ data, onChange, onNext, onBack, isAut
         <div className="grid grid-cols-2 gap-3">
           <div>
             <Label>First name</Label>
-            <Input value={data.first_name} onChange={(e) => onChange({ ...data, first_name: e.target.value })} placeholder="Enter first name" className="mt-1.5 h-11" />
+            <Input value={data.first_name} onChange={(e) => onChange({ ...data, first_name: upperName(e.target.value) })} placeholder="Enter first name" className="mt-1.5 h-11" />
           </div>
           <div>
             <Label>Surname</Label>
-            <Input value={data.surname} onChange={(e) => onChange({ ...data, surname: e.target.value })} placeholder="Enter surname" className="mt-1.5 h-11" />
+            <Input value={data.surname} onChange={(e) => onChange({ ...data, surname: upperName(e.target.value) })} placeholder="Enter surname" className="mt-1.5 h-11" />
           </div>
         </div>
         <div>

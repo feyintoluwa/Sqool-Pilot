@@ -12,6 +12,7 @@ import { toast } from "sonner";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
 import { useTheme } from "@/lib/ThemeContext";
 import { cn } from "@/lib/utils";
+import { upperName } from "@/lib/nameCase";
 
 export default function AdminSettings() {
   const { school, loading } = useSchoolContext();
@@ -46,7 +47,7 @@ export default function AdminSettings() {
     "";
 
   const personalFields = [
-    { label: "Full Name", value: fullName },
+    { label: "Full Name", value: upperName(fullName) },
     { label: "Email", value: me?.email || authUser?.email || school?.admin_email || "" },
     ...(school?.admin_phone ? [{ label: "Phone", value: school.admin_phone }] : []),
     { label: "Role", value: isOwner ? "School Owner" : "Admin" },

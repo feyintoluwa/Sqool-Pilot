@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { formatNigerianPhone } from "@/lib/phone";
+import { upperName } from "@/lib/nameCase";
 import EmailInput from "@/components/shared/EmailInput";
 
 export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPending, submitLabel }) {
@@ -24,7 +25,7 @@ export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPendin
   const set = (field, val) => setForm((f) => ({ ...f, [field]: val }));
 
   const handleSubmit = () => {
-    const fullName = `${form.first_name} ${form.surname}`.trim();
+    const fullName = upperName(`${form.first_name} ${form.surname}`.trim());
     onSubmit({ ...form, full_name: fullName });
   };
 
@@ -33,8 +34,8 @@ export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPendin
       <section>
         <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Personal Information</h3>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div><Label>First Name *</Label><Input value={form.first_name} onChange={(e) => set("first_name", e.target.value)} placeholder="Chukwu" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Surname *</Label><Input value={form.surname} onChange={(e) => set("surname", e.target.value)} placeholder="Eze" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>First Name *</Label><Input value={form.first_name} onChange={(e) => set("first_name", upperName(e.target.value))} placeholder="CHUKWU" className="mt-1.5 h-10 rounded-xl" /></div>
+          <div><Label>Surname *</Label><Input value={form.surname} onChange={(e) => set("surname", upperName(e.target.value))} placeholder="EZE" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Email</Label><EmailInput value={form.email} onChange={(v) => set("email", v)} placeholder="chukwu@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => set("phone", formatNigerianPhone(e.target.value))} placeholder="+2348012345678" inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
           <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => set("subject", e.target.value)} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>

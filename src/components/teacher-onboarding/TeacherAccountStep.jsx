@@ -6,6 +6,7 @@ import OnboardingShell from "@/components/onboarding/OnboardingShell";
 import { formatNigerianPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/email";
 import EmailInput from "@/components/shared/EmailInput";
+import { upperName } from "@/lib/nameCase";
 
 export default function TeacherAccountStep({ account, onChange, onNext, onBack }) {
   const emailValid = isValidEmail(account.email);
@@ -24,8 +25,8 @@ export default function TeacherAccountStep({ account, onChange, onNext, onBack }
             <Label>First name</Label>
             <Input
               value={account.first_name}
-              onChange={(e) => onChange({ ...account, first_name: e.target.value })}
-              placeholder="First name"
+              onChange={(e) => onChange({ ...account, first_name: upperName(e.target.value) })}
+              placeholder="FIRST NAME"
               className="mt-1.5 h-11"
               autoFocus
             />
@@ -34,8 +35,8 @@ export default function TeacherAccountStep({ account, onChange, onNext, onBack }
             <Label>Surname</Label>
             <Input
               value={account.last_name}
-              onChange={(e) => onChange({ ...account, last_name: e.target.value })}
-              placeholder="Surname"
+              onChange={(e) => onChange({ ...account, last_name: upperName(e.target.value) })}
+              placeholder="SURNAME"
               className="mt-1.5 h-11"
             />
           </div>
