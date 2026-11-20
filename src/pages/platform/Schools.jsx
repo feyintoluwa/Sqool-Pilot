@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { RefreshCw, School as SchoolIcon } from "@/lib/icons";
+import Icon from "@/components/ui/icon";
 import { Button } from "@/components/ui/button";
 import PlatformPage from "@/components/platform/PlatformPage";
 import SchoolFilters from "@/components/platform/SchoolFilters";
 import SchoolDirectory from "@/components/platform/SchoolDirectory";
 import DirectoryPagination from "@/components/platform/DirectoryPagination";
+import ContactsSyncDialog from "@/components/platform/ContactsSyncDialog";
 import { usePlatformSchools } from "@/hooks/usePlatformSchools";
 
 const PAGE_SIZE = 20;
@@ -15,6 +17,7 @@ export default function PlatformSchools() {
   const [filters, setFilters] = useState(DEFAULT_FILTERS);
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [page, setPage] = useState(0);
+  const [contactsOpen, setContactsOpen] = useState(false);
   const cursors = useRef([null]);
 
   // Typing should not fire a query per keystroke.
@@ -53,9 +56,19 @@ export default function PlatformSchools() {
       title="Schools"
       description="Every school registered on Sqool Pilot, with its subscription and account standing."
       actions={
-        <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => refetch()} disabled={isFetching}>
-          <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
-        </Button>
+        <>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-8 gap-1.5 text-xs"
+            onClick={() => setContactsOpen(true)}
+          >
+            <Icon name="contacts" className="h-3.5 w-3.5" /> Google Contacts
+          </Button>
+          <Button size="sm" variant="outline" className="h-8 gap-1.5 text-xs" onClick={() => refetch()} disabled={isFetching}>
+            <RefreshCw className={`h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`} /> Refresh
+          </Button>
+        </>
       }
     >
       <div className="border border-border bg-card">
@@ -100,6 +113,8 @@ export default function PlatformSchools() {
         <SchoolIcon className="h-3 w-3" />
         Opening a school shows a read-only troubleshooting view; every inspection is recorded in the audit trail.
       </p>
+
+      <ContactsSyncDialog open={contactsOpen} onOpenChange={setContactsOpen} />
     </PlatformPage>
   );
 }

@@ -1,0 +1,41 @@
+{
+  "name": "Sync School to Google Contacts",
+  "description": "Saves a school's name, phone number and email to the connected Google Contacts account when the school registers, and again whenever those details change.",
+  "trigger": {
+    "config": {
+      "trigger_type": "entity",
+      "entity_name": "School",
+      "events": [
+        "create",
+        "update"
+      ]
+    },
+    "condition": "${ .trigger.event_type == \"create\" or ((.trigger.changed_fields // []) | index(\"name\") != null) or ((.trigger.changed_fields // []) | index(\"admin_phone\") != null) or ((.trigger.changed_fields // []) | index(\"admin_email\") != null) }"
+  },
+  "definition": {
+    "document": {
+      "dsl": "1.0.0",
+      "name": "sync_school_to_google_contacts",
+      "version": "1.0",
+      "namespace": "base44"
+    },
+    "do": [
+      {
+        "save_contact": {
+          "call": "invoke_backend_function",
+          "with": {
+            "function_name": "syncSchoolContacts",
+            "args": {
+              "school_id": "${ .trigger.entity_id }"
+            }
+          },
+          "then": "end",
+          "x-base44": {
+            "title": "Save school to Google Contacts",
+            "description": "Name, phone and email"
+          }
+        }
+      }
+    ]
+  }
+}

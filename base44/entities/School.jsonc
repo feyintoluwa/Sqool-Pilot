@@ -105,6 +105,19 @@
       "type": "string",
       "description": "Unique referral code for this school (e.g. SQP-7K4M2)"
     },
+    "google_contact_name": {
+      "type": "string",
+      "description": "Google Contacts resource name (e.g. people/c123) of this school's saved contact. Used to update the same contact instead of creating another one."
+    },
+    "google_contact_signature": {
+      "type": "string",
+      "description": "Name, phone and email exactly as last written to Google Contacts, so an unchanged school is not synced again."
+    },
+    "google_contact_synced_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When this school was last saved to Google Contacts"
+    },
     "_delete_code": {
       "type": "string",
       "description": "Temporary deletion verification code",
