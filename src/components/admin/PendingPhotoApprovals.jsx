@@ -44,7 +44,7 @@ export default function PendingPhotoApprovals({ teachers }) {
       } else if (data?.descriptor) {
         toast.success("Photo approved and face recognition set up");
       } else {
-        toast.warning("Photo approved, but no face could be read from it. Ask the teacher for a clearer photo, then generate it from Face descriptors on the Teachers page.");
+        toast.success("Photo approved. The teacher's face recognition stays as it was.");
       }
       qc.invalidateQueries({ queryKey: ["pending-photo-approvals"] });
       qc.invalidateQueries({ queryKey: ["teachers"] });

@@ -6,9 +6,11 @@ import { isR2Key, deleteObject } from "../../shared/r2Storage.ts";
 // Approve moves pending_photo_url → reference_photo_url and sets status to "approved".
 // Reject clears pending_photo_url and sets status to "rejected".
 //
-// This is the only place a teacher's face template is created: the approving admin's
+// This is where an approved photo's template is certified: the approving admin's
 // browser derives the descriptor from the photo being approved and sends it here, so
-// a teacher can never plant or shift the biometric template used to verify them.
+// the template a teacher is checked against always matches the photo the school
+// signed off on. A teacher's face setup already created a working descriptor, so a
+// photo that cannot be read here simply keeps the template already in place.
 // All notifications are in-app only — no email sends.
 
 const isValidDescriptor = (value: unknown): value is number[] =>

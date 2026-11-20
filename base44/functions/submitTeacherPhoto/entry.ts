@@ -1,20 +1,26 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
 import { validateImageUrl } from "../../shared/faceVerification.ts";
 import { isR2Key, keyBelongsTo, headObject, deleteObject, MAX_PHOTO_BYTES } from "../../shared/r2Storage.ts";
+import { getTeacherDescriptor, saveTeacherDescriptor } from "../../shared/faceDescriptors.ts";
 
 // Handles a teacher's reference photo submission — the first photo or a replacement.
 //
-// Trust boundary: neither the photo nor the face template that guards clock-in is
-// taken from the teacher's browser. Every submitted photo waits for a school admin
-// to approve it, and the stored face descriptor is derived from that approved photo
-// by the approving admin's session (see reviewTeacherPhoto). An embedding sent with
-// this request is ignored, so a hand-crafted or borrowed vector can never become the
-// template a teacher is later checked against.
+// Face setup generates the descriptor automatically: the teacher's capture produces a
+// 128-value descriptor that is stored here, so no admin step is needed to make the
+// teacher clock-in ready. When a teacher already has a template, the submitted
+// descriptor is ignored — the photo in use keeps its approved template until an admin
+// approves the replacement (see reviewTeacherPhoto), which re-derives it from the
+// approved photo.
 //
 // A replacement photo never interrupts clock-in: the current approved photo stays in
 // place (and in use) until an admin approves the new one.
 //
 // All notifications are in-app only — no email sends.
+
+const isValidDescriptor = (value: unknown): value is number[] =>
+  Array.isArray(value) &&
+  value.length === 128 &&
+  value.every((v) => typeof v === 'number' && Number.isFinite(v));
 
 export default async function(req: Request): Promise<Response> {
   try {
@@ -22,7 +28,7 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { teacher_id, selfie_url } = await req.json();
+    const { teacher_id, selfie_url, embedding } = await req.json();
     if (!teacher_id || !selfie_url) {
       return Response.json({ error: 'Missing teacher_id or selfie_url' }, { status: 400 });
     }
@@ -78,6 +84,21 @@ export default async function(req: Request): Promise<Response> {
       pending_photo_url: selfie_url,
       photo_status: hasApprovedPhoto ? 'approved' : 'pending_approval',
     });
+
+    // Automatic face template: store the descriptor the teacher's setup produced.
+    // Only when there is no template yet — a teacher who already has one keeps it
+    // until an admin approves the replacement photo.
+    if (isValidDescriptor(embedding)) {
+      const existingDescriptor = await getTeacherDescriptor(base44, teacher.id);
+      if (!existingDescriptor) {
+        await saveTeacherDescriptor(base44, {
+          school_id: teacher.school_id,
+          teacher_id: teacher.id,
+          embedding,
+          source: 'enrollment',
+        });
+      }
+    }
 
     // Drop a superseded, never-approved photo
     if (isR2Key(previousPending) && previousPending !== selfie_url) {

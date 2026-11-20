@@ -228,11 +228,10 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       const descriptor = (descriptorRows?.items || descriptorRows || [])[0];
       let referenceEmbedding = descriptor?.embedding || null;
 
-      // 5. The template always comes from the school's approval of the reference
-      //    photo, never from this device. If it is missing, an admin has to finish
-      //    the setup — the teacher cannot generate it here.
+      // 5. The template comes from the teacher's own face setup. If it is missing,
+      //    the setup has to be done again — nothing can be compared without it.
       if (!referenceEmbedding) {
-        setError("Face recognition isn't ready for your account yet. Ask your school admin to finish setting up your reference photo.");
+        setError("Your face setup is incomplete. Please set up face recognition again from the Face Recognition card.");
         setStep("preview");
         setStatusText("");
         return;

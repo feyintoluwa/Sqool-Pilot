@@ -5,9 +5,8 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStaffLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
-import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2, ShieldCheck, ScanFace } from "@/lib/icons";
+import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2, ShieldCheck } from "@/lib/icons";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
-import FaceDescriptorBackfillDialog from "@/components/admin/FaceDescriptorBackfillDialog";
 import { upperName } from "@/lib/nameCase";
 import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
@@ -47,7 +46,6 @@ export default function Teachers() {
   const [importOpen, setImportOpen] = useState(false);
   const [promoteTarget, setPromoteTarget] = useState(null);
   const [promoting, setPromoting] = useState(false);
-  const [faceSetupOpen, setFaceSetupOpen] = useState(false);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
@@ -229,9 +227,6 @@ export default function Teachers() {
             <Button variant="outline" asChild className="rounded-xl">
               <Link to="/admin/invite-codes"><Key className="h-4 w-4 mr-2" />Invite Codes</Link>
             </Button>
-            <Button variant="outline" onClick={() => setFaceSetupOpen(true)} className="rounded-xl">
-              <ScanFace className="h-4 w-4 mr-2" />Face setup
-            </Button>
             <Button variant="outline" onClick={() => setImportOpen(true)} className="rounded-xl">
               <Upload className="h-4 w-4 mr-2" />Import CSV
             </Button>
@@ -364,8 +359,6 @@ export default function Teachers() {
         onSave={handlePromote}
         saving={promoting}
       />
-
-      <FaceDescriptorBackfillDialog open={faceSetupOpen} onClose={() => setFaceSetupOpen(false)} />
     </div>
   );
 }

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle, ShieldCheck } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
-import { loadFaceModels } from "@/lib/faceRecognition";
+import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
@@ -107,20 +107,38 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
     setStatusText("Preparing photo…");
 
     try {
-      // 1. The captured frame already sits on the canvas at upload size.
+      // 1. Read the face from this exact frame. The descriptor it produces becomes
+      //    the teacher's face template, so setup finishes in one pass.
+      setStatusText("Reading your face…");
+      let embedding = null;
+      let modelReady = false;
+      try {
+        await loadFaceModels();
+        modelReady = true;
+      } catch {
+        modelReady = false;
+      }
+      if (modelReady) {
+        embedding = await getFaceEmbedding(canvas).catch(() => null);
+        if (!embedding) {
+          throw new Error("We couldn't read a face in that photo. Please retake it with your face clearly visible and evenly lit.");
+        }
+      }
+
+      // 2. The captured frame already sits on the canvas at upload size.
       const blob = await canvasToBlob(canvas);
       if (!blob) throw new Error("Could not prepare the photo. Please try again.");
 
-      // 2. Upload the photo to private storage (for admin review / display)
+      // 3. Upload the photo to private storage (for admin review / display)
       setStatusText("Uploading photo…");
       const photoKey = await uploadTeacherPhoto(teacher.id, blob);
 
-      // 3. Submit the photo. The school derives the face template from it when
-      //    they approve it, so nothing about the face is computed on this device.
+      // 4. Submit the photo together with the descriptor generated above.
       setStatusText("Saving…");
       const res = await base44.functions.invoke("submitTeacherPhoto", {
         teacher_id: teacher.id,
         selfie_url: photoKey,
+        embedding,
       });
 
       if (res.data?.status === "pending_approval") {
