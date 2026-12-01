@@ -14,6 +14,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen, Copy } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import FeeTargetingControls from "@/components/fees/FeeTargetingControls";
+import { departmentLabel } from "@/lib/departments";
 import DuplicateFeeDialog from "@/components/fees/DuplicateFeeDialog";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import { useAuth } from "@/lib/AuthContext";
@@ -38,7 +39,7 @@ export default function FeeStructure() {
   const [duplicateFee, setDuplicateFee] = useState(null);
   const [termFilter, setTermFilter] = useState("all");
 
-  const emptyForm = { name: "", custom_name: "", academic_year_id: "", term: "", amount: "", apply_to_all_classes: true, class_ids: [], description: "", gender_filter_mode: "apply_to", gender_filter_value: "all", religion_filter_mode: "apply_to", religion_filter_value: "all" };
+  const emptyForm = { name: "", custom_name: "", academic_year_id: "", term: "", amount: "", apply_to_all_classes: true, class_ids: [], description: "", gender_filter_mode: "apply_to", gender_filter_value: "all", religion_filter_mode: "apply_to", religion_filter_value: "all", department_filter_values: [] };
   const [form, setForm] = useState(emptyForm);
 
   const { data: fees = [], isLoading } = useQuery({
@@ -139,6 +140,7 @@ export default function FeeStructure() {
         gender_filter_value: fee.gender_filter_value || "all",
         religion_filter_mode: fee.religion_filter_mode || "apply_to",
         religion_filter_value: fee.religion_filter_value || "all",
+        department_filter_values: fee.department_filter_values || [],
         is_published: false,
       };
       for (const cls of targetClasses) {
@@ -188,6 +190,8 @@ export default function FeeStructure() {
             if (rMode === "apply_to" && !matches) return false;
             if (rMode === "exclude" && matches) return false;
           }
+          const deptValues = fee.department_filter_values || [];
+          if (deptValues.length > 0 && !deptValues.includes(s.department)) return false;
           return true;
         });
 
@@ -289,6 +293,7 @@ export default function FeeStructure() {
       gender_filter_value: fee.gender_filter_value || "all",
       religion_filter_mode: fee.religion_filter_mode || "apply_to",
       religion_filter_value: fee.religion_filter_value || "all",
+      department_filter_values: fee.department_filter_values || [],
     });
     setShowDialog(true);
   };
@@ -314,6 +319,7 @@ export default function FeeStructure() {
       gender_filter_value: form.gender_filter_value,
       religion_filter_mode: form.religion_filter_mode,
       religion_filter_value: form.religion_filter_value,
+      department_filter_values: form.department_filter_values || [],
       is_published: false,
     });
   };
@@ -386,6 +392,11 @@ export default function FeeStructure() {
                             {fee.religion_filter_mode === "exclude" ? "No " : ""}{fee.religion_filter_value}
                           </Badge>
                         )}
+                        {(fee.department_filter_values || []).map((d) => (
+                          <Badge key={d} variant="outline" className="text-xs border-primary/30 text-primary">
+                            {departmentLabel(d)}
+                          </Badge>
+                        ))}
                       </div>
                     </div>
                     <div className="flex gap-1 shrink-0">

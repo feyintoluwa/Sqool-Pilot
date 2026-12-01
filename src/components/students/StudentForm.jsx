@@ -10,6 +10,7 @@ import { formatNigerianPhone } from "@/lib/phone";
 import EmailInput from "@/components/shared/EmailInput";
 import { findSimilarStudents } from "@/lib/smartChecks";
 import { upperName } from "@/lib/nameCase";
+import { DEPARTMENTS } from "@/lib/departments";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
@@ -26,6 +27,7 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
     parent_name: "", parent_email: "", parent_phone: "",
     guardian2_name: "", guardian2_email: "", guardian2_phone: "",
     religion: "",
+    department: "",
     ...initial,
   });
 
@@ -82,6 +84,13 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
             <Select value={form.religion} onValueChange={(v) => set("religion", v)}>
               <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
               <SelectContent><SelectItem value="muslim">Muslim</SelectItem><SelectItem value="christian">Christian</SelectItem></SelectContent>
+            </Select>
+          </div>
+          <div>
+            <Label>Department</Label>
+            <Select value={form.department || ""} onValueChange={(v) => set("department", v)}>
+              <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
+              <SelectContent>{DEPARTMENTS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
             </Select>
           </div>
           <div><Label>Date of Birth</Label><Input type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} className="mt-1.5 h-10 rounded-xl" /></div>

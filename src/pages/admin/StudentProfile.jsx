@@ -12,6 +12,7 @@ import AppLoader from "@/components/shared/AppLoader";
 import StudentForm from "@/components/students/StudentForm";
 import { toast } from "sonner";
 import PageHeader from "@/components/shared/PageHeader";
+import { departmentLabel } from "@/lib/departments";
 
 const statusColors = {
   active: "bg-success/10 text-success",
@@ -158,6 +159,7 @@ export default function StudentProfile() {
         <Section title="Personal">
           <InfoRow icon={User} label="Gender" value={student.gender ? student.gender.charAt(0).toUpperCase() + student.gender.slice(1) : null} />
           <InfoRow icon={User} label="Religion" value={student.religion ? student.religion.charAt(0).toUpperCase() + student.religion.slice(1) : null} />
+          <InfoRow icon={GraduationCap} label="Department" value={departmentLabel(student.department)} />
           <InfoRow icon={Calendar} label="Date of Birth" value={formatDate(student.date_of_birth)} />
           <InfoRow icon={Droplet} label="Blood Group" value={student.blood_group} />
           <InfoRow icon={MapPin} label="Address" value={student.address} />

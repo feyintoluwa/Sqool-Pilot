@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import AppLoader from "@/components/shared/AppLoader";
 import { upperName } from "@/lib/nameCase";
+import { departmentLabel } from "@/lib/departments";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
@@ -227,6 +228,7 @@ export default function Students() {
       ),
     },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
+    { key: "department", label: "Department", render: (row) => row.department ? <Badge variant="outline" className="text-xs">{departmentLabel(row.department)}</Badge> : <span className="text-sm text-muted-foreground">—</span> },
     { key: "gender", label: "Gender", render: (row) => <span className="capitalize text-sm">{row.gender || "—"}</span> },
     { key: "parent", label: "Parent/Guardian", render: (row) => <div><p className="text-sm">{row.parent_name || "—"}</p><p className="text-xs text-muted-foreground">{row.parent_email || ""}</p></div> },
     { key: "status", label: "Status", sortable: true, align: "center", render: (row) => <Badge className={statusColors[row.status] || "bg-secondary"}>{row.status || "active"}</Badge> },

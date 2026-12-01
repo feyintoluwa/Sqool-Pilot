@@ -37,6 +37,15 @@
       ],
       "description": "Student religion \u2014 used for fee targeting"
     },
+    "department": {
+      "type": "string",
+      "enum": [
+        "arts",
+        "science",
+        "commercial"
+      ],
+      "description": "Academic department (Arts, Science, Commercial) \u2014 used for fee targeting"
+    },
     "address": {
       "type": "string"
     },

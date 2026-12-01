@@ -73,6 +73,18 @@
       "default": "all",
       "description": "Religion to target or exclude; all = no religion filter"
     },
+    "department_filter_values": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "arts",
+          "science",
+          "commercial"
+        ]
+      },
+      "description": "Departments this fee applies to. Empty means every department."
+    },
     "description": {
       "type": "string"
     }
