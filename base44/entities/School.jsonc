@@ -124,7 +124,21 @@
     },
     "google_contact_signature": {
       "type": "string",
-      "description": "Name, phone and email exactly as last written to Google Contacts, so an unchanged school is not synced again."
+      "description": "Name, phone and email exactly as last written to Google Contacts, so an unchanged school is not synced again.",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            }
+          ]
+        }
+      }
     },
     "google_contact_synced_at": {
       "type": "string",
