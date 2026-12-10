@@ -94,7 +94,7 @@ export default function AdminSettings() {
       setAddressInput(next);
       qc.invalidateQueries({ queryKey: ["school"] });
       toast.success("School address saved");
-    } catch (err) {
+    } catch {
       toast.error("Could not save the address. Please try again.");
     } finally {
       setSavingAddress(false);
