@@ -138,6 +138,23 @@
   html.status-bar-tint #root {
     background-color: var(--status-bar-tint);
   }
+  /* iOS blurs whatever sits at the very top of an installed (home screen) app.
+     A fixed, full-width surface in the status bar strip gives the system one
+     solid colour to paint there, so the top edge reads as a clean band instead
+     of a smeared copy of the header underneath it. */
+  .status-bar-surface {
+    position: fixed;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: env(safe-area-inset-top);
+    background-color: hsl(var(--card));
+    pointer-events: none;
+    z-index: 40;
+  }
+  html.status-bar-tint .status-bar-surface {
+    background-color: var(--status-bar-tint);
+  }
   button, [role="button"] {
     user-select: none;
     -webkit-user-select: none;
