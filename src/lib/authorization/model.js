@@ -98,6 +98,7 @@ const ROUTE_RULES = [
   { path: "/admin/teacher-attendance", permission: "can_manage_teachers" },
   { path: "/admin/teacher-attendance-config", permission: "can_manage_teachers" },
   { path: "/admin/subjects", permission: "can_manage_teachers" },
+  { path: "/admin/departments", permission: "can_manage_teachers" },
   { path: "/admin/invite-codes", permission: "can_manage_teachers" },
   { path: "/admin/students", permission: "can_manage_students" },
   { path: "/admin/classes", permission: "can_manage_students" },
