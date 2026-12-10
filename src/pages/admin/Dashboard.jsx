@@ -1,215 +1,870 @@
+import { useState, useMemo } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { addDays, format, parseISO, startOfWeek, subDays } from "date-fns";
 import { base44 } from "@/api/base44Client";
-import { Users, GraduationCap, BookOpen, ClipboardCheck } from "@/lib/icons";
-import StatsCard from "@/components/shared/StatsCard";
-import { format, subDays } from "date-fns";
-import { useMemo } from "react";
+import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
+import { useNotifications } from "@/hooks/useNotifications";
 import AppLoader from "@/components/shared/AppLoader";
-import StaffPresenceCard from "@/components/dashboard/StaffPresenceCard";
-import AttendanceRateCard from "@/components/dashboard/AttendanceRateCard";
-import FeeCollectionCard from "@/components/dashboard/FeeCollectionCard";
-import TeacherComplianceCard from "@/components/dashboard/TeacherComplianceCard";
-import TeacherActivityCard from "@/components/dashboard/TeacherActivityCard";
-import TeacherPunctualityCard from "@/components/dashboard/TeacherPunctualityCard";
-import PendingActionsCard from "@/components/dashboard/PendingActionsCard";
-import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
+import GlobalSearch from "@/components/shared/GlobalSearch";
+import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import { AdminHero, AttendanceClassesSection } from "@/components/dashboard/AdminHero";
+import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
+
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
+
+const EVENT_CATEGORY_LABELS = {
+  pta_meeting: "MEETING",
+  exam: "EXAM",
+  school_event: "EVENT",
+  holiday: "HOLIDAY",
+  school_holiday: "HOLIDAY",
+  mid_term_break: "BREAK",
+  emergency_closure: "ALERT",
+  other: "SCHEDULE",
+};
+
+function getSchoolInitials(name) {
+  const words = (name || "School")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "SP";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function padTwo(n) {
+  return String(Math.max(0, n)).padStart(2, "0");
+}
+
+function hasAssignedTeacher(cls) {
+  return Boolean(cls?.teacher_id || (Array.isArray(cls?.teacher_ids) && cls.teacher_ids.length > 0));
+}
 
 export default function AdminDashboard() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription } = useSubscription(school?.id);
+  const { context } = useAuthorization();
+  const { totalUnread } = useNotifications();
+  const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
+  const [notifOpen, setNotifOpen] = useState(false);
 
-  // Stable date strings so query keys don't change every render
-  const today = format(new Date(), "yyyy-MM-dd");
-  const thirtyDaysAgo = format(subDays(new Date(), 29), "yyyy-MM-dd");
-  const sevenDaysAgo = useMemo(() => {
-    const d = new Date();
-    d.setDate(d.getDate() - 7);
-    return d.toISOString();
-  }, []);
+  const now = new Date();
+  const today = format(now, "yyyy-MM-dd");
+  const fourteenDaysAgo = format(subDays(now, 14), "yyyy-MM-dd");
 
-  // Students — only counts are needed on the dashboard, so use count() instead of
-  // loading every student record (student records are the largest per-row).
-  const { data: studentCount = 0 } = useQuery({
-    queryKey: ["students-count", school?.id],
-    queryFn: () => base44.entities.Student.count({ school_id: school.id }),
-    enabled: !!school,
-  });
+  // Active student count
   const { data: activeStudentCount = 0 } = useQuery({
     queryKey: ["students-active-count", school?.id],
-    queryFn: () => base44.entities.Student.count({ school_id: school.id, status: { $nin: ["inactive", "transferred", "graduated"] } }),
-    enabled: !!school,
-  });
-  const { data: recentStudentCount = 0 } = useQuery({
-    queryKey: ["students-recent-count", school?.id, sevenDaysAgo],
-    queryFn: () => base44.entities.Student.count({ school_id: school.id, created_date: { $gte: sevenDaysAgo } }),
+    queryFn: () =>
+      base44.entities.Student.count({
+        school_id: school.id,
+        status: { $nin: ["inactive", "transferred", "graduated"] },
+      }),
     enabled: !!school,
   });
 
-  // Teachers — needed as an array by several cards; bound with limit + field selection
+  // Staff list
   const { data: teachers = [] } = useQuery({
     queryKey: ["teachers", school?.id],
-    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }, { limit: 500, fields: ["full_name", "email", "subject", "phone", "status", "created_date", "level", "reference_photo_url", "pending_photo_url", "photo_status"] }).then(r => r.items),
+    queryFn: () =>
+      base44.entities.Teacher.filter(
+        { school_id: school.id },
+        {
+          limit: 500,
+          fields: ["full_name", "email", "subject", "status", "pending_photo_url", "photo_status"],
+        }
+      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!school,
   });
+
+  // Classes
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
-    queryFn: () => base44.entities.Class.filter({ school_id: school.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "capacity", "level"] }).then(r => r.items),
+    queryFn: () =>
+      base44.entities.Class.filter(
+        { school_id: school.id },
+        { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "capacity", "level"] }
+      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!school,
   });
 
+  // Student attendance (last 14 days for current + previous week comparison & M-F bars)
   const { data: attendance = [] } = useQuery({
-    queryKey: ["attendance-30d", school?.id],
-    queryFn: () => base44.entities.Attendance.filter({ school_id: school.id, date: { $gte: thirtyDaysAgo } }, { limit: 5000, fields: ["date", "status", "student_id", "class_id"] }).then(r => r.items),
+    queryKey: ["attendance-14d", school?.id, fourteenDaysAgo],
+    queryFn: () =>
+      base44.entities.Attendance.filter(
+        { school_id: school.id, date: { $gte: fourteenDaysAgo } },
+        { limit: 5000, fields: ["date", "status", "student_id", "class_id"] }
+      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!school,
   });
 
-  const { data: gradeEntries = [] } = useQuery({
-    queryKey: ["grade-entries-dashboard", school?.id],
-    queryFn: () => base44.entities.GradeEntry.filter({ school_id: school.id }, { limit: 1000, fields: ["student_id", "subject", "total", "grade", "term", "class_id"] }).then(r => r.items),
+  // Staff live attendance today
+  const { data: teacherAttendance = [], dataUpdatedAt: staffUpdatedAt } = useQuery({
+    queryKey: ["teacher-attendance-today", school?.id, today],
+    queryFn: () =>
+      base44.entities.TeacherAttendance.filter(
+        { school_id: school.id, date: today },
+        { limit: 500, fields: ["date", "teacher_id", "teacher_name", "status", "clock_in_time"] }
+      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!school,
   });
 
+  // Pending manual clock-in approvals
+  const { data: pendingClockIns = [] } = useQuery({
+    queryKey: ["clock-in-approvals-pending", school?.id],
+    queryFn: () =>
+      base44.entities.ClockInApproval.filter(
+        { school_id: school.id, status: "pending" },
+        { limit: 50, sort: "-created_date" }
+      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+    enabled: !!school,
+  });
+
+  // Fee records for deadline / overdue priority alerts
   const { data: feeRecords = [] } = useQuery({
     queryKey: ["fee-records-dashboard", school?.id],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: school.id }, { limit: 1000, fields: ["amount_due", "amount_paid", "status", "flagged", "term", "student_id", "fee_name", "due_date"] }).then(r => r.items),
+    queryFn: () =>
+      base44.entities.FeeRecord.filter(
+        { school_id: school.id },
+        { limit: 1000, fields: ["status", "flagged", "fee_name", "due_date"] }
+      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!school,
   });
 
-  const { data: teacherAttendance = [] } = useQuery({
-    queryKey: ["teacher-attendance-today", school?.id],
-    queryFn: () => base44.entities.TeacherAttendance.filter({ school_id: school.id, date: today }, { limit: 500, fields: ["date", "teacher_id", "status", "clock_in_time"] }).then(r => r.items),
+  // Upcoming / today's school calendar events
+  const { data: calendarEvents = [] } = useQuery({
+    queryKey: ["calendar-events-upcoming", school?.id, today],
+    queryFn: () =>
+      base44.entities.CalendarEvent.filter({
+        school_id: school.id,
+        date: { $gte: today },
+      }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!school,
   });
 
-  // Teacher punctuality — aggregate total and late clock-ins per teacher over 30 days
-  const { data: teacherPunctualityTotal = { rows: [] } } = useQuery({
-    queryKey: ["teacher-punctuality-total", school?.id, thirtyDaysAgo],
-    queryFn: () => base44.entities.TeacherAttendance.aggregate({
-      query: { school_id: school.id, date: { $gte: thirtyDaysAgo } },
-      groupBy: "teacher_id",
-    }),
-    enabled: !!school,
-  });
-  const { data: teacherPunctualityLate = { rows: [] } } = useQuery({
-    queryKey: ["teacher-punctuality-late", school?.id, thirtyDaysAgo],
-    queryFn: () => base44.entities.TeacherAttendance.aggregate({
-      query: { school_id: school.id, date: { $gte: thirtyDaysAgo }, status: "late" },
-      groupBy: "teacher_id",
-    }),
+  // School notices
+  const { data: notices = [] } = useQuery({
+    queryKey: ["notices-dashboard", school?.id],
+    queryFn: () =>
+      base44.entities.Notice.filter({ school_id: school.id }, "-created_date").then((r) =>
+        Array.isArray(r) ? r : r?.items || []
+      ),
     enabled: !!school,
   });
 
-  const todayAttendance = attendance.filter((a) => a.date === today);
-  const presentToday = todayAttendance.filter((a) => ["present", "late"].includes(a.status)).length;
-  const absentToday = todayAttendance.filter((a) => a.status === "absent").length;
-  const todayRate = todayAttendance.length > 0 ? Math.round((presentToday / todayAttendance.length) * 100) : null;
+  // ── Header identity & greeting ─────────────────────────────────────────────
+  const schoolName = school?.name || context?.school_name || "School";
+  const schoolInitials = getSchoolInitials(schoolName);
+  const hour = now.getHours();
+  const greeting =
+    hour < 5 ? "Good evening" : hour < 12 ? "Good morning" : hour < 17 ? "Good afternoon" : "Good evening";
+  const adminName = (context?.display_name || "").trim() || SCHOOL_ROLE_LABELS[context?.role] || "Administrator";
+  const headerDateStr = format(now, "EEEE, d MMMM");
 
-  const activeTeachersList = teachers.filter((t) => t.status !== "inactive");
-  const activeTeachers = activeTeachersList.length;
+  // ── Section 1: Staff on campus metrics ─────────────────────────────────────
+  const activeTeachers = useMemo(() => teachers.filter((t) => t.status !== "inactive"), [teachers]);
+  const onLeaveCount = useMemo(() => teachers.filter((t) => t.status === "inactive").length, [teachers]);
+  const totalStaff = teachers.length;
 
-  // Staff clock-in status for actionable sublabel
-  const clockedInToday = teacherAttendance.filter((a) => a.date === today).length;
-  const notClockedIn = activeTeachers - clockedInToday;
-  const recentTeachers = teachers.filter((t) => t.created_date && t.created_date >= sevenDaysAgo).length;
+  const clockedInTeacherIds = useMemo(() => {
+    const ids = new Set();
+    teacherAttendance.forEach((a) => {
+      if (a.date === today && a.teacher_id) ids.add(a.teacher_id);
+    });
+    return ids;
+  }, [teacherAttendance, today]);
 
-  // Attendance target context
-  const attendanceTarget = 90;
-  const attendanceGap = todayRate !== null ? attendanceTarget - todayRate : null;
+  const presentStaffCount = useMemo(
+    () => activeTeachers.filter((t) => clockedInTeacherIds.has(t.id)).length,
+    [activeTeachers, clockedInTeacherIds]
+  );
+  const absentStaffCount = Math.max(0, activeTeachers.length - presentStaffCount);
+  const absentStaffPct =
+    activeTeachers.length > 0 ? ((absentStaffCount / activeTeachers.length) * 100).toFixed(1) : "0.0";
 
-  const handleRefresh = () => qc.invalidateQueries({ queryKey: ["students-count", school?.id, "students-active-count", school?.id, "students-recent-count", school?.id, "teachers", school?.id, "attendance-30d", school?.id, "fee-records-dashboard", school?.id, "teacher-attendance-today", school?.id] });
+  const latestClockIn = useMemo(() => {
+    const todays = teacherAttendance.filter((a) => a.date === today && a.clock_in_time);
+    if (todays.length === 0) return null;
+    return [...todays].sort((a, b) => (b.clock_in_time || "").localeCompare(a.clock_in_time || ""))[0];
+  }, [teacherAttendance, today]);
+
+  const updatedTimeStr = useMemo(() => {
+    if (latestClockIn?.clock_in_time) return latestClockIn.clock_in_time.slice(0, 5);
+    return format(staffUpdatedAt ? new Date(staffUpdatedAt) : now, "HH:mm");
+  }, [latestClockIn, staffUpdatedAt]);
+
+  // ── Section 2: Student attendance & class coverage ─────────────────────────
+  const todayAttendance = useMemo(() => attendance.filter((a) => a.date === today), [attendance, today]);
+  const presentStudentsToday = useMemo(
+    () => todayAttendance.filter((a) => a.status === "present" || a.status === "late").length,
+    [todayAttendance]
+  );
+
+  // Monday-Friday of the current week
+  const weekMonday = startOfWeek(now, { weekStartsOn: 1 });
+  const prevWeekMonday = subDays(weekMonday, 7);
+  const weekMondayStr = format(weekMonday, "yyyy-MM-dd");
+  const weekFridayStr = format(addDays(weekMonday, 4), "yyyy-MM-dd");
+  const prevWeekMondayStr = format(prevWeekMonday, "yyyy-MM-dd");
+  const prevWeekFridayStr = format(addDays(prevWeekMonday, 4), "yyyy-MM-dd");
+
+  const weekdayBars = useMemo(() => {
+    const labels = ["M", "T", "W", "T", "F"];
+    const todayDow = now.getDay(); // 0=Sun, 1=Mon..5=Fri, 6=Sat
+    const highlightIndex = todayDow >= 1 && todayDow <= 5 ? todayDow - 1 : 4;
+
+    return labels.map((label, idx) => {
+      const dayDate = addDays(weekMonday, idx);
+      const dateKey = format(dayDate, "yyyy-MM-dd");
+      const rows = attendance.filter((a) => a.date === dateKey);
+      const present = rows.filter((a) => a.status === "present" || a.status === "late").length;
+      const rate = rows.length > 0 ? (present / rows.length) * 100 : null;
+      const heightPx = rate !== null ? Math.max(10, Math.round((rate / 100) * 56)) : 4;
+      return {
+        key: dateKey,
+        label,
+        rate,
+        heightPx,
+        isHighlighted: idx === highlightIndex,
+      };
+    });
+  }, [attendance, weekMonday]);
+
+  const { headlineRateStr, weeklyDeltaStr } = useMemo(() => {
+    const thisWeekRows = attendance.filter((a) => a.date >= weekMondayStr && a.date <= weekFridayStr);
+    const prevWeekRows = attendance.filter((a) => a.date >= prevWeekMondayStr && a.date <= prevWeekFridayStr);
+
+    const calcRate = (rows) => {
+      if (!rows.length) return null;
+      const p = rows.filter((a) => a.status === "present" || a.status === "late").length;
+      return (p / rows.length) * 100;
+    };
+
+    const todayRate = calcRate(todayAttendance);
+    const thisWeekRate = calcRate(thisWeekRows);
+    const prevWeekRate = calcRate(prevWeekRows);
+    const displayRate = todayRate ?? thisWeekRate;
+
+    let deltaText = "This week";
+    if (thisWeekRate !== null && prevWeekRate !== null) {
+      const diff = thisWeekRate - prevWeekRate;
+      deltaText = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}% this week`;
+    } else if (todayAttendance.length > 0) {
+      deltaText = `${todayAttendance.length.toLocaleString()} marked today`;
+    } else {
+      deltaText = "No marks today";
+    }
+
+    return {
+      headlineRateStr: displayRate !== null ? `${displayRate.toFixed(1)}%` : "0.0%",
+      weeklyDeltaStr: deltaText,
+    };
+  }, [attendance, todayAttendance, weekMondayStr, weekFridayStr, prevWeekMondayStr, prevWeekFridayStr]);
+
+  const coveredClassesCount = useMemo(() => classes.filter(hasAssignedTeacher).length, [classes]);
+  const unassignedClassesCount = Math.max(0, classes.length - coveredClassesCount);
+  const submittedClassIdsToday = useMemo(
+    () => new Set(todayAttendance.map((a) => a.class_id).filter(Boolean)),
+    [todayAttendance]
+  );
+  const pendingAttendanceClasses = useMemo(
+    () => classes.filter((c) => hasAssignedTeacher(c) && !submittedClassIdsToday.has(c.id)).length,
+    [classes, submittedClassIdsToday]
+  );
+
+  // ── Section 3: Today's priorities & urgent daily notices ───────────────────
+  const pendingPhotosCount = useMemo(
+    () => teachers.filter((t) => t.photo_status === "pending_approval" || Boolean(t.pending_photo_url)).length,
+    [teachers]
+  );
+  const overdueFeesCount = useMemo(
+    () => feeRecords.filter((r) => r.status === "overdue" || r.flagged).length,
+    [feeRecords]
+  );
+
+  const priorities = useMemo(() => {
+    const list = [];
+
+    // 1. Today's & upcoming calendar events
+    const sortedEvents = [...calendarEvents].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+    sortedEvents.slice(0, 2).forEach((ev) => {
+      let timeTag = "TODAY";
+      if (ev.date && ev.date !== today) {
+        try {
+          timeTag = format(parseISO(ev.date), "dd MMM");
+        } catch {
+          timeTag = ev.date.slice(5);
+        }
+      }
+      list.push({
+        id: `ev-${ev.id}`,
+        time: timeTag,
+        category: EVENT_CATEGORY_LABELS[ev.type] || "SCHEDULE",
+        title: ev.title,
+        subtitle:
+          ev.description ||
+          (ev.date === today ? "School calendar — today" : "Upcoming school calendar item"),
+        to: "/admin/calendar",
+      });
+    });
+
+    // 2. Operational priorities requiring admin attention
+    if (pendingClockIns.length > 0) {
+      const latestReq = pendingClockIns[0];
+      list.push({
+        id: "op-clockin",
+        time: (latestReq?.requested_time || "").slice(0, 5) || "NOW",
+        category: "APPROVAL",
+        title:
+          pendingClockIns.length === 1
+            ? "Clock-in verification"
+            : `${pendingClockIns.length} clock-in verifications`,
+        subtitle: latestReq?.teacher_name
+          ? `${latestReq.teacher_name} awaiting review`
+          : "Staff attendance review",
+        to: "/admin/teacher-attendance",
+      });
+    }
+
+    if (overdueFeesCount > 0) {
+      list.push({
+        id: "op-fees",
+        time: "DUE",
+        category: "DEADLINE",
+        title: "Fee report & overdue follow-up",
+        subtitle: `${overdueFeesCount} overdue or flagged record${overdueFeesCount === 1 ? "" : "s"}`,
+        to: "/admin/fee-records",
+      });
+    }
+
+    if (pendingAttendanceClasses > 0) {
+      list.push({
+        id: "op-att",
+        time: "TODAY",
+        category: "REGISTER",
+        title: "Class registers pending",
+        subtitle: `${pendingAttendanceClasses} assigned class${pendingAttendanceClasses === 1 ? "" : "es"} unmarked today`,
+        to: "/admin/attendance",
+      });
+    }
+
+    if (pendingPhotosCount > 0) {
+      list.push({
+        id: "op-photos",
+        time: "REVIEW",
+        category: "STAFF",
+        title: "Staff reference photos",
+        subtitle: `${pendingPhotosCount} photo submission${pendingPhotosCount === 1 ? "" : "s"} awaiting approval`,
+        to: "/admin/teachers",
+      });
+    }
+
+    if (unassignedClassesCount > 0) {
+      list.push({
+        id: "op-classes",
+        time: "SETUP",
+        category: "COVERAGE",
+        title: "Assign class teachers",
+        subtitle: `${unassignedClassesCount} class${unassignedClassesCount === 1 ? "" : "es"} without an assigned teacher`,
+        to: "/admin/classes",
+      });
+    }
+
+    if (list.length === 0) {
+      list.push({
+        id: "all-clear",
+        time: format(now, "HH:mm"),
+        category: "STATUS",
+        title: "All daily priorities clear",
+        subtitle: "No pending approvals, registers, or calendar deadlines",
+        to: "/admin/calendar",
+      });
+    }
+
+    return list.slice(0, 3);
+  }, [
+    calendarEvents,
+    today,
+    pendingClockIns,
+    overdueFeesCount,
+    pendingAttendanceClasses,
+    pendingPhotosCount,
+    unassignedClassesCount,
+  ]);
+
+  const dailyNotices = useMemo(() => {
+    const items = [];
+
+    notices.slice(0, 2).forEach((n, idx) => {
+      const isWarning = n.priority === "high" || (idx === 0 && n.priority !== "low");
+      items.push({
+        id: `notice-${n.id}`,
+        tone: isWarning ? "warning" : "secondary",
+        icon: isWarning ? "schedule" : "assignment_ind",
+        title: n.title,
+        subtitle: n.content || "School announcement",
+        to: "/admin/notices",
+      });
+    });
+
+    if (items.length < 2 && latestClockIn) {
+      const matchedTeacher = teachers.find((t) => t.id === latestClockIn.teacher_id);
+      const tName = latestClockIn.teacher_name || matchedTeacher?.full_name || "Staff member";
+      items.push({
+        id: "live-checkin",
+        tone: "secondary",
+        icon: "assignment_ind",
+        title: `${tName} checked in`,
+        subtitle: `Recorded at ${latestClockIn.clock_in_time.slice(0, 5)} · ${
+          latestClockIn.status === "late" ? "Late arrival" : "On time"
+        }`,
+        to: "/admin/teacher-attendance",
+      });
+    }
+
+    if (items.length < 2) {
+      items.push({
+        id: "staff-summary",
+        tone: items.length === 0 ? "warning" : "secondary",
+        icon: items.length === 0 ? "schedule" : "assignment_ind",
+        title:
+          items.length === 0
+            ? `${presentStaffCount} of ${activeTeachers.length} active staff checked in`
+            : "School notices & announcements",
+        subtitle:
+          items.length === 0
+            ? "Review live staff clock-in times and attendance register"
+            : "Publish updates to teachers and parents",
+        to: items.length === 0 ? "/admin/teacher-attendance" : "/admin/notices",
+      });
+    }
+
+    return items.slice(0, 2);
+  }, [notices, latestClockIn, teachers, presentStaffCount, activeTeachers.length]);
+
+  const hasAlertDot =
+    totalUnread > 0 || pendingClockIns.length > 0 || pendingPhotosCount > 0 || overdueFeesCount > 0;
+
+  const handleRefresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["students-active-count", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["teachers", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["classes", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["attendance-14d", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["teacher-attendance-today", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["clock-in-approvals-pending", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["calendar-events-upcoming", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["notices-dashboard", school?.id] }),
+    ]);
 
   if (schoolLoading) return <AppLoader />;
 
+  const studentsTotalDenominator =
+    todayAttendance.length > 0 ? todayAttendance.length : activeStudentCount;
+  const classCoverageNote =
+    unassignedClassesCount > 0
+      ? `${unassignedClassesCount} unassigned`
+      : classes.length > 0
+        ? `${submittedClassIdsToday.size} marked today`
+        : "No classes yet";
+
   return (
     <PullToRefresh onRefresh={handleRefresh}>
-    <div>
-      <SubscriptionBanner subscription={subscription} />
+      <div
+        className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased"
+        style={FONT_BODY}
+      >
+        {subscription && (
+          <div className="px-4 pt-3 lg:px-0 lg:pt-0">
+            <SubscriptionBanner subscription={subscription} />
+          </div>
+        )}
 
-      <AdminHero
-        schoolName={school?.name}
-        staffIn={clockedInToday}
-        staffTotal={activeTeachers}
-        studentsPresent={presentToday}
-        studentsMarked={todayAttendance.length}
-      />
+        {/* Top Royal Blue Administrative Header */}
+        <header
+          className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-6"
+          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
+                <span className="text-[14px] leading-[18px] tracking-tight font-semibold">
+                  {schoolInitials}
+                </span>
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+                  {schoolName}
+                </span>
+                <span className="text-[14px] leading-[20px] font-semibold text-white truncate">
+                  Administration
+                </span>
+              </div>
+            </div>
 
-      {/* Staff Presence — operational hero */}
-      <div className="mb-6">
-        <StaffPresenceCard teachers={teachers} teacherAttendance={teacherAttendance} />
+            <div className="flex items-center gap-2 shrink-0">
+              <GlobalSearch
+                disableShortcut
+                renderTrigger={({ openSearch }) => (
+                  <button
+                    type="button"
+                    onClick={openSearch}
+                    aria-label="Search staff and students"
+                    className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
+                  >
+                    <Icon name="search" style={{ fontSize: "20px" }} />
+                  </button>
+                )}
+              />
+              <button
+                type="button"
+                onClick={() => outletCtx.toggleSidebar?.()}
+                aria-label="Open navigation menu"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
+              >
+                <Icon name="menu" style={{ fontSize: "20px" }} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-col gap-1 min-w-0">
+              <span className="text-[12px] leading-[16px] text-white">{headerDateStr}</span>
+              <h1
+                style={FONT_HEADLINE}
+                className="text-[28px] leading-[34px] tracking-[-0.25px] lg:text-[36px] lg:leading-[44px] lg:tracking-[-0.5px] font-bold text-white text-balance"
+              >
+                {greeting}, {adminName}
+              </h1>
+            </div>
+
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setNotifOpen(true)}
+                aria-label={hasAlertDot ? "Notifications, unread alerts" : "Notifications"}
+                className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <Icon name="notifications" style={{ fontSize: "20px" }} />
+              </button>
+              {hasAlertDot && (
+                <span
+                  role="status"
+                  aria-label="Unread alerts"
+                  className="absolute top-1.5 right-1.5 inline-block w-2 h-2 bg-[#D97706] rounded-none pointer-events-none"
+                />
+              )}
+            </div>
+          </div>
+        </header>
+
+        {/* Main dashboard sections */}
+        <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
+            {/* Section 1: Staff On Campus */}
+            <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col justify-between gap-3">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-end justify-between gap-2">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                      LIVE ATTENDANCE
+                    </span>
+                    <h2
+                      style={FONT_HEADLINE}
+                      className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                    >
+                      Staff on campus
+                    </h2>
+                  </div>
+
+                  <span
+                    role="status"
+                    className="inline-flex items-center gap-1 px-2 py-1 bg-[#DCFCE7] text-[#14532D] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none shrink-0"
+                  >
+                    <span className="w-2 h-2 bg-[#15803D] inline-block" aria-hidden="true" />
+                    <span className="tabular-nums">Updated {updatedTimeStr}</span>
+                  </span>
+                </div>
+
+                {/* 3-Column Sharp Hairline Metric Strip */}
+                <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#191B23]">
+                  <div className="p-3 flex flex-col gap-2">
+                    <div className="w-6 h-1 bg-[#0A52D4]" />
+                    <span
+                      style={FONT_HEADLINE}
+                      className="text-[24px] leading-[30px] tracking-[-0.25px] font-bold tabular-nums text-[#191B23] dark:text-[#E1E2ED]"
+                    >
+                      {presentStaffCount > 0 && presentStaffCount < 10
+                        ? padTwo(presentStaffCount)
+                        : presentStaffCount}
+                    </span>
+                    <div className="flex flex-col">
+                      <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                        Present
+                      </span>
+                      <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                        of {totalStaff} staff
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3 flex flex-col gap-2">
+                    <div className="w-6 h-1 bg-[#DFE1F3] dark:bg-[#434654]" />
+                    <span
+                      style={FONT_HEADLINE}
+                      className="text-[24px] leading-[30px] tracking-[-0.25px] font-bold tabular-nums text-[#191B23] dark:text-[#E1E2ED]"
+                    >
+                      {padTwo(absentStaffCount)}
+                    </span>
+                    <div className="flex flex-col">
+                      <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                        Absent
+                      </span>
+                      <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                        {absentStaffPct}% today
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="p-3 flex flex-col gap-2">
+                    <div className="w-6 h-1 bg-[#DFE1F3] dark:bg-[#434654]" />
+                    <span
+                      style={FONT_HEADLINE}
+                      className="text-[24px] leading-[30px] tracking-[-0.25px] font-bold tabular-nums text-[#191B23] dark:text-[#E1E2ED]"
+                    >
+                      {padTwo(onLeaveCount)}
+                    </span>
+                    <div className="flex flex-col">
+                      <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                        On leave
+                      </span>
+                      <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                        Approved
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <Link
+                to="/admin/teacher-attendance"
+                className="flex items-center justify-between pt-1 text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 ease-out"
+              >
+                <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold">
+                  View attendance register
+                </span>
+                <Icon name="arrow_forward" style={{ fontSize: "18px" }} />
+              </Link>
+            </section>
+
+            {/* Section 2: Student Attendance & Class Coverage */}
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col justify-between gap-3">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    STUDENTS &amp; COVERAGE
+                  </span>
+                  <h2
+                    style={FONT_HEADLINE}
+                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                  >
+                    Attendance &amp; classes
+                  </h2>
+                </div>
+                <div className="flex flex-col items-end">
+                  <span
+                    style={FONT_HEADLINE}
+                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold tabular-nums text-[#0A52D4] dark:text-[#B4C5FF]"
+                  >
+                    {headlineRateStr}
+                  </span>
+                  <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                    {weeklyDeltaStr}
+                  </span>
+                </div>
+              </div>
+
+              {/* 2-Column Sharp Hairline Summary */}
+              <div className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]">
+                <div className="p-3 flex flex-col gap-1">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    STUDENTS IN
+                  </span>
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span
+                      style={FONT_HEADLINE}
+                      className="text-[16px] leading-[22px] font-semibold tabular-nums text-[#191B23] dark:text-[#E1E2ED] shrink-0"
+                    >
+                      {presentStudentsToday.toLocaleString()}
+                    </span>
+                    <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                      of {studentsTotalDenominator.toLocaleString()}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="p-3 flex flex-col gap-1">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    CLASS COVERAGE
+                  </span>
+                  <div className="flex items-baseline gap-2 flex-wrap">
+                    <span
+                      style={FONT_HEADLINE}
+                      className="text-[16px] leading-[22px] font-semibold tabular-nums text-[#191B23] dark:text-[#E1E2ED] shrink-0"
+                    >
+                      {coveredClassesCount}/{classes.length}
+                    </span>
+                    <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                      {classCoverageNote}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Sharp-Edged 5-Day Attendance Trend Bars */}
+              <div
+                className="grid grid-cols-5 gap-3 items-end pt-2"
+                aria-label="Weekly student attendance Monday through Friday"
+              >
+                {weekdayBars.map((bar) => (
+                  <div key={bar.key} className="flex flex-col items-center gap-1">
+                    <div className="w-full h-16 flex items-end justify-center">
+                      <div
+                        title={
+                          bar.rate !== null
+                            ? `${bar.key}: ${bar.rate.toFixed(1)}%`
+                            : `${bar.key}: No attendance marked`
+                        }
+                        className={`w-6 rounded-none transition-all duration-150 ${
+                          bar.isHighlighted
+                            ? "bg-[#0A52D4]"
+                            : "bg-[#DBE1FF] dark:bg-[#334477]"
+                        } ${bar.rate === null ? "opacity-45" : ""}`}
+                        style={{ height: `${bar.heightPx}px` }}
+                      />
+                    </div>
+                    <span
+                      className={
+                        bar.isHighlighted
+                          ? "text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF]"
+                          : "text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]"
+                      }
+                    >
+                      {bar.label}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          </div>
+
+          {/* Section 3: Important Information & Daily Alerts */}
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col gap-3">
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  IMPORTANT INFORMATION
+                </span>
+                <h2
+                  style={FONT_HEADLINE}
+                  className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                >
+                  Today&#39;s priorities
+                </h2>
+              </div>
+              <Link
+                to="/admin/calendar"
+                className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
+              >
+                View all
+              </Link>
+            </div>
+
+            {/* Two-line schedule & priority list */}
+            <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
+              {priorities.map((item) => (
+                <li key={item.id}>
+                  <Link
+                    to={item.to}
+                    className="py-3 flex items-center justify-between gap-3 hover:bg-[#F3F3FE]/70 dark:hover:bg-[#282A32] transition-colors duration-100"
+                  >
+                    <div className="flex items-center gap-4 min-w-0 flex-1">
+                      <span
+                        style={FONT_MONO}
+                        className="text-[13px] leading-[18px] font-semibold tabular-nums text-[#0A52D4] dark:text-[#B4C5FF] shrink-0 w-14 uppercase"
+                      >
+                        {item.time}
+                      </span>
+                      <div className="pl-4 border-l border-[#C3C6D7] dark:border-[#434654] flex flex-col gap-1 min-w-0">
+                        <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                          {item.category}
+                        </span>
+                        <span
+                          style={FONT_HEADLINE}
+                          className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                        >
+                          {item.title}
+                        </span>
+                        <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                          {item.subtitle}
+                        </span>
+                      </div>
+                    </div>
+                    <Icon
+                      name="chevron_right"
+                      style={{ fontSize: "18px" }}
+                      className="text-[#0A52D4] dark:text-[#B4C5FF] shrink-0"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+
+            {/* Urgent Daily Notices Strip (Sharp-Edged) */}
+            <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23]">
+              {dailyNotices.map((notice) => (
+                <li key={notice.id}>
+                  <Link
+                    to={notice.to}
+                    className="px-3 py-3 flex items-center gap-3 hover:bg-[#E7E7F2]/60 dark:hover:bg-[#282A32] transition-colors duration-100"
+                  >
+                    <div
+                      className={`w-7 h-7 flex items-center justify-center rounded-none shrink-0 ${
+                        notice.tone === "warning"
+                          ? "bg-[#FEF3C7] text-[#78350F]"
+                          : "bg-[#DBE1FF] text-[#1B2E5F]"
+                      }`}
+                    >
+                      <Icon name={notice.icon} style={{ fontSize: "18px" }} />
+                    </div>
+                    <div className="flex flex-col min-w-0 flex-1">
+                      <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                        {notice.title}
+                      </span>
+                      <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                        {notice.subtitle}
+                      </span>
+                    </div>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </div>
+
+        <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} allowDesktop />
       </div>
-
-      {/* Headline KPI cards — actionable sublabels */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-        <StatsCard
-          title="Active Students"
-          value={activeStudentCount}
-          icon={GraduationCap}
-          sublabel={absentToday > 0 ? `${absentToday} absent today` : recentStudentCount > 0 ? `+${recentStudentCount} this week` : `${studentCount} total enrolled`}
-        />
-        <StatsCard
-          title="Active Teachers"
-          value={activeTeachers}
-          icon={Users}
-          sublabel={notClockedIn > 0 ? `${notClockedIn} not clocked in` : recentTeachers > 0 ? `+${recentTeachers} this week` : `${teachers.length} total`}
-        />
-        <StatsCard
-          title="Total Classes"
-          value={classes.length}
-          icon={BookOpen}
-          sublabel={`${classes.filter((c) => c.teacher_id).length} with a teacher`}
-        />
-        <StatsCard
-          title="Attendance Today"
-          value={todayRate !== null ? `${todayRate}%` : "—"}
-          icon={ClipboardCheck}
-          sublabel={attendanceGap !== null ? (attendanceGap > 0 ? `${attendanceGap}% below target` : "On target") : "No attendance marked today"}
-        />
-      </div>
-
-      <AttendanceClassesSection
-        attendance={attendance}
-        classCount={classes.length}
-        classesWithTeacher={classes.filter((c) => c.teacher_id).length}
-        studentsPresent={presentToday}
-        studentsMarked={todayAttendance.length}
-      />
-
-      {/* Pending actions */}
-      <div className="mb-6">
-        <PendingActionsCard
-          teachers={teachers}
-          classes={classes}
-          attendance={attendance}
-          feeRecords={feeRecords}
-        />
-      </div>
-
-      {/* Financial + Attendance */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <FeeCollectionCard feeRecords={feeRecords} />
-        <AttendanceRateCard attendance={attendance} />
-      </div>
-
-      {/* Compliance + Activity */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-        <TeacherComplianceCard classes={classes} attendance={attendance} teachers={teachers} />
-        <TeacherActivityCard teachers={teachers} attendance={attendance} gradeEntries={gradeEntries} />
-      </div>
-
-      {/* Punctuality rankings */}
-      <div className="mb-6">
-        <TeacherPunctualityCard
-          teachers={teachers}
-          totalStats={teacherPunctualityTotal}
-          lateStats={teacherPunctualityLate}
-        />
-      </div>
-    </div>
     </PullToRefresh>
   );
 }
