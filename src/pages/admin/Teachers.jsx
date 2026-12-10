@@ -1,104 +1,167 @@
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import Icon from "@/components/ui/icon";
+import { UserPlus } from "@/lib/icons";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
+import { useNotifications } from "@/hooks/useNotifications";
 import { checkStaffLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
-import { Plus, Trash2, UserPlus, Key, Camera, Upload, Loader2, ShieldCheck } from "@/lib/icons";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
-import { upperName } from "@/lib/nameCase";
-import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
-import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
+import GlobalSearch from "@/components/shared/GlobalSearch";
+import NotificationPanel from "@/components/shared/NotificationPanel";
+import PullToRefresh from "@/components/shared/PullToRefresh";
 import AppLoader from "@/components/shared/AppLoader";
-import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import DataTable from "@/components/shared/DataTable";
-import PageHeader from "@/components/shared/PageHeader";
-import { toast } from "sonner";
-import { Link, useNavigate } from "react-router-dom";
-import { archiveAndDelete } from "@/lib/recycleBin";
-import { useAuth } from "@/lib/AuthContext";
-import { useAdminPermissions } from "@/hooks/useAdminPermissions";
-import { formatNigerianPhone } from "@/lib/phone";
 import EmailInput from "@/components/shared/EmailInput";
-import { uploadTeacherPhoto } from "@/lib/photoStorage";
-import usePhotoUrls from "@/hooks/usePhotoUrls";
+import { upperName } from "@/lib/nameCase";
+import { formatNigerianPhone } from "@/lib/phone";
+
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+
+const PAGE_STEP = 30;
+
+function getInitials(name, fallback = "ST") {
+  const words = (name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return fallback;
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
+
+function getSchoolInitials(name) {
+  const words = (name || "School")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "SP";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function getStaffBadge(category) {
+  if (category === "in") {
+    return { label: "In", className: "bg-[#DCFCE7] text-[#14532D]" };
+  }
+  if (category === "leave") {
+    return { label: "Leave", className: "bg-[#FEF3C7] text-[#78350F]" };
+  }
+  return { label: "Absent", className: "bg-[#FFDAD6] text-[#93000A]" };
+}
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
-  const { user } = useAuth();
-  const { isOwner } = useAdminPermissions(school);
   const { subscription, userRole } = useSubscription(school?.id);
-  const [open, setOpen] = useState(false);
-  const [form, setForm] = useState({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
+  const { totalUnread } = useNotifications();
+  const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
-  const navigate = useNavigate();
-  const [levelFilter, setLevelFilter] = useState("all");
-  const [confirmDelete, setConfirmDelete] = useState(null);
-  const [photoTeacher, setPhotoTeacher] = useState(null);
-  const [photoUploading, setPhotoUploading] = useState(false);
+
+  const [open, setOpen] = useState(false);
+  const [form, setForm] = useState({
+    first_name: "",
+    surname: "",
+    email: "",
+    subject: "",
+    phone: "",
+    level: "",
+  });
+  const [search, setSearch] = useState("");
+  const [statusTab, setStatusTab] = useState("all"); // "all" | "in" | "absent" | "leave"
   const [limitModal, setLimitModal] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
-  const [promoteTarget, setPromoteTarget] = useState(null);
-  const [promoting, setPromoting] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
+
+  const today = format(new Date(), "yyyy-MM-dd");
+
+  useEffect(() => {
+    setVisibleCount(PAGE_STEP);
+  }, [search, statusTab]);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
-    queryFn: () => school ? base44.entities.Teacher.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.Teacher.filter({ school_id: school.id }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
+        : [],
     enabled: !!school,
   });
 
-  const resolvePhoto = usePhotoUrls(teachers.map((t) => t.reference_photo_url));
-
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
-    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.Class.filter({ school_id: school.id }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
+        : [],
     enabled: !!school,
   });
 
   const { data: schoolAdmins = [] } = useQuery({
     queryKey: ["school-admins", school?.id],
-    queryFn: () => school ? base44.entities.SchoolAdmin.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.SchoolAdmin.filter({ school_id: school.id }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
+        : [],
     enabled: !!school,
   });
 
+  const { data: teacherAttendance = [] } = useQuery({
+    queryKey: ["teacher-attendance-today", school?.id, today],
+    queryFn: () =>
+      school
+        ? base44.entities.TeacherAttendance.filter(
+            { school_id: school.id, date: today },
+            { limit: 500, fields: ["date", "teacher_id", "status", "clock_in_time"] }
+          ).then((r) => (Array.isArray(r) ? r : r?.items || []))
+        : [],
+    enabled: !!school,
+  });
+
+  const resetForm = () =>
+    setForm({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
+
   const createMutation = useMutation({
-    mutationFn: (data) => base44.entities.Teacher.create({ ...data, school_id: school.id, status: "active" }),
+    mutationFn: (data) =>
+      base44.entities.Teacher.create({ ...data, school_id: school.id, status: "active" }),
     onMutate: async (data) => {
       await qc.cancelQueries({ queryKey: ["teachers", school?.id] });
       const prev = qc.getQueryData(["teachers", school?.id]);
-      const optimistic = { id: `optimistic-${Date.now()}`, ...data, school_id: school.id, status: "active" };
+      const optimistic = {
+        id: `optimistic-${Date.now()}`,
+        ...data,
+        school_id: school.id,
+        status: "active",
+      };
       qc.setQueryData(["teachers", school?.id], (old = []) => [...old, optimistic]);
       return { prev };
     },
-    onSuccess: () => { setOpen(false); resetForm(); toast.success("Teacher added"); },
-    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Couldn't add teacher. Try again."); },
+    onSuccess: () => {
+      setOpen(false);
+      resetForm();
+      toast.success("Staff member added");
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev);
+      toast.error("Couldn't add staff member. Try again.");
+    },
     onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
   });
-
-  const deleteMutation = useMutation({
-    mutationFn: async (id) => {
-      const record = teachers.find((t) => t.id === id);
-      if (!record) throw new Error("Teacher not found");
-      await archiveAndDelete("Teacher", record, user);
-    },
-    onMutate: async (id) => {
-      await qc.cancelQueries({ queryKey: ["teachers", school?.id] });
-      const prev = qc.getQueryData(["teachers", school?.id]);
-      qc.setQueryData(["teachers", school?.id], (old = []) => old.filter((t) => t.id !== id));
-      return { prev };
-    },
-    onSuccess: () => toast.success("Teacher moved to Recycle Bin"),
-    onError: (_err, _vars, ctx) => { if (ctx?.prev) qc.setQueryData(["teachers", school?.id], ctx.prev); toast.error("Couldn't remove teacher. Try again."); },
-    onSettled: () => qc.invalidateQueries({ queryKey: ["teachers"] }),
-  });
-
-  const resetForm = () => setForm({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
 
   const handleTeacherImport = async (rows) => {
     let success = 0;
@@ -107,9 +170,21 @@ export default function Teachers() {
     for (const row of rows) {
       const name = upperName(row.full_name || row.name || "");
       const email = row.email || "";
-      if (!name || !email) { failed++; errors.push(`Row skipped: missing full_name or email (${name || email || "unknown"})`); continue; }
-      const levelVal = row.level || "";
-      const payload = { full_name: name, email, school_id: school.id, status: "active", subject: row.subject || undefined, phone: row.phone || undefined, level: (levelVal === "primary" || levelVal === "secondary") ? levelVal : undefined };
+      if (!name || !email) {
+        failed++;
+        errors.push(`Row skipped: missing full_name or email (${name || email || "unknown"})`);
+        continue;
+      }
+      const levelVal = (row.level || "").toLowerCase().trim();
+      const payload = {
+        full_name: name,
+        email,
+        school_id: school.id,
+        status: "active",
+        subject: row.subject || undefined,
+        phone: row.phone || undefined,
+        level: levelVal === "primary" || levelVal === "secondary" ? levelVal : undefined,
+      };
       Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
       await base44.entities.Teacher.create(payload);
       success++;
@@ -117,248 +192,570 @@ export default function Teachers() {
     qc.invalidateQueries({ queryKey: ["teachers"] });
     return { success, failed, errors };
   };
-  const getAssignedClass = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.name || "—";
-  const getTeacherLevel = (teacherId) => classes.find((c) => c.teacher_id === teacherId)?.level || null;
 
-  const filteredTeachers = levelFilter === "all"
-    ? teachers
-    : teachers.filter((t) => getTeacherLevel(t.id) === levelFilter);
+  // Map clock-ins by teacher_id (earliest/first record for today)
+  const clockInByTeacher = useMemo(() => {
+    const map = new Map();
+    teacherAttendance.forEach((a) => {
+      if (a.date === today && a.teacher_id && !map.has(a.teacher_id)) {
+        map.set(a.teacher_id, a);
+      }
+    });
+    return map;
+  }, [teacherAttendance, today]);
 
-  const handlePhotoUpload = async (e) => {
-    const file = e.target.files[0];
-    if (!file || !photoTeacher) return;
-    setPhotoUploading(true);
-    const photoKey = await uploadTeacherPhoto(photoTeacher.id, file);
-    await base44.entities.Teacher.update(photoTeacher.id, { reference_photo_url: photoKey });
-    qc.invalidateQueries({ queryKey: ["teachers"] });
-    setPhotoUploading(false);
-    setPhotoTeacher(null);
-    toast.success("Reference photo uploaded");
-  };
+  // Map assigned classes per teacher
+  const classesByTeacher = useMemo(() => {
+    const map = new Map();
+    classes.forEach((c) => {
+      const ids = new Set([c.teacher_id, ...(Array.isArray(c.teacher_ids) ? c.teacher_ids : [])].filter(Boolean));
+      ids.forEach((tid) => {
+        if (!map.has(tid)) map.set(tid, []);
+        map.get(tid).push(c.name);
+      });
+    });
+    return map;
+  }, [classes]);
 
-  const handlePromote = async (form) => {
-    if (!promoteTarget?.user_id) {
-      toast.error("This teacher hasn't registered yet and can't be promoted.");
-      setPromoteTarget(null);
+  // Map sub-admin titles by user_id
+  const adminByUserId = useMemo(() => {
+    const map = new Map();
+    schoolAdmins.forEach((a) => {
+      if (a.user_id) map.set(a.user_id, a);
+    });
+    return map;
+  }, [schoolAdmins]);
+
+  // Enrich staff rows with live attendance status & metadata
+  const enrichedStaff = useMemo(() => {
+    return teachers.map((teacher) => {
+      const clockIn = clockInByTeacher.get(teacher.id) || null;
+      const isLeave = teacher.status === "inactive";
+      const category = isLeave ? "leave" : clockIn ? "in" : "absent";
+      const assignedClassNames = classesByTeacher.get(teacher.id) || [];
+      const adminGrant = teacher.user_id ? adminByUserId.get(teacher.user_id) : null;
+      const roleLabel =
+        teacher.subject && adminGrant?.title
+          ? `${teacher.subject} · ${adminGrant.title}`
+          : teacher.subject || adminGrant?.title || (teacher.level ? `${teacher.level} staff` : "");
+
+      return {
+        teacher,
+        clockIn,
+        category,
+        assignedClassNames,
+        adminGrant,
+        roleLabel,
+      };
+    });
+  }, [teachers, clockInByTeacher, classesByTeacher, adminByUserId]);
+
+  const counts = useMemo(() => {
+    let inCount = 0;
+    let absentCount = 0;
+    let leaveCount = 0;
+    enrichedStaff.forEach((item) => {
+      if (item.category === "in") inCount++;
+      else if (item.category === "leave") leaveCount++;
+      else absentCount++;
+    });
+    return {
+      all: enrichedStaff.length,
+      in: inCount,
+      absent: absentCount,
+      leave: leaveCount,
+    };
+  }, [enrichedStaff]);
+
+  const filteredStaff = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    const categoryOrder = { in: 0, absent: 1, leave: 2 };
+
+    return enrichedStaff
+      .filter((item) => (statusTab === "all" ? true : item.category === statusTab))
+      .filter((item) => {
+        if (!q) return true;
+        const { teacher, roleLabel, assignedClassNames } = item;
+        return (
+          teacher.full_name?.toLowerCase().includes(q) ||
+          teacher.subject?.toLowerCase().includes(q) ||
+          teacher.email?.toLowerCase().includes(q) ||
+          teacher.level?.toLowerCase().includes(q) ||
+          roleLabel?.toLowerCase().includes(q) ||
+          assignedClassNames.some((cn) => cn?.toLowerCase().includes(q))
+        );
+      })
+      .sort((a, b) => {
+        const ca = categoryOrder[a.category] ?? 1;
+        const cb = categoryOrder[b.category] ?? 1;
+        if (ca !== cb) return ca - cb;
+        return (a.teacher.full_name || "").localeCompare(b.teacher.full_name || "");
+      });
+  }, [enrichedStaff, statusTab, search]);
+
+  const shownStaff = useMemo(
+    () => filteredStaff.slice(0, visibleCount),
+    [filteredStaff, visibleCount]
+  );
+
+  const schoolName = school?.name || "School";
+  const schoolInitials = getSchoolInitials(schoolName);
+
+  const handleOpenAddStaff = () => {
+    const check = checkStaffLimit(subscription, teachers.length);
+    if (check) {
+      setLimitModal(check.message);
       return;
     }
-    setPromoting(true);
-    try {
-      const permFields = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!form[key]]));
-      await base44.functions.invoke("manageSchoolAdmin", {
-        action: "create",
-        school_id: school.id,
-        full_name: promoteTarget.full_name,
-        email: promoteTarget.email,
-        user_id: promoteTarget.user_id,
-        title: form.title,
-        level: form.level,
-        permissions: permFields,
-      });
-      qc.invalidateQueries({ queryKey: ["school-admins"] });
-      setPromoteTarget(null);
-      toast.success(`${promoteTarget.full_name} promoted to ${form.title}. They'll see admin access on next login.`);
-    } catch (err) {
-      toast.error(err?.response?.data?.error || err?.message || "Could not promote this teacher.");
-    } finally {
-      setPromoting(false);
-    }
+    setOpen(true);
   };
 
-  const columns = [
-    {
-      key: "full_name", label: "Name", sortable: true,
-      render: (row) => (
-        <button className="flex items-center gap-3 text-left" onClick={() => navigate(`/admin/teachers/${row.id}`)}>
-          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
-            {row.full_name?.charAt(0)}
-          </div>
-          <span className="font-medium hover:text-primary transition-colors">{row.full_name}</span>
-        </button>
-      ),
-    },
-    { key: "email", label: "Email", sortable: true },
-    { key: "subject", label: "Subject", render: (row) => row.subject || "—" },
-    { key: "class", label: "Assigned Class", render: (row) => <Badge variant="secondary">{getAssignedClass(row.id)}</Badge> },
-    { key: "status", label: "Status", sortable: true, align: "center", render: (row) => <Badge className={row.status === "inactive" ? "bg-destructive/10 text-destructive" : "bg-success/10 text-success"}>{row.status || "active"}</Badge> },
-    {
-      key: "photo", label: "Face ID", align: "center",
-      render: (row) => (
-        <div className="inline-flex items-center gap-2">
-          {resolvePhoto(row.reference_photo_url)
-            ? <img src={resolvePhoto(row.reference_photo_url)} alt="ref" className="h-8 w-8 rounded-full object-cover border border-border" />
-            : <span className="text-xs text-muted-foreground">Not set</span>
-          }
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" title="Upload reference photo" onClick={(e) => { e.stopPropagation(); setPhotoTeacher(row); }}>
-            <Camera className="h-4 w-4" />
-          </Button>
-        </div>
-      ),
-    },
-    {
-      key: "actions", label: "", align: "center",
-      render: (row) => (
-        <div className="inline-flex items-center gap-1">
-          {isOwner && row.user_id && !schoolAdmins.some((a) => a.user_id === row.user_id) && (
-            <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-primary" title="Promote to Admin" onClick={(e) => { e.stopPropagation(); setPromoteTarget(row); }}>
-              <ShieldCheck className="h-4 w-4" />
-            </Button>
-          )}
-          {schoolAdmins.some((a) => a.user_id === row.user_id) && (
-            <Badge className="bg-primary/10 text-primary text-[10px]"><ShieldCheck className="h-3 w-3 mr-0.5" />Admin</Badge>
-          )}
-          <Button variant="ghost" size="icon" className="text-muted-foreground hover:text-destructive" onClick={(e) => { e.stopPropagation(); setConfirmDelete(row); }}>
-            <Trash2 className="h-4 w-4" />
-          </Button>
-        </div>
-      ),
-    },
-  ];
+  const handleRefresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["teachers", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["classes", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["school-admins", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["teacher-attendance-today", school?.id] }),
+    ]);
 
   if (schoolLoading) return <AppLoader />;
 
+  const statusTabs = [
+    { key: "all", label: `All (${counts.all})` },
+    { key: "in", label: `In (${counts.in})` },
+    { key: "absent", label: `Absent (${counts.absent})` },
+    { key: "leave", label: `Leave (${counts.leave})` },
+  ];
+
   return (
-    <div>
-      <PageHeader
-        title="Teachers"
-        description={`Teaching staff at ${school?.name || "your school"}`}
-        actions={
-          <div className="flex flex-wrap gap-2">
-            <Button variant="outline" asChild className="rounded-xl">
-              <Link to="/admin/invite-codes"><Key className="h-4 w-4 mr-2" />Invite Codes</Link>
-            </Button>
-            <Button variant="outline" onClick={() => setImportOpen(true)} className="rounded-xl">
-              <Upload className="h-4 w-4 mr-2" />Import CSV
-            </Button>
-            <Button onClick={() => {
-              const check = checkStaffLimit(subscription, teachers.length);
-              if (check) { setLimitModal(check.message); return; }
-              setOpen(true);
-            }} className="rounded-xl"><Plus className="h-4 w-4 mr-2" />Add teacher</Button>
-          </div>
-        }
-      />
-      <div className="flex gap-2 mb-4">
-        {["all", "primary", "secondary"].map((lvl) => (
-          <button
-            key={lvl}
-            onClick={() => setLevelFilter(lvl)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors capitalize ${
-              levelFilter === lvl
-                ? "bg-primary text-primary-foreground"
-                : "bg-muted text-muted-foreground hover:bg-accent"
-            }`}
-          >
-            {lvl === "all" ? `All (${teachers.length})` : `${lvl.charAt(0).toUpperCase() + lvl.slice(1)} (${teachers.filter((t) => getTeacherLevel(t.id) === lvl).length})`}
-          </button>
-        ))}
-      </div>
-      <DataTable
-        columns={columns}
-        data={filteredTeachers}
-        isLoading={isLoading}
-        paginate
-        emptyMessage="No teachers in this category"
-        emptyAction="Add teacher"
-        onEmptyAction={() => setOpen(true)}
-        onResetFilters={() => setLevelFilter("all")}
-      />
-      <ConfirmDeleteDialog
-        open={!!confirmDelete}
-        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
-        onConfirm={() => { deleteMutation.mutate(confirmDelete.id); setConfirmDelete(null); }}
-        loading={deleteMutation.isPending}
-        title={`Remove ${confirmDelete?.full_name || "this teacher"}?`}
-        description="This removes the teacher from your school staff. Their linked user account stays active. This can't be undone."
-        confirmLabel="Remove teacher"
-      />
-
-      {/* Reference photo upload dialog */}
-      <Dialog open={!!photoTeacher} onOpenChange={(o) => { if (!o) setPhotoTeacher(null); }}>
-        <DialogContent className="w-full max-w-[95vw] sm:max-w-sm">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2"><Camera className="h-5 w-5" />Upload Reference Photo</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <p className="text-sm text-muted-foreground">Upload a clear face photo for <strong>{photoTeacher?.full_name}</strong>. This will be used to verify their identity at clock-in.</p>
-            {resolvePhoto(photoTeacher?.reference_photo_url) && (
-              <div className="flex items-center gap-3">
-                <img src={resolvePhoto(photoTeacher.reference_photo_url)} alt="current" className="h-16 w-16 rounded-xl object-cover border border-border" />
-                <span className="text-xs text-muted-foreground">Current photo</span>
+    <PullToRefresh onRefresh={handleRefresh}>
+      <div
+        className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased"
+        style={FONT_BODY}
+      >
+        {/* Top Royal Blue Administrative Header (Shell Parity) */}
+        <header
+          className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-6"
+          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
+                <span className="text-[14px] leading-[18px] tracking-tight font-semibold">
+                  {schoolInitials}
+                </span>
               </div>
-            )}
-            <label className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border p-6 cursor-pointer hover:bg-muted/30 transition-colors ${photoUploading ? "opacity-50 pointer-events-none" : ""}`}>
-              {photoUploading ? <Loader2 className="h-6 w-6 animate-spin text-primary" /> : <Upload className="h-6 w-6 text-muted-foreground" />}
-              <span className="text-sm text-muted-foreground">{photoUploading ? "Uploading…" : "Click to choose photo"}</span>
-              <input type="file" accept="image/*" className="hidden" onChange={handlePhotoUpload} />
-            </label>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPhotoTeacher(null)} className="rounded-xl">Cancel</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} userRole={userRole} />
-
-      <BulkImportDialog
-        open={importOpen}
-        onOpenChange={setImportOpen}
-        title="Import Teachers"
-        templateHeaders={["full_name","email","subject","phone","level"]}
-        templateRows={[["Chukwu Eze","chukwu@school.com","Mathematics","08012345678","primary"]]}
-        requiredFields={[{ csvKey: "full_name", label: "full_name" }, { csvKey: "email", label: "email" }]}
-        onImport={handleTeacherImport}
-      />
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
-          <DialogHeader><DialogTitle className="flex items-center gap-2"><UserPlus className="h-5 w-5" />Add teacher</DialogTitle></DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 gap-3">
-              <div><Label>First Name</Label><Input value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} placeholder="Chukwu" className="mt-1.5 h-10 rounded-xl" /></div>
-              <div><Label>Surname</Label><Input value={form.surname} onChange={(e) => setForm({ ...form, surname: e.target.value })} placeholder="Eze" className="mt-1.5 h-10 rounded-xl" /></div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+                  {schoolName}
+                </span>
+                <span className="text-[14px] leading-[20px] font-normal text-white truncate">
+                  Administration
+                </span>
+              </div>
             </div>
-            <div><Label>Email</Label><EmailInput value={form.email} onChange={(v) => setForm({ ...form, email: v })} placeholder="chukwu@school.com" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Subject</Label><Input value={form.subject} onChange={(e) => setForm({ ...form, subject: e.target.value })} placeholder="Mathematics" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div><Label>Phone</Label><Input value={form.phone} onChange={(e) => setForm({ ...form, phone: formatNigerianPhone(e.target.value) })} placeholder="+2348012345678" inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div>
-              <Label>Campus</Label>
-              <p className="text-xs text-muted-foreground mt-1 mb-1.5">Used to select the correct geo-fence for clock-in. Leave blank to derive from the teacher's assigned class.</p>
-              <div className="flex gap-2">
-                {["", "primary", "secondary"].map((lvl) => (
+
+            <div className="flex items-center gap-2 shrink-0">
+              <GlobalSearch
+                disableShortcut
+                renderTrigger={({ openSearch }) => (
                   <button
-                    key={lvl || "auto"}
                     type="button"
-                    onClick={() => setForm({ ...form, level: lvl })}
-                    className={`flex-1 px-3 py-2 rounded-xl text-sm font-medium border transition-colors ${
-                      form.level === lvl
-                        ? "border-primary bg-primary/10 text-primary"
-                        : "border-input bg-background hover:bg-accent"
+                    onClick={openSearch}
+                    aria-label="Search staff and students"
+                    className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
+                  >
+                    <Icon name="search" style={{ fontSize: "20px" }} />
+                  </button>
+                )}
+              />
+              <button
+                type="button"
+                onClick={() => outletCtx.toggleSidebar?.()}
+                aria-label="Open navigation menu"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
+              >
+                <Icon name="menu" style={{ fontSize: "20px" }} />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-col gap-1 min-w-0">
+              <span className="text-[12px] leading-[16px] tabular-nums text-white truncate">
+                {counts.all.toLocaleString()} staff · {counts.in.toLocaleString()} on campus today
+              </span>
+              <h1
+                style={FONT_HEADLINE}
+                className="text-[28px] leading-[34px] tracking-[-0.25px] lg:text-[36px] lg:leading-[44px] lg:tracking-[-0.5px] font-bold text-white text-balance"
+              >
+                Staff directory
+              </h1>
+            </div>
+
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setNotifOpen(true)}
+                aria-label={totalUnread > 0 ? "Notifications, unread alerts" : "Notifications"}
+                className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+              >
+                <Icon name="notifications" style={{ fontSize: "20px" }} />
+              </button>
+              {totalUnread > 0 && (
+                <span
+                  role="status"
+                  aria-label="Unread alerts"
+                  className="absolute top-1.5 right-1.5 inline-block w-2 h-2 bg-[#D97706] rounded-none pointer-events-none"
+                />
+              )}
+            </div>
+          </div>
+        </header>
+
+        <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {/* Search, Attendance Filter & Actions Strip */}
+          <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
+            <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] rounded-none focus-within:border-[#0A52D4]">
+              <Icon
+                name="search"
+                style={{ fontSize: "20px" }}
+                className="text-[#434654] dark:text-[#C3C6D7] pl-3 shrink-0"
+              />
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                aria-label="Filter staff by name, role, or department"
+                placeholder="Search name, role, or dept..."
+                className="w-full bg-transparent border-0 px-2 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] dark:placeholder:text-[#8D90A0] focus:outline-none focus:ring-0 rounded-none"
+              />
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Filter by attendance status"
+              className="grid grid-cols-4 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+            >
+              {statusTabs.map((tab) => {
+                const selected = statusTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setStatusTab(tab.key)}
+                    className={`py-2 px-1 text-center rounded-none transition-colors duration-100 ${
+                      selected
+                        ? "bg-[#0A52D4] text-white"
+                        : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
                     }`}
                   >
-                    {lvl === "" ? "Auto" : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold tabular-nums">
+                      {tab.label}
+                    </span>
                   </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setImportOpen(true)}
+                className="inline-flex items-center justify-center gap-2 px-3 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#003CA4]"
+              >
+                <Icon name="upload_file" style={{ fontSize: "18px" }} />
+                <span>Import</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleOpenAddStaff}
+                className="inline-flex items-center justify-center gap-2 px-3 py-2 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#003CA4]"
+              >
+                <Icon name="person_add" style={{ fontSize: "18px" }} />
+                <span>Add staff</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Staff Roster List */}
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col gap-3">
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  FACULTY &amp; STAFF
+                </span>
+                <h2
+                  style={FONT_HEADLINE}
+                  className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                >
+                  Teachers &amp; leads
+                </h2>
+              </div>
+              <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                Showing {shownStaff.length.toLocaleString()} of {counts.all.toLocaleString()}
+              </span>
+            </div>
+
+            {isLoading ? (
+              <div className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
+                {[0, 1, 2, 3, 4].map((idx) => (
+                  <div key={idx} className="py-3 flex items-center justify-between gap-3 animate-pulse">
+                    <div className="flex items-center gap-3 flex-1">
+                      <div className="w-10 h-10 bg-[#DBE1FF]/60 dark:bg-[#334477]/60 shrink-0" />
+                      <div className="flex flex-col gap-1.5 flex-1 max-w-[220px]">
+                        <div className="h-4 bg-[#E7E7F2] dark:bg-[#282A32] w-3/4" />
+                        <div className="h-3 bg-[#EDEDF8] dark:bg-[#282A32] w-full" />
+                      </div>
+                    </div>
+                    <div className="w-12 h-5 bg-[#EDEDF8] dark:bg-[#282A32]" />
+                  </div>
                 ))}
               </div>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)} className="rounded-xl">Cancel</Button>
-            <Button onClick={() => createMutation.mutate({ ...form, full_name: `${form.first_name} ${form.surname}`.trim() })} loading={createMutation.isPending} disabled={!form.first_name || !form.surname || !form.email} className="rounded-xl">
-              {createMutation.isPending ? "Adding..." : "Add teacher"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            ) : shownStaff.length === 0 ? (
+              <div className="border-t border-b border-[#C3C6D7] dark:border-[#434654] py-8 px-4 flex flex-col items-center justify-center text-center gap-3">
+                <span className="text-[14px] leading-[20px] text-[#434654] dark:text-[#C3C6D7]">
+                  {counts.all === 0
+                    ? "No staff members added yet."
+                    : "No staff members match your current search or filter."}
+                </span>
+                {counts.all === 0 ? (
+                  <button
+                    type="button"
+                    onClick={handleOpenAddStaff}
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100"
+                  >
+                    <Icon name="person_add" style={{ fontSize: "18px" }} />
+                    <span>Add staff</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSearch("");
+                      setStatusTab("all");
+                    }}
+                    className="text-[14px] leading-[18px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
+                  >
+                    Reset filters
+                  </button>
+                )}
+              </div>
+            ) : (
+              <>
+                <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
+                  {shownStaff.map(({ teacher, clockIn, category, assignedClassNames, roleLabel }) => {
+                    const badge = getStaffBadge(category);
+                    const locationOrClass =
+                      assignedClassNames.length > 0
+                        ? assignedClassNames.join(", ")
+                        : teacher.level
+                          ? `${teacher.level.charAt(0).toUpperCase() + teacher.level.slice(1)} campus`
+                          : teacher.email || "Faculty";
 
-      <PromoteTeacherDialog
-        open={!!promoteTarget}
-        onOpenChange={(o) => { if (!o) setPromoteTarget(null); }}
-        teacher={promoteTarget}
-        onSave={handlePromote}
-        saving={promoting}
-      />
-    </div>
+                    const statusNote =
+                      category === "in"
+                        ? clockIn?.clock_in_time
+                          ? `Checked in ${clockIn.clock_in_time.slice(0, 5)}`
+                          : "Checked in today"
+                        : category === "leave"
+                          ? "Approved leave"
+                          : "Not checked in today";
+
+                    const subtitle = `${locationOrClass} · ${statusNote}`;
+
+                    return (
+                      <li key={teacher.id}>
+                        <Link
+                          to={`/admin/teachers/${teacher.id}`}
+                          className="py-3 flex items-center justify-between gap-3 hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100 ease-out"
+                        >
+                          <div className="flex items-center gap-3 min-w-0 flex-1">
+                            <div className="w-10 h-10 bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF] flex items-center justify-center rounded-none shrink-0">
+                              <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold">
+                                {getInitials(teacher.full_name)}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-col gap-1 min-w-0 flex-1">
+                              <div className="flex items-center gap-2 min-w-0">
+                                <span
+                                  style={FONT_HEADLINE}
+                                  className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                                >
+                                  {teacher.full_name}
+                                </span>
+                                {roleLabel && (
+                                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#737686] dark:text-[#8D90A0] truncate shrink-0 max-w-[45%]">
+                                    {roleLabel}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7] truncate">
+                                {subtitle}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`px-2 py-1 rounded-none ${badge.className}`}>
+                              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
+                                {badge.label}
+                              </span>
+                            </span>
+                            <Icon
+                              name="chevron_right"
+                              style={{ fontSize: "18px" }}
+                              className="text-[#0A52D4] dark:text-[#B4C5FF]"
+                            />
+                          </div>
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {filteredStaff.length > shownStaff.length && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleCount((prev) => prev + PAGE_STEP)}
+                    className="w-full py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#E7E7F2] dark:hover:bg-[#282A32] transition-colors duration-100"
+                  >
+                    Show more ({(filteredStaff.length - shownStaff.length).toLocaleString()} remaining)
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+
+        <LimitReachedModal
+          open={!!limitModal}
+          onClose={() => setLimitModal(null)}
+          message={limitModal || ""}
+          userRole={userRole}
+        />
+
+        <BulkImportDialog
+          open={importOpen}
+          onOpenChange={setImportOpen}
+          title="Import Staff"
+          templateHeaders={["full_name", "email", "subject", "phone", "level"]}
+          templateRows={[["Chukwu Eze", "chukwu@school.com", "Mathematics", "08012345678", "primary"]]}
+          requiredFields={[
+            { csvKey: "full_name", label: "full_name" },
+            { csvKey: "email", label: "email" },
+          ]}
+          onImport={handleTeacherImport}
+        />
+
+        <Dialog open={open} onOpenChange={setOpen}>
+          <DialogContent className="w-full max-w-[95vw] sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <UserPlus className="h-5 w-5" />
+                Add staff
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <Label>First Name</Label>
+                  <Input
+                    value={form.first_name}
+                    onChange={(e) => setForm({ ...form, first_name: e.target.value })}
+                    placeholder="Chukwu"
+                    className="mt-1.5 h-10 rounded-none"
+                  />
+                </div>
+                <div>
+                  <Label>Surname</Label>
+                  <Input
+                    value={form.surname}
+                    onChange={(e) => setForm({ ...form, surname: e.target.value })}
+                    placeholder="Eze"
+                    className="mt-1.5 h-10 rounded-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <Label>Email</Label>
+                <EmailInput
+                  value={form.email}
+                  onChange={(v) => setForm({ ...form, email: v })}
+                  placeholder="chukwu@school.com"
+                  className="mt-1.5 h-10 rounded-none"
+                />
+              </div>
+              <div>
+                <Label>Subject</Label>
+                <Input
+                  value={form.subject}
+                  onChange={(e) => setForm({ ...form, subject: e.target.value })}
+                  placeholder="Mathematics"
+                  className="mt-1.5 h-10 rounded-none"
+                />
+              </div>
+              <div>
+                <Label>Phone</Label>
+                <Input
+                  value={form.phone}
+                  onChange={(e) => setForm({ ...form, phone: formatNigerianPhone(e.target.value) })}
+                  placeholder="+2348012345678"
+                  inputMode="tel"
+                  className="mt-1.5 h-10 rounded-none"
+                />
+              </div>
+              <div>
+                <Label>Campus</Label>
+                <p className="text-xs text-muted-foreground mt-1 mb-1.5">
+                  Used to select the correct geo-fence for clock-in. Leave blank to derive from the
+                  teacher&#39;s assigned class.
+                </p>
+                <div className="flex gap-2">
+                  {["", "primary", "secondary"].map((lvl) => (
+                    <button
+                      key={lvl || "auto"}
+                      type="button"
+                      onClick={() => setForm({ ...form, level: lvl })}
+                      className={`flex-1 px-3 py-2 rounded-none text-sm font-medium border transition-colors ${
+                        form.level === lvl
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-input bg-background hover:bg-accent"
+                      }`}
+                    >
+                      {lvl === "" ? "Auto" : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setOpen(false)} className="rounded-none">
+                Cancel
+              </Button>
+              <Button
+                onClick={() =>
+                  createMutation.mutate({
+                    ...form,
+                    full_name: upperName(`${form.first_name} ${form.surname}`.trim()),
+                  })
+                }
+                loading={createMutation.isPending}
+                disabled={!form.first_name || !form.surname || !form.email}
+                className="rounded-none"
+              >
+                {createMutation.isPending ? "Adding..." : "Add staff"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} allowDesktop />
+      </div>
+    </PullToRefresh>
   );
 }
