@@ -17,7 +17,13 @@ import PullToRefresh from "@/components/shared/PullToRefresh";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import StudentForm from "@/components/students/StudentForm";
 import StudentActionsMenu from "@/components/students/StudentActionsMenu";
-import { departmentLabel } from "@/lib/departments";
+import StudentSubjectEnrollmentModal from "@/components/students/StudentSubjectEnrollmentModal";
+import { departmentLabel, useSchoolDepartments, normalizeDepartmentCode } from "@/lib/departments";
+import {
+  isSeniorSecondaryClass,
+  resolveStudentEnrolledSubjects,
+  syncStudentTermEnrollments,
+} from "@/lib/subjectEnrollment";
 import { archiveAndDelete } from "@/lib/recycleBin";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -175,6 +181,7 @@ export default function StudentProfile() {
   const qc = useQueryClient();
 
   const [editing, setEditing] = useState(false);
+  const [enrollmentModalOpen, setEnrollmentModalOpen] = useState(false);
   const [reportTerm, setReportTerm] = useState("");
   const [downloadingReport, setDownloadingReport] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState(false);
@@ -194,6 +201,7 @@ export default function StudentProfile() {
 
   const studentSchoolId = student?.school_id || school?.id;
   const { subscription, userRole } = useSubscription(studentSchoolId);
+  const { departments: schoolDepartments } = useSchoolDepartments(studentSchoolId);
   const isReportLocked = !canUseFeature(subscription, "reportCardPdfExport");
 
   const { data: classes = [] } = useQuery({
@@ -278,6 +286,21 @@ export default function StudentProfile() {
     enabled: !!studentSchoolId,
   });
 
+  const currentAcademicYear = useMemo(
+    () => academicYears.find((y) => y.is_current) || academicYears[0] || null,
+    [academicYears]
+  );
+
+  const { data: studentEnrollments = [] } = useQuery({
+    queryKey: ["student-subject-enrollments", studentSchoolId, id],
+    queryFn: () =>
+      base44.entities.StudentSubjectEnrollment.filter({
+        school_id: studentSchoolId,
+        student_id: id,
+      }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+    enabled: Boolean(studentSchoolId && id),
+  });
+
   const ensureParentLink = async (studentId, studentName, parentEmail) => {
     if (!parentEmail || !studentSchoolId) return;
     const email = parentEmail.toLowerCase().trim();
@@ -312,6 +335,24 @@ export default function StudentProfile() {
       if (data.parent_email) {
         await ensureParentLink(targetId, data.full_name || student?.full_name, data.parent_email);
       }
+      const nextClassId = data.class_id || student?.class_id;
+      const cls = classes.find((c) => c.id === nextClassId);
+      if (cls && studentSchoolId) {
+        const clsSubjectsRaw = await base44.entities.Subject.filter({
+          school_id: studentSchoolId,
+          class_id: cls.id,
+        });
+        const clsSubs = Array.isArray(clsSubjectsRaw) ? clsSubjectsRaw : clsSubjectsRaw?.items || [];
+        await syncStudentTermEnrollments({
+          base44,
+          schoolId: studentSchoolId,
+          student: { ...student, ...data, id: targetId },
+          cls,
+          classSubjects: clsSubs,
+          academicYearId: currentAcademicYear?.id || "default",
+          term: effectiveReportTerm || "term_1",
+        }).catch(() => {});
+      }
       return data;
     },
     onSuccess: () => {
@@ -319,6 +360,8 @@ export default function StudentProfile() {
       qc.invalidateQueries({ queryKey: ["student-profile", id] });
       qc.invalidateQueries({ queryKey: ["student-attendance", id] });
       qc.invalidateQueries({ queryKey: ["student-parent-links", id] });
+      qc.invalidateQueries({ queryKey: ["student-subject-enrollments"] });
+      qc.invalidateQueries({ queryKey: ["class-subject-enrollments"] });
       qc.invalidateQueries({ queryKey: ["parent-links"] });
       toast.success("Student updated");
       setEditing(false);
@@ -471,84 +514,106 @@ export default function StudentProfile() {
     }
   };
 
-  // Unified Subjects + Grades rows (filtered to selected report term when grades exist for it, or all)
+  // Unified Subjects + Grades rows — strictly scoped to ONLY subjects this student is enrolled in!
+  const resolvedEnrollment = useMemo(
+    () =>
+      resolveStudentEnrolledSubjects({
+        student,
+        cls: studentClass,
+        classSubjects,
+        enrollments: studentEnrollments,
+        academicYearId: currentAcademicYear?.id || "default",
+        term: effectiveReportTerm,
+      }),
+    [
+      student,
+      studentClass,
+      classSubjects,
+      studentEnrollments,
+      currentAcademicYear?.id,
+      effectiveReportTerm,
+    ]
+  );
+
   const subjectGradeRows = useMemo(() => {
     const termGrades = grades.filter((g) => g.term === effectiveReportTerm);
     const activeGrades = termGrades.length > 0 ? termGrades : grades;
 
     const gradeBySubject = new Map();
     activeGrades.forEach((g) => {
-      const key = (g.subject || "").trim().toLowerCase();
+      const key = (g.subject || "").trim().toLowerCase().replace(/\s+/g, " ");
       if (key && !gradeBySubject.has(key)) {
         gradeBySubject.set(key, g);
       }
     });
 
     const rows = [];
-    const seenSubjects = new Set();
+    const enrolledList = resolvedEnrollment.subjects;
 
-    classSubjects.forEach((subj, idx) => {
-      const key = (subj.name || "").trim().toLowerCase();
-      if (key) seenSubjects.add(key);
-      const subjTeacher = subj.teacher_id ? teacherMap.get(subj.teacher_id) : null;
-      const teacherShort = subjTeacher ? formatHomeroomName(subjTeacher.full_name) : "";
-      const g = gradeBySubject.get(key) || null;
+    if (enrolledList.length > 0) {
+      enrolledList.forEach((enr, idx) => {
+        const subjTeacher = enr.teacher_id ? teacherMap.get(enr.teacher_id) : null;
+        const teacherShort = subjTeacher ? formatHomeroomName(subjTeacher.full_name) : "";
+        const g = gradeBySubject.get(enr.subject_key) || null;
+        const sourceTag =
+          enr.allocation_source === "department"
+            ? `${departmentLabel(enr.department_code || student?.department, schoolDepartments) || "DEPT"}`
+            : enr.allocation_source === "manual"
+              ? "ELECTIVE"
+              : "COMPULSORY";
 
-      rows.push({
-        id: `subj-${subj.id}`,
-        code: g?.total !== undefined && g?.total !== null ? `${g.total}%` : `S-${padTwo(idx + 1)}`,
-        eyebrow: g
-          ? `CA1 ${g.ca1 ?? 0} · CA2 ${g.ca2 ?? 0} · EXAM ${g.exam ?? 0}`
-          : `${className.toUpperCase()}${teacherShort ? ` · ${teacherShort.toUpperCase()}` : ""}`,
-        title: teacherShort && g ? `${subj.name} (${teacherShort})` : subj.name,
-        badge: g?.grade
-          ? {
-              label: `Grade ${g.grade}`,
-              className:
-                g.grade === "A" || g.grade === "B"
-                  ? "bg-[#DCFCE7] text-[#14532D]"
-                  : g.grade === "F"
-                    ? "bg-[#FFDAD6] text-[#93000A]"
-                    : "bg-[#DBE1FF] text-[#1B2E5F]",
-            }
-          : idx === 0 && (todayRecord?.status === "present" || todayRecord?.status === "late")
-            ? { label: "Checked in", className: "bg-[#DCFCE7] text-[#14532D]" }
+        rows.push({
+          id: `enr-${enr.subject_key}`,
+          code: g?.total !== undefined && g?.total !== null ? `${g.total}%` : `S-${padTwo(idx + 1)}`,
+          eyebrow: g
+            ? `${sourceTag} · CA1 ${g.ca1 ?? 0} · CA2 ${g.ca2 ?? 0} · EXAM ${g.exam ?? 0}`
+            : `${sourceTag}${teacherShort ? ` · ${teacherShort.toUpperCase()}` : " · NO SCORE YET"}`,
+          title: teacherShort && g ? `${enr.subject_name} (${teacherShort})` : enr.subject_name,
+          badge: g?.grade
+            ? {
+                label: `Grade ${g.grade}`,
+                className:
+                  String(g.grade).startsWith("A") || String(g.grade).startsWith("B")
+                    ? "bg-[#DCFCE7] text-[#14532D]"
+                    : String(g.grade).startsWith("F")
+                      ? "bg-[#FFDAD6] text-[#93000A]"
+                      : "bg-[#DBE1FF] text-[#1B2E5F]",
+              }
             : {
-                label: "Enrolled",
-                className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]",
+                label: "Incomplete",
+                className: "bg-[#FEF3C7] text-[#78350F]",
               },
+        });
       });
-    });
+      return rows;
+    }
 
-    // Include any GradeEntry subjects not already in classSubjects
-    activeGrades.forEach((g) => {
-      const key = (g.subject || "").trim().toLowerCase();
-      if (!key || seenSubjects.has(key)) return;
-      seenSubjects.add(key);
-      rows.push({
-        id: `grade-${g.id}`,
-        code: g.total !== undefined && g.total !== null ? `${g.total}%` : "—",
-        eyebrow: `CA1 ${g.ca1 ?? 0} · CA2 ${g.ca2 ?? 0} · EXAM ${g.exam ?? 0}`,
-        title: g.subject,
-        badge: g.grade
-          ? {
-              label: `Grade ${g.grade}`,
-              className:
-                g.grade === "A" || g.grade === "B"
-                  ? "bg-[#DCFCE7] text-[#14532D]"
-                  : g.grade === "F"
-                    ? "bg-[#FFDAD6] text-[#93000A]"
-                    : "bg-[#DBE1FF] text-[#1B2E5F]",
-            }
-          : {
-              label: formatPrettyTerm(g.term) || "Recorded",
-              className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]",
-            },
+    // Fallback ONLY when class has zero Subject catalog records yet (legacy data)
+    if (classSubjects.length === 0) {
+      activeGrades.forEach((g) => {
+        rows.push({
+          id: `grade-${g.id}`,
+          code: g.total !== undefined && g.total !== null ? `${g.total}%` : "—",
+          eyebrow: `CA1 ${g.ca1 ?? 0} · CA2 ${g.ca2 ?? 0} · EXAM ${g.exam ?? 0}`,
+          title: g.subject,
+          badge: {
+            label: g.grade ? `Grade ${g.grade}` : "Recorded",
+            className: "bg-[#DBE1FF] text-[#1B2E5F]",
+          },
+        });
       });
-    });
+    }
 
     return rows;
-  }, [classSubjects, grades, effectiveReportTerm, teacherMap, className, todayRecord]);
+  }, [
+    resolvedEnrollment.subjects,
+    classSubjects.length,
+    grades,
+    effectiveReportTerm,
+    teacherMap,
+    student?.department,
+    schoolDepartments,
+  ]);
 
   // Fees summary
   const { totalFees, totalPaid, outstandingFees } = useMemo(() => {
@@ -651,7 +716,8 @@ export default function StudentProfile() {
   const rawLin = (student.student_id || "").trim();
   const cleanHeaderCode = (rawAdm || rawLin).replace(/^#/, "");
   const idDisplay = cleanHeaderCode ? `ID #${cleanHeaderCode}` : "No ID assigned";
-  const deptLabel = departmentLabel(student.department);
+  const isSeniorStudentClass = isSeniorSecondaryClass(studentClass);
+  const deptLabel = departmentLabel(student.department, schoolDepartments);
   const headerSubtitle = homeroomShort
     ? `${idDisplay} · Homeroom ${homeroomShort}`
     : deptLabel
@@ -744,6 +810,41 @@ export default function StudentProfile() {
         </header>
 
         <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {/* Flagged Senior Secondary Student Without Department */}
+          {resolvedEnrollment.needsDepartmentReview && (
+            <section className="bg-[#FEF3C7] border-b lg:border border-[#D97706] px-4 lg:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="w-7 h-7 bg-[#D97706] text-white flex items-center justify-center rounded-none shrink-0 mt-0.5">
+                  <Icon name="warning" style={{ fontSize: "18px" }} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#78350F]">
+                    Senior secondary student flagged for department assignment
+                  </p>
+                  <p className="text-[12px] text-[#78350F]/90">
+                    Assign a department below to automatically allocate department subjects alongside compulsory class subjects.
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5">
+                {schoolDepartments.map((d) => (
+                  <button
+                    key={d.code}
+                    type="button"
+                    disabled={updateMutation.isPending}
+                    onClick={() =>
+                      updateMutation.mutate({ id: student.id, data: { department: d.code } })
+                    }
+                    className="px-3 py-1.5 bg-[#78350F] text-white text-[12px] font-semibold rounded-none hover:opacity-90 disabled:opacity-50"
+                  >
+                    Assign {d.label}
+                  </button>
+                ))}
+              </div>
+            </section>
+          )}
+
           {/* Row 1: Term Summary + Fees Summary */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
             {/* Section 1: Term Summary & Report Card Download */}
@@ -982,7 +1083,14 @@ export default function StudentProfile() {
                   label="Class & homeroom"
                   value={homeroomShort ? `${className} (${homeroomShort})` : className}
                 />
-                <KeyValueRow label="Department" value={deptLabel} />
+                <KeyValueRow
+                  label="Department"
+                  value={
+                    isSeniorStudentClass
+                      ? deptLabel || "Unassigned (Needs Review)"
+                      : deptLabel || "Not applicable"
+                  }
+                />
                 <KeyValueRow label="Gender" value={capitalizeWord(student.gender)} />
                 <KeyValueRow label="Date of birth" value={formatDateSafe(student.date_of_birth)} />
                 <KeyValueRow label="Religion" value={capitalizeWord(student.religion)} />
@@ -1107,11 +1215,15 @@ export default function StudentProfile() {
                   Subjects, grades &amp; attendance
                 </h2>
               </div>
-              <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
-                {academicTab === "subjects"
-                  ? `${subjectGradeRows.length} subject${subjectGradeRows.length === 1 ? "" : "s"}`
-                  : `${attendance.length} log${attendance.length === 1 ? "" : "s"}`}
-              </span>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEnrollmentModalOpen(true)}
+                  className="px-2.5 py-1 border border-[#C3C6D7] bg-[#F3F3FE] dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[12px] font-semibold rounded-none hover:bg-[#E7E7F2]"
+                >
+                  Edit enrolled subjects
+                </button>
+              </div>
             </div>
 
             {/* Sharp 2-Tab Segmented Toggle */}
@@ -1283,6 +1395,16 @@ export default function StudentProfile() {
             />
           </DialogContent>
         </Dialog>
+
+        <StudentSubjectEnrollmentModal
+          open={enrollmentModalOpen}
+          onClose={() => setEnrollmentModalOpen(false)}
+          student={student}
+          schoolId={studentSchoolId}
+          classes={classes}
+          defaultAcademicYearId={currentAcademicYear?.id || ""}
+          defaultTerm={effectiveReportTerm}
+        />
 
         <UpgradeModal
           open={showUpgrade}
