@@ -91,11 +91,33 @@ export default function AdminGrades() {
     onSuccess: () => { qc.invalidateQueries({ queryKey: ["grading-config"] }); setShowConfig(false); toast.success("Settings saved"); },
   });
 
+  // Lock / unlock in one bulk server call — locking record-by-record failed partway on large classes.
   const lockMutation = useMutation({
     mutationFn: async ({ locked }) => {
-      await Promise.all(grades.map((g) => base44.entities.GradeEntry.update(g.id, { is_locked: locked })));
+      const filter = { school_id: school.id, term: termFilter, is_locked: !locked };
+      if (academicYearId) filter.academic_year_id = academicYearId;
+      if (selectedClass !== "all") filter.class_id = selectedClass;
+      if (selectedSubject !== "all") filter.subject = selectedSubject;
+      let updated = 0;
+      let hasMore = true;
+      while (hasMore) {
+        const result = await base44.entities.GradeEntry.updateMany(filter, { $set: { is_locked: locked } });
+        updated += result?.updated || 0;
+        hasMore = !!result?.has_more;
+      }
+      return updated;
     },
-    onSuccess: (_, { locked }) => { qc.invalidateQueries({ queryKey: ["grade-entries"] }); toast.success(locked ? "Grades locked" : "Grades unlocked"); },
+    onSuccess: (count, { locked }) => {
+      qc.invalidateQueries({ queryKey: ["grade-entries"] });
+      if (count === 0) {
+        toast.info(locked ? "These grades are already locked." : "These grades are already open for editing.");
+        return;
+      }
+      toast.success(locked
+        ? `${count} grade record${count === 1 ? "" : "s"} locked. Teachers can no longer edit them.`
+        : `${count} grade record${count === 1 ? "" : "s"} unlocked. Teachers can edit them again.`);
+    },
+    onError: () => toast.error("Could not change the grade lock. Please try again."),
   });
 
   // Get set of student IDs who have at least one paid fee record for this term

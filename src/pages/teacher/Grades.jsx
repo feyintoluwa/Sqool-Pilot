@@ -68,6 +68,9 @@ export default function TeacherGrades() {
     queryKey: ["grade-entries", selectedClass, subject, term, academicYearId],
     queryFn: () => (selectedClass && subject && academicYearId) ? base44.entities.GradeEntry.filter({ class_id: selectedClass, subject, term, academic_year_id: academicYearId }) : [],
     enabled: !!(selectedClass && subject && academicYearId),
+    // Always read the current lock state, so an admin's lock/unlock reaches the teacher right away
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
   const schoolConfig = config[0] || {};
