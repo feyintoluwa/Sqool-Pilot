@@ -20,6 +20,29 @@
     "academic_year_id": {
       "type": "string"
     },
+    "category": {
+      "type": "string",
+      "enum": [
+        "compulsory",
+        "department",
+        "elective"
+      ],
+      "default": "compulsory",
+      "description": "compulsory = shared by all students in the class; department = allocated only to assigned departments (strictly separate from compulsory); elective = manual enrollment only"
+    },
+    "is_compulsory": {
+      "type": "boolean",
+      "default": true,
+      "description": "True if shared across all students in the class regardless of department"
+    },
+    "department_codes": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Department codes (e.g. ['science'], ['arts', 'commercial']) that offer this department-specific subject. Must be empty when category is compulsory."
+    },
     "description": {
       "type": "string",
       "description": "Optional free-form note",
