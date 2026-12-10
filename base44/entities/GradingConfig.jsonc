@@ -80,6 +80,17 @@
       "type": "number",
       "default": 75
     },
+    "ranking_policy": {
+      "type": "string",
+      "enum": [
+        "department_average",
+        "cohort_exact_subjects",
+        "class_average",
+        "disabled"
+      ],
+      "default": "department_average",
+      "description": "How class position is computed: department_average = rank comparable students within the same class & department by enrolled-subject average; cohort_exact_subjects = rank only students offering the exact same enrolled subject set; class_average = rank whole class by enrolled-subject average; disabled = omit class ranking"
+    },
     "description": {
       "type": "string",
       "description": "Optional free-form note",
