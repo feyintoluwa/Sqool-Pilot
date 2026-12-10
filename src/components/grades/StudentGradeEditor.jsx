@@ -15,6 +15,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Lock, Unlock, Save, Send, AlertTriangle } from "@/lib/icons";
 import StudentReportCardButton from "./StudentReportCardButton";
 import { DEFAULT_GRADING_KEY } from "@/lib/reportCardPdf";
@@ -65,6 +66,25 @@ export default function StudentGradeEditor({
     enabled: open && !!student?.id && !!school?.id,
     staleTime: 0,
   });
+
+  const { data: commentData, refetch: refetchComment } = useQuery({
+    queryKey: ["student-term-comment", student?.id, term, academicYearId],
+    queryFn: () => {
+      const q = { school_id: school.id, student_id: student.id, term };
+      if (academicYearId) q.academic_year_id = academicYearId;
+      return base44.entities.StudentTermComment.filter(q).then((r) =>
+        Array.isArray(r) ? r : r?.items || []
+      );
+    },
+    enabled: open && !!student?.id && !!school?.id,
+    staleTime: 0,
+  });
+  const commentRecord = commentData?.[0] || null;
+  const [commentText, setCommentText] = useState("");
+  useEffect(() => {
+    setCommentText(commentRecord?.comment || "");
+  }, [commentRecord?.id, commentRecord?.comment, student?.id]);
+  const commentDirty = commentText.trim() !== (commentRecord?.comment || "").trim();
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
@@ -158,7 +178,6 @@ export default function StudentGradeEditor({
             ca1: existing?.ca1 ?? "",
             ca2: existing?.ca2 ?? "",
             exam: existing?.exam ?? "",
-            teacher_comment: existing?.teacher_comment || "",
           };
         })
       );
@@ -171,7 +190,6 @@ export default function StudentGradeEditor({
           ca1: g.ca1 ?? "",
           ca2: g.ca2 ?? "",
           exam: g.exam ?? "",
-          teacher_comment: g.teacher_comment || "",
         }))
       );
     }
@@ -184,39 +202,37 @@ export default function StudentGradeEditor({
 
   const dirty = useMemo(
     () =>
+      commentDirty ||
       rows.some((r) => {
         if (!r.id) {
-          return hasScoreInput(r) || Boolean(r.teacher_comment);
+          return hasScoreInput(r);
         }
         const original = enrolledGrades.find((g) => g.id === r.id);
         if (!original) return false;
         return (
           String(original.ca1 ?? "") !== String(r.ca1) ||
           String(original.ca2 ?? "") !== String(r.ca2) ||
-          String(original.exam ?? "") !== String(r.exam) ||
-          (original.teacher_comment || "") !== (r.teacher_comment || "")
+          String(original.exam ?? "") !== String(r.exam)
         );
       }),
-    [rows, enrolledGrades]
+    [rows, enrolledGrades, commentDirty]
   );
 
   const updateField = (subjectKey, field, value) => {
-    if (field !== "teacher_comment") {
-      if (value === "") {
-        setRows((prev) =>
-          prev.map((r) => (r.subjectKey === subjectKey ? { ...r, [field]: "" } : r))
-        );
-        return;
-      }
-      const num = parseFloat(value);
-      const maxVal =
-        field === "exam"
-          ? weights.exam ?? 60
-          : field === "ca2"
-            ? weights.ca2 ?? 20
-            : weights.ca1 ?? 20;
-      if (Number.isNaN(num) || num < 0 || num > maxVal) return;
+    if (value === "") {
+      setRows((prev) =>
+        prev.map((r) => (r.subjectKey === subjectKey ? { ...r, [field]: "" } : r))
+      );
+      return;
     }
+    const num = parseFloat(value);
+    const maxVal =
+      field === "exam"
+        ? weights.exam ?? 60
+        : field === "ca2"
+          ? weights.ca2 ?? 20
+          : weights.ca1 ?? 20;
+    if (Number.isNaN(num) || num < 0 || num > maxVal) return;
     setRows((prev) =>
       prev.map((r) => (r.subjectKey === subjectKey ? { ...r, [field]: value } : r))
     );
@@ -252,6 +268,25 @@ export default function StudentGradeEditor({
     try {
       const touchedSubjects = new Set();
 
+      // One overall teacher comment for the whole student report card
+      if (commentDirty) {
+        const text = commentText.trim();
+        if (commentRecord) {
+          if (!text) await base44.entities.StudentTermComment.delete(commentRecord.id);
+          else await base44.entities.StudentTermComment.update(commentRecord.id, { comment: text });
+        } else if (text) {
+          await base44.entities.StudentTermComment.create({
+            student_id: student.id,
+            class_id: student.class_id,
+            school_id: school.id,
+            term,
+            academic_year_id: academicYearId || undefined,
+            comment: text,
+          });
+        }
+        await refetchComment();
+      }
+
       for (const r of rows) {
         const scored = hasScoreInput(r);
         if (!scored) {
@@ -275,7 +310,6 @@ export default function StudentGradeEditor({
             exam,
             total,
             grade: gradeFor(total),
-            teacher_comment: r.teacher_comment || "",
           });
         } else {
           await base44.entities.GradeEntry.create({
@@ -290,7 +324,6 @@ export default function StudentGradeEditor({
             exam,
             total,
             grade: gradeFor(total),
-            teacher_comment: r.teacher_comment || "",
             is_locked: false,
             report_published: false,
           });
@@ -480,6 +513,23 @@ export default function StudentGradeEditor({
                   })}
                 </div>
               </div>
+            </div>
+          )}
+
+          {rows.length > 0 && !isLoading && (
+            <div className="space-y-1.5">
+              <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                Teacher's comment
+              </label>
+              <Textarea
+                value={commentText}
+                onChange={(e) => setCommentText(e.target.value)}
+                placeholder="One comment for this student's whole report card..."
+                rows={2}
+                maxLength={1000}
+                disabled={!isEditable || busy}
+                className="rounded-none resize-none text-sm"
+              />
             </div>
           )}
 
