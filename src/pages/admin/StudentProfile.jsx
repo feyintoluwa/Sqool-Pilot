@@ -13,6 +13,9 @@ import StudentForm from "@/components/students/StudentForm";
 import { toast } from "sonner";
 import PageHeader from "@/components/shared/PageHeader";
 import { departmentLabel } from "@/lib/departments";
+import StudentActionsMenu from "@/components/students/StudentActionsMenu";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
 
 const statusColors = {
   active: "bg-success/10 text-success",
@@ -46,6 +49,7 @@ export default function StudentProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { school } = useSchoolContext();
+  const { user } = useAuth();
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
 
@@ -85,11 +89,25 @@ export default function StudentProfile() {
     mutationFn: ({ id, data }) => base44.entities.Student.update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["students"] });
+      qc.invalidateQueries({ queryKey: ["student-profile", id] });
       qc.invalidateQueries({ queryKey: ["student-attendance"] });
       toast.success("Student updated");
       setEditing(false);
     },
     onError: (err) => toast.error(err?.message || "Couldn't update student. Try again."),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!student) throw new Error("Student not found");
+      await archiveAndDelete("Student", student, user);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["students"] });
+      toast.success("Student moved to Recycle Bin");
+      navigate("/admin/students");
+    },
+    onError: () => toast.error("Couldn't remove student. Try again."),
   });
 
   if (isLoading) return <AppLoader />;
@@ -149,9 +167,19 @@ export default function StudentProfile() {
               {student.special_needs && <Badge className="bg-warning/10 text-warning"><AlertCircle className="h-3 w-3 mr-1" />Special Needs</Badge>}
             </div>
           </div>
-          <Button variant="outline" size="icon" className="shrink-0 rounded-xl" onClick={() => setEditing(true)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1 shrink-0">
+            <Button variant="outline" size="icon" className="shrink-0 rounded-none" onClick={() => setEditing(true)} aria-label="Edit student">
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <StudentActionsMenu
+              student={student}
+              classes={classes}
+              onTransfer={(newClassId) => updateMutation.mutate({ id: student.id, data: { class_id: newClassId } })}
+              onPromote={() => updateMutation.mutate({ id: student.id, data: { status: "graduated" } })}
+              onDeactivate={() => updateMutation.mutate({ id: student.id, data: { status: student.status === "active" ? "inactive" : "active" } })}
+              onDelete={() => deleteMutation.mutate()}
+            />
+          </div>
         </div>
       </Card>
 
