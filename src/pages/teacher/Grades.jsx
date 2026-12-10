@@ -51,7 +51,7 @@ export default function TeacherGrades() {
   const [subject, setSubject] = useState("");
   const [term, setTerm] = useState("term_1");
   const [entries, setEntries] = useState({});
-  const [openComment, setOpenComment] = useState(null);
+  const [commentDrafts, setCommentDrafts] = useState({});
   const [saved, setSaved] = useState(false);
   const qc = useQueryClient();
 
@@ -225,7 +225,6 @@ export default function TeacherGrades() {
         ca1: existing?.ca1 ?? "",
         ca2: existing?.ca2 ?? "",
         exam: existing?.exam ?? "",
-        teacher_comment: existing?.teacher_comment ?? "",
         is_locked: existing?.is_locked || false,
       };
     });
@@ -293,7 +292,6 @@ export default function TeacherGrades() {
             ...numEntry,
             total,
             grade: getGrade(total, schoolConfig.grade_scale),
-            teacher_comment: e.teacher_comment || "",
           };
         });
 
@@ -336,6 +334,75 @@ export default function TeacherGrades() {
       setTimeout(() => setSaved(false), 3000);
     },
     onError: (err) => toast.error(err?.message || "Could not save grades."),
+  });
+
+  // One overall comment per student for the whole report card — written by the class teacher only
+  const isClassTeacher = Boolean(
+    teacher &&
+      selectedClassObj &&
+      (selectedClassObj.teacher_id === teacher.id ||
+        (selectedClassObj.teacher_ids || []).includes(teacher.id))
+  );
+
+  const { data: termComments } = useQuery({
+    queryKey: ["student-term-comments", selectedClass, term, academicYearId],
+    queryFn: () =>
+      base44.entities.StudentTermComment.filter({
+        class_id: selectedClass,
+        term,
+        academic_year_id: academicYearId,
+      }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+    enabled: Boolean(isClassTeacher && selectedClass && academicYearId),
+    staleTime: 0,
+    refetchOnMount: "always",
+  });
+
+  useEffect(() => {
+    const map = {};
+    (termComments || []).forEach((c) => {
+      map[c.student_id] = c.comment || "";
+    });
+    setCommentDrafts(map);
+  }, [termComments]);
+
+  const commentsDirty = activeClassStudents.some((s) => {
+    const saved = (termComments || []).find((c) => c.student_id === s.id)?.comment || "";
+    return (commentDrafts[s.id] || "").trim() !== saved.trim();
+  });
+
+  const saveCommentsMutation = useMutation({
+    mutationFn: async () => {
+      const existingByStudent = new Map((termComments || []).map((c) => [c.student_id, c]));
+      for (const s of activeClassStudents) {
+        const text = (commentDrafts[s.id] || "").trim();
+        const existing = existingByStudent.get(s.id);
+        if (existing) {
+          if (!text) {
+            await base44.entities.StudentTermComment.delete(existing.id);
+          } else if ((existing.comment || "").trim() !== text) {
+            await base44.entities.StudentTermComment.update(existing.id, {
+              comment: text,
+              teacher_id: teacher?.id,
+            });
+          }
+        } else if (text) {
+          await base44.entities.StudentTermComment.create({
+            student_id: s.id,
+            class_id: selectedClass,
+            school_id: school.id,
+            term,
+            academic_year_id: academicYearId,
+            teacher_id: teacher?.id,
+            comment: text,
+          });
+        }
+      }
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["student-term-comments"] });
+      toast.success("Teacher comments saved");
+    },
+    onError: (err) => toast.error(err?.message || "Could not save comments."),
   });
 
   if (loading) return <AppLoader />;
@@ -440,7 +507,7 @@ export default function TeacherGrades() {
         <Card className="border shadow-sm overflow-hidden rounded-none">
           <div className="overflow-x-auto">
             <div className="min-w-[640px]">
-              <div className="grid grid-cols-[1fr_72px_72px_72px_68px_64px_36px] gap-1.5 px-4 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+              <div className="grid grid-cols-[1fr_72px_72px_72px_68px_64px] gap-1.5 px-4 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
                 <span>Enrolled Student</span>
                 <span className="text-center">
                   CA1
@@ -459,7 +526,6 @@ export default function TeacherGrades() {
                 </span>
                 <span className="text-center">Total</span>
                 <span className="text-center">Grade</span>
-                <span />
               </div>
 
               <div className="divide-y divide-border">
@@ -477,7 +543,7 @@ export default function TeacherGrades() {
 
                   return (
                     <div key={s.id}>
-                      <div className="grid grid-cols-[1fr_72px_72px_72px_68px_64px_36px] gap-1.5 px-4 py-3 items-center">
+                      <div className="grid grid-cols-[1fr_72px_72px_72px_68px_64px] gap-1.5 px-4 py-3 items-center">
                         <div className="flex items-center gap-2 min-w-0">
                           <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0">
                             {s.full_name?.charAt(0)}
@@ -551,28 +617,7 @@ export default function TeacherGrades() {
                           )}
                         </div>
 
-                        <button
-                          onClick={() => setOpenComment(openComment === s.id ? null : s.id)}
-                          className="text-muted-foreground hover:text-primary"
-                        >
-                          <MessageSquare
-                            className={`h-4 w-4 ${e.teacher_comment ? "text-primary" : ""}`}
-                          />
-                        </button>
                       </div>
-
-                      {openComment === s.id && (
-                        <div className="px-4 pb-3">
-                          <Textarea
-                            value={e.teacher_comment || ""}
-                            onChange={(ev) => updateField(s.id, "teacher_comment", ev.target.value)}
-                            placeholder="Teacher comment for report card..."
-                            className="rounded-none resize-none text-sm"
-                            rows={2}
-                            disabled={locked}
-                          />
-                        </div>
-                      )}
                     </div>
                   );
                 })}
@@ -610,6 +655,47 @@ export default function TeacherGrades() {
               : !subject
                 ? "Select a subject"
                 : "No students are currently enrolled in this subject"}
+        </Card>
+      )}
+
+      {selectedClass && isClassTeacher && academicYearId && activeClassStudents.length > 0 && (
+        <Card className="border shadow-sm overflow-hidden rounded-none mt-6">
+          <div className="px-4 py-3 bg-muted/50 flex items-center gap-2">
+            <MessageSquare className="h-4 w-4 text-primary" />
+            <div>
+              <p className="text-sm font-semibold">Teacher's comment</p>
+              <p className="text-xs text-muted-foreground">
+                One comment per student for their whole report card this term.
+              </p>
+            </div>
+          </div>
+          <div className="divide-y divide-border">
+            {activeClassStudents.map((s) => (
+              <div key={s.id} className="px-4 py-3 space-y-1.5">
+                <p className="text-sm font-medium">{s.full_name}</p>
+                <Textarea
+                  value={commentDrafts[s.id] || ""}
+                  onChange={(ev) =>
+                    setCommentDrafts((prev) => ({ ...prev, [s.id]: ev.target.value }))
+                  }
+                  placeholder="Write one comment for this student's report card..."
+                  className="rounded-none resize-none text-sm"
+                  rows={2}
+                  maxLength={1000}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="p-4 bg-muted/30 flex justify-end">
+            <Button
+              onClick={() => saveCommentsMutation.mutate()}
+              disabled={saveCommentsMutation.isPending || !commentsDirty}
+              className="rounded-none w-full sm:w-auto"
+            >
+              <Save className="h-4 w-4 mr-2" />
+              {saveCommentsMutation.isPending ? "Saving..." : "Save comments"}
+            </Button>
+          </div>
         </Card>
       )}
     </div>
