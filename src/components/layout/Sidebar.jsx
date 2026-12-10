@@ -5,7 +5,7 @@ import {
   Trophy, Newspaper, CalendarRange, Library, CalendarClock, Wallet,
   Receipt, Link2, ShieldCheck, KeyRound, CreditCard, School,
   SlidersHorizontal, CalendarCheck, Sun, Moon, UserX, LogOut, Menu, X,
-  UserPlus, Award, RecycleBin } from
+  UserPlus, Award, RecycleBin, FileText } from
 "@/lib/icons";
 import { Button } from "@/components/ui/button";
 import { base44 } from "@/api/base44Client";
@@ -61,7 +61,8 @@ const roleNavSections = {
     { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes", perm: "can_manage_teachers" },
     { label: "Recycle Bin", icon: RecycleBin, path: "/admin/recycle-bin", perm: "can_delete_records" },
     { label: "Refer a School", icon: UserPlus, path: "/admin/refer" },
-    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" }]
+    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" },
+    { label: "School Report Card Settings", icon: FileText, path: "/admin/report-card-settings" }]
 
   }],
 
