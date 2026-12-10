@@ -36,7 +36,7 @@ export function Section({ children, className, id }) {
 }
 
 const btnBase =
-  "inline-flex items-center justify-center gap-2 rounded-[3px] px-5 py-3 text-[0.9375rem] font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+  "inline-flex items-center justify-center gap-2 rounded-none px-5 py-3 text-[0.9375rem] font-medium transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 const btnStyles = {
   primary: "bg-primary text-primary-foreground hover:bg-primary-deep active:translate-y-px",

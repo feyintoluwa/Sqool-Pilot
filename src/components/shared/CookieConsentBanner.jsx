@@ -59,13 +59,13 @@ export default function CookieConsentBanner() {
           <div className="flex shrink-0 gap-2">
             <Button
               variant="outline"
-              className="h-8 flex-1 rounded-[3px] px-3 text-[0.75rem] sm:flex-none"
+              className="h-8 flex-1 rounded-none px-3 text-[0.75rem] sm:flex-none"
               onClick={() => choose(false)}
             >
               Decline
             </Button>
             <Button
-              className="h-8 flex-1 rounded-[3px] px-3 text-[0.75rem] sm:flex-none"
+              className="h-8 flex-1 rounded-none px-3 text-[0.75rem] sm:flex-none"
               onClick={() => choose(true)}
             >
               Accept
