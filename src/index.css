@@ -132,6 +132,12 @@
     min-height: 100dvh;
     background-color: hsl(var(--background));
   }
+  /* A page with its own coloured header band tints the strip behind the phone's
+     status bar with the same colour, so the band runs edge to edge. */
+  html.status-bar-tint,
+  html.status-bar-tint #root {
+    background-color: var(--status-bar-tint);
+  }
   button, [role="button"] {
     user-select: none;
     -webkit-user-select: none;

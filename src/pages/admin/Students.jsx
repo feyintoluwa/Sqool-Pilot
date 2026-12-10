@@ -20,6 +20,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import StudentForm from "@/components/students/StudentForm";
 import StudentProfileModal from "@/components/students/StudentProfileModal";
 import { upperName } from "@/lib/nameCase";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -133,6 +134,8 @@ function getStudentBadge(student, todayStatus) {
 
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  // The royal blue band runs behind the phone's status bar.
+  useStatusBarTint("#0A52D4");
   const { subscription, userRole } = useSubscription(school?.id);
   const { totalUnread } = useNotifications();
   const outletCtx = useOutletContext() || {};

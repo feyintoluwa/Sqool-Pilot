@@ -14,6 +14,7 @@ import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -56,6 +57,8 @@ export default function AdminDashboard() {
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
   const [notifOpen, setNotifOpen] = useState(false);
+  // The royal blue band runs behind the phone's status bar.
+  useStatusBarTint("#0A52D4");
 
   const now = new Date();
   const today = format(now, "yyyy-MM-dd");

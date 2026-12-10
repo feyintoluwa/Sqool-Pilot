@@ -23,6 +23,7 @@ import { Label } from "@/components/ui/label";
 import EmailInput from "@/components/shared/EmailInput";
 import { upperName } from "@/lib/nameCase";
 import { formatNigerianPhone } from "@/lib/phone";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -61,6 +62,8 @@ function getStaffBadge(category) {
 
 export default function Teachers() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  // The royal blue band runs behind the phone's status bar.
+  useStatusBarTint("#0A52D4");
   const { subscription, userRole } = useSubscription(school?.id);
   const { totalUnread } = useNotifications();
   const outletCtx = useOutletContext() || {};
