@@ -16,6 +16,7 @@ import TeacherPunctualityCard from "@/components/dashboard/TeacherPunctualityCar
 import PendingActionsCard from "@/components/dashboard/PendingActionsCard";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import PullToRefresh from "@/components/shared/PullToRefresh";
+import { AdminHero, AttendanceClassesSection } from "@/components/dashboard/AdminHero";
 
 export default function AdminDashboard() {
   const { school, loading: schoolLoading } = useSchoolContext();
@@ -129,6 +130,14 @@ export default function AdminDashboard() {
     <div>
       <SubscriptionBanner subscription={subscription} />
 
+      <AdminHero
+        schoolName={school?.name}
+        staffIn={clockedInToday}
+        staffTotal={activeTeachers}
+        studentsPresent={presentToday}
+        studentsMarked={todayAttendance.length}
+      />
+
       {/* Staff Presence — operational hero */}
       <div className="mb-6">
         <StaffPresenceCard teachers={teachers} teacherAttendance={teacherAttendance} />
@@ -161,6 +170,14 @@ export default function AdminDashboard() {
           sublabel={attendanceGap !== null ? (attendanceGap > 0 ? `${attendanceGap}% below target` : "On target") : "No attendance marked today"}
         />
       </div>
+
+      <AttendanceClassesSection
+        attendance={attendance}
+        classCount={classes.length}
+        classesWithTeacher={classes.filter((c) => c.teacher_id).length}
+        studentsPresent={presentToday}
+        studentsMarked={todayAttendance.length}
+      />
 
       {/* Pending actions */}
       <div className="mb-6">
