@@ -1,5 +1,6 @@
 import { Label } from "@/components/ui/label";
-import { DEPARTMENTS } from "@/lib/departments";
+import { DEPARTMENTS, useSchoolDepartments } from "@/lib/departments";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 
 /**
  * Gender, religion and department targeting controls for fee forms.
@@ -11,6 +12,9 @@ import { DEPARTMENTS } from "@/lib/departments";
  *  setForm  – setter that merges a partial update into form
  */
 export default function FeeTargetingControls({ form, setForm }) {
+  const { school } = useSchoolContext();
+  const { departments: schoolDepartments } = useSchoolDepartments(school?.id);
+  const availableDepartments = schoolDepartments?.length ? schoolDepartments : DEPARTMENTS;
   const departments = form.department_filter_values || [];
 
   const toggleDepartment = (value) => {
@@ -107,7 +111,7 @@ export default function FeeTargetingControls({ form, setForm }) {
             )}
           </div>
           <div className="flex flex-wrap gap-2">
-            {DEPARTMENTS.map((d) => {
+            {availableDepartments.map((d) => {
               const active = departments.includes(d.value);
               return (
                 <button
