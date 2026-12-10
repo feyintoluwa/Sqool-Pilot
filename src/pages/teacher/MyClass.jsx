@@ -11,7 +11,8 @@ import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import { BookOpen, Plus, Trash2, Pencil } from "@/lib/icons";
-import { DEPARTMENTS, departmentLabel } from "@/lib/departments";
+import { DEPARTMENTS, departmentLabel, useSchoolDepartments } from "@/lib/departments";
+import { isSeniorSecondaryClass } from "@/lib/subjectEnrollment";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import NoClassAssigned from "@/components/teacher/NoClassAssigned";
 import { archiveAndDelete } from "@/lib/recycleBin";
@@ -31,6 +32,8 @@ export default function MyClass() {
   const qc = useQueryClient();
 
   const schoolId = school?.id || teacher?.school_id;
+  const { departments: schoolDepartments } = useSchoolDepartments(schoolId);
+  const availableDepartments = schoolDepartments?.length ? schoolDepartments : DEPARTMENTS;
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", schoolId],
@@ -115,7 +118,7 @@ export default function MyClass() {
       ),
     },
     { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{classes.find((c) => c.id === row.class_id)?.name || "—"}</Badge> },
-    { key: "department", label: "Department", render: (row) => row.department ? <Badge variant="outline" className="text-xs">{departmentLabel(row.department)}</Badge> : <span className="text-sm text-muted-foreground">—</span> },
+    { key: "department", label: "Department", render: (row) => row.department ? <Badge variant="outline" className="text-xs">{departmentLabel(row.department, availableDepartments)}</Badge> : <span className="text-sm text-muted-foreground">—</span> },
     { key: "gender", label: "Gender", render: (row) => <span className="capitalize">{row.gender || "—"}</span> },
     { key: "date_of_birth", label: "Date of Birth", render: (row) => row.date_of_birth || "—" },
     {
@@ -193,13 +196,18 @@ export default function MyClass() {
               <div><Label>Date of Birth</Label><Input type="date" value={editForm.date_of_birth || ""} onChange={(e) => setEditForm({ ...editForm, date_of_birth: e.target.value })} className="mt-1.5 h-10 rounded-xl" /></div>
             </div>
             <div><Label>Admission Number</Label><Input value={editForm.admission_number || ""} onChange={(e) => setEditForm({ ...editForm, admission_number: e.target.value })} placeholder="e.g. ADM-2025-001" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div>
-              <Label>Department</Label>
-              <Select value={editForm.department || ""} onValueChange={(v) => setEditForm({ ...editForm, department: v })}>
-                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
-                <SelectContent>{DEPARTMENTS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
+            {isSeniorSecondaryClass(classes.find((c) => c.id === editForm.class_id)) && (
+              <div>
+                <Label>Department</Label>
+                <Select value={editForm.department || "__none__"} onValueChange={(v) => setEditForm({ ...editForm, department: v === "__none__" ? "" : v })}>
+                  <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Unassigned</SelectItem>
+                    {availableDepartments.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setEditStudent(null)} className="rounded-xl">Cancel</Button>
@@ -234,13 +242,18 @@ export default function MyClass() {
               <div><Label>Date of Birth</Label><Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} className="mt-1.5 h-10 rounded-xl" /></div>
             </div>
             <div><Label>Admission Number</Label><Input value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} placeholder="e.g. ADM-2025-001" className="mt-1.5 h-10 rounded-xl" /></div>
-            <div>
-              <Label>Department</Label>
-              <Select value={form.department || ""} onValueChange={(v) => setForm({ ...form, department: v })}>
-                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
-                <SelectContent>{DEPARTMENTS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
+            {isSeniorSecondaryClass(classes.find((c) => c.id === form.class_id)) && (
+              <div>
+                <Label>Department</Label>
+                <Select value={form.department || "__none__"} onValueChange={(v) => setForm({ ...form, department: v === "__none__" ? "" : v })}>
+                  <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__none__">Unassigned</SelectItem>
+                    {availableDepartments.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
 
           </div>
           <DialogFooter>
