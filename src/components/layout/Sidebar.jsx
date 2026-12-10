@@ -35,7 +35,7 @@ const roleNavSections = {
     { label: "Teacher Attendance", icon: Timer, path: "/admin/teacher-attendance", perm: "can_manage_teachers" },
     { label: "Grades", icon: Trophy, path: "/admin/grades", perm: "can_manage_reports" },
     { label: "Academic Years", icon: CalendarRange, path: "/admin/academic-years", perm: "can_manage_reports" },
-    { label: "Subjects", icon: Library, path: "/admin/subjects", perm: "can_manage_teachers" },
+    { label: "Departments & Subjects", icon: Library, path: "/admin/subjects", perm: "can_manage_teachers" },
     { label: "School Calendar", icon: CalendarClock, path: "/admin/calendar" }]
 
   },
