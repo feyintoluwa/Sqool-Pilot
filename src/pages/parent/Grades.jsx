@@ -74,6 +74,19 @@ export default function ParentGrades() {
     enabled: !!activeChildId && !!schoolId && !!academicYearId,
   });
 
+  const { data: termComments } = useQuery({
+    queryKey: ["student-term-comment-parent", activeChildId, termFilter, academicYearId],
+    queryFn: () =>
+      base44.entities.StudentTermComment.filter({
+        student_id: activeChildId,
+        term: termFilter,
+        school_id: schoolId,
+        academic_year_id: academicYearId,
+      }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+    enabled: !!activeChildId && !!schoolId && !!academicYearId,
+  });
+  const overallComment = (termComments?.[0]?.comment || "").trim();
+
   const activeChildClass = classes.find((c) => c.id === activeChildObj?.class_id) || null;
   const resolvedChildEnrollment = resolveStudentEnrolledSubjects({
     student: activeChildObj,
@@ -194,17 +207,19 @@ export default function ParentGrades() {
                 <div className={`h-2 rounded-full transition-all ${(g.total || 0) >= 70 ? "bg-success" : (g.total || 0) >= 50 ? "bg-warning" : "bg-destructive"}`}
                   style={{ width: `${g.total || 0}%` }} />
               </div>
-              {g.teacher_comment && (
-                <div className="flex items-start gap-2 mt-3 p-3 rounded-lg bg-muted/50">
-                  <MessageSquare className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
-                  <div>
-                    <p className="text-xs text-muted-foreground mb-0.5">Teacher's comment</p>
-                    <p className="text-sm">{g.teacher_comment}</p>
-                  </div>
-                </div>
-              )}
             </Card>
           ))}
+          {overallComment && (
+            <Card className="border shadow-sm p-5">
+              <div className="flex items-start gap-2">
+                <MessageSquare className="h-4 w-4 text-muted-foreground shrink-0 mt-0.5" />
+                <div>
+                  <p className="text-xs text-muted-foreground mb-0.5">Teacher's comment</p>
+                  <p className="text-sm whitespace-pre-line">{overallComment}</p>
+                </div>
+              </div>
+            </Card>
+          )}
         </div>
       )}
     </div>
