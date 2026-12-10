@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
@@ -7,7 +7,11 @@ import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { Pencil } from "@/lib/icons";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { useAuth } from "@/lib/AuthContext";
+import { canUseFeature } from "@/lib/subscriptionConfig";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
+import { downloadReportCardPdf } from "@/lib/reportCardPdf";
 import AppLoader from "@/components/shared/AppLoader";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -88,6 +92,9 @@ export default function StudentProfile() {
   const { user } = useAuth();
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
+  const [reportTerm, setReportTerm] = useState("");
+  const [downloadingReport, setDownloadingReport] = useState(false);
+  const [showUpgrade, setShowUpgrade] = useState(false);
 
   const today = format(new Date(), "yyyy-MM-dd");
 
@@ -102,6 +109,8 @@ export default function StudentProfile() {
   });
 
   const studentSchoolId = student?.school_id || school?.id;
+  const { subscription, userRole } = useSubscription(studentSchoolId);
+  const isReportLocked = !canUseFeature(subscription, "reportCardPdfExport");
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", studentSchoolId],
@@ -313,27 +322,71 @@ export default function StudentProfile() {
   const presentRateStr =
     totalMarkedDays > 0 ? `${((presentDays / totalMarkedDays) * 100).toFixed(1)}%` : "—";
 
-  // GPA (4.0 scale from GradeEntry totals out of 100)
-  const { gpaStr, gpaStanding } = useMemo(() => {
-    const valid = grades.filter((g) => typeof g.total === "number" && !Number.isNaN(g.total));
-    if (valid.length === 0) {
-      return { gpaStr: "—", gpaStanding: "No grades yet" };
+  // Default report card term to the student's most recent published grade term (or active school term)
+  const inferredReportTerm = useMemo(() => {
+    const published = grades.find((g) => g.report_published && g.term);
+    if (published?.term) return published.term;
+    if (grades[0]?.term) return grades[0].term;
+    for (const yr of academicYears) {
+      const terms = Array.isArray(yr.terms) ? yr.terms : [];
+      const idx = terms.findIndex(
+        (t) => t.is_active || (t.start_date <= today && t.end_date >= today)
+      );
+      if (idx >= 0 && idx <= 2) return `term_${idx + 1}`;
     }
-    const avg100 = valid.reduce((sum, g) => sum + g.total, 0) / valid.length;
-    const gpa = Math.min(4.0, Math.max(0, (avg100 / 100) * 4));
-    const standing =
-      gpa >= 3.5
-        ? "Honor roll"
-        : gpa >= 3.0
-          ? "Distinction"
-          : gpa >= 2.0
-            ? "Good standing"
-            : "Needs review";
-    return {
-      gpaStr: gpa.toFixed(1),
-      gpaStanding: standing,
-    };
-  }, [grades]);
+    return "term_1";
+  }, [grades, academicYears, today]);
+
+  const effectiveReportTerm = reportTerm || inferredReportTerm;
+
+  useEffect(() => {
+    if (!reportTerm && inferredReportTerm) {
+      setReportTerm(inferredReportTerm);
+    }
+  }, [inferredReportTerm, reportTerm]);
+
+  const handleDownloadReportCard = async () => {
+    if (isReportLocked) {
+      setShowUpgrade(true);
+      return;
+    }
+    const matchingGrade =
+      grades.find((g) => g.term === effectiveReportTerm && g.report_published) ||
+      grades.find((g) => g.term === effectiveReportTerm) ||
+      grades[0];
+    const targetClassId = student?.class_id || matchingGrade?.class_id;
+    if (!targetClassId || !studentSchoolId) {
+      toast.error("Assign this student to a class before downloading a report card.");
+      return;
+    }
+    const currentYear = academicYears.find((y) => y.is_current) || academicYears[0];
+    const targetAcademicYearId = matchingGrade?.academic_year_id || currentYear?.id || null;
+
+    setDownloadingReport(true);
+    try {
+      const res = await base44.functions.invoke("generateReportCard", {
+        student_id: student.id,
+        class_id: targetClassId,
+        school_id: studentSchoolId,
+        term: effectiveReportTerm,
+        academic_year_id: targetAcademicYearId,
+      });
+      if (res.data?.error) {
+        toast.error(res.data.error);
+      } else if (res.data?.report_card) {
+        downloadReportCardPdf(res.data.report_card);
+        toast.success("Report card downloaded");
+      } else {
+        toast.error("Could not generate report card. Please try again.");
+      }
+    } catch (err) {
+      toast.error(
+        err?.response?.data?.error || err?.message || "Failed to download report card."
+      );
+    } finally {
+      setDownloadingReport(false);
+    }
+  };
 
   // Schedule / Classes rows
   const scheduleRows = useMemo(() => {
@@ -655,7 +708,7 @@ export default function StudentProfile() {
                 </span>
               </div>
 
-              <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#191B23]">
+              <div className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#191B23]">
                 <div className="p-3 flex flex-col gap-2">
                   <div className="w-6 h-1 bg-[#0A52D4]" />
                   <span
@@ -693,24 +746,34 @@ export default function StudentProfile() {
                     </span>
                   </div>
                 </div>
+              </div>
 
-                <div className="p-3 flex flex-col gap-2">
-                  <div className="w-6 h-1 bg-[#DFE1F3] dark:bg-[#434654]" />
-                  <span
-                    style={FONT_HEADLINE}
-                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold tabular-nums text-[#191B23] dark:text-[#E1E2ED]"
-                  >
-                    {gpaStr}
-                  </span>
-                  <div className="flex flex-col">
-                    <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
-                      GPA
-                    </span>
-                    <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
-                      {gpaStanding}
-                    </span>
-                  </div>
-                </div>
+              {/* Report Card Term Picker & Download Action */}
+              <div className="flex items-stretch gap-2">
+                <select
+                  aria-label="Select report card term"
+                  value={effectiveReportTerm}
+                  onChange={(e) => setReportTerm(e.target.value)}
+                  className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] px-2.5 py-2 text-[12px] leading-[16px] font-semibold rounded-none focus:outline-none focus:border-[#0A52D4] shrink-0"
+                >
+                  <option value="term_1">1st Term</option>
+                  <option value="term_2">2nd Term</option>
+                  <option value="term_3">3rd Term</option>
+                </select>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadReportCard}
+                  disabled={downloadingReport}
+                  className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60 transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#003CA4]"
+                >
+                  <Icon
+                    name={downloadingReport ? "progress_activity" : isReportLocked ? "lock" : "download"}
+                    style={{ fontSize: "18px" }}
+                    className={downloadingReport ? "animate-spin" : ""}
+                  />
+                  <span>{downloadingReport ? "Generating PDF…" : "Download report card"}</span>
+                </button>
               </div>
             </section>
 
@@ -947,6 +1010,14 @@ export default function StudentProfile() {
             />
           </DialogContent>
         </Dialog>
+
+        <UpgradeModal
+          open={showUpgrade}
+          onClose={() => setShowUpgrade(false)}
+          featureKey="reportCardPdfExport"
+          currentPlan={subscription?.current_plan}
+          userRole={userRole || "admin"}
+        />
       </div>
     </PullToRefresh>
   );
