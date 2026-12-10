@@ -9,13 +9,14 @@ import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle, Search, Eye, EyeOff, ArrowDown } from "@/lib/icons";
+import { Lock, Unlock, Send, Settings, ChevronDown, ChevronUp, AlertTriangle, Search, Eye, EyeOff, ArrowDown, Pencil } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
+import StudentGradeEditor from "@/components/grades/StudentGradeEditor";
 import { toast } from "sonner";
 
 const DEFAULT_SCALE = [
@@ -37,6 +38,7 @@ export default function AdminGrades() {
   const [showConfig, setShowConfig] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
+  const [editStudent, setEditStudent] = useState(null);
   const qc = useQueryClient();
 
   const { data: grades = [], isLoading } = useQuery({
@@ -172,7 +174,7 @@ export default function AdminGrades() {
 
   // Per-student publish toggle — fetches ALL grades for the student this term, ignoring any active class/subject filter
   const studentPublishMutation = useMutation({
-    mutationFn: async ({ studentId, publish }) => {
+    mutationFn: async ({ studentId, publish, lock }) => {
       const filter = { school_id: school.id, student_id: studentId, term: termFilter };
       if (academicYearId) filter.academic_year_id = academicYearId;
       const studentGrades = await base44.entities.GradeEntry.filter(filter);
@@ -180,7 +182,7 @@ export default function AdminGrades() {
         toast.error("No grades found for this student in the selected term");
         return { studentId, publish, skipped: true };
       }
-      await Promise.all(studentGrades.map((g) => base44.entities.GradeEntry.update(g.id, { report_published: publish })));
+      await Promise.all(studentGrades.map((g) => base44.entities.GradeEntry.update(g.id, lock ? { report_published: publish, is_locked: true } : { report_published: publish })));
       if (publish) {
         const student = students.find((s) => s.id === studentId);
         if (student) {
@@ -257,6 +259,7 @@ export default function AdminGrades() {
       <div className="flex gap-1">
         {row.is_locked && <Badge className="bg-red-50 text-red-600"><Lock className="h-3 w-3 mr-1" />Locked</Badge>}
         {row.report_published && <Badge className="bg-emerald-50 text-emerald-600">Published</Badge>}
+        {!row.is_locked && !row.report_published && <Badge className="bg-amber-50 text-amber-700">Unlocked</Badge>}
       </div>
     )},
   ];
@@ -383,6 +386,14 @@ export default function AdminGrades() {
                       />
                       <Button
                         size="sm"
+                        variant="ghost"
+                        className="rounded-lg"
+                        onClick={() => setEditStudent(student || { id: studentId, full_name: getStudentName(studentId) })}
+                      >
+                        <Pencil className="h-3.5 w-3.5 mr-1.5" />Edit grades
+                      </Button>
+                      <Button
+                        size="sm"
                         variant={isPublished ? "outline" : "default"}
                         className="rounded-lg"
                         disabled={isPending}
@@ -463,6 +474,20 @@ export default function AdminGrades() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* Correct grades for one student — unlock, edit, then republish */}
+      <StudentGradeEditor
+        open={!!editStudent}
+        onClose={() => setEditStudent(null)}
+        student={editStudent}
+        school={school}
+        term={termFilter}
+        academicYearId={academicYearId}
+        gradeScale={schoolConfig.grade_scale}
+        subscription={subscription}
+        onChanged={() => qc.invalidateQueries({ queryKey: ["grade-entries"] })}
+        onRepublish={() => studentPublishMutation.mutateAsync({ studentId: editStudent.id, publish: true, lock: true })}
+      />
     </div>
   );
 }
