@@ -457,7 +457,7 @@ export default function StudentProfile() {
       if (res.data?.error) {
         toast.error(res.data.error);
       } else if (res.data?.report_card) {
-        downloadReportCardPdf(res.data.report_card);
+        await downloadReportCardPdf(res.data.report_card);
         toast.success("Report card downloaded");
       } else {
         toast.error("Could not generate report card. Please try again.");
