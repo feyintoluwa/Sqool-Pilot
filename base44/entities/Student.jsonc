@@ -39,12 +39,7 @@
     },
     "department": {
       "type": "string",
-      "enum": [
-        "arts",
-        "science",
-        "commercial"
-      ],
-      "description": "Academic department (Arts, Science, Commercial) \u2014 used for fee targeting"
+      "description": "Academic department code (e.g. science, arts, commercial, or custom department code) for senior secondary students"
     },
     "address": {
       "type": "string"
