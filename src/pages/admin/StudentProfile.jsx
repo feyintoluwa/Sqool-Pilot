@@ -24,8 +24,6 @@ const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-ser
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
 const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
 
-const PERIOD_SLOTS = ["08:30", "09:30", "10:15", "11:15", "12:30", "13:30"];
-
 function getInitials(name, fallback = "ST") {
   const words = (name || "")
     .trim()
@@ -50,6 +48,21 @@ function formatHomeroomName(fullName) {
 
 function padTwo(n) {
   return String(Math.max(0, n)).padStart(2, "0");
+}
+
+function capitalizeWord(val) {
+  if (!val) return "";
+  const str = String(val).trim();
+  return str ? str.charAt(0).toUpperCase() + str.slice(1) : "";
+}
+
+function formatDateSafe(d) {
+  if (!d) return "—";
+  try {
+    return format(parseISO(d), "dd MMM yyyy");
+  } catch {
+    return String(d);
+  }
 }
 
 function formatPrettyTerm(rawTerm) {
@@ -85,16 +98,87 @@ function getHeaderStatusBadge(student, todayStatus) {
   return { label: "Active", className: "bg-[#DCFCE7] text-[#14532D]" };
 }
 
+function getAttendanceBadge(status) {
+  if (status === "present") return { label: "Present", className: "bg-[#DCFCE7] text-[#14532D]" };
+  if (status === "late") return { label: "Late", className: "bg-[#FEF3C7] text-[#78350F]" };
+  if (status === "excused") return { label: "Excused", className: "bg-[#DBE1FF] text-[#1B2E5F]" };
+  return { label: "Absent", className: "bg-[#FFDAD6] text-[#93000A]" };
+}
+
+function getFeeBadge(record) {
+  const due = Number(record?.amount_due) || 0;
+  const paid = Number(record?.amount_paid) || 0;
+  if (record?.status === "paid" || (due > 0 && paid >= due)) {
+    return { label: "Paid", className: "bg-[#DCFCE7] text-[#14532D]" };
+  }
+  if (record?.status === "overdue" || record?.flagged) {
+    return { label: "Overdue", className: "bg-[#FFDAD6] text-[#93000A]" };
+  }
+  if (paid > 0) {
+    return { label: "Partial", className: "bg-[#FEF3C7] text-[#78350F]" };
+  }
+  return { label: "Unpaid", className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]" };
+}
+
+function KeyValueRow({ label, value, mono = false, accent = false, href }) {
+  const display = value !== undefined && value !== null && String(value).trim() !== "" ? value : "—";
+  const isPlaceholder = display === "—";
+
+  return (
+    <li className="py-2.5 flex items-center justify-between gap-4">
+      <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
+        {label}
+      </span>
+      {href && !isPlaceholder ? (
+        <a
+          href={href}
+          style={mono ? FONT_MONO : undefined}
+          className={`text-right truncate ${
+            mono
+              ? "text-[13px] leading-[18px] font-semibold tabular-nums"
+              : "text-[14px] leading-[20px]"
+          } ${
+            accent
+              ? "text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
+              : "text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4]"
+          }`}
+        >
+          {display}
+        </a>
+      ) : (
+        <span
+          style={mono ? FONT_MONO : undefined}
+          className={`text-right break-words ${
+            mono
+              ? "text-[13px] leading-[18px] font-semibold tabular-nums"
+              : "text-[14px] leading-[20px] font-medium"
+          } ${
+            isPlaceholder
+              ? "text-[#737686] dark:text-[#8D90A0] font-normal"
+              : accent
+                ? "text-[#0A52D4] dark:text-[#B4C5FF]"
+                : "text-[#191B23] dark:text-[#E1E2ED]"
+          }`}
+        >
+          {display}
+        </span>
+      )}
+    </li>
+  );
+}
+
 export default function StudentProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { school } = useSchoolContext();
   const { user } = useAuth();
   const qc = useQueryClient();
+
   const [editing, setEditing] = useState(false);
   const [reportTerm, setReportTerm] = useState("");
   const [downloadingReport, setDownloadingReport] = useState(false);
   const [showUpgrade, setShowUpgrade] = useState(false);
+  const [academicTab, setAcademicTab] = useState("subjects"); // "subjects" | "attendance"
 
   const today = format(new Date(), "yyyy-MM-dd");
 
@@ -294,7 +378,6 @@ export default function StudentProfile() {
     return "Current Term";
   }, [activeTermInfo, grades, attendance]);
 
-  // Scope attendance to active term date window when available (fallback to all loaded attendance)
   const termAttendance = useMemo(() => {
     if (activeTermInfo?.start_date && activeTermInfo?.end_date) {
       const inRange = attendance.filter(
@@ -388,155 +471,122 @@ export default function StudentProfile() {
     }
   };
 
-  // Schedule / Classes rows
-  const scheduleRows = useMemo(() => {
+  // Unified Subjects + Grades rows (filtered to selected report term when grades exist for it, or all)
+  const subjectGradeRows = useMemo(() => {
+    const termGrades = grades.filter((g) => g.term === effectiveReportTerm);
+    const activeGrades = termGrades.length > 0 ? termGrades : grades;
+
     const gradeBySubject = new Map();
-    grades.forEach((g) => {
-      if (g.subject && !gradeBySubject.has(g.subject.toLowerCase())) {
-        gradeBySubject.set(g.subject.toLowerCase(), g);
+    activeGrades.forEach((g) => {
+      const key = (g.subject || "").trim().toLowerCase();
+      if (key && !gradeBySubject.has(key)) {
+        gradeBySubject.set(key, g);
       }
     });
 
     const rows = [];
-    if (classSubjects.length > 0) {
-      classSubjects.slice(0, 5).forEach((subj, idx) => {
-        const subjTeacher = subj.teacher_id ? teacherMap.get(subj.teacher_id) : null;
-        const teacherShort = subjTeacher ? formatHomeroomName(subjTeacher.full_name) : "";
-        const matchedGrade = gradeBySubject.get((subj.name || "").toLowerCase());
+    const seenSubjects = new Set();
 
-        let badge = {
-          label: idx === 1 ? "Next" : "Enrolled",
-          className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]",
-        };
-        if (idx === 0 && (todayRecord?.status === "present" || todayRecord?.status === "late")) {
-          badge = { label: "Checked in", className: "bg-[#DCFCE7] text-[#14532D]" };
-        } else if (idx === 0 && todayRecord?.status === "absent") {
-          badge = { label: "Absent", className: "bg-[#FFDAD6] text-[#93000A]" };
-        } else if (matchedGrade?.grade) {
-          badge = {
-            label: `Grade ${matchedGrade.grade}`,
-            className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]",
-          };
-        }
+    classSubjects.forEach((subj, idx) => {
+      const key = (subj.name || "").trim().toLowerCase();
+      if (key) seenSubjects.add(key);
+      const subjTeacher = subj.teacher_id ? teacherMap.get(subj.teacher_id) : null;
+      const teacherShort = subjTeacher ? formatHomeroomName(subjTeacher.full_name) : "";
+      const g = gradeBySubject.get(key) || null;
 
-        rows.push({
-          id: `subj-${subj.id}`,
-          time: PERIOD_SLOTS[idx] || `P${idx + 1}`,
-          eyebrow: `PERIOD ${idx + 1} · ${className.toUpperCase()}`,
-          title: teacherShort ? `${subj.name} (${teacherShort})` : subj.name,
-          badge,
-        });
-      });
-      return rows;
-    }
-
-    if (grades.length > 0) {
-      const seen = new Set();
-      grades.forEach((g) => {
-        const key = (g.subject || "").toLowerCase();
-        if (!key || seen.has(key) || rows.length >= 4) return;
-        seen.add(key);
-        const idx = rows.length;
-        const isFirstCheckedIn =
-          idx === 0 && (todayRecord?.status === "present" || todayRecord?.status === "late");
-        rows.push({
-          id: `grade-${g.id}`,
-          time: PERIOD_SLOTS[idx] || `P${idx + 1}`,
-          eyebrow: `SUBJECT · ${className.toUpperCase()}`,
-          title: g.subject,
-          badge: isFirstCheckedIn
+      rows.push({
+        id: `subj-${subj.id}`,
+        code: g?.total !== undefined && g?.total !== null ? `${g.total}%` : `S-${padTwo(idx + 1)}`,
+        eyebrow: g
+          ? `CA1 ${g.ca1 ?? 0} · CA2 ${g.ca2 ?? 0} · EXAM ${g.exam ?? 0}`
+          : `${className.toUpperCase()}${teacherShort ? ` · ${teacherShort.toUpperCase()}` : ""}`,
+        title: teacherShort && g ? `${subj.name} (${teacherShort})` : subj.name,
+        badge: g?.grade
+          ? {
+              label: `Grade ${g.grade}`,
+              className:
+                g.grade === "A" || g.grade === "B"
+                  ? "bg-[#DCFCE7] text-[#14532D]"
+                  : g.grade === "F"
+                    ? "bg-[#FFDAD6] text-[#93000A]"
+                    : "bg-[#DBE1FF] text-[#1B2E5F]",
+            }
+          : idx === 0 && (todayRecord?.status === "present" || todayRecord?.status === "late")
             ? { label: "Checked in", className: "bg-[#DCFCE7] text-[#14532D]" }
             : {
-                label: g.grade ? `Grade ${g.grade}` : `${g.total ?? "—"}%`,
+                label: "Enrolled",
                 className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]",
               },
-        });
       });
-      return rows;
-    }
-
-    // Fallback when class subjects/grades haven't been added yet
-    rows.push({
-      id: "homeroom-row",
-      time: "08:30",
-      eyebrow: `HOMEROOM · ${className.toUpperCase()}`,
-      title: homeroomShort ? `${className} (${homeroomShort})` : className,
-      badge:
-        todayRecord?.status === "present" || todayRecord?.status === "late"
-          ? { label: "Checked in", className: "bg-[#DCFCE7] text-[#14532D]" }
-          : todayRecord?.status === "absent"
-            ? { label: "Absent", className: "bg-[#FFDAD6] text-[#93000A]" }
-            : {
-                label: "Assigned",
-                className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]",
-              },
     });
+
+    // Include any GradeEntry subjects not already in classSubjects
+    activeGrades.forEach((g) => {
+      const key = (g.subject || "").trim().toLowerCase();
+      if (!key || seenSubjects.has(key)) return;
+      seenSubjects.add(key);
+      rows.push({
+        id: `grade-${g.id}`,
+        code: g.total !== undefined && g.total !== null ? `${g.total}%` : "—",
+        eyebrow: `CA1 ${g.ca1 ?? 0} · CA2 ${g.ca2 ?? 0} · EXAM ${g.exam ?? 0}`,
+        title: g.subject,
+        badge: g.grade
+          ? {
+              label: `Grade ${g.grade}`,
+              className:
+                g.grade === "A" || g.grade === "B"
+                  ? "bg-[#DCFCE7] text-[#14532D]"
+                  : g.grade === "F"
+                    ? "bg-[#FFDAD6] text-[#93000A]"
+                    : "bg-[#DBE1FF] text-[#1B2E5F]",
+            }
+          : {
+              label: formatPrettyTerm(g.term) || "Recorded",
+              className: "bg-[#EDEDF8] dark:bg-[#282A32] text-[#434654] dark:text-[#C3C6D7]",
+            },
+      });
+    });
+
     return rows;
-  }, [classSubjects, grades, teacherMap, todayRecord, className, homeroomShort]);
+  }, [classSubjects, grades, effectiveReportTerm, teacherMap, className, todayRecord]);
 
-  // Administrative / Medical note strip
-  const adminNote = useMemo(() => {
-    if (!student) return { tone: "info", title: "", subtitle: "" };
-
-    const totalFees = feeRecords.reduce((sum, f) => sum + (f.amount_due || 0), 0);
-    const totalPaid = feeRecords.reduce((sum, f) => sum + (f.amount_paid || 0), 0);
-    const outstanding = Math.max(0, totalFees - totalPaid);
-
-    const formatDateSafe = (d) => {
-      try {
-        return d ? format(parseISO(d), "MMM d, yyyy") : "";
-      } catch {
-        return "";
-      }
+  // Fees summary
+  const { totalFees, totalPaid, outstandingFees } = useMemo(() => {
+    const due = feeRecords.reduce((sum, f) => sum + (Number(f.amount_due) || 0), 0);
+    const paid = feeRecords.reduce((sum, f) => sum + (Number(f.amount_paid) || 0), 0);
+    return {
+      totalFees: due,
+      totalPaid: paid,
+      outstandingFees: Math.max(0, due - paid),
     };
+  }, [feeRecords]);
 
-    if (student.special_needs || student.medical_notes || student.blood_group) {
-      const parts = [
-        student.blood_group ? `Blood group ${student.blood_group}` : null,
-        student.medical_notes || null,
-        student.special_needs && !student.medical_notes ? "Special accommodations active" : null,
-        outstanding > 0 ? `₦${outstanding.toLocaleString()} fee balance` : null,
-      ].filter(Boolean);
+  // Medical & Administrative Note Strip
+  const medicalNoteInfo = useMemo(() => {
+    if (!student) return { tone: "info", title: "", subtitle: "" };
+    const hasSpecial = Boolean(student.special_needs);
+    const hasMedNotes = Boolean(student.medical_notes && student.medical_notes.trim());
+    const hasAdminDesc = Boolean(student.description && student.description.trim());
 
-      return {
-        tone: student.special_needs ? "warning" : "info",
-        icon: "medical_information",
-        title: student.special_needs
-          ? "Special needs & medical record on file"
-          : student.medical_notes
-            ? "Medical note on file"
-            : "Medical clearance on file",
-        subtitle: parts.join(" · ") || "Health information recorded",
-      };
-    }
-
-    if (student.description) {
-      return {
-        tone: "info",
-        icon: "medical_information",
-        title: "Administrative note on file",
-        subtitle: student.description,
-      };
-    }
-
-    const summaryParts = [
-      student.gender ? student.gender.charAt(0).toUpperCase() + student.gender.slice(1) : null,
-      student.date_of_birth ? `DOB ${formatDateSafe(student.date_of_birth)}` : null,
-      departmentLabel(student.department) || null,
-      feeRecords.length > 0
-        ? outstanding > 0
-          ? `₦${outstanding.toLocaleString()} outstanding fees`
-          : "Fees cleared"
-        : "No medical alerts on file",
+    const parts = [
+      student.blood_group ? `Blood group ${student.blood_group}` : null,
+      hasSpecial ? "Special needs flagged" : null,
+      hasMedNotes ? student.medical_notes.trim() : null,
+      hasAdminDesc ? student.description.trim() : null,
     ].filter(Boolean);
 
     return {
-      tone: outstanding > 0 ? "warning" : "info",
-      icon: "medical_information",
-      title: outstanding > 0 ? "Account & record summary" : "Medical & record status",
-      subtitle: summaryParts.join(" · ") || "Student record active",
+      tone: hasSpecial ? "warning" : "info",
+      title: hasSpecial
+        ? "Special needs & medical note"
+        : hasMedNotes
+          ? "Medical note on file"
+          : hasAdminDesc
+            ? "Administrative note on file"
+            : "Health & administrative notes",
+      subtitle: parts.length > 0 ? parts.join(" · ") : "No medical conditions or special alerts recorded",
     };
-  }, [student, feeRecords]);
+  }, [student]);
 
   const handleRefresh = () =>
     Promise.all([
@@ -544,6 +594,7 @@ export default function StudentProfile() {
       qc.invalidateQueries({ queryKey: ["student-attendance", id] }),
       qc.invalidateQueries({ queryKey: ["student-grades", id] }),
       qc.invalidateQueries({ queryKey: ["student-fees", id] }),
+      qc.invalidateQueries({ queryKey: ["student-parent-links", id] }),
       qc.invalidateQueries({ queryKey: ["class-subjects", studentSchoolId, student?.class_id] }),
     ]);
 
@@ -576,25 +627,30 @@ export default function StudentProfile() {
   }
 
   const primaryPhone = (student.parent_phone || student.guardian2_phone || "").trim();
-  const primaryEmail = (student.parent_email || student.guardian2_email || "").trim();
+  const guardian1Phone = (student.parent_phone || "").trim();
+  const guardian1Email = (student.parent_email || "").trim();
+  const guardian2Name = (student.guardian2_name || "").trim();
+  const guardian2Phone = (student.guardian2_phone || "").trim();
+  const guardian2Email = (student.guardian2_email || "").trim();
+  const hasGuardian2 = Boolean(guardian2Name || guardian2Phone || guardian2Email);
+
   const matchingLink = parentLinks.find(
     (l) =>
-      primaryEmail &&
+      guardian1Email &&
       l.parent_email &&
-      l.parent_email.toLowerCase().trim() === primaryEmail.toLowerCase()
+      l.parent_email.toLowerCase().trim() === guardian1Email.toLowerCase()
   );
   const relationshipTag = matchingLink?.relationship || (student.parent_name ? "Guardian" : "");
   const primaryGuardianLabel = student.parent_name
     ? relationshipTag
       ? `${student.parent_name} (${relationshipTag})`
       : student.parent_name
-    : student.guardian2_name
-      ? `${student.guardian2_name} (Guardian)`
-      : "Not provided";
+    : "—";
 
-  const rawId = (student.admission_number || student.student_id || "").trim();
-  const cleanId = rawId.replace(/^#/, "");
-  const idDisplay = cleanId ? `ID #${cleanId}` : "No ID assigned";
+  const rawAdm = (student.admission_number || "").trim();
+  const rawLin = (student.student_id || "").trim();
+  const cleanHeaderCode = (rawAdm || rawLin).replace(/^#/, "");
+  const idDisplay = cleanHeaderCode ? `ID #${cleanHeaderCode}` : "No ID assigned";
   const deptLabel = departmentLabel(student.department);
   const headerSubtitle = homeroomShort
     ? `${idDisplay} · Homeroom ${homeroomShort}`
@@ -688,8 +744,9 @@ export default function StudentProfile() {
         </header>
 
         <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {/* Row 1: Term Summary + Fees Summary */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
-            {/* Section 1: Term Metrics Strip */}
+            {/* Section 1: Term Summary & Report Card Download */}
             <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col justify-between gap-3">
               <div className="flex items-end justify-between gap-2">
                 <div className="flex flex-col gap-1">
@@ -777,178 +834,394 @@ export default function StudentProfile() {
               </div>
             </section>
 
-            {/* Section 2: Guardian & Contact Information */}
+            {/* Section 2: Bursary & Fee Summary */}
             <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col justify-between gap-3">
-              <div className="flex items-end justify-between gap-3">
+              <div className="flex items-end justify-between gap-2">
                 <div className="flex flex-col gap-1">
                   <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                    EMERGENCY &amp; FAMILY
+                    BURSARY &amp; BILLING
                   </span>
                   <h2
                     style={FONT_HEADLINE}
                     className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
                   >
-                    Guardian contact
+                    Fees summary
                   </h2>
                 </div>
-                {primaryPhone ? (
-                  <a
-                    href={`tel:${primaryPhone}`}
-                    className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
-                  >
-                    Call
-                  </a>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setEditing(true)}
-                    className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
-                  >
-                    Add contact
-                  </button>
-                )}
+                <Link
+                  to="/admin/fee-records"
+                  className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
+                >
+                  Fee records
+                </Link>
               </div>
 
-              <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
-                <li className="py-3 flex items-center justify-between gap-3">
-                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
-                    Primary guardian
+              <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#191B23]">
+                <div className="p-3 flex flex-col gap-2">
+                  <div className="w-6 h-1 bg-[#0A52D4]" />
+                  <span
+                    style={FONT_HEADLINE}
+                    className="text-[16px] sm:text-[18px] leading-[24px] font-bold tabular-nums text-[#191B23] dark:text-[#E1E2ED] truncate"
+                  >
+                    ₦{totalFees.toLocaleString()}
                   </span>
-                  <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED] text-right truncate">
-                    {primaryGuardianLabel}
-                  </span>
-                </li>
-
-                <li className="py-3 flex items-center justify-between gap-3">
-                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
-                    Phone
-                  </span>
-                  {primaryPhone ? (
-                    <a
-                      href={`tel:${primaryPhone}`}
-                      style={FONT_MONO}
-                      className="text-[13px] leading-[18px] font-semibold tabular-nums text-[#0A52D4] dark:text-[#B4C5FF] hover:underline text-right truncate"
-                    >
-                      {primaryPhone}
-                    </a>
-                  ) : (
-                    <span
-                      style={FONT_MONO}
-                      className="text-[13px] leading-[18px] font-semibold tabular-nums text-[#737686] dark:text-[#8D90A0]"
-                    >
-                      —
+                  <div className="flex flex-col">
+                    <span className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                      Total due
                     </span>
-                  )}
-                </li>
-
-                <li className="py-3 flex items-center justify-between gap-3">
-                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
-                    Email
-                  </span>
-                  {primaryEmail ? (
-                    <a
-                      href={`mailto:${primaryEmail}`}
-                      className="text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4] text-right truncate"
-                    >
-                      {primaryEmail}
-                    </a>
-                  ) : (
-                    <span className="text-[14px] leading-[20px] text-[#737686] dark:text-[#8D90A0]">
-                      —
+                    <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                      {feeRecords.length} record{feeRecords.length === 1 ? "" : "s"}
                     </span>
-                  )}
-                </li>
+                  </div>
+                </div>
 
-                <li className="py-3 flex items-center justify-between gap-3">
-                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
-                    Address
+                <div className="p-3 flex flex-col gap-2">
+                  <div className="w-6 h-1 bg-[#15803D]" />
+                  <span
+                    style={FONT_HEADLINE}
+                    className="text-[16px] sm:text-[18px] leading-[24px] font-bold tabular-nums text-[#15803D] dark:text-[#DCFCE7] truncate"
+                  >
+                    ₦{totalPaid.toLocaleString()}
                   </span>
-                  <span className="text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] text-right truncate">
-                    {student.address || "—"}
-                  </span>
-                </li>
+                  <div className="flex flex-col">
+                    <span className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                      Total paid
+                    </span>
+                    <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                      Recorded
+                    </span>
+                  </div>
+                </div>
 
-                {student.guardian2_name && student.parent_name && (
-                  <li className="py-3 flex items-center justify-between gap-3">
-                    <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
-                      Secondary guardian
+                <div className="p-3 flex flex-col gap-2">
+                  <div
+                    className={`w-6 h-1 ${
+                      outstandingFees > 0 ? "bg-[#D97706]" : "bg-[#DFE1F3] dark:bg-[#434654]"
+                    }`}
+                  />
+                  <span
+                    style={FONT_HEADLINE}
+                    className={`text-[16px] sm:text-[18px] leading-[24px] font-bold tabular-nums truncate ${
+                      outstandingFees > 0
+                        ? "text-[#93000A] dark:text-[#FFB4AB]"
+                        : "text-[#191B23] dark:text-[#E1E2ED]"
+                    }`}
+                  >
+                    ₦{outstandingFees.toLocaleString()}
+                  </span>
+                  <div className="flex flex-col">
+                    <span className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                      Balance
                     </span>
-                    <span className="text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] text-right truncate">
-                      {student.guardian2_name}
-                      {student.guardian2_phone ? ` · ${student.guardian2_phone}` : ""}
+                    <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                      {outstandingFees > 0 ? "Outstanding" : "Cleared"}
                     </span>
-                  </li>
-                )}
-              </ul>
+                  </div>
+                </div>
+              </div>
+
+              {feeRecords.length > 0 ? (
+                <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654] max-h-36 overflow-y-auto scrollbar-thin">
+                  {feeRecords.slice(0, 4).map((f) => {
+                    const badge = getFeeBadge(f);
+                    return (
+                      <li key={f.id} className="py-2 flex items-center justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                            {f.fee_name || "Tuition / School Fee"}
+                          </p>
+                          <p className="text-[11px] leading-[15px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                            Paid ₦{(Number(f.amount_paid) || 0).toLocaleString()} of ₦
+                            {(Number(f.amount_due) || 0).toLocaleString()}
+                            {f.term ? ` · ${formatPrettyTerm(f.term)}` : ""}
+                          </p>
+                        </div>
+                        <span className={`px-2 py-0.5 rounded-none shrink-0 ${badge.className}`}>
+                          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
+                            {badge.label}
+                          </span>
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2.5 text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                  No fee invoices recorded for this student yet.
+                </div>
+              )}
             </section>
           </div>
 
-          {/* Section 3: Today's Schedule & Administrative Notes */}
+          {/* Row 2: Personal & Admission Biodata + Guardian & Family Contacts */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 lg:gap-4">
+            {/* Section 3: Personal & Admission Details */}
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col justify-between gap-3">
+              <div className="flex items-end justify-between gap-3">
+                <div className="flex flex-col gap-1">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    STUDENT BIODATA
+                  </span>
+                  <h2
+                    style={FONT_HEADLINE}
+                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                  >
+                    Personal &amp; admission
+                  </h2>
+                </div>
+                <span className="text-[12px] leading-[16px] capitalize text-[#434654] dark:text-[#C3C6D7]">
+                  {student.status || "active"}
+                </span>
+              </div>
+
+              <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
+                <KeyValueRow label="Admission number" value={rawAdm} mono accent />
+                <KeyValueRow label="LIN number" value={rawLin} mono />
+                <KeyValueRow label="Admission date" value={formatDateSafe(student.admission_date)} />
+                <KeyValueRow
+                  label="Class & homeroom"
+                  value={homeroomShort ? `${className} (${homeroomShort})` : className}
+                />
+                <KeyValueRow label="Department" value={deptLabel} />
+                <KeyValueRow label="Gender" value={capitalizeWord(student.gender)} />
+                <KeyValueRow label="Date of birth" value={formatDateSafe(student.date_of_birth)} />
+                <KeyValueRow label="Religion" value={capitalizeWord(student.religion)} />
+                <KeyValueRow label="Blood group" value={student.blood_group} mono />
+                <KeyValueRow label="Previous school" value={student.previous_school} />
+              </ul>
+
+              {/* Medical & Special Needs Strip */}
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-3 flex items-center gap-3">
+                <div
+                  className={`w-7 h-7 flex items-center justify-center rounded-none shrink-0 ${
+                    medicalNoteInfo.tone === "warning"
+                      ? "bg-[#FEF3C7] text-[#78350F]"
+                      : "bg-[#DBE1FF] text-[#1B2E5F]"
+                  }`}
+                >
+                  <Icon name="medical_information" style={{ fontSize: "18px" }} />
+                </div>
+                <div className="flex flex-col min-w-0 flex-1">
+                  <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                    {medicalNoteInfo.title}
+                  </span>
+                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] break-words">
+                    {medicalNoteInfo.subtitle}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            {/* Section 4: Emergency & Family (Guardian 1 & Guardian 2) */}
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col justify-between gap-3">
+              <div className="flex flex-col gap-3">
+                <div className="flex items-end justify-between gap-3">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                      EMERGENCY &amp; FAMILY
+                    </span>
+                    <h2
+                      style={FONT_HEADLINE}
+                      className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                    >
+                      Guardian contact
+                    </h2>
+                  </div>
+                  {primaryPhone ? (
+                    <a
+                      href={`tel:${primaryPhone}`}
+                      className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
+                    >
+                      Call
+                    </a>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setEditing(true)}
+                      className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
+                    >
+                      Add contact
+                    </button>
+                  )}
+                </div>
+
+                <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
+                  <KeyValueRow label="Primary guardian" value={primaryGuardianLabel} />
+                  <KeyValueRow
+                    label="Phone"
+                    value={guardian1Phone}
+                    mono
+                    accent
+                    href={guardian1Phone ? `tel:${guardian1Phone}` : undefined}
+                  />
+                  <KeyValueRow
+                    label="Email"
+                    value={guardian1Email}
+                    href={guardian1Email ? `mailto:${guardian1Email}` : undefined}
+                  />
+                  <KeyValueRow label="Home address" value={student.address} />
+                </ul>
+
+                {/* Guardian 2 Sub-Block */}
+                <div className="flex flex-col gap-2 pt-1">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    SECONDARY GUARDIAN
+                  </span>
+                  {hasGuardian2 ? (
+                    <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
+                      <KeyValueRow label="Guardian 2" value={guardian2Name} />
+                      <KeyValueRow
+                        label="Phone"
+                        value={guardian2Phone}
+                        mono
+                        accent
+                        href={guardian2Phone ? `tel:${guardian2Phone}` : undefined}
+                      />
+                      <KeyValueRow
+                        label="Email"
+                        value={guardian2Email}
+                        href={guardian2Email ? `mailto:${guardian2Email}` : undefined}
+                      />
+                    </ul>
+                  ) : (
+                    <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2.5 text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                      No secondary guardian recorded.
+                    </div>
+                  )}
+                </div>
+              </div>
+            </section>
+          </div>
+
+          {/* Row 3: Subjects, Grades & Recent Attendance (Segmented Sharp Hairline Switcher) */}
           <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                TODAY&#39;S SCHEDULE
+            <div className="flex items-end justify-between gap-3">
+              <div className="flex flex-col gap-1">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  ACADEMIC RECORDS
+                </span>
+                <h2
+                  style={FONT_HEADLINE}
+                  className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                >
+                  Subjects, grades &amp; attendance
+                </h2>
+              </div>
+              <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
+                {academicTab === "subjects"
+                  ? `${subjectGradeRows.length} subject${subjectGradeRows.length === 1 ? "" : "s"}`
+                  : `${attendance.length} log${attendance.length === 1 ? "" : "s"}`}
               </span>
-              <h2
-                style={FONT_HEADLINE}
-                className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
-              >
-                Classes &amp; notes
-              </h2>
             </div>
 
-            <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
-              {scheduleRows.map((row) => (
-                <li key={row.id} className="py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-4 min-w-0 flex-1">
-                    <span
-                      style={FONT_MONO}
-                      className="text-[13px] leading-[18px] font-semibold tabular-nums text-[#0A52D4] dark:text-[#B4C5FF] shrink-0 w-12"
-                    >
-                      {row.time}
-                    </span>
-                    <div className="pl-4 border-l border-[#C3C6D7] dark:border-[#434654] flex flex-col gap-1 min-w-0">
-                      <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] truncate">
-                        {row.eyebrow}
-                      </span>
-                      <span
-                        style={FONT_HEADLINE}
-                        className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
-                      >
-                        {row.title}
-                      </span>
-                    </div>
-                  </div>
-
-                  <span className={`px-2 py-1 rounded-none shrink-0 ${row.badge.className}`}>
-                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
-                      {row.badge.label}
-                    </span>
-                  </span>
-                </li>
-              ))}
-            </ul>
-
-            {/* Administrative Note Strip */}
-            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-3 flex items-center gap-3">
-              <div
-                className={`w-7 h-7 flex items-center justify-center rounded-none shrink-0 ${
-                  adminNote.tone === "warning"
-                    ? "bg-[#FEF3C7] text-[#78350F]"
-                    : "bg-[#DBE1FF] text-[#1B2E5F]"
+            {/* Sharp 2-Tab Segmented Toggle */}
+            <div
+              role="tablist"
+              aria-label="Academic and attendance records"
+              className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={academicTab === "subjects"}
+                onClick={() => setAcademicTab("subjects")}
+                className={`py-2 px-2 text-center rounded-none transition-colors duration-100 ${
+                  academicTab === "subjects"
+                    ? "bg-[#0A52D4] text-white"
+                    : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
                 }`}
               >
-                <Icon name={adminNote.icon || "medical_information"} style={{ fontSize: "18px" }} />
-              </div>
-              <div className="flex flex-col min-w-0 flex-1">
-                <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
-                  {adminNote.title}
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase">
+                  Subjects &amp; grades ({subjectGradeRows.length})
                 </span>
-                <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] break-words">
-                  {adminNote.subtitle}
+              </button>
+
+              <button
+                type="button"
+                role="tab"
+                aria-selected={academicTab === "attendance"}
+                onClick={() => setAcademicTab("attendance")}
+                className={`py-2 px-2 text-center rounded-none transition-colors duration-100 ${
+                  academicTab === "attendance"
+                    ? "bg-[#0A52D4] text-white"
+                    : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                }`}
+              >
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase">
+                  Recent attendance ({attendance.length})
                 </span>
-              </div>
+              </button>
             </div>
+
+            {academicTab === "subjects" ? (
+              subjectGradeRows.length === 0 ? (
+                <div className="border-t border-b border-[#C3C6D7] dark:border-[#434654] py-6 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                  No subjects or grade entries recorded for this student yet.
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
+                  {subjectGradeRows.map((row) => (
+                    <li key={row.id} className="py-3 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-4 min-w-0 flex-1">
+                        <span
+                          style={FONT_MONO}
+                          className="text-[13px] leading-[18px] font-semibold tabular-nums text-[#0A52D4] dark:text-[#B4C5FF] shrink-0 w-12"
+                        >
+                          {row.code}
+                        </span>
+                        <div className="pl-4 border-l border-[#C3C6D7] dark:border-[#434654] flex flex-col gap-1 min-w-0">
+                          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] truncate">
+                            {row.eyebrow}
+                          </span>
+                          <span
+                            style={FONT_HEADLINE}
+                            className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                          >
+                            {row.title}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span className={`px-2 py-1 rounded-none shrink-0 ${row.badge.className}`}>
+                        <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
+                          {row.badge.label}
+                        </span>
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )
+            ) : attendance.length === 0 ? (
+              <div className="border-t border-b border-[#C3C6D7] dark:border-[#434654] py-6 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                No attendance marks recorded for this student yet.
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654] max-h-72 overflow-y-auto scrollbar-thin">
+                {attendance.slice(0, 20).map((att) => {
+                  const badge = getAttendanceBadge(att.status);
+                  return (
+                    <li key={att.id} className="py-2.5 flex items-center justify-between gap-3">
+                      <div className="flex items-center gap-4 min-w-0 flex-1">
+                        <span
+                          style={FONT_MONO}
+                          className="text-[13px] leading-[18px] font-semibold tabular-nums text-[#0A52D4] dark:text-[#B4C5FF] shrink-0 w-24"
+                        >
+                          {formatDateSafe(att.date)}
+                        </span>
+                        <span className="pl-4 border-l border-[#C3C6D7] dark:border-[#434654] text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                          {att.term ? formatPrettyTerm(att.term) : className}
+                        </span>
+                      </div>
+                      <span className={`px-2 py-1 rounded-none shrink-0 ${badge.className}`}>
+                        <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
+                          {badge.label}
+                        </span>
+                      </span>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
 
             {/* Record Management Actions (Edit, Transfer, Graduate, Deactivate, Delete) */}
             <div className="grid grid-cols-2 gap-2 pt-1">
