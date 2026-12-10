@@ -16,7 +16,7 @@ const iconMap = {
   generic: { Icon: Bell, bg: "bg-primary/10", color: "text-primary" },
 };
 
-export default function NotificationPanel({ open, onClose }) {
+export default function NotificationPanel({ open, onClose, allowDesktop = false }) {
   const navigate = useNavigate();
   const { notifications, unreadNotifications, totalUnread, markOneRead, markAllRead } = useNotifications();
 
@@ -36,7 +36,10 @@ export default function NotificationPanel({ open, onClose }) {
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
-            className="fixed inset-0 bg-black/40 backdrop-blur-sm z-[90] lg:hidden"
+            className={cn(
+              "fixed inset-0 bg-black/40 backdrop-blur-sm z-[90]",
+              !allowDesktop && "lg:hidden"
+            )}
             onClick={onClose}
           />
 
@@ -46,7 +49,10 @@ export default function NotificationPanel({ open, onClose }) {
             animate={{ y: 0 }}
             exit={{ y: "100%" }}
             transition={{ type: "spring", damping: 30, stiffness: 300 }}
-            className="fixed bottom-0 left-0 right-0 z-[100] lg:hidden bg-card rounded-t-3xl border-t border-border shadow-2xl flex flex-col"
+            className={cn(
+              "fixed bottom-0 left-0 right-0 z-[100] bg-card rounded-none border-t border-border shadow-2xl flex flex-col",
+              allowDesktop ? "lg:left-auto lg:right-6 lg:bottom-6 lg:w-[400px] lg:border" : "lg:hidden"
+            )}
             style={{ maxHeight: "80vh", paddingBottom: "env(safe-area-inset-bottom)" }}
           >
             {/* Drag handle */}
