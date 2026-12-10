@@ -48,7 +48,7 @@ export default function SubscriptionBanner({ subscription }) {
   const Icon = conf.icon;
 
   return (
-    <div className={`rounded-xl border p-4 mb-6 flex items-center gap-3 ${conf.bg}`}>
+    <div className={`mx-4 mt-3 mb-4 lg:mx-0 lg:mt-0 rounded-xl border p-4 flex items-center gap-3 ${conf.bg}`}>
       <Icon className={`h-5 w-5 shrink-0 ${conf.iconColor}`} />
       <div className="flex-1 min-w-0">
         <p className="font-semibold text-sm">{conf.title}</p>

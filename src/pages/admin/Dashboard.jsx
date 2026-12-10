@@ -485,11 +485,7 @@ export default function AdminDashboard() {
         className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased"
         style={FONT_BODY}
       >
-        {subscription && (
-          <div className="px-4 pt-3 lg:px-0 lg:pt-0">
-            <SubscriptionBanner subscription={subscription} />
-          </div>
-        )}
+        <SubscriptionBanner subscription={subscription} />
 
         {/* Top Royal Blue Administrative Header */}
         <header
