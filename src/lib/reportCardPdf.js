@@ -242,12 +242,16 @@ export async function downloadReportCardPdf(reportCard) {
   // ── 3. STUDENT DETAILS ─────────────────────────────────────────────────────
   y = drawSectionBar(y, margin, usableW, "STUDENT DETAILS");
 
+  const classDisplay = student.department
+    ? `${student.class_name || "—"} (${student.department})`
+    : student.class_name || "—";
+
   const detailRows = [
     [
       "Student's Name",
       student.full_name || "—",
       "Class",
-      student.class_name || "—",
+      classDisplay,
     ],
     [
       "Sex",
@@ -322,31 +326,28 @@ export async function downloadReportCardPdf(reportCard) {
   });
   y += headH;
 
-  const targetRowCount = Math.max(12, subjects.length);
-  const sRowH = targetRowCount > 14 ? 4.3 : targetRowCount > 12 ? 4.7 : 5.1;
+  const enrolledSubjects = Array.isArray(subjects) ? subjects.filter(Boolean) : [];
+  const targetRowCount = enrolledSubjects.length;
+  const sRowH = targetRowCount > 14 ? 4.3 : targetRowCount > 12 ? 4.7 : 5.2;
 
   for (let i = 0; i < targetRowCount; i++) {
-    const s = subjects[i] || null;
+    const s = enrolledSubjects[i];
     const isAlt = i % 2 === 1;
     let sx = margin;
-    const cells = s
-      ? [s.subject, s.ca1, s.ca2, s.exam, s.total, s.grade, s.remark]
-      : ["", "", "", "", "", "", ""];
+    const cells = [s.subject, s.ca1, s.ca2, s.exam, s.total, s.grade, s.remark];
 
     cells.forEach((val, cIdx) => {
       setBorder();
       doc.setFillColor(...(isAlt ? ROW_ALT : [255, 255, 255]));
       doc.rect(sx, y, colW[cIdx], sRowH, "FD");
-      if (s) {
-        doc.setFont("helvetica", cIdx === 4 || cIdx === 5 ? "bold" : "normal");
-        doc.setFontSize(7.8);
-        doc.setTextColor(...TEXT_DARK);
-        const txt = clipText(doc, val, colW[cIdx] - 3);
-        if (cIdx === 0) {
-          doc.text(txt, sx + 2.2, y + sRowH - 1.5);
-        } else {
-          doc.text(txt, sx + colW[cIdx] / 2, y + sRowH - 1.5, { align: "center" });
-        }
+      doc.setFont("helvetica", cIdx === 4 || cIdx === 5 ? "bold" : "normal");
+      doc.setFontSize(7.8);
+      doc.setTextColor(...TEXT_DARK);
+      const txt = clipText(doc, val, colW[cIdx] - 3);
+      if (cIdx === 0) {
+        doc.text(txt, sx + 2.2, y + sRowH - 1.5);
+      } else {
+        doc.text(txt, sx + colW[cIdx] / 2, y + sRowH - 1.5, { align: "center" });
       }
       sx += colW[cIdx];
     });
