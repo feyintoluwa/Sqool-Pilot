@@ -20,6 +20,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import StudentForm from "@/components/students/StudentForm";
 import StudentProfileModal from "@/components/students/StudentProfileModal";
 import { upperName } from "@/lib/nameCase";
+import { useSchoolDepartments, departmentLabel, normalizeDepartmentCode } from "@/lib/departments";
+import { isSeniorSecondaryClass, syncStudentTermEnrollments } from "@/lib/subjectEnrollment";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -138,6 +140,7 @@ export default function Students() {
   useStatusBarTint("#0A52D4");
   const { subscription, userRole } = useSubscription(school?.id);
   const { totalUnread } = useNotifications();
+  const { departments: schoolDepartments } = useSchoolDepartments(school?.id);
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
 
@@ -203,6 +206,40 @@ export default function Students() {
     enabled: !!school,
   });
 
+  const { data: allSubjects = [] } = useQuery({
+    queryKey: ["subjects", school?.id],
+    queryFn: () =>
+      school
+        ? base44.entities.Subject.filter({ school_id: school.id }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
+        : [],
+    enabled: !!school,
+  });
+
+  const { data: academicYears = [] } = useQuery({
+    queryKey: ["academic-years", school?.id],
+    queryFn: () =>
+      school
+        ? base44.entities.AcademicYear.filter({ school_id: school.id }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
+        : [],
+    enabled: !!school,
+  });
+
+  const resolveCurrentSessionTerm = () => {
+    const yr = academicYears.find((y) => y.is_current) || academicYears[0] || null;
+    let activeTerm = "term_1";
+    if (Array.isArray(yr?.terms)) {
+      const idx = yr.terms.findIndex(
+        (t) => t.is_active || (t.start_date <= today && t.end_date >= today)
+      );
+      if (idx >= 0 && idx <= 2) activeTerm = `term_${idx + 1}`;
+    }
+    return { yearId: yr?.id || "default", term: activeTerm };
+  };
+
   // Helper: ensure a ParentStudentLink exists for a given student + parent email
   const ensureParentLink = async (studentId, studentName, parentEmail) => {
     if (!parentEmail) return;
@@ -248,6 +285,20 @@ export default function Students() {
         status: "active",
       });
       await ensureParentLink(student.id, data.full_name, data.parent_email, data.parent_name);
+      const cls = classes.find((c) => c.id === data.class_id);
+      if (cls) {
+        const { yearId, term } = resolveCurrentSessionTerm();
+        const clsSubjects = allSubjects.filter((s) => s.class_id === cls.id);
+        await syncStudentTermEnrollments({
+          base44,
+          schoolId: school.id,
+          student,
+          cls,
+          classSubjects: clsSubjects,
+          academicYearId: yearId,
+          term,
+        }).catch(() => {});
+      }
       return student;
     },
     onMutate: async (data) => {
@@ -290,6 +341,20 @@ export default function Students() {
       }
       await base44.entities.Student.update(id, data);
       await ensureParentLink(id, data.full_name, data.parent_email, data.parent_name);
+      const cls = classes.find((c) => c.id === data.class_id);
+      if (cls) {
+        const { yearId, term } = resolveCurrentSessionTerm();
+        const clsSubjects = allSubjects.filter((s) => s.class_id === cls.id);
+        await syncStudentTermEnrollments({
+          base44,
+          schoolId: school.id,
+          student: { ...data, id },
+          cls,
+          classSubjects: clsSubjects,
+          academicYearId: yearId,
+          term,
+        }).catch(() => {});
+      }
       return data;
     },
     onSuccess: (data) => {
@@ -344,12 +409,17 @@ export default function Students() {
       const matchedClass = classes.find(
         (c) => c.name?.toLowerCase() === (row.class_name || row.class || "").toLowerCase()
       );
+      const rawDept = normalizeDepartmentCode(row.department || "");
       const payload = {
         full_name: name,
         school_id: school.id,
         status: "active",
         gender: row.gender || undefined,
         religion: row.religion || undefined,
+        department:
+          matchedClass && !isSeniorSecondaryClass(matchedClass)
+            ? undefined
+            : rawDept || undefined,
         admission_number: row.admission_number || undefined,
         date_of_birth: row.date_of_birth || undefined,
         parent_name: row.parent_name ? upperName(row.parent_name) : undefined,
@@ -362,6 +432,18 @@ export default function Students() {
       const student = await base44.entities.Student.create(payload);
       if (payload.parent_email) {
         await ensureParentLink(student.id, name, payload.parent_email, payload.parent_name);
+      }
+      if (matchedClass) {
+        const { yearId, term } = resolveCurrentSessionTerm();
+        await syncStudentTermEnrollments({
+          base44,
+          schoolId: school.id,
+          student,
+          cls: matchedClass,
+          classSubjects: allSubjects.filter((s) => s.class_id === matchedClass.id),
+          academicYearId: yearId,
+          term,
+        }).catch(() => {});
       }
       success++;
     }
@@ -453,6 +535,16 @@ export default function Students() {
     if (sortedClasses.length === 1) return sortedClasses[0].name;
     return `${sortedClasses[0].name}–${sortedClasses[sortedClasses.length - 1].name}`;
   }, [sortedClasses]);
+
+  const unassignedSeniorCount = useMemo(
+    () =>
+      students.filter((s) => {
+        if (["inactive", "transferred", "graduated"].includes(s.status)) return false;
+        const cls = classMap.get(s.class_id);
+        return isSeniorSecondaryClass(cls) && !normalizeDepartmentCode(s.department);
+      }).length,
+    [students, classMap]
+  );
 
   const handleOpenEnroll = () => {
     const check = checkStudentLimit(subscription, students.length);
@@ -561,6 +653,24 @@ export default function Students() {
         </header>
 
         <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {unassignedSeniorCount > 0 && (
+            <section className="bg-[#FEF3C7] border-b lg:border border-[#D97706] px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Icon name="warning" style={{ fontSize: "18px" }} className="text-[#78350F] shrink-0" />
+                <span className="text-[12px] font-semibold text-[#78350F]">
+                  {unassignedSeniorCount} senior secondary student
+                  {unassignedSeniorCount === 1 ? " has" : "s have"} no department assigned — flagged for review.
+                </span>
+              </div>
+              <Link
+                to="/admin/subjects"
+                className="text-[12px] font-bold text-[#78350F] underline shrink-0"
+              >
+                Bulk assign in Departments &amp; Subjects →
+              </Link>
+            </section>
+          )}
+
           {/* Search & Grade Filter Strip */}
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
             <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] rounded-none focus-within:border-[#0A52D4]">
@@ -705,11 +815,19 @@ export default function Students() {
                     const teacher = primaryTeacherId ? teacherMap.get(primaryTeacherId) : null;
                     const homeroomShort = teacher ? formatHomeroomName(teacher.full_name) : "";
                     const classLabel = cls?.name || "Unassigned class";
+                    const isSeniorCls = isSeniorSecondaryClass(cls);
+                    const deptCode = normalizeDepartmentCode(student.department);
+                    const deptDisplay = isSeniorCls
+                      ? deptCode
+                        ? departmentLabel(deptCode, schoolDepartments)
+                        : "Needs Dept"
+                      : "";
+                    const classWithDept = deptDisplay ? `${classLabel} (${deptDisplay})` : classLabel;
                     const secondaryLine = homeroomShort
-                      ? `${classLabel} · Homeroom ${homeroomShort}`
+                      ? `${classWithDept} · Homeroom ${homeroomShort}`
                       : student.parent_name
-                        ? `${classLabel} · Guardian ${student.parent_name}`
-                        : classLabel;
+                        ? `${classWithDept} · Guardian ${student.parent_name}`
+                        : classWithDept;
 
                     const idTag = formatStudentTag(student);
                     const badge = getStudentBadge(student, todayAttendanceMap.get(student.id));
