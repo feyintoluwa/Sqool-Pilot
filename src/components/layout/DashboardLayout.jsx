@@ -44,6 +44,7 @@ export default function DashboardLayout() {
     role === "admin" &&
     (location.pathname === "/admin" ||
       location.pathname === "/admin/students" ||
+      location.pathname.startsWith("/admin/students/") ||
       location.pathname === "/admin/teachers");
 
   const _now = new Date();
