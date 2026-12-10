@@ -10,12 +10,17 @@ import { formatNigerianPhone } from "@/lib/phone";
 import EmailInput from "@/components/shared/EmailInput";
 import { findSimilarStudents } from "@/lib/smartChecks";
 import { upperName } from "@/lib/nameCase";
-import { DEPARTMENTS } from "@/lib/departments";
+import { DEPARTMENTS, useSchoolDepartments } from "@/lib/departments";
+import { isSeniorSecondaryClass } from "@/lib/subjectEnrollment";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 
 const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel, existingAdmissionNumbers = [], existingStudents = [] }) {
+  const { school } = useSchoolContext();
+  const { departments: schoolDepartments } = useSchoolDepartments(school?.id);
+  const availableDepartments = schoolDepartments?.length ? schoolDepartments : DEPARTMENTS;
   const existingParts = (initial.full_name || "").trim().split(/\s+/);
   const [form, setForm] = useState({
     full_name: "",
@@ -40,10 +45,13 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
   const [pendingData, setPendingData] = useState(null);
 
   const getClassName = (classId) => classes.find((c) => c.id === classId)?.name || "Unassigned";
+  const selectedCls = classes.find((c) => c.id === form.class_id) || null;
+  const showDepartmentField = Boolean(!selectedCls || isSeniorSecondaryClass(selectedCls));
 
   const handleSubmit = () => {
     const fullName = upperName(`${form.first_name} ${form.surname}`.trim());
-    const data = { ...form, full_name: fullName };
+    const cleanedDept = selectedCls && !isSeniorSecondaryClass(selectedCls) ? "" : (form.department || "");
+    const data = { ...form, full_name: fullName, department: cleanedDept };
     const matches = findSimilarStudents(data, existingStudents, initial?.id);
     if (matches.length > 0) {
       setPendingData(data);
@@ -86,13 +94,25 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
               <SelectContent><SelectItem value="muslim">Muslim</SelectItem><SelectItem value="christian">Christian</SelectItem></SelectContent>
             </Select>
           </div>
-          <div>
-            <Label>Department</Label>
-            <Select value={form.department || ""} onValueChange={(v) => set("department", v)}>
-              <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
-              <SelectContent>{DEPARTMENTS.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
+          {showDepartmentField ? (
+            <div>
+              <Label>Academic Department {selectedCls ? "(Senior Secondary)" : "(Senior Secondary only)"}</Label>
+              <Select value={form.department || "__none__"} onValueChange={(v) => set("department", v === "__none__" ? "" : v)}>
+                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select department" /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="__none__">Unassigned (flag for review)</SelectItem>
+                  {availableDepartments.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          ) : (
+            <div>
+              <Label>Academic Department</Label>
+              <div className="mt-1.5 h-10 px-3 border border-input bg-muted/40 flex items-center text-xs text-muted-foreground">
+                Not required for {selectedCls?.name || "this class"}
+              </div>
+            </div>
+          )}
           <div><Label>Date of Birth</Label><Input type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} className="mt-1.5 h-10 rounded-xl" /></div>
           <div>
             <Label>Blood Group</Label>
