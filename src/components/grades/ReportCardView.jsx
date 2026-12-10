@@ -1,199 +1,478 @@
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Printer, X } from "@/lib/icons";
+import { Printer, Download, X, Loader2 } from "@/lib/icons";
+import {
+  downloadReportCardPdf,
+  DEFAULT_GRADING_KEY,
+  CHARACTER_TRAITS,
+  SKILL_TRAITS,
+} from "@/lib/reportCardPdf";
 
-// Student and school names are entered by school staff, so anything written into the
-// print document as markup must be escaped — otherwise a crafted name runs script here.
 const escapeHtml = (value) =>
-  String(value ?? "").replace(/[&<>"']/g, (ch) => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;",
-  }[ch]));
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (ch) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#39;",
+      })[ch]
+  );
+
+const REPORT_STYLES = `
+  .rc-sheet { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #191B23; background: #fff; max-width: 794px; margin: 0 auto; }
+  .rc-letterhead { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
+  .rc-logo-box { width: 76px; height: 76px; border: 1px solid #949FB7; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #fff; }
+  .rc-logo-box img { width: 70px; height: 70px; object-fit: contain; }
+  .rc-logo-placeholder { font-size: 10px; color: #6B7280; letter-spacing: 0.5px; }
+  .rc-school-info { flex: 1; text-align: center; padding-right: 40px; }
+  .rc-school-name { font-size: 22px; font-weight: 800; color: #1E52E8; text-transform: uppercase; letter-spacing: 0.4px; line-height: 1.2; }
+  .rc-school-addr { font-size: 12px; color: #1F2937; margin-top: 3px; }
+  .rc-school-contact { font-size: 11px; color: #4B5563; margin-top: 2px; }
+  .rc-banner-main { background: #1E52E8; color: #fff; text-align: center; font-weight: 700; font-size: 13px; letter-spacing: 0.5px; text-transform: uppercase; padding: 6px 10px; }
+  .rc-term-strip { background: #E1E8FD; border: 1px solid #949FB7; border-top: none; display: flex; align-items: center; justify-content: space-between; padding: 5px 10px; font-size: 11px; margin-bottom: 10px; }
+  .rc-checkbox { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border: 1px solid #191B23; background: #fff; font-size: 10px; font-weight: 700; color: #1E52E8; margin-right: 4px; vertical-align: middle; }
+  .rc-sec-bar { background: #1E52E8; color: #fff; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; padding: 5px 8px; }
+  .rc-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .rc-table th, .rc-table td { border: 1px solid #949FB7; padding: 4px 7px; font-size: 11px; vertical-align: middle; }
+  .rc-shaded { background: #E1E8FD; font-weight: 700; color: #191B23; }
+  .rc-col-head { background: #E1E8FD; font-weight: 700; color: #1E52E8; text-transform: uppercase; text-align: center; font-size: 10px; line-height: 1.25; }
+  .rc-alt { background: #F4F7FE; }
+  .rc-split { display: grid; grid-template-columns: 1.72fr 1fr; gap: 12px; margin: 10px 0; align-items: start; }
+  .rc-rating-note { font-size: 10px; color: #4B5563; margin-top: 4px; }
+  @media (max-width: 640px) {
+    .rc-split { grid-template-columns: 1fr; }
+    .rc-school-info { padding-right: 0; }
+  }
+`;
 
 export default function ReportCardView({ reportCard, onClose }) {
   const printRef = useRef();
+  const [downloading, setDownloading] = useState(false);
+
+  const {
+    student = {},
+    school = {},
+    session = "",
+    term = "",
+    term_key = "",
+    weights = { ca1: 20, ca2: 20, exam: 60 },
+    grading_key = DEFAULT_GRADING_KEY,
+    subjects = [],
+    attendance = {},
+    ratings = {},
+    comments = {},
+    summary = {},
+  } = reportCard || {};
+
+  const resolvedTermKey =
+    term_key ||
+    (/second|2/i.test(term) ? "term_2" : /third|3/i.test(term) ? "term_3" : "term_1");
+
+  const targetSubjectRows = Math.max(12, subjects.length);
+  const paddedSubjects = Array.from({ length: targetSubjectRows }, (_, idx) => subjects[idx] || null);
+  const keyList =
+    Array.isArray(grading_key) && grading_key.length > 0 ? grading_key : DEFAULT_GRADING_KEY;
+  const charMap = ratings?.character || {};
+  const skillMap = ratings?.skills || {};
+
+  const contactLine = [
+    school.phone ? `Tel: ${school.phone}` : null,
+    school.email ? `Email: ${school.email}` : null,
+  ]
+    .filter(Boolean)
+    .join("  |  ");
 
   const handlePrint = () => {
-    const content = printRef.current.innerHTML;
+    const content = printRef.current?.innerHTML || "";
     const win = window.open("", "_blank");
+    if (!win) return;
     win.document.write(`
       <!DOCTYPE html>
       <html>
       <head>
-        <title>Report Card – ${escapeHtml(reportCard.student.full_name)}</title>
+        <title>Report Card – ${escapeHtml(student.full_name)}</title>
         <style>
           * { margin: 0; padding: 0; box-sizing: border-box; }
-          body { font-family: 'Times New Roman', serif; font-size: 12px; color: #000; background: #fff; }
-          .page { width: 210mm; min-height: 297mm; margin: 0 auto; padding: 15mm 15mm 10mm; }
-          .header { text-align: center; border-bottom: 3px double #000; padding-bottom: 10px; margin-bottom: 12px; }
-          .school-logo { height: 70px; width: 70px; object-fit: contain; }
-          .school-name { font-size: 20px; font-weight: bold; text-transform: uppercase; letter-spacing: 1px; margin: 6px 0 2px; }
-          .report-title { font-size: 14px; font-weight: bold; text-transform: uppercase; margin: 4px 0; color: #222; }
-          .term-session { font-size: 11px; color: #444; }
-          .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 20px; border: 1px solid #000; padding: 8px 12px; margin-bottom: 12px; font-size: 11px; }
-          .info-item { display: flex; gap: 4px; }
-          .info-label { font-weight: bold; white-space: nowrap; }
-          table { width: 100%; border-collapse: collapse; margin-bottom: 12px; font-size: 11px; }
-          th { background: #1a1a2e; color: #fff; padding: 6px 8px; text-align: center; font-weight: bold; text-transform: uppercase; font-size: 10px; letter-spacing: 0.5px; }
-          th:first-child { text-align: left; }
-          td { padding: 5px 8px; text-align: center; border: 1px solid #ccc; }
-          td:first-child { text-align: left; font-weight: 500; }
-          tr:nth-child(even) { background: #f5f5f5; }
-          .grade-A { color: #155724; font-weight: bold; }
-          .grade-B { color: #004085; font-weight: bold; }
-          .grade-C { color: #856404; font-weight: bold; }
-          .grade-D { color: #856404; }
-          .grade-F { color: #721c24; font-weight: bold; }
-          .summary-box { border: 2px solid #000; padding: 10px 14px; margin-bottom: 14px; }
-          .summary-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; text-align: center; }
-          .summary-item .val { font-size: 18px; font-weight: bold; }
-          .summary-item .lbl { font-size: 9px; color: #555; text-transform: uppercase; }
-          .remarks-section { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
-          .remark-box { border: 1px solid #000; padding: 8px 10px; font-size: 11px; }
-          .remark-box .rtitle { font-weight: bold; font-size: 10px; text-transform: uppercase; margin-bottom: 4px; border-bottom: 1px solid #ccc; padding-bottom: 3px; }
-          .signature-section { display: flex; justify-content: flex-end; margin-top: 16px; }
-          .sig-block { text-align: center; }
-          .sig-img { height: 50px; max-width: 130px; object-fit: contain; display: block; margin: 0 auto 4px; }
-          .sig-line { border-top: 1px solid #000; width: 140px; margin: 4px auto 2px; }
-          .sig-label { font-size: 10px; font-weight: bold; text-transform: uppercase; }
-          .footer { text-align: center; font-size: 9px; color: #777; margin-top: 14px; border-top: 1px solid #ccc; padding-top: 6px; }
+          body { background: #fff; padding: 10mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+          ${REPORT_STYLES}
           @media print {
-            body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-            .page { padding: 10mm; }
+            .rc-split { grid-template-columns: 1.72fr 1fr !important; }
           }
         </style>
       </head>
-      <body>
-        <div class="page">${content}</div>
-      </body>
+      <body>${content}</body>
       </html>
     `);
     win.document.close();
     win.focus();
-    setTimeout(() => { win.print(); win.close(); }, 500);
+    setTimeout(() => {
+      win.print();
+      win.close();
+    }, 450);
   };
 
-  const { student, school, session, term, subjects, summary } = reportCard;
-
-  const gradeClass = (g) => `grade-${g}`;
+  const handleDownloadPdf = async () => {
+    setDownloading(true);
+    try {
+      await downloadReportCardPdf(reportCard);
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center overflow-auto py-6 px-4">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-4xl">
+    <div className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center overflow-auto py-4 px-3 sm:py-6 sm:px-4">
+      <div className="bg-white rounded-none border border-[#C3C6D7] shadow-2xl w-full max-w-4xl">
         {/* Toolbar */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200 print:hidden">
-          <h2 className="font-semibold text-lg">Report Card Preview</h2>
-          <div className="flex gap-2">
-            <Button onClick={handlePrint} className="rounded-xl gap-2">
-              <Printer className="h-4 w-4" /> Print / Save PDF
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-[#C3C6D7] print:hidden">
+          <h2 className="font-semibold text-base text-[#191B23]">Student Termly Report Card</h2>
+          <div className="flex items-center gap-2">
+            <Button
+              onClick={handleDownloadPdf}
+              disabled={downloading}
+              className="rounded-none bg-[#0A52D4] hover:bg-[#003CA4] text-white gap-1.5"
+            >
+              {downloading ? (
+                <Loader2 className="h-4 w-4 animate-spin" />
+              ) : (
+                <Download className="h-4 w-4" />
+              )}
+              Download PDF
             </Button>
-            <Button variant="outline" onClick={onClose} className="rounded-xl">
+            <Button variant="outline" onClick={handlePrint} className="rounded-none gap-1.5">
+              <Printer className="h-4 w-4" /> Print
+            </Button>
+            <Button variant="outline" onClick={onClose} className="rounded-none px-2.5" aria-label="Close">
               <X className="h-4 w-4" />
             </Button>
           </div>
         </div>
 
         {/* Report Content */}
-        <div className="p-6 overflow-auto">
-          <div ref={printRef} style={{ fontFamily: "'Times New Roman', serif", fontSize: "12px", color: "#000", background: "#fff" }}>
-
-            {/* Header */}
-            <div style={{ textAlign: "center", borderBottom: "3px double #000", paddingBottom: "10px", marginBottom: "12px" }}>
-              {school.logo_url && (
-                <img src={school.logo_url} alt="School Logo" style={{ height: "70px", width: "70px", objectFit: "contain", margin: "0 auto 6px" }} />
-              )}
-              <div style={{ fontSize: "20px", fontWeight: "bold", textTransform: "uppercase", letterSpacing: "1px" }}>{school.name}</div>
-              <div style={{ fontSize: "14px", fontWeight: "bold", textTransform: "uppercase", margin: "4px 0", color: "#222" }}>Student Report Card</div>
-              <div style={{ fontSize: "11px", color: "#444" }}>{session && `Session: ${session} | `}{term}</div>
-            </div>
-
-            {/* Student Info */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "4px 20px", border: "1px solid #000", padding: "8px 12px", marginBottom: "12px", fontSize: "11px" }}>
-              {[
-                ["Student Name", student.full_name],
-                ["Admission No.", student.admission_number],
-                ["Class", student.class_name],
-                ["Gender", student.gender],
-              ].map(([label, val]) => (
-                <div key={label} style={{ display: "flex", gap: "4px" }}>
-                  <span style={{ fontWeight: "bold", whiteSpace: "nowrap" }}>{label}:</span>
-                  <span>{val}</span>
+        <div className="p-4 sm:p-6 overflow-x-auto bg-white">
+          <style>{REPORT_STYLES}</style>
+          <div ref={printRef}>
+            <div className="rc-sheet">
+              {/* 1. Top Letterhead */}
+              <div className="rc-letterhead">
+                <div className="rc-logo-box">
+                  {school.logo_url ? (
+                    <img src={school.logo_url} alt="School Logo" />
+                  ) : (
+                    <span className="rc-logo-placeholder">LOGO</span>
+                  )}
                 </div>
-              ))}
-            </div>
+                <div className="rc-school-info">
+                  <div className="rc-school-name">{school.name || "SCHOOL NAME"}</div>
+                  {school.address && <div className="rc-school-addr">{school.address}</div>}
+                  {contactLine && <div className="rc-school-contact">{contactLine}</div>}
+                </div>
+              </div>
 
-            {/* Subjects Table */}
-            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "12px", fontSize: "11px" }}>
-              <thead>
-                <tr style={{ background: "#1a1a2e", color: "#fff" }}>
-                  {["Subject", "1st Test /20", "2nd Test /20", "Exam /60", "Total /100", "Grade", "Remark", "Teacher"].map((h) => (
-                    <th key={h} style={{ padding: "6px 8px", textAlign: h === "Subject" ? "left" : "center", fontWeight: "bold", textTransform: "uppercase", fontSize: "10px", letterSpacing: "0.5px" }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {subjects.map((s, i) => (
-                  <tr key={s.subject} style={{ background: i % 2 === 0 ? "#fff" : "#f5f5f5" }}>
-                    <td style={{ padding: "5px 8px", fontWeight: "500", border: "1px solid #ccc" }}>{s.subject}</td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", border: "1px solid #ccc" }}>{s.ca1}</td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", border: "1px solid #ccc" }}>{s.ca2}</td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", border: "1px solid #ccc" }}>{s.exam}</td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", border: "1px solid #ccc", fontWeight: "bold" }}>{s.total}</td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", border: "1px solid #ccc", fontWeight: "bold", color: s.grade === "A" ? "#155724" : s.grade === "B" ? "#004085" : s.grade === "F" ? "#721c24" : "#856404" }}>{s.grade}</td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", border: "1px solid #ccc" }}>{s.remark}</td>
-                    <td style={{ padding: "5px 8px", textAlign: "center", border: "1px solid #ccc", fontSize: "10px" }}>{s.teacher_name}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+              {/* 2. Report Title Banner & Term/Session Strip */}
+              <div className="rc-banner-main">STUDENT TERMLY REPORT CARD</div>
+              <div className="rc-term-strip">
+                <div>
+                  <strong>Term:</strong>&nbsp;&nbsp;
+                  <span>
+                    <span className="rc-checkbox">{resolvedTermKey === "term_1" ? "✓" : ""}</span>
+                    First
+                  </span>
+                  &nbsp;&nbsp;&nbsp;
+                  <span>
+                    <span className="rc-checkbox">{resolvedTermKey === "term_2" ? "✓" : ""}</span>
+                    Second
+                  </span>
+                  &nbsp;&nbsp;&nbsp;
+                  <span>
+                    <span className="rc-checkbox">{resolvedTermKey === "term_3" ? "✓" : ""}</span>
+                    Third
+                  </span>
+                </div>
+                <div>
+                  <strong>Session:</strong>&nbsp; {session || "20____ / 20____"}
+                </div>
+              </div>
 
-            {/* Summary */}
-            <div style={{ border: "2px solid #000", padding: "10px 14px", marginBottom: "14px" }}>
-              <div style={{ fontWeight: "bold", textTransform: "uppercase", fontSize: "10px", marginBottom: "8px", borderBottom: "1px solid #ccc", paddingBottom: "4px" }}>Performance Summary</div>
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: "8px", textAlign: "center" }}>
-                {[
-                  ["Total Score", `${summary.total_marks} / ${summary.max_possible}`],
-                  ["Average", `${summary.average}%`],
-                  ["Overall Grade", summary.overall_grade],
-                  ["Class Position", `${summary.class_position} / ${summary.total_students}`],
-                ].map(([lbl, val]) => (
-                  <div key={lbl}>
-                    <div style={{ fontSize: "16px", fontWeight: "bold" }}>{val}</div>
-                    <div style={{ fontSize: "9px", color: "#555", textTransform: "uppercase" }}>{lbl}</div>
+              {/* 3. STUDENT DETAILS */}
+              <div style={{ marginBottom: "10px" }}>
+                <div className="rc-sec-bar">STUDENT DETAILS</div>
+                <table className="rc-table">
+                  <colgroup>
+                    <col style={{ width: "18%" }} />
+                    <col style={{ width: "32%" }} />
+                    <col style={{ width: "18%" }} />
+                    <col style={{ width: "32%" }} />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="rc-shaded">Student&#39;s Name</td>
+                      <td>{student.full_name || "—"}</td>
+                      <td className="rc-shaded">Class</td>
+                      <td>{student.class_name || "—"}</td>
+                    </tr>
+                    <tr>
+                      <td className="rc-shaded">Sex</td>
+                      <td>{student.sex || student.gender || "—"}</td>
+                      <td className="rc-shaded">Age</td>
+                      <td>{student.age ?? "—"}</td>
+                    </tr>
+                    <tr>
+                      <td className="rc-shaded">Number in Class</td>
+                      <td>{summary.number_in_class ?? summary.total_students ?? "—"}</td>
+                      <td className="rc-shaded">Position in Class</td>
+                      <td>{summary.class_position_ordinal || summary.class_position || "—"}</td>
+                    </tr>
+                    <tr>
+                      <td className="rc-shaded">Class Average</td>
+                      <td>
+                        {summary.class_average !== undefined ? `${summary.class_average}%` : "—"}
+                      </td>
+                      <td className="rc-shaded">Cumulative Score</td>
+                      <td>{summary.cumulative_score ?? summary.total_marks ?? "—"}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 4. ACADEMIC PERFORMANCE */}
+              <div style={{ marginBottom: "10px" }}>
+                <div className="rc-sec-bar">ACADEMIC PERFORMANCE</div>
+                <table className="rc-table">
+                  <colgroup>
+                    <col style={{ width: "34%" }} />
+                    <col style={{ width: "9.5%" }} />
+                    <col style={{ width: "9.5%" }} />
+                    <col style={{ width: "9.5%" }} />
+                    <col style={{ width: "10.5%" }} />
+                    <col style={{ width: "9.5%" }} />
+                    <col style={{ width: "17.5%" }} />
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      <th className="rc-col-head">SUBJECT</th>
+                      <th className="rc-col-head">
+                        TEST 1<br />({weights.ca1 ?? 20})
+                      </th>
+                      <th className="rc-col-head">
+                        TEST 2<br />({weights.ca2 ?? 20})
+                      </th>
+                      <th className="rc-col-head">
+                        EXAM<br />({weights.exam ?? 60})
+                      </th>
+                      <th className="rc-col-head">
+                        TOTAL<br />(100)
+                      </th>
+                      <th className="rc-col-head">GRADE</th>
+                      <th className="rc-col-head">REMARK</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {paddedSubjects.map((s, idx) => (
+                      <tr key={s ? `${s.subject}-${idx}` : `blank-${idx}`} className={idx % 2 === 1 ? "rc-alt" : ""}>
+                        <td style={{ height: "21px" }}>{s ? s.subject : ""}</td>
+                        <td style={{ textAlign: "center" }}>{s ? s.ca1 : ""}</td>
+                        <td style={{ textAlign: "center" }}>{s ? s.ca2 : ""}</td>
+                        <td style={{ textAlign: "center" }}>{s ? s.exam : ""}</td>
+                        <td style={{ textAlign: "center", fontWeight: 700 }}>{s ? s.total : ""}</td>
+                        <td style={{ textAlign: "center", fontWeight: 700 }}>{s ? s.grade : ""}</td>
+                        <td style={{ textAlign: "center" }}>{s ? s.remark : ""}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+
+                {/* Grand Total / Percentage / Overall Grade */}
+                <table className="rc-table" style={{ marginTop: "-1px" }}>
+                  <colgroup>
+                    <col style={{ width: "15%" }} />
+                    <col style={{ width: "18%" }} />
+                    <col style={{ width: "16%" }} />
+                    <col style={{ width: "18%" }} />
+                    <col style={{ width: "15%" }} />
+                    <col style={{ width: "18%" }} />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="rc-shaded">Grand Total</td>
+                      <td style={{ textAlign: "center", fontWeight: 700 }}>
+                        {summary.total_marks ?? 0} / {summary.max_possible ?? 0}
+                      </td>
+                      <td className="rc-shaded">Percentage (%)</td>
+                      <td style={{ textAlign: "center", fontWeight: 700 }}>
+                        {summary.average ?? 0}%
+                      </td>
+                      <td className="rc-shaded">Overall Grade</td>
+                      <td style={{ textAlign: "center", fontWeight: 700 }}>
+                        {summary.overall_grade || "—"}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                {/* Times School Opened / Present / Absent */}
+                <table className="rc-table" style={{ marginTop: "6px" }}>
+                  <colgroup>
+                    <col style={{ width: "20%" }} />
+                    <col style={{ width: "13%" }} />
+                    <col style={{ width: "16%" }} />
+                    <col style={{ width: "18%" }} />
+                    <col style={{ width: "15%" }} />
+                    <col style={{ width: "18%" }} />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="rc-shaded">Times School Opened</td>
+                      <td style={{ textAlign: "center" }}>{attendance.times_opened ?? "—"}</td>
+                      <td className="rc-shaded">Times Present</td>
+                      <td style={{ textAlign: "center" }}>{attendance.times_present ?? "—"}</td>
+                      <td className="rc-shaded">Times Absent</td>
+                      <td style={{ textAlign: "center" }}>{attendance.times_absent ?? "—"}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {/* 5. BEHAVIOUR AND SKILLS RATING + GRADING KEY */}
+              <div className="rc-split">
+                <div>
+                  <div className="rc-sec-bar">BEHAVIOUR AND SKILLS RATING</div>
+                  <table className="rc-table">
+                    <colgroup>
+                      <col style={{ width: "35%" }} />
+                      <col style={{ width: "15%" }} />
+                      <col style={{ width: "35%" }} />
+                      <col style={{ width: "15%" }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th className="rc-col-head">CHARACTER</th>
+                        <th className="rc-col-head">RATING</th>
+                        <th className="rc-col-head">SKILLS</th>
+                        <th className="rc-col-head">RATING</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {CHARACTER_TRAITS.map((cTrait, idx) => {
+                        const sTrait = SKILL_TRAITS[idx] || "";
+                        return (
+                          <tr key={cTrait}>
+                            <td>{cTrait}</td>
+                            <td style={{ textAlign: "center", fontWeight: 700 }}>
+                              {charMap[cTrait] || ""}
+                            </td>
+                            <td>{sTrait}</td>
+                            <td style={{ textAlign: "center", fontWeight: 700 }}>
+                              {sTrait ? skillMap[sTrait] || "" : ""}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                  <div className="rc-rating-note">
+                    Rating key: A = Excellent &nbsp; B = Very Good &nbsp; C = Good &nbsp; D = Fair
+                    &nbsp; E = Poor
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
 
-            {/* Remarks */}
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "14px" }}>
-              <div style={{ border: "1px solid #000", padding: "8px 10px", fontSize: "11px" }}>
-                <div style={{ fontWeight: "bold", fontSize: "10px", textTransform: "uppercase", marginBottom: "4px", borderBottom: "1px solid #ccc", paddingBottom: "3px" }}>Class Teacher's Remark</div>
-                <div style={{ marginTop: "6px" }}>{summary.overall_remark}</div>
+                <div>
+                  <div className="rc-sec-bar">GRADING KEY</div>
+                  <table className="rc-table">
+                    <colgroup>
+                      <col style={{ width: "31%" }} />
+                      <col style={{ width: "24%" }} />
+                      <col style={{ width: "45%" }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th className="rc-col-head">SCORE</th>
+                        <th className="rc-col-head">GRADE</th>
+                        <th className="rc-col-head">REMARK</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {keyList.map((band) => (
+                        <tr key={`${band.grade}-${band.min}`}>
+                          <td>
+                            {band.min}–{band.max}
+                          </td>
+                          <td style={{ textAlign: "center", fontWeight: 700 }}>{band.grade}</td>
+                          <td>{band.remark}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-              <div style={{ border: "1px solid #000", padding: "8px 10px", fontSize: "11px" }}>
-                <div style={{ fontWeight: "bold", fontSize: "10px", textTransform: "uppercase", marginBottom: "4px", borderBottom: "1px solid #ccc", paddingBottom: "3px" }}>Principal's Remark</div>
-                <div style={{ marginTop: "6px" }}>{summary.principal_remark}</div>
-              </div>
-            </div>
 
-            {/* Signature */}
-            <div style={{ display: "flex", justifyContent: "flex-end", marginTop: "16px" }}>
-              <div style={{ textAlign: "center" }}>
-                {school.principal_signature_url && (
-                  <img src={school.principal_signature_url} alt="Principal Signature" style={{ height: "50px", maxWidth: "130px", objectFit: "contain", display: "block", margin: "0 auto 4px" }} />
-                )}
-                <div style={{ borderTop: "1px solid #000", width: "140px", margin: "4px auto 2px" }} />
-                <div style={{ fontSize: "10px", fontWeight: "bold", textTransform: "uppercase" }}>Principal's Signature</div>
+              {/* 6. COMMENTS */}
+              <div style={{ marginBottom: "10px" }}>
+                <div className="rc-sec-bar">COMMENTS</div>
+                <table className="rc-table">
+                  <colgroup>
+                    <col style={{ width: "31%" }} />
+                    <col style={{ width: "69%" }} />
+                  </colgroup>
+                  <tbody>
+                    <tr>
+                      <td className="rc-shaded" style={{ height: "34px" }}>
+                        Class Teacher&#39;s Comment
+                      </td>
+                      <td>{comments.class_teacher_comment || summary.overall_remark || ""}</td>
+                    </tr>
+                    <tr>
+                      <td className="rc-shaded">Class Teacher&#39;s Signature / Date</td>
+                      <td>{comments.class_teacher_signature_date || ""}</td>
+                    </tr>
+                    <tr>
+                      <td className="rc-shaded">Next Term Resumption Date</td>
+                      <td>
+                        {comments.next_term_resumption_date ||
+                          school.next_term_resumption_date ||
+                          ""}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
-            </div>
 
-            {/* Footer */}
-            <div style={{ textAlign: "center", fontSize: "9px", color: "#777", marginTop: "14px", borderTop: "1px solid #ccc", paddingTop: "6px" }}>
-              This report card was generated by {school.name}. For queries, contact the school administration.
+              {/* 7. PRINCIPAL'S SIGNATURE & DATE */}
+              <table className="rc-table">
+                <colgroup>
+                  <col style={{ width: "65%" }} />
+                  <col style={{ width: "35%" }} />
+                </colgroup>
+                <thead>
+                  <tr>
+                    <th className="rc-shaded" style={{ textAlign: "left" }}>
+                      PRINCIPAL&#39;S SIGNATURE
+                    </th>
+                    <th className="rc-shaded" style={{ textAlign: "left" }}>
+                      DATE
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    <td style={{ height: "54px" }}>
+                      {school.principal_signature_url && (
+                        <img
+                          src={school.principal_signature_url}
+                          alt="Principal Signature"
+                          style={{ height: "44px", maxWidth: "160px", objectFit: "contain" }}
+                        />
+                      )}
+                    </td>
+                    <td style={{ height: "54px" }}>
+                      {comments.issue_date || school.issue_date || ""}
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
             </div>
           </div>
         </div>
