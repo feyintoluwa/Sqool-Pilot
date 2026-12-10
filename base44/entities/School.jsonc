@@ -119,6 +119,45 @@
       "type": "string",
       "description": "URL of the principal's signature image for report cards"
     },
+    "report_school_name": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "School display name printed on student report cards"
+    },
+    "report_phone": {
+      "type": "string",
+      "maxLength": 160,
+      "description": "School telephone number(s) printed on student report cards"
+    },
+    "report_email": {
+      "type": "string",
+      "maxLength": 160,
+      "description": "School public email address printed on student report cards"
+    },
+    "next_term_resumption_date": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Next term resumption date printed in the report card comments section"
+    },
+    "report_session_override": {
+      "type": "string",
+      "maxLength": 60,
+      "description": "Optional session label override (e.g. 2025 / 2026) printed on report cards"
+    },
+    "times_school_opened": {
+      "type": "number",
+      "description": "Optional total number of times school opened in the current term for report cards"
+    },
+    "report_issue_date": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "Optional date printed beside Principal's Signature on report cards"
+    },
+    "auto_rate_attendance_skills": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether to auto-fill Attendance and Punctuality ratings in Behaviour & Skills from attendance logs"
+    },
     "referral_code": {
       "type": "string",
       "description": "Unique referral code for this school (e.g. SQP-7K4M2)"
