@@ -71,8 +71,10 @@ export default function ReportCardView({ reportCard, onClose }) {
     term_key ||
     (/second|2/i.test(term) ? "term_2" : /third|3/i.test(term) ? "term_3" : "term_1");
 
-  const targetSubjectRows = Math.max(12, subjects.length);
-  const paddedSubjects = Array.from({ length: targetSubjectRows }, (_, idx) => subjects[idx] || null);
+  const enrolledSubjects = Array.isArray(subjects) ? subjects.filter(Boolean) : [];
+  const classDisplay = student.department
+    ? `${student.class_name || "—"} (${student.department})`
+    : student.class_name || "—";
   const keyList =
     Array.isArray(grading_key) && grading_key.length > 0 ? grading_key : DEFAULT_GRADING_KEY;
   const charMap = ratings?.character || {};
@@ -212,7 +214,7 @@ export default function ReportCardView({ reportCard, onClose }) {
                       <td className="rc-shaded">Student&#39;s Name</td>
                       <td>{student.full_name || "—"}</td>
                       <td className="rc-shaded">Class</td>
-                      <td>{student.class_name || "—"}</td>
+                      <td>{classDisplay}</td>
                     </tr>
                     <tr>
                       <td className="rc-shaded">Sex</td>
@@ -271,15 +273,15 @@ export default function ReportCardView({ reportCard, onClose }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {paddedSubjects.map((s, idx) => (
-                      <tr key={s ? `${s.subject}-${idx}` : `blank-${idx}`} className={idx % 2 === 1 ? "rc-alt" : ""}>
-                        <td style={{ height: "21px" }}>{s ? s.subject : ""}</td>
-                        <td style={{ textAlign: "center" }}>{s ? s.ca1 : ""}</td>
-                        <td style={{ textAlign: "center" }}>{s ? s.ca2 : ""}</td>
-                        <td style={{ textAlign: "center" }}>{s ? s.exam : ""}</td>
-                        <td style={{ textAlign: "center", fontWeight: 700 }}>{s ? s.total : ""}</td>
-                        <td style={{ textAlign: "center", fontWeight: 700 }}>{s ? s.grade : ""}</td>
-                        <td style={{ textAlign: "center" }}>{s ? s.remark : ""}</td>
+                    {enrolledSubjects.map((s, idx) => (
+                      <tr key={`${s.subject}-${idx}`} className={idx % 2 === 1 ? "rc-alt" : ""}>
+                        <td style={{ height: "21px" }}>{s.subject}</td>
+                        <td style={{ textAlign: "center" }}>{s.ca1}</td>
+                        <td style={{ textAlign: "center" }}>{s.ca2}</td>
+                        <td style={{ textAlign: "center" }}>{s.exam}</td>
+                        <td style={{ textAlign: "center", fontWeight: 700 }}>{s.total}</td>
+                        <td style={{ textAlign: "center", fontWeight: 700 }}>{s.grade}</td>
+                        <td style={{ textAlign: "center" }}>{s.remark}</td>
                       </tr>
                     ))}
                   </tbody>
