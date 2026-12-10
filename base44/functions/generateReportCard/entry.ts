@@ -153,6 +153,7 @@ Deno.serve(async (req) => {
       allClassGradesRaw,
       classEnrollmentsRaw,
       schoolDepartmentsRaw,
+      studentTermCommentsRaw,
     ] = await Promise.all([
       base44.asServiceRole.entities.Student.filter({ id: student_id }),
       base44.asServiceRole.entities.GradeEntry.filter({ student_id, class_id, school_id, term }),
@@ -171,6 +172,12 @@ Deno.serve(async (req) => {
         term,
       }).catch(() => []),
       base44.asServiceRole.entities.Department.filter({ school_id }).catch(() => []),
+      base44.asServiceRole.entities.StudentTermComment.filter({
+        student_id,
+        class_id,
+        school_id,
+        term,
+      }).catch(() => []),
     ]);
 
     const students = toArr(studentsRaw);
@@ -186,6 +193,7 @@ Deno.serve(async (req) => {
     const allClassGradesUnscoped = toArr(allClassGradesRaw);
     const classEnrollments = toArr(classEnrollmentsRaw);
     const schoolDepartments = toArr(schoolDepartmentsRaw);
+    const studentTermComments = toArr(studentTermCommentsRaw);
 
     const student = students[0];
     const school = schoolArr[0];
@@ -292,7 +300,6 @@ Deno.serve(async (req) => {
 
     // Build subject rows strictly in the order of the student's enrolled subjects
     const subjectRows = [];
-    const customComments: string[] = [];
     for (const enrSubj of resolved.subjects) {
       const entry = publishedBySubjectKey.get(enrSubj.subject_key);
       if (!entry) continue;
@@ -309,10 +316,6 @@ Deno.serve(async (req) => {
         ? teachersList.find((t) => t.id === subjectRecord.teacher_id)
         : null;
 
-      if (entry.teacher_comment && entry.teacher_comment.trim()) {
-        customComments.push(entry.teacher_comment.trim());
-      }
-
       subjectRows.push({
         subject: enrSubj.subject_name || entry.subject,
         ca1,
@@ -321,7 +324,6 @@ Deno.serve(async (req) => {
         total,
         grade,
         remark,
-        teacher_comment: entry.teacher_comment || "",
         teacher_name: teacher?.full_name || "—",
         position: entry.position || null,
       });
@@ -411,8 +413,14 @@ Deno.serve(async (req) => {
         year: "numeric",
       });
 
+    // One overall teacher comment per student (falls back to the automatic comment)
+    const termCommentRecord =
+      studentTermComments.find((c) => effectiveYearId && c.academic_year_id === effectiveYearId) ||
+      studentTermComments.find((c) => !c.academic_year_id) ||
+      (!effectiveYearId ? studentTermComments[0] : null) ||
+      null;
     const classTeacherComment =
-      customComments[0] || getTeacherCommentFromAverage(average);
+      (termCommentRecord?.comment || "").trim() || getTeacherCommentFromAverage(average);
     const principalRemark = getPrincipalRemark(average);
     const classTeacherSign = homeroomTeacher?.full_name
       ? `${homeroomTeacher.full_name} / ${issueDate}`
