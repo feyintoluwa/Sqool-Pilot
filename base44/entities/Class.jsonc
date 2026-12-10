@@ -30,6 +30,10 @@
       ],
       "default": "primary"
     },
+    "uses_departments": {
+      "type": "boolean",
+      "description": "Explicit override indicating whether this class is Senior Secondary and uses department-based subject allocation. When unset, inferred from Senior Secondary class naming (SS1-SS3 / SSS1-SSS3)."
+    },
     "capacity": {
       "type": "number",
       "default": 30
