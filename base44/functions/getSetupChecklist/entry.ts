@@ -43,7 +43,7 @@ export default async function(req: Request): Promise<Response> {
       title: 'Upload your school logo',
       why: 'It appears on report cards and the parent portal, making your school instantly recognizable.',
       severity: 'medium',
-      route: '/admin/settings',
+      route: '/admin/report-card-settings',
     });
 
     // Principal signature
@@ -52,7 +52,7 @@ export default async function(req: Request): Promise<Response> {
       title: "Add the principal's signature",
       why: 'Prints on report cards so they look official instead of generic.',
       severity: 'medium',
-      route: '/admin/settings',
+      route: '/admin/report-card-settings',
     });
 
     // Current academic year
