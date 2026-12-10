@@ -65,6 +65,7 @@ export default function ReportCardSettings() {
 
   // Grading config state
   const [weights, setWeights] = useState({ ca1_weight: 20, ca2_weight: 20, exam_weight: 60 });
+  const [rankingPolicy, setRankingPolicy] = useState("department_average");
   const [gradeScale, setGradeScale] = useState(DEFAULT_GRADING_KEY);
   const [savingGrading, setSavingGrading] = useState(false);
 
@@ -119,6 +120,7 @@ export default function ReportCardSettings() {
         ca2_weight: cfg.ca2_weight ?? 20,
         exam_weight: cfg.exam_weight ?? 60,
       });
+      setRankingPolicy(cfg.ranking_policy || "department_average");
       if (Array.isArray(cfg.grade_scale) && cfg.grade_scale.length > 0) {
         setGradeScale(cfg.grade_scale);
       }
@@ -295,6 +297,7 @@ export default function ReportCardSettings() {
         ca1_weight: Number(weights.ca1_weight) || 20,
         ca2_weight: Number(weights.ca2_weight) || 20,
         exam_weight: Number(weights.exam_weight) || 60,
+        ranking_policy: rankingPolicy || "department_average",
         grade_scale: cleanedScale,
       };
       if (gradingConfigs[0]?.id) {
@@ -936,6 +939,34 @@ export default function ReportCardSettings() {
                 className={sharpInputClass}
               />
             </div>
+          </div>
+
+          {/* Comparable Class Position Ranking Policy */}
+          <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-1.5">
+            <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+              Class Position Ranking Policy (Enrolled Subjects Only)
+            </label>
+            <select
+              value={rankingPolicy}
+              onChange={(e) => setRankingPolicy(e.target.value)}
+              className={sharpInputClass}
+            >
+              <option value="department_average">
+                Comparable Department Cohort — Rank SSS students within their department by enrolled average (Recommended)
+              </option>
+              <option value="cohort_exact_subjects">
+                Exact Subject Combination — Rank only students offering the identical set of enrolled subjects
+              </option>
+              <option value="class_average">
+                Whole Class by Enrolled Average — Rank across entire class using each student&#39;s enrolled-subject average
+              </option>
+              <option value="disabled">
+                Disable Class Position — Show &ldquo;—&rdquo; for Position in Class on report cards
+              </option>
+            </select>
+            <span className="text-[11px] text-[#737686] dark:text-[#8D90A0]">
+              Students are never penalized for unoffered subjects. Primary &amp; Junior Secondary classes automatically rank across the whole class unless disabled.
+            </span>
           </div>
 
           {/* Grading Key Table */}
