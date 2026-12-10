@@ -1,0 +1,80 @@
+{
+  "name": "StudentSubjectEnrollment",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "student_id": {
+      "type": "string"
+    },
+    "class_id": {
+      "type": "string"
+    },
+    "academic_year_id": {
+      "type": "string",
+      "description": "AcademicYear ID for this enrollment snapshot"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3"
+      ]
+    },
+    "subject_id": {
+      "type": "string",
+      "description": "ID of the Subject record"
+    },
+    "subject_name": {
+      "type": "string",
+      "description": "Subject name enrolled for this session and term"
+    },
+    "enrollment_key": {
+      "type": "string",
+      "description": "Unique key: student_id::class_id::academic_year_id::term::normalized_subject_name"
+    },
+    "allocation_source": {
+      "type": "string",
+      "enum": [
+        "compulsory",
+        "department",
+        "manual"
+      ],
+      "default": "compulsory"
+    },
+    "department_code": {
+      "type": "string",
+      "description": "Department code active when allocated (if department-based)"
+    },
+    "is_excluded": {
+      "type": "boolean",
+      "default": false,
+      "description": "True when an admin manually drops an auto-allocated compulsory or department subject for this student in this term"
+    }
+  },
+  "required": [
+    "school_id",
+    "student_id",
+    "class_id",
+    "academic_year_id",
+    "term",
+    "subject_name",
+    "enrollment_key"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
+}
