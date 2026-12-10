@@ -46,6 +46,8 @@ export default function DashboardLayout() {
       location.pathname === "/admin/students" ||
       location.pathname.startsWith("/admin/students/") ||
       location.pathname === "/admin/teachers" ||
+      location.pathname === "/admin/subjects" ||
+      location.pathname === "/admin/departments" ||
       location.pathname === "/admin/report-card-settings");
 
   const _now = new Date();
