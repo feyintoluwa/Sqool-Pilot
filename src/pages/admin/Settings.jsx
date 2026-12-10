@@ -5,7 +5,8 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useAuth } from "@/lib/AuthContext";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, User } from "@/lib/icons";
+import { Textarea } from "@/components/ui/textarea";
+import { Save, School, Upload, X, AlertTriangle, Trash2, Sun, Moon, User, MapPin } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import ProfileCard, { SCHOOL_TYPE_LABELS } from "@/components/settings/ProfileCard";
 import { toast } from "sonner";
@@ -23,6 +24,9 @@ export default function AdminSettings() {
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [logoUrl, setLogoUrl] = useState("");
   const [signatureUrl, setSignatureUrl] = useState("");
+  const [savedAddress, setSavedAddress] = useState("");
+  const [addressInput, setAddressInput] = useState("");
+  const [savingAddress, setSavingAddress] = useState(false);
   const fileInputRef = useRef(null);
   const signatureInputRef = useRef(null);
 
@@ -34,6 +38,8 @@ export default function AdminSettings() {
     if (school) {
       setLogoUrl(school.logo_url || "");
       setSignatureUrl(school.principal_signature_url || "");
+      setSavedAddress(school.address || "");
+      setAddressInput(school.address || "");
     }
   }, [school]);
 
@@ -60,6 +66,7 @@ export default function AdminSettings() {
         { label: "School Type", value: SCHOOL_TYPE_LABELS[school.school_type] || school.school_type || "" },
         { label: "State", value: school.state },
         { label: "LGA", value: school.city },
+        { label: "Address", value: savedAddress },
         ...(school.admin_email ? [{ label: "Admin Email", value: school.admin_email }] : []),
         ...(school.admin_phone ? [{ label: "Admin Phone", value: school.admin_phone }] : []),
       ]
@@ -74,6 +81,25 @@ export default function AdminSettings() {
   const [pendingSignaturePreview, setPendingSignaturePreview] = useState("");
   const [savingSignature, setSavingSignature] = useState(false);
   const [signatureError, setSignatureError] = useState("");
+
+  const addressDirty = addressInput.trim() !== savedAddress.trim();
+
+  const handleSaveAddress = async () => {
+    if (!school?.id) return;
+    const next = addressInput.trim();
+    setSavingAddress(true);
+    try {
+      await base44.entities.School.update(school.id, { address: next });
+      setSavedAddress(next);
+      setAddressInput(next);
+      qc.invalidateQueries({ queryKey: ["school"] });
+      toast.success("School address saved");
+    } catch (err) {
+      toast.error("Could not save the address. Please try again.");
+    } finally {
+      setSavingAddress(false);
+    }
+  };
 
   const handleLogoSelect = (e) => {
     const file = e.target.files[0];
@@ -187,6 +213,41 @@ export default function AdminSettings() {
             icon={School}
             fields={schoolFields}
           />
+        )}
+
+        {/* School Address — any admin can edit */}
+        {school && (
+        <Card className="border shadow-sm p-6">
+          <div className="flex items-center gap-3 mb-6">
+            <div className="h-10 w-10 rounded-xl bg-muted flex items-center justify-center">
+              <MapPin className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <h3 className="font-semibold">School Address</h3>
+              <p className="text-sm text-muted-foreground">Street address of your school</p>
+            </div>
+          </div>
+          <div className="space-y-3">
+            <Textarea
+              value={addressInput}
+              onChange={(e) => setAddressInput(e.target.value)}
+              placeholder="e.g. 12 Unity Road, Ikeja, Lagos"
+              rows={3}
+              maxLength={300}
+              className="rounded-xl resize-none"
+            />
+            <div className="flex items-center justify-between gap-3">
+              <p className="text-xs text-muted-foreground">{addressInput.length}/300</p>
+              <Button
+                className="rounded-xl"
+                onClick={handleSaveAddress}
+                disabled={savingAddress || !addressDirty}
+              >
+                <Save className="h-4 w-4 mr-2" />{savingAddress ? "Saving..." : "Save address"}
+              </Button>
+            </div>
+          </div>
+        </Card>
         )}
 
         {/* School Logo — owner only */}
