@@ -6,7 +6,7 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
-import { Pencil, User, Mail, Phone, BookOpen, Clock, ScanFace, ShieldCheck, Camera, Upload, Loader2, Calendar } from "@/lib/icons";
+import { Pencil, User, Mail, Phone, BookOpen, Clock, ScanFace, ShieldCheck, Camera, Upload, Loader2, Calendar, Trash2 } from "@/lib/icons";
 import { format, parseISO } from "date-fns";
 import AppLoader from "@/components/shared/AppLoader";
 import TeacherForm from "@/components/teachers/TeacherForm";
@@ -15,6 +15,12 @@ import PageHeader from "@/components/shared/PageHeader";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import usePhotoUrls from "@/hooks/usePhotoUrls";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
+import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
+import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
+import { archiveAndDelete } from "@/lib/recycleBin";
+import { useAuth } from "@/lib/AuthContext";
+import { useAdminPermissions } from "@/hooks/useAdminPermissions";
 
 const photoStatusBadge = {
   approved: "bg-success/10 text-success",
@@ -51,10 +57,15 @@ export default function TeacherProfile() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { school } = useSchoolContext();
+  const { user } = useAuth();
+  const { isOwner } = useAdminPermissions(school);
   const qc = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [promoteOpen, setPromoteOpen] = useState(false);
+  const [promoting, setPromoting] = useState(false);
 
   const { data: teacher, isLoading } = useQuery({
     queryKey: ["teacher-profile", id],
@@ -99,11 +110,54 @@ export default function TeacherProfile() {
     mutationFn: ({ id, data }) => base44.entities.Teacher.update(id, data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["teachers"] });
+      qc.invalidateQueries({ queryKey: ["teacher-profile", id] });
       toast.success("Teacher updated");
       setEditing(false);
     },
     onError: (err) => toast.error(err?.message || "Couldn't update teacher. Try again."),
   });
+
+  const deleteMutation = useMutation({
+    mutationFn: async () => {
+      if (!teacher) throw new Error("Teacher not found");
+      await archiveAndDelete("Teacher", teacher, user);
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["teachers"] });
+      toast.success("Teacher moved to Recycle Bin");
+      navigate("/admin/teachers");
+    },
+    onError: () => toast.error("Couldn't remove teacher. Try again."),
+  });
+
+  const handlePromote = async (promoteForm) => {
+    if (!teacher?.user_id) {
+      toast.error("This teacher hasn't registered yet and can't be promoted.");
+      setPromoteOpen(false);
+      return;
+    }
+    setPromoting(true);
+    try {
+      const permFields = Object.fromEntries(PERMISSIONS.map(({ key }) => [key, !!promoteForm[key]]));
+      await base44.functions.invoke("manageSchoolAdmin", {
+        action: "create",
+        school_id: school.id,
+        full_name: teacher.full_name,
+        email: teacher.email,
+        user_id: teacher.user_id,
+        title: promoteForm.title,
+        level: promoteForm.level,
+        permissions: permFields,
+      });
+      qc.invalidateQueries({ queryKey: ["school-admins"] });
+      setPromoteOpen(false);
+      toast.success(`${teacher.full_name} promoted to ${promoteForm.title}. They'll see admin access on next login.`);
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || "Could not promote this teacher.");
+    } finally {
+      setPromoting(false);
+    }
+  };
 
   const handlePhotoUpload = async (e) => {
     const file = e.target.files[0];
@@ -173,9 +227,39 @@ export default function TeacherProfile() {
               {isAdmin && <Badge className="bg-primary/10 text-primary text-xs"><ShieldCheck className="h-3 w-3 mr-0.5" />Admin</Badge>}
             </div>
           </div>
-          <Button variant="outline" size="icon" className="shrink-0 rounded-xl" onClick={() => setEditing(true)}>
-            <Pencil className="h-4 w-4" />
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {isOwner && teacher.user_id && !isAdmin && (
+              <Button
+                variant="outline"
+                size="icon"
+                className="shrink-0 rounded-none"
+                title="Promote to Admin"
+                aria-label="Promote to Admin"
+                onClick={() => setPromoteOpen(true)}
+              >
+                <ShieldCheck className="h-4 w-4" />
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              size="icon"
+              className="shrink-0 rounded-none"
+              aria-label="Edit teacher"
+              onClick={() => setEditing(true)}
+            >
+              <Pencil className="h-4 w-4" />
+            </Button>
+            <Button
+              variant="outline"
+              size="icon"
+              className="shrink-0 rounded-none text-destructive hover:text-destructive"
+              title="Remove teacher"
+              aria-label="Remove teacher"
+              onClick={() => setConfirmDeleteOpen(true)}
+            >
+              <Trash2 className="h-4 w-4" />
+            </Button>
+          </div>
         </div>
       </Card>
 
@@ -294,6 +378,27 @@ export default function TeacherProfile() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmDeleteDialog
+        open={confirmDeleteOpen}
+        onOpenChange={setConfirmDeleteOpen}
+        onConfirm={() => {
+          deleteMutation.mutate();
+          setConfirmDeleteOpen(false);
+        }}
+        loading={deleteMutation.isPending}
+        title={`Remove ${teacher.full_name || "this teacher"}?`}
+        description="This removes the teacher from your school staff and moves the record to the Recycle Bin. Their linked user account stays active."
+        confirmLabel="Remove teacher"
+      />
+
+      <PromoteTeacherDialog
+        open={promoteOpen}
+        onOpenChange={setPromoteOpen}
+        teacher={teacher}
+        onSave={handlePromote}
+        saving={promoting}
+      />
     </div>
   );
 }
