@@ -184,6 +184,7 @@ function AppRoutes() {
           <Route path="/admin/invite-codes" element={<InviteCodes />} />
           <Route path="/admin/academic-years" element={<AcademicYears />} />
           <Route path="/admin/subjects" element={<Subjects />} />
+          <Route path="/admin/departments" element={<Subjects />} />
           <Route path="/admin/calendar" element={<SchoolCalendar />} />
           <Route path="/admin/fee-structure" element={<FeeStructure />} />
           <Route path="/admin/fee-records" element={<FeeRecords />} />
