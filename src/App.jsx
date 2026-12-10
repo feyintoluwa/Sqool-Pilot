@@ -51,6 +51,7 @@ const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
 const StudentProfile = lazy(() => import("./pages/admin/StudentProfile"));
 const TeacherProfile = lazy(() => import("./pages/admin/TeacherProfile"));
+const ReportCardSettings = lazy(() => import("./pages/admin/ReportCardSettings"));
 
 // Public pages
 const About = lazy(() => import("./pages/About"));
@@ -179,6 +180,7 @@ function AppRoutes() {
           <Route path="/admin/grades" element={<AdminGrades />} />
           <Route path="/admin/notices" element={<AdminNotices />} />
           <Route path="/admin/settings" element={<AdminSettings />} />
+          <Route path="/admin/report-card-settings" element={<ReportCardSettings />} />
           <Route path="/admin/invite-codes" element={<InviteCodes />} />
           <Route path="/admin/academic-years" element={<AcademicYears />} />
           <Route path="/admin/subjects" element={<Subjects />} />
