@@ -40,6 +40,7 @@ export default function DashboardLayout() {
 
   // Sub-admins only reach the areas granted to them — direct links included
   const access = resolveRouteAccess(context, location.pathname);
+  const isAdminDashboard = role === "admin" && location.pathname === "/admin";
 
   const _now = new Date();
   const _hour = _now.getHours();
@@ -61,7 +62,8 @@ export default function DashboardLayout() {
       <Sidebar role={role} isOpen={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
       
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
-        {/* Mobile header */}
+        {/* Mobile header (suppressed on /admin because AdminDashboard renders its own Royal Blue Administrative Header) */}
+        {!isAdminDashboard && (
         <header className="lg:hidden sticky top-0 z-30 bg-card border-b border-border" style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))", paddingBottom: "0.75rem" }}>
           <div className="flex items-center gap-2 px-3">
             <Button
@@ -98,6 +100,7 @@ export default function DashboardLayout() {
             </div>
           </div>
         </header>
+        )}
         {/* Desktop header */}
         <header className="hidden lg:flex items-center px-8 py-3 border-b border-border bg-card gap-4">
           <div className="shrink-0">
@@ -107,7 +110,7 @@ export default function DashboardLayout() {
             <GlobalSearch />
           </div>
         </header>
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto overflow-x-hidden overscroll-y-none pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0 scrollbar-thin">
+        <main className={`flex-1 overflow-y-auto overflow-x-hidden overscroll-y-none pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0 scrollbar-thin ${isAdminDashboard ? "p-0 lg:p-8 bg-[#F4F7FC] dark:bg-[#11131B]" : "p-4 sm:p-6 lg:p-8"}`}>
           <AnimatePresence mode="wait" initial={false}>
             <motion.div
               key={location.pathname}
@@ -121,7 +124,11 @@ export default function DashboardLayout() {
                   <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
                 </div>
               }>
-                {access.allowed ? <Outlet /> : <AccessDenied reason={access.reason} />}
+                {access.allowed ? (
+                  <Outlet context={{ toggleSidebar: () => setSidebarOpen((prev) => !prev), sidebarOpen }} />
+                ) : (
+                  <AccessDenied reason={access.reason} />
+                )}
               </Suspense>
             </motion.div>
           </AnimatePresence>
