@@ -1,4 +1,10 @@
-import { normalizeDepartmentCode } from "./departments";
+export function normalizeDepartmentCode(raw) {
+  return String(raw || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+}
 
 export function normalizeSubjectKey(name) {
   return String(name || "")
