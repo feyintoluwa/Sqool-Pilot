@@ -76,12 +76,7 @@
     "department_filter_values": {
       "type": "array",
       "items": {
-        "type": "string",
-        "enum": [
-          "arts",
-          "science",
-          "commercial"
-        ]
+        "type": "string"
       },
       "description": "Departments this fee applies to. Empty means every department."
     },
