@@ -82,7 +82,7 @@ export default function GlobalSearch({ renderTrigger, disableShortcut = false } 
           color: "bg-primary/10 text-primary",
           name: s.full_name,
           sub: `Student · ${cls?.name || "No class"}`,
-          path: "/admin/students",
+          path: `/admin/students/${s.id}`,
         });
       });
 
@@ -98,7 +98,7 @@ export default function GlobalSearch({ renderTrigger, disableShortcut = false } 
           color: "bg-primary/10 text-primary",
           name: t.full_name,
           sub: `Teacher · ${t.subject || "—"} · ${cls || "No class"}`,
-          path: "/admin/teachers",
+          path: `/admin/teachers/${t.id}`,
         });
       });
 
