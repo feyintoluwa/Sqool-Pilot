@@ -49,12 +49,12 @@ export default function DashboardLayout() {
   const roleLabel = role === "admin" ?
   SCHOOL_ROLE_LABELS[context?.role] || "Admin" :
   role === "teacher" ? "Teacher" : role === "platform" ? "Platform" : "Parent";
-  const rolePillClass =
-  role === "admin" || role === "platform" ?
-  "bg-primary/10 text-primary" :
-  role === "teacher" ?
-  "bg-success/10 text-success" :
-  "bg-warning/15 text-warning";
+  // Small colored dot identifies the current portal
+  const roleDotClass =
+  role === "admin" ? "bg-blue-500" :
+  role === "teacher" ? "bg-emerald-500" :
+  role === "platform" ? "bg-purple-500" :
+  "bg-amber-500";
 
   return (
     <div className="h-[100dvh] flex bg-background overflow-hidden">
@@ -75,9 +75,11 @@ export default function DashboardLayout() {
             </Button>
             <div className="flex-1 min-w-0 flex items-center gap-2">
               <AppHeaderLogo className="w-[42vw] max-w-56 h-auto shrink-0" />
-              <span className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-semibold leading-none ${rolePillClass}`}>
-                {roleLabel} Portal
-              </span>
+              <span
+                className={`shrink-0 h-2 w-2 rounded-full ${roleDotClass}`}
+                title={`${roleLabel} Portal`}
+                aria-label={`${roleLabel} Portal`}
+                role="img" />
             </div>
             <GlobalSearch />
             <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/9012c0d60_generated_image.png"
