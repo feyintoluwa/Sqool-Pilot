@@ -13,6 +13,7 @@ import EmptyState from "@/components/shared/EmptyState";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
 import { useSubscription } from "@/hooks/useSubscription";
+import { resolveStudentEnrolledSubjects, normalizeSubjectKey } from "@/lib/subjectEnrollment";
 
 const getScoreColor = (score) => score >= 70 ? "bg-success/10 text-success" : score >= 50 ? "bg-warning/10 text-warning" : "bg-destructive/10 text-destructive";
 const getGradeColor = (grade) => grade === "A" ? "text-success" : grade === "B" ? "text-primary" : grade === "C" ? "text-warning" : "text-destructive";
@@ -28,14 +29,72 @@ export default function ParentGrades() {
   useEffect(() => { markRead("grade"); }, []);
 
   const activeChildId = selectedChild || linkedStudents[0]?.id || null;
+  const activeChildObj = linkedStudents.find((s) => s.id === activeChildId) || null;
+
+  const { data: classes = [] } = useQuery({
+    queryKey: ["parent-classes", schoolId],
+    queryFn: () =>
+      base44.entities.Class.filter({ school_id: schoolId }).then((r) =>
+        Array.isArray(r) ? r : r?.items || []
+      ),
+    enabled: !!schoolId,
+  });
+
+  const { data: classSubjects = [] } = useQuery({
+    queryKey: ["parent-class-subjects", schoolId, activeChildObj?.class_id],
+    queryFn: () =>
+      base44.entities.Subject.filter({
+        school_id: schoolId,
+        class_id: activeChildObj.class_id,
+      }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+    enabled: Boolean(schoolId && activeChildObj?.class_id),
+  });
+
+  const { data: childEnrollments = [] } = useQuery({
+    queryKey: ["parent-subject-enrollments", schoolId, activeChildId, academicYearId, termFilter],
+    queryFn: () =>
+      base44.entities.StudentSubjectEnrollment.filter({
+        school_id: schoolId,
+        student_id: activeChildId,
+        academic_year_id: academicYearId || "default",
+        term: termFilter,
+      }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+    enabled: Boolean(schoolId && activeChildId),
+  });
 
   const { data: grades = [] } = useQuery({
     queryKey: ["grade-entries-parent", termFilter, activeChildId, academicYearId],
-    queryFn: () => base44.entities.GradeEntry.filter({ student_id: activeChildId, term: termFilter, school_id: schoolId, academic_year_id: academicYearId }),
+    queryFn: () =>
+      base44.entities.GradeEntry.filter({
+        student_id: activeChildId,
+        term: termFilter,
+        school_id: schoolId,
+        academic_year_id: academicYearId,
+      }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!activeChildId && !!schoolId && !!academicYearId,
   });
 
-  const childGrades = grades.filter((g) => g.report_published);
+  const activeChildClass = classes.find((c) => c.id === activeChildObj?.class_id) || null;
+  const resolvedChildEnrollment = resolveStudentEnrolledSubjects({
+    student: activeChildObj,
+    cls: activeChildClass,
+    classSubjects,
+    enrollments: childEnrollments,
+    academicYearId: academicYearId || "default",
+    term: termFilter,
+    freezeToExplicitSnapshot: true,
+  });
+
+  const allowedChildSubjectSet =
+    resolvedChildEnrollment.subjects.length > 0
+      ? new Set(resolvedChildEnrollment.subjects.map((s) => s.subject_key))
+      : null;
+
+  const childGrades = grades.filter(
+    (g) =>
+      g.report_published &&
+      (!allowedChildSubjectSet || allowedChildSubjectSet.has(normalizeSubjectKey(g.subject)))
+  );
 
   const subjectMap = {};
   childGrades.forEach((g) => { if (!subjectMap[g.subject]) subjectMap[g.subject] = g; });
