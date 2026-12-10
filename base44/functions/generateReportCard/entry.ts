@@ -1,5 +1,11 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { isApprovedLink } from '../../shared/parentStudentIds.ts';
+import {
+  resolveStudentEnrolledSubjectsServer,
+  computeComparableRanking,
+  normalizeSubjectKey,
+  normalizeDepartmentCode,
+} from '../../shared/subjectEnrollment.ts';
 
 const DEFAULT_SCALE = [
   { grade: "A1", min: 75, max: 100, remark: "Excellent" },
@@ -13,14 +19,22 @@ const DEFAULT_SCALE = [
   { grade: "F9", min: 0, max: 39, remark: "Poor" },
 ];
 
-function getGradeInfo(total, scale) {
+const BUILTIN_DEPT_NAMES: Record<string, string> = {
+  science: "Science",
+  arts: "Arts",
+  commercial: "Commercial",
+};
+
+const toArr = (v: any): any[] => (Array.isArray(v) ? v : v?.items || []);
+
+function getGradeInfo(total: number, scale: any[]) {
   const rounded = Math.round(Number(total) || 0);
   const list = Array.isArray(scale) && scale.length > 0 ? scale : DEFAULT_SCALE;
   const found = list.find((s) => rounded >= Number(s.min) && rounded <= Number(s.max));
   return { grade: found?.grade || "F9", remark: found?.remark || "Poor" };
 }
 
-function getTeacherCommentFromAverage(avg) {
+function getTeacherCommentFromAverage(avg: number) {
   if (avg >= 75) return "An outstanding performance this term. Keep up the excellent academic standard.";
   if (avg >= 65) return "A very good result. Maintain your focus and strive for even greater heights.";
   if (avg >= 50) return "A creditable performance. Put in extra effort in weaker subjects next term.";
@@ -28,7 +42,7 @@ function getTeacherCommentFromAverage(avg) {
   return "Performance is below expectation. Consistent study and close supervision are required.";
 }
 
-function getPrincipalRemark(avg) {
+function getPrincipalRemark(avg: number) {
   if (avg >= 75) return "Excellent performance. Keep it up!";
   if (avg >= 65) return "Very good performance. Continue to improve.";
   if (avg >= 50) return "Good performance. More effort is needed.";
@@ -36,7 +50,7 @@ function getPrincipalRemark(avg) {
   return "Poor performance. Urgent improvement is required.";
 }
 
-function formatOrdinal(n) {
+function formatOrdinal(n: number | null | undefined) {
   const num = Number(n);
   if (!num || num <= 0) return "—";
   const mod100 = num % 100;
@@ -53,7 +67,7 @@ function formatOrdinal(n) {
   }
 }
 
-function computeAge(dobStr, fallbackAge) {
+function computeAge(dobStr: string | null | undefined, fallbackAge: any) {
   if (dobStr) {
     const dob = new Date(dobStr);
     if (!Number.isNaN(dob.getTime())) {
@@ -68,12 +82,22 @@ function computeAge(dobStr, fallbackAge) {
   return "—";
 }
 
-function ratingLetterFromPct(pct) {
+function ratingLetterFromPct(pct: number) {
   if (pct >= 90) return "A";
   if (pct >= 75) return "B";
   if (pct >= 60) return "C";
   if (pct >= 45) return "D";
   return "E";
+}
+
+function hasRecordedScore(entry: any): boolean {
+  if (!entry) return false;
+  return (
+    (entry.ca1 !== null && entry.ca1 !== undefined && entry.ca1 !== "") ||
+    (entry.ca2 !== null && entry.ca2 !== undefined && entry.ca2 !== "") ||
+    (entry.exam !== null && entry.exam !== undefined && entry.exam !== "") ||
+    (entry.total !== null && entry.total !== undefined && entry.total !== "")
+  );
 }
 
 Deno.serve(async (req) => {
@@ -101,11 +125,11 @@ Deno.serve(async (req) => {
       authorized = true;
     }
     if (!authorized && appRole === "parent" && user.email) {
-      const links = await base44.asServiceRole.entities.ParentStudentLink.filter({
+      const linksRaw = await base44.asServiceRole.entities.ParentStudentLink.filter({
         parent_email: user.email,
         student_id,
       });
-      authorized = links.some(isApprovedLink);
+      authorized = toArr(linksRaw).some(isApprovedLink);
     }
 
     if (!authorized) {
@@ -116,17 +140,19 @@ Deno.serve(async (req) => {
     }
 
     const [
-      students,
-      gradeEntries,
-      schoolArr,
-      configArr,
-      subjectsList,
-      classArr,
-      teachersList,
-      allSchoolYears,
-      classStudents,
-      studentAttendanceAll,
-      allClassGrades,
+      studentsRaw,
+      gradeEntriesRaw,
+      schoolRaw,
+      configRaw,
+      subjectsRaw,
+      classRaw,
+      teachersRaw,
+      allSchoolYearsRaw,
+      classStudentsRaw,
+      studentAttendanceRaw,
+      allClassGradesRaw,
+      classEnrollmentsRaw,
+      schoolDepartmentsRaw,
     ] = await Promise.all([
       base44.asServiceRole.entities.Student.filter({ id: student_id }),
       base44.asServiceRole.entities.GradeEntry.filter({ student_id, class_id, school_id, term }),
@@ -139,7 +165,27 @@ Deno.serve(async (req) => {
       base44.asServiceRole.entities.Student.filter({ class_id, school_id }),
       base44.asServiceRole.entities.Attendance.filter({ student_id, school_id }),
       base44.asServiceRole.entities.GradeEntry.filter({ class_id, school_id, term }),
+      base44.asServiceRole.entities.StudentSubjectEnrollment.filter({
+        class_id,
+        school_id,
+        term,
+      }).catch(() => []),
+      base44.asServiceRole.entities.Department.filter({ school_id }).catch(() => []),
     ]);
+
+    const students = toArr(studentsRaw);
+    const gradeEntriesAll = toArr(gradeEntriesRaw);
+    const schoolArr = toArr(schoolRaw);
+    const configArr = toArr(configRaw);
+    const subjectsList = toArr(subjectsRaw);
+    const classArr = toArr(classRaw);
+    const teachersList = toArr(teachersRaw);
+    const allSchoolYears = toArr(allSchoolYearsRaw);
+    const classStudents = toArr(classStudentsRaw);
+    const studentAttendanceAll = toArr(studentAttendanceRaw);
+    const allClassGradesUnscoped = toArr(allClassGradesRaw);
+    const classEnrollments = toArr(classEnrollmentsRaw);
+    const schoolDepartments = toArr(schoolDepartmentsRaw);
 
     const student = students[0];
     const school = schoolArr[0];
@@ -153,7 +199,27 @@ Deno.serve(async (req) => {
     if (!student) return Response.json({ error: "Student not found" }, { status: 404 });
     if (!school) return Response.json({ error: "School not found" }, { status: 404 });
 
-    const publishedEntries = gradeEntries.filter((g) => g.report_published === true);
+    // Resolve AcademicYear & term window first so historical sessions stay isolated
+    const matchedYear =
+      (academic_year_id && allSchoolYears.find((y) => y.id === academic_year_id)) ||
+      allSchoolYears.find((y) => y.is_current) ||
+      allSchoolYears[0] ||
+      null;
+    const effectiveYearId = academic_year_id || matchedYear?.id || "";
+
+    const scopeGradesByYear = (entries: any[]) => {
+      if (!academic_year_id) return entries;
+      const exact = entries.filter((g) => g.academic_year_id === academic_year_id);
+      if (exact.length > 0) return exact;
+      return entries.filter((g) => !g.academic_year_id || g.academic_year_id === academic_year_id);
+    };
+
+    const gradeEntries = scopeGradesByYear(gradeEntriesAll);
+    const allClassGrades = scopeGradesByYear(allClassGradesUnscoped);
+
+    const publishedEntries = gradeEntries.filter(
+      (g) => g.report_published === true && hasRecordedScore(g)
+    );
     if (publishedEntries.length === 0) {
       return Response.json(
         {
@@ -164,26 +230,81 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Resolve AcademicYear & term window
-    const matchedYear =
-      (academic_year_id && allSchoolYears.find((y) => y.id === academic_year_id)) ||
-      allSchoolYears.find((y) => y.is_current) ||
-      allSchoolYears[0] ||
-      null;
+    // Resolve authoritative enrolled subjects for this student, class, session, and term
+    const resolved = resolveStudentEnrolledSubjectsServer({
+      student,
+      cls,
+      classSubjects: subjectsList,
+      enrollments: classEnrollments,
+      academicYearId: effectiveYearId,
+      term,
+      existingStudentGrades: publishedEntries,
+      freezeToExplicitSnapshot: true,
+    });
+
+    if (resolved.needsDepartmentReview) {
+      return Response.json(
+        {
+          error:
+            "This senior secondary student does not have an academic department assigned yet. Please assign a department and confirm subject enrollment before generating their report card.",
+        },
+        { status: 422 }
+      );
+    }
+
+    if (resolved.subjects.length === 0) {
+      return Response.json(
+        {
+          error: "No enrolled subjects found for this student in the selected class and term.",
+        },
+        { status: 422 }
+      );
+    }
+
+    // Filter published entries STRICTLY to the student's enrolled subjects (never include unoffered subjects)
+    const publishedBySubjectKey = new Map<string, any>();
+    for (const entry of publishedEntries) {
+      const k = normalizeSubjectKey(entry.subject);
+      if (!k || !resolved.subjectKeysSet.has(k)) continue;
+      if (!publishedBySubjectKey.has(k)) {
+        publishedBySubjectKey.set(k, entry);
+      }
+    }
+
+    // Ensure missing results for enrolled subjects are handled as Incomplete (never 0/F and never silently omitted)
+    const missingEnrolled = resolved.subjects.filter(
+      (subj) => !publishedBySubjectKey.has(subj.subject_key)
+    );
+    if (missingEnrolled.length > 0) {
+      return Response.json(
+        {
+          error: `Incomplete results for ${student.full_name}: missing published scores for enrolled subject(s): ${missingEnrolled
+            .map((s) => s.subject_name)
+            .join(", ")}.`,
+          incomplete_subjects: missingEnrolled.map((s) => s.subject_name),
+        },
+        { status: 422 }
+      );
+    }
 
     const termIdx = term === "term_2" ? 1 : term === "term_3" ? 2 : 0;
     const matchedTermObj = Array.isArray(matchedYear?.terms) ? matchedYear.terms[termIdx] : null;
 
-    // Build subject rows
+    // Build subject rows strictly in the order of the student's enrolled subjects
     const subjectRows = [];
-    const customComments = [];
-    for (const entry of publishedEntries) {
+    const customComments: string[] = [];
+    for (const enrSubj of resolved.subjects) {
+      const entry = publishedBySubjectKey.get(enrSubj.subject_key);
+      if (!entry) continue;
+
       const ca1 = Number(entry.ca1) || 0;
       const ca2 = Number(entry.ca2) || 0;
       const exam = Number(entry.exam) || 0;
       const total = Math.round((ca1 + ca2 + exam) * 10) / 10;
       const { grade, remark } = getGradeInfo(total, scale);
-      const subjectRecord = subjectsList.find((s) => s.name === entry.subject);
+      const subjectRecord = subjectsList.find(
+        (s) => normalizeSubjectKey(s.name) === enrSubj.subject_key
+      );
       const teacher = subjectRecord?.teacher_id
         ? teachersList.find((t) => t.id === subjectRecord.teacher_id)
         : null;
@@ -193,7 +314,7 @@ Deno.serve(async (req) => {
       }
 
       subjectRows.push({
-        subject: entry.subject,
+        subject: enrSubj.subject_name || entry.subject,
         ca1,
         ca2,
         exam,
@@ -206,49 +327,34 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Overall calculations
+    // Overall calculations strictly across the student's enrolled subjects
     const totalMarks = subjectRows.reduce((s, r) => s + r.total, 0);
     const maxPossible = subjectRows.length * 100;
     const average =
       subjectRows.length > 0 ? Math.round((totalMarks / subjectRows.length) * 10) / 10 : 0;
     const { grade: overallGrade, remark: overallRemark } = getGradeInfo(average, scale);
 
-    // Compute class position & class average across all graded students in this class/term
-    const publishedClassGrades = allClassGrades.filter((g) => g.report_published === true);
-    const classSourceGrades =
-      publishedClassGrades.length > 0 ? publishedClassGrades : allClassGrades;
-
-    const studentStats = {};
-    for (const g of classSourceGrades) {
-      if (!g.student_id) continue;
-      if (!studentStats[g.student_id]) {
-        studentStats[g.student_id] = { sum: 0, count: 0 };
-      }
-      const rowTotal =
-        g.total !== undefined && g.total !== null
-          ? Number(g.total) || 0
-          : (Number(g.ca1) || 0) + (Number(g.ca2) || 0) + (Number(g.exam) || 0);
-      studentStats[g.student_id].sum += rowTotal;
-      studentStats[g.student_id].count += 1;
-    }
-
-    const sortedStudents = Object.entries(studentStats).sort((a, b) => b[1].sum - a[1].sum);
-    const classPosition = sortedStudents.findIndex(([sid]) => sid === student_id) + 1;
-
-    const activeClassRoster = classStudents.filter(
-      (s) => !["inactive", "transferred", "graduated"].includes(s.status)
+    // Compute comparable class/cohort position & average without penalizing students for unoffered subjects
+    const publishedClassGrades = allClassGrades.filter(
+      (g) => g.report_published === true && hasRecordedScore(g)
     );
-    const numberInClass = Math.max(activeClassRoster.length, sortedStudents.length);
+    const classSourceGrades =
+      publishedClassGrades.length > 0
+        ? publishedClassGrades
+        : allClassGrades.filter(hasRecordedScore);
 
-    const studentAverages = Object.values(studentStats)
-      .filter((st) => st.count > 0)
-      .map((st) => st.sum / st.count);
-    const classAverage =
-      studentAverages.length > 0
-        ? Math.round(
-            (studentAverages.reduce((acc, v) => acc + v, 0) / studentAverages.length) * 10
-          ) / 10
-        : average;
+    const rankingPolicy = config?.ranking_policy || "department_average";
+    const ranking = computeComparableRanking({
+      targetStudentId: student_id,
+      cls,
+      classStudents,
+      classSubjects: subjectsList,
+      classEnrollments,
+      classGrades: classSourceGrades,
+      academicYearId: effectiveYearId,
+      term,
+      rankingPolicy,
+    });
 
     // Attendance summary for the term
     let scopedAttendance = studentAttendanceAll.filter((a) => a.term === term);
@@ -279,9 +385,9 @@ Deno.serve(async (req) => {
         ? Math.max(0, configuredOpened - timesPresentCount)
         : markedAbsentCount;
 
-    // Behaviour & skills ratings (auto-fill Attendance & Punctuality if enabled and attendance exists)
-    const characterRatings = {};
-    const skillsRatings = {};
+    // Behaviour & skills ratings
+    const characterRatings: Record<string, string> = {};
+    const skillsRatings: Record<string, string> = {};
     if (school.auto_rate_attendance_skills !== false && timesSchoolOpened > 0) {
       const attPct = (timesPresent / timesSchoolOpened) * 100;
       skillsRatings["Attendance"] = ratingLetterFromPct(attPct);
@@ -312,13 +418,24 @@ Deno.serve(async (req) => {
       ? `${homeroomTeacher.full_name} / ${issueDate}`
       : issueDate;
 
-    const termLabel = term.replace("_", " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    const termLabel = term.replace("_", " ").replace(/\b\w/g, (c: string) => c.toUpperCase());
     const sessionName =
       (school.report_session_override || "").trim() || matchedYear?.name || "";
 
     const genderDisplay = student.gender
       ? student.gender.charAt(0).toUpperCase() + student.gender.slice(1)
       : "—";
+
+    let departmentDisplay = "";
+    if (resolved.isSeniorSecondary && resolved.departmentCode) {
+      const matchedDept = schoolDepartments.find(
+        (d) => normalizeDepartmentCode(d.code || d.name) === resolved.departmentCode
+      );
+      departmentDisplay =
+        matchedDept?.name ||
+        BUILTIN_DEPT_NAMES[resolved.departmentCode] ||
+        resolved.departmentCode.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+    }
 
     const reportCard = {
       student: {
@@ -330,6 +447,7 @@ Deno.serve(async (req) => {
         age: computeAge(student.date_of_birth, student.age),
         date_of_birth: student.date_of_birth || null,
         class_name: cls?.name || "—",
+        department: departmentDisplay || null,
       },
       school: {
         name: (school.report_school_name || "").trim() || school.name,
@@ -372,20 +490,23 @@ Deno.serve(async (req) => {
         total_marks: Math.round(totalMarks * 10) / 10,
         cumulative_score: Math.round(totalMarks * 10) / 10,
         max_possible: maxPossible,
+        enrolled_subjects_count: subjectRows.length,
         average,
-        class_average: classAverage,
+        class_average: ranking.cohortAverage,
         overall_grade: overallGrade,
         overall_remark: overallRemark,
-        class_position: classPosition,
-        class_position_ordinal: formatOrdinal(classPosition),
-        total_students: numberInClass,
-        number_in_class: numberInClass,
+        class_position: ranking.position,
+        class_position_ordinal: ranking.position ? formatOrdinal(ranking.position) : "—",
+        total_students: ranking.cohortSize,
+        number_in_class: ranking.cohortSize,
+        ranking_policy: rankingPolicy,
+        ranking_scope: ranking.rankingScope,
         principal_remark: principalRemark,
       },
     };
 
     return Response.json({ report_card: reportCard });
-  } catch (error) {
+  } catch (error: any) {
     return Response.json({ error: error.message }, { status: 500 });
   }
 });
