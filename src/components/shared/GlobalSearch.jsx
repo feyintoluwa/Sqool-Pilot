@@ -21,7 +21,7 @@ function Highlight({ text = "", query = "" }) {
   );
 }
 
-export default function GlobalSearch() {
+export default function GlobalSearch({ renderTrigger, disableShortcut = false } = {}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const inputRef = useRef(null);
@@ -31,7 +31,7 @@ export default function GlobalSearch() {
   // Ctrl+K / Cmd+K to open
   useEffect(() => {
     const handler = (e) => {
-      if ((e.ctrlKey || e.metaKey) && e.key === "k") {
+      if (!disableShortcut && (e.ctrlKey || e.metaKey) && e.key === "k") {
         e.preventDefault();
         setOpen((v) => !v);
       }
@@ -39,7 +39,7 @@ export default function GlobalSearch() {
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, []);
+  }, [disableShortcut]);
 
   useEffect(() => {
     if (open) setTimeout(() => inputRef.current?.focus(), 50);
@@ -123,6 +123,9 @@ export default function GlobalSearch() {
   }, [query, students, teachers, classes]);
 
   if (!open) {
+    if (renderTrigger) {
+      return renderTrigger({ openSearch: () => setOpen(true) });
+    }
     return (
       <button
         onClick={() => setOpen(true)}
