@@ -85,11 +85,13 @@ export default function DashboardLayout() {
             </Button>
             <div className="flex-1 min-w-0 flex items-center gap-2">
               <AppHeaderLogo className="w-[42vw] max-w-56 h-auto shrink-0" />
+              {!(role === "admin" && context?.role === "owner") && (
               <span
                 className={`shrink-0 h-2 w-2 rounded-full ${roleDotClass}`}
                 title={`${roleLabel} Portal`}
                 aria-label={`${roleLabel} Portal`}
                 role="img" />
+              )}
             </div>
             <GlobalSearch />
             <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/9012c0d60_generated_image.png"
