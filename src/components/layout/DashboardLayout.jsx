@@ -40,7 +40,8 @@ export default function DashboardLayout() {
 
   // Sub-admins only reach the areas granted to them — direct links included
   const access = resolveRouteAccess(context, location.pathname);
-  const isAdminDashboard = role === "admin" && location.pathname === "/admin";
+  const isAdminDashboard =
+    role === "admin" && (location.pathname === "/admin" || location.pathname === "/admin/students");
 
   const _now = new Date();
   const _hour = _now.getHours();
