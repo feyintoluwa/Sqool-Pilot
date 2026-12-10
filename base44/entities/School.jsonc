@@ -41,6 +41,11 @@
       "type": "string",
       "description": "City or town where the school is located"
     },
+    "address": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Full street address of the school, set by the school admin in Settings"
+    },
     "admin_email": {
       "type": "string",
       "description": "Email of the admin user who registered the school",
