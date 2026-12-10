@@ -1,0 +1,47 @@
+{
+  "name": "Department",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school this department belongs to"
+    },
+    "name": {
+      "type": "string",
+      "description": "Display name of the department (e.g. Science, Arts, Commercial, Technical)"
+    },
+    "code": {
+      "type": "string",
+      "description": "Normalized slug identifier stored on Student.department (e.g. science, arts, commercial)"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Optional summary of this academic department"
+    },
+    "is_default": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this is one of the standard seeded departments"
+    }
+  },
+  "required": [
+    "school_id",
+    "name",
+    "code"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
+}
