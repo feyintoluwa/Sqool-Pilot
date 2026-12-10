@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Label } from "@/components/ui/label";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 
-export default function StudentActionsMenu({ student, classes, onTransfer, onPromote, onDeactivate, onDelete }) {
+export default function StudentActionsMenu({ student, classes, onTransfer, onPromote, onDeactivate, onDelete, trigger }) {
   const [transferOpen, setTransferOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [newClassId, setNewClassId] = useState(student.class_id || "");
@@ -18,9 +18,11 @@ export default function StudentActionsMenu({ student, classes, onTransfer, onPro
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
-            <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          {trigger || (
+            <Button variant="ghost" size="icon" className="h-8 w-8" onClick={(e) => e.stopPropagation()}>
+              <MoreHorizontal className="h-4 w-4" />
+            </Button>
+          )}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-44">
           <DropdownMenuItem onClick={(e) => { e.stopPropagation(); setTransferOpen(true); }}>
