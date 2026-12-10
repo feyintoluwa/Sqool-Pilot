@@ -1,0 +1,56 @@
+{
+  "name": "StudentTermComment",
+  "type": "object",
+  "properties": {
+    "student_id": {
+      "type": "string"
+    },
+    "class_id": {
+      "type": "string"
+    },
+    "school_id": {
+      "type": "string"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3"
+      ],
+      "default": "term_1"
+    },
+    "academic_year_id": {
+      "type": "string"
+    },
+    "teacher_id": {
+      "type": "string",
+      "description": "Teacher who last wrote or edited the comment"
+    },
+    "comment": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "One overall teacher comment for the student's whole report card for the term"
+    }
+  },
+  "required": [
+    "student_id",
+    "class_id",
+    "school_id",
+    "term"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
+}
