@@ -51,7 +51,8 @@ export default function DashboardLayout() {
         location.pathname === "/admin/subjects" ||
         location.pathname === "/admin/departments" ||
         location.pathname === "/admin/report-card-settings")) ||
-    (role === "teacher" && location.pathname === "/teacher");
+    (role === "teacher" && location.pathname === "/teacher") ||
+    (role === "parent" && location.pathname === "/parent");
 
   const _now = new Date();
   const _hour = _now.getHours();
