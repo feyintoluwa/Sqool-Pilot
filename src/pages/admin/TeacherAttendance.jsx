@@ -951,6 +951,7 @@ export default function AdminTeacherAttendance() {
                   periodLabel={periodLabel}
                   dateRange={elapsedDateRange}
                   calendarData={calendarData}
+                  staffCount={periodStats.staffCount}
                 />
               </section>
 
