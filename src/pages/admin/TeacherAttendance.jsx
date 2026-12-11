@@ -315,7 +315,18 @@ export default function AdminTeacherAttendance() {
                   ) : (
                     records.map((r) => (
                       <TableRow key={r.id}>
-                        <TableCell className="font-medium">{r.teacher_name}</TableCell>
+                        <TableCell className="font-medium">
+                          {r.teacher_id ? (
+                            <Link
+                              to={`/admin/teachers/${r.teacher_id}`}
+                              className="text-primary hover:underline"
+                            >
+                              {r.teacher_name}
+                            </Link>
+                          ) : (
+                            r.teacher_name
+                          )}
+                        </TableCell>
                         <TableCell>{r.clock_in_time || "—"}</TableCell>
                         <TableCell>
                           {r.clock_out_time || (
@@ -356,15 +367,19 @@ export default function AdminTeacherAttendance() {
               </div>
               <div className="divide-y divide-border">
                 {absentTeachers.map((t) => (
-                  <div key={t.id} className="px-5 py-3 flex items-center gap-3">
-                    <div className="h-8 w-8 rounded-full bg-red-100 flex items-center justify-center text-sm font-semibold text-red-600">
+                  <Link
+                    key={t.id}
+                    to={`/admin/teachers/${t.id}`}
+                    className="px-5 py-3 flex items-center gap-3 hover:bg-muted/40 transition-colors"
+                  >
+                    <div className="h-8 w-8 rounded-none bg-red-100 flex items-center justify-center text-sm font-semibold text-red-600">
                       {t.full_name?.charAt(0)}
                     </div>
                     <div>
-                      <p className="text-sm font-medium">{t.full_name}</p>
+                      <p className="text-sm font-medium hover:underline">{t.full_name}</p>
                       <p className="text-xs text-muted-foreground">{t.subject || t.email}</p>
                     </div>
-                  </div>
+                  </Link>
                 ))}
               </div>
             </div>
@@ -441,7 +456,18 @@ export default function AdminTeacherAttendance() {
                             <TableCell className="text-sm text-muted-foreground whitespace-nowrap">
                               {r.date}
                             </TableCell>
-                            <TableCell className="font-medium">{r.teacher_name}</TableCell>
+                            <TableCell className="font-medium">
+                              {r.teacher_id ? (
+                                <Link
+                                  to={`/admin/teachers/${r.teacher_id}`}
+                                  className="text-primary hover:underline"
+                                >
+                                  {r.teacher_name}
+                                </Link>
+                              ) : (
+                                r.teacher_name
+                              )}
+                            </TableCell>
                             <TableCell className="whitespace-nowrap">{r.clock_in_time || "—"}</TableCell>
                             <TableCell className="whitespace-nowrap">
                               {r.clock_out_time || (
