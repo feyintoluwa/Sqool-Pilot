@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate } from "@/lib/schoolCalendar";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
 import { format } from "date-fns";
 import { MapPin, Loader2, ExternalLink, LogIn, ScanFace } from "@/lib/icons";
@@ -67,7 +69,10 @@ export default function SwipeToClockInBar() {
     refetchInterval: 30000,
   });
 
-  const config = configs[0];
+  const { calendarData } = useSchoolCalendar();
+  const isTodayClosed = !classifyDate(today, calendarData).isExpectedSchoolDay;
+
+  const config = configs.find((c) => c.setup_completed) || configs[0];
   const todayRecord = todayRecords[0];
   const fenceConfig = resolveFence(config, teacherLevel);
 
@@ -80,7 +85,7 @@ export default function SwipeToClockInBar() {
     : false;
 
   const faceReady = !!teacher?.reference_photo_url && teacher?.photo_status !== "pending_approval" && teacher?.photo_status !== "rejected";
-  const shouldShow = !loading && !!teacher && !!config && !todayRecord && inWindow;
+  const shouldShow = !loading && !!teacher && !!config && !todayRecord && inWindow && !isTodayClosed;
 
   // Start/stop GPS watch based on bar visibility
   useEffect(() => {
