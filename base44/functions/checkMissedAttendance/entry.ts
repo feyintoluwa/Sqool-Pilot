@@ -62,17 +62,18 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      // Get all classes for this school
-      const classes = await base44.asServiceRole.entities.Class.filter({ school_id: school.id });
-
       // Get attendance submitted today
       const todayAttendance = await base44.asServiceRole.entities.Attendance.filter({
         school_id: school.id,
         date: today,
       });
 
-      const submittedClassIds = new Set(todayAttendance.map((a) => a.class_id));
-      const missedClasses = classes.filter((c) => !submittedClassIds.has(c.id));
+      // Classes that have NOT submitted attendance today — excluded by the read itself
+      const submittedClassIds = todayAttendance.map((a) => a.class_id);
+      const missedClasses = await base44.asServiceRole.entities.Class.filter({
+        school_id: school.id,
+        id: { $nin: submittedClassIds },
+      });
 
       if (missedClasses.length === 0) continue;
 

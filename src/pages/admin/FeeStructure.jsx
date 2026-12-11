@@ -173,27 +173,28 @@ export default function FeeStructure() {
         if (affectedClassIds.length === 0) return;
 
         // Find active students in affected classes, filtered by gender/religion targeting
-        const students = await base44.entities.Student.filter({ school_id: schoolId });
         const gVal = fee.gender_filter_value || "all";
         const gMode = fee.gender_filter_mode || "apply_to";
         const rVal = fee.religion_filter_value || "all";
         const rMode = fee.religion_filter_mode || "apply_to";
-        const affectedStudents = students.filter(s => {
-          if (s.status !== "active" || !affectedClassIds.includes(s.class_id)) return false;
-          if (gVal !== "all") {
-            const matches = s.gender === gVal;
-            if (gMode === "apply_to" && !matches) return false;
-            if (gMode === "exclude" && matches) return false;
-          }
-          if (rVal !== "all") {
-            const matches = s.religion === rVal;
-            if (rMode === "apply_to" && !matches) return false;
-            if (rMode === "exclude" && matches) return false;
-          }
-          const deptValues = fee.department_filter_values || [];
-          if (deptValues.length > 0 && !deptValues.includes(s.department)) return false;
-          return true;
-        });
+        const deptValues = fee.department_filter_values || [];
+
+        const studentQuery = {
+          school_id: schoolId,
+          status: "active",
+          class_id: { $in: affectedClassIds },
+        };
+        if (gVal !== "all") {
+          studentQuery.gender = gMode === "exclude" ? { $ne: gVal } : gVal;
+        }
+        if (rVal !== "all") {
+          studentQuery.religion = rMode === "exclude" ? { $ne: rVal } : rVal;
+        }
+        if (deptValues.length > 0) {
+          studentQuery.department = { $in: deptValues };
+        }
+
+        const affectedStudents = await base44.entities.Student.filter(studentQuery);
 
         if (affectedStudents.length === 0) return;
 
@@ -230,12 +231,12 @@ export default function FeeStructure() {
 
         // Notify parents of affected students
         const affectedStudentIds = affectedStudents.map(s => s.id);
-        const parentLinks = await base44.entities.ParentStudentLink.filter({ school_id: schoolId });
+        const parentLinks = await base44.entities.ParentStudentLink.filter({
+          school_id: schoolId,
+          student_id: { $in: affectedStudentIds },
+        });
         const parentEmails = [...new Set(
-          parentLinks
-            .filter(l => affectedStudentIds.includes(l.student_id))
-            .map(l => l.parent_email)
-            .filter(Boolean)
+          parentLinks.map(l => l.parent_email).filter(Boolean)
         )];
 
         if (parentEmails.length === 0) return;

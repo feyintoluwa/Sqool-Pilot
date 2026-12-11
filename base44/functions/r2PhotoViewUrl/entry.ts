@@ -31,8 +31,11 @@ export default async function (req: Request): Promise<Response> {
     // A teacher may view their own reference photo (e.g. while re-submitting).
     let ownTeacherId: string | null = null;
     if (!isPlatformAdmin && !isSchoolAdmin && schoolId) {
-      const teachers = await base44.asServiceRole.entities.Teacher.filter({ user_id: user.id });
-      ownTeacherId = teachers.find((t: any) => t.school_id === schoolId)?.id || null;
+      const teachers = await base44.asServiceRole.entities.Teacher.filter({
+        user_id: user.id,
+        school_id: schoolId,
+      });
+      ownTeacherId = teachers[0]?.id || null;
     }
 
     const urls: Record<string, string> = {};

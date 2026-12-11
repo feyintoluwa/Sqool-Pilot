@@ -22,17 +22,15 @@ export default function TeacherNotices() {
 
   useEffect(() => { markRead("notice"); }, []);
 
-  const { data: notices = [], isLoading } = useQuery({
-    queryKey: ["notices", school?.id],
+  const { data: visible = [], isLoading } = useQuery({
+    queryKey: ["notices", school?.id, "teachers"],
     queryFn: () =>
-      base44.entities.Notice.filter({ school_id: school.id }),
+      base44.entities.Notice.filter({
+        school_id: school.id,
+        target_audience: { $in: ["all", "teachers"] },
+      }),
     enabled: !!school,
   });
-
-  // Show notices targeted at teachers or all
-  const visible = notices.filter(
-    (n) => n.target_audience === "teachers" || n.target_audience === "all"
-  );
 
   return (
     <div>

@@ -42,7 +42,10 @@ export default async function (req) {
     const school = schools[0];
     const schoolName = school?.name || 'Unknown School';
 
-    const platformAdmins = await base44.asServiceRole.entities.User.filter({ role: 'admin' });
+    const recipients = await base44.asServiceRole.entities.User.filter({
+      role: 'admin',
+      email: { $exists: true },
+    });
 
     const subject = `[Sqool Pilot] New Payment Submitted — ${schoolName}`;
     const body = `
@@ -59,7 +62,6 @@ Please log in to the Sqool Pilot platform dashboard to review and approve this s
 — Sqool Pilot System
     `.trim();
 
-    const recipients = platformAdmins.filter((admin) => admin.email);
     for (let i = 0; i < recipients.length; i += 6) {
       await Promise.allSettled(
         recipients.slice(i, i + 6).map((admin) =>

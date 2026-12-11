@@ -17,15 +17,15 @@ export default function ParentNotices() {
 
   useEffect(() => { markRead("notice"); }, []);
 
-  const { data: notices = [] } = useQuery({
-    queryKey: ["notices", schoolId],
-    queryFn: () => base44.entities.Notice.filter({ school_id: schoolId }),
+  const { data: visibleNotices = [] } = useQuery({
+    queryKey: ["notices", schoolId, "parents"],
+    queryFn: () =>
+      base44.entities.Notice.filter({
+        school_id: schoolId,
+        target_audience: { $in: ["all", "parents"] },
+      }),
     enabled: !!schoolId,
   });
-
-  const visibleNotices = notices.filter(
-    (n) => n.target_audience === "all" || n.target_audience === "parents"
-  );
 
   const priorityColors = {
     low: "bg-secondary text-secondary-foreground",

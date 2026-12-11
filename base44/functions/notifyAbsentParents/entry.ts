@@ -1,5 +1,4 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 
 // Called from the teacher attendance page after a submission is saved.
 // The caller cannot state who was absent: absences are re-read from the saved
@@ -41,8 +40,11 @@ Deno.serve(async (req) => {
 
     let authorized = isPlatformAdmin;
     if (!authorized) {
-      const teachers = await base44.asServiceRole.entities.Teacher.filter({ user_id: user.id });
-      const teacher = teachers.find((t: any) => t.school_id === schoolId);
+      const teachers = await base44.asServiceRole.entities.Teacher.filter({
+        user_id: user.id,
+        school_id: schoolId,
+      });
+      const teacher = teachers[0];
       if (teacher) {
         authorized =
           classRecord.teacher_id === teacher.id ||
@@ -59,10 +61,9 @@ Deno.serve(async (req) => {
       school_id: schoolId,
       class_id,
       date,
+      status: 'absent',
     });
-    const absentStudentIds = new Set(
-      savedRecords.filter((r: any) => r.status === 'absent').map((r: any) => r.student_id),
-    );
+    const absentStudentIds = new Set(savedRecords.map((r: any) => r.student_id));
     if (absentStudentIds.size === 0) {
       return Response.json({ success: true, notified: 0 });
     }
@@ -83,8 +84,10 @@ Deno.serve(async (req) => {
     // Preload all parent-student links for this school in one query
     // Only school-approved guardians are contacted; pending or rejected
     // self-claims must not learn about a child's attendance.
-    const allLinks = (await base44.asServiceRole.entities.ParentStudentLink.filter({ school_id: schoolId }))
-      .filter(isApprovedLink);
+    const allLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({
+      school_id: schoolId,
+      $or: [{ status: 'approved' }, { status: { $exists: false } }],
+    });
     const linksByStudent = {};
     for (const link of allLinks) {
       if (!linksByStudent[link.student_id]) linksByStudent[link.student_id] = [];

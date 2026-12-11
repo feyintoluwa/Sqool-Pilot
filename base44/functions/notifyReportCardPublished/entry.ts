@@ -1,6 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { canManageReports } from '../../shared/schoolAdminAccess.ts';
-import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 
 // Called from the admin Grades page when report cards are published.
 // Creates in-app notifications for parents via the service role (no email).
@@ -49,10 +48,11 @@ export default async function (req) {
     // All linked parents for these students, in one query.
     // Only school-approved guardians are notified — a pending or rejected
     // self-claim must not be told about a child's report card.
-    const allLinks = (await base44.asServiceRole.entities.ParentStudentLink.filter({
+    const allLinks = await base44.asServiceRole.entities.ParentStudentLink.filter({
       school_id,
       student_id: { $in: studentIds },
-    })).filter(isApprovedLink);
+      $or: [{ status: 'approved' }, { status: { $exists: false } }],
+    });
     const linksByStudent = new Map();
     for (const link of allLinks) {
       if (!linksByStudent.has(link.student_id)) linksByStudent.set(link.student_id, []);

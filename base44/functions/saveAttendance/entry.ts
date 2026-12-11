@@ -64,8 +64,11 @@ Deno.serve(async (req) => {
     }
 
     // The caller's teacher record is the source of truth for school and identity.
-    const teachers = await base44.asServiceRole.entities.Teacher.filter({ user_id: user.id });
-    const teacher = teachers.find((t: any) => t.school_id === school_id);
+    const teachers = await base44.asServiceRole.entities.Teacher.filter({
+      user_id: user.id,
+      school_id,
+    });
+    const teacher = teachers[0];
     if (!teacher) {
       return Response.json({ error: 'Teacher not found for this school' }, { status: 403 });
     }
@@ -98,9 +101,12 @@ Deno.serve(async (req) => {
       }
     } else {
       // Past dates require an admin unlock for this class (or all classes).
-      const unlocks = await base44.asServiceRole.entities.AttendanceUnlock.filter({ school_id: schoolId, date });
-      const unlocked = unlocks.some((u: any) => u.class_id === 'all' || u.class_id === class_id);
-      if (!unlocked) {
+      const unlocks = await base44.asServiceRole.entities.AttendanceUnlock.filter({
+        school_id: schoolId,
+        date,
+        class_id: { $in: ['all', class_id] },
+      });
+      if (unlocks.length === 0) {
         return Response.json(
           { error: 'This date is locked. Ask your admin to unlock it.' },
           { status: 403 },
