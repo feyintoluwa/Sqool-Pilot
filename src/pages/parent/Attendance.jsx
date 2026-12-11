@@ -2,6 +2,8 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate, filterExpectedSchoolDayRecords, getClosedLabel } from "@/lib/schoolCalendar";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, getDay, isToday } from "date-fns";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -37,6 +39,8 @@ export default function ParentAttendance() {
     enabled: !!activeChildId && !!schoolId,
   });
 
+  const { calendarData } = useSchoolCalendar(schoolId);
+
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
   const days = eachDayOfInterval({ start: monthStart, end: monthEnd });
@@ -44,13 +48,20 @@ export default function ParentAttendance() {
 
   const getStatusForDay = (day) => {
     const dateStr = format(day, "yyyy-MM-dd");
-    return attendance.find((a) => a.date === dateStr)?.status;
+    const dayInfo = classifyDate(dateStr, calendarData);
+    if (!dayInfo.isExpectedSchoolDay) {
+      return { status: "closed", label: getClosedLabel(dayInfo), isWeekend: dayInfo.status === "weekend" };
+    }
+    const rec = attendance.find((a) => a.date === dateStr);
+    return rec ? { status: rec.status, label: rec.status, isWeekend: false } : null;
   };
 
-  const total = attendance.length;
-  const presentCount = attendance.filter((a) => ["present", "late", "excused"].includes(a.status)).length;
-  const absentCount = attendance.filter((a) => a.status === "absent").length;
-  const lateCount = attendance.filter((a) => a.status === "late").length;
+  // Exclude closed days and holidays from attendance rate & counts
+  const validAttendance = filterExpectedSchoolDayRecords(attendance, calendarData);
+  const total = validAttendance.length;
+  const presentCount = validAttendance.filter((a) => ["present", "late", "excused"].includes(a.status)).length;
+  const absentCount = validAttendance.filter((a) => a.status === "absent").length;
+  const lateCount = validAttendance.filter((a) => a.status === "late").length;
   const pct = total > 0 ? Math.round((presentCount / total) * 100) : 0;
 
   if (loading) return <AppLoader />;
@@ -116,15 +127,23 @@ export default function ParentAttendance() {
         <div className="grid grid-cols-7 gap-0.5 sm:gap-1">
           {Array(startOffset).fill(null).map((_, i) => <div key={`e-${i}`} />)}
           {days.map((day) => {
-            const status = getStatusForDay(day);
+            const info = getStatusForDay(day);
+            const status = info?.status;
+            const isClosed = status === "closed";
             return (
               <div key={day.toISOString()}
-                className={cn("aspect-square flex flex-col items-center justify-center rounded-lg sm:rounded-xl",
+                title={info?.label || undefined}
+                className={cn("aspect-square flex flex-col items-center justify-center rounded-none",
                   isToday(day) && "ring-2 ring-primary",
+                  isClosed ? "bg-slate-100 dark:bg-slate-800/50 text-muted-foreground" :
                   status ? STATUS_STYLE[status] : "hover:bg-muted/50"
                 )}>
                 <span className={`text-xs font-medium ${isToday(day) ? "text-primary" : ""}`}>{format(day, "d")}</span>
-                {status && <div className={`h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full mt-0.5 ${STATUS_DOT[status]}`} />}
+                {isClosed && !info.isWeekend ? (
+                  <div className="h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full mt-0.5 bg-slate-400" />
+                ) : status && !isClosed ? (
+                  <div className={`h-1 w-1 sm:h-1.5 sm:w-1.5 rounded-full mt-0.5 ${STATUS_DOT[status]}`} />
+                ) : null}
               </div>
             );
           })}
@@ -137,6 +156,10 @@ export default function ParentAttendance() {
               <span className="capitalize">{status}</span>
             </div>
           ))}
+          <div className="flex items-center gap-1.5">
+            <div className="h-2.5 w-2.5 rounded-full bg-slate-400" />
+            <span>Closed / Holiday</span>
+          </div>
         </div>
       </Card>
     </div>
