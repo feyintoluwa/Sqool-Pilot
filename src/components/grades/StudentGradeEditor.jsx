@@ -16,13 +16,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
-import { Lock, Unlock, Save, Send, AlertTriangle } from "@/lib/icons";
+import { Lock, Unlock, Save, Send, AlertTriangle, Sparkles, Check } from "@/lib/icons";
 import StudentReportCardButton from "./StudentReportCardButton";
 import { DEFAULT_GRADING_KEY } from "@/lib/reportCardPdf";
 import {
   resolveStudentEnrolledSubjects,
   normalizeSubjectKey,
 } from "@/lib/subjectEnrollment";
+import { generateAutomatedTeacherComments } from "@/lib/automatedTeacherComments";
 import { toast } from "sonner";
 
 function hasScoreInput(row) {
@@ -381,6 +382,31 @@ export default function StudentGradeEditor({
 
   const incompleteRowsCount = rows.filter((r) => !hasScoreInput(r)).length;
 
+  const automatedComments = useMemo(() => {
+    const scored = rows
+      .filter(hasScoreInput)
+      .map((r) => {
+        const ca1 = parseFloat(r.ca1) || 0;
+        const ca2 = parseFloat(r.ca2) || 0;
+        const exam = parseFloat(r.exam) || 0;
+        const total = Math.round((ca1 + ca2 + exam) * 10) / 10;
+        return {
+          subject: r.subject,
+          ca1,
+          ca2,
+          exam,
+          total,
+          grade: gradeFor(total),
+        };
+      });
+    return generateAutomatedTeacherComments({
+      studentName: student?.full_name || "",
+      subjectScores: scored,
+      weights,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rows, student?.full_name, weights, gradeScale]);
+
   const statusBadge = isPublished ? (
     <Badge className="bg-emerald-50 text-emerald-700 rounded-none">Published</Badge>
   ) : isLocked ? (
@@ -517,14 +543,47 @@ export default function StudentGradeEditor({
           )}
 
           {rows.length > 0 && !isLoading && (
-            <div className="space-y-1.5">
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Teacher's comment
-              </label>
+            <div className="space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                  <Sparkles className="h-3.5 w-3.5 text-primary" />
+                  Teacher&apos;s comment (Use automated or overwrite)
+                </label>
+              </div>
+              {automatedComments.length > 0 && isEditable && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
+                  {automatedComments.map((opt, idx) => {
+                    const selected = commentText.trim() === opt.text.trim();
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        disabled={busy}
+                        onClick={() => setCommentText(opt.text)}
+                        className={`text-left p-2 border text-xs transition-colors ${
+                          selected
+                            ? "border-primary bg-primary/5"
+                            : "border-border bg-card hover:bg-muted/40"
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1 mb-0.5">
+                          <span className="text-[10px] font-bold uppercase text-primary">
+                            Option {idx + 1} · {opt.label}
+                          </span>
+                          {selected && <Check className="h-3 w-3 text-primary" />}
+                        </div>
+                        <p className="text-[11px] leading-snug text-foreground line-clamp-2">
+                          {opt.text}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
               <Textarea
                 value={commentText}
                 onChange={(e) => setCommentText(e.target.value)}
-                placeholder="One comment for this student's whole report card..."
+                placeholder="Select an automated comment above or write a custom comment for this student's report card..."
                 rows={2}
                 maxLength={1000}
                 disabled={!isEditable || busy}
