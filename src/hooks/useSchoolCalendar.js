@@ -7,40 +7,41 @@ import { useSchoolContext } from "./useSchoolContext";
  * public holidays, calendar events, and admin overrides.
  * Returns a unified `calendarData` object ready for classifyDate() etc.
  */
-export function useSchoolCalendar() {
+export function useSchoolCalendar(schoolIdOverride) {
   const { school } = useSchoolContext();
+  const schoolId = schoolIdOverride || school?.id || null;
 
-  const { data: holidays = [] } = useQuery({
-    queryKey: ["public-holidays", school?.id],
+  const { data: holidays = [], isLoading: holidaysLoading } = useQuery({
+    queryKey: ["public-holidays", schoolId],
     queryFn: () =>
-      school
-        ? base44.entities.PublicHoliday.filter({ school_id: school.id }).then((r) =>
+      schoolId
+        ? base44.entities.PublicHoliday.filter({ school_id: schoolId }, undefined, 500).then((r) =>
             Array.isArray(r) ? r : r.items || []
           )
         : [],
-    enabled: !!school,
+    enabled: !!schoolId,
   });
 
-  const { data: events = [] } = useQuery({
-    queryKey: ["calendar-events", school?.id],
+  const { data: events = [], isLoading: eventsLoading } = useQuery({
+    queryKey: ["calendar-events", schoolId],
     queryFn: () =>
-      school
-        ? base44.entities.CalendarEvent.filter({ school_id: school.id }).then((r) =>
+      schoolId
+        ? base44.entities.CalendarEvent.filter({ school_id: schoolId }, undefined, 500).then((r) =>
             Array.isArray(r) ? r : r.items || []
           )
         : [],
-    enabled: !!school,
+    enabled: !!schoolId,
   });
 
-  const { data: overrides = [] } = useQuery({
-    queryKey: ["calendar-overrides", school?.id],
+  const { data: overrides = [], isLoading: overridesLoading } = useQuery({
+    queryKey: ["calendar-overrides", schoolId],
     queryFn: () =>
-      school
-        ? base44.entities.CalendarOverride.filter({ school_id: school.id }).then((r) =>
+      schoolId
+        ? base44.entities.CalendarOverride.filter({ school_id: schoolId }, undefined, 500).then((r) =>
             Array.isArray(r) ? r : r.items || []
           )
         : [],
-    enabled: !!school,
+    enabled: !!schoolId,
   });
 
   const calendarData = { holidays, events, overrides };
@@ -50,6 +51,6 @@ export function useSchoolCalendar() {
     events,
     overrides,
     calendarData,
-    loading: !holidays.length && !events.length && !overrides.length,
+    loading: holidaysLoading || eventsLoading || overridesLoading,
   };
 }
