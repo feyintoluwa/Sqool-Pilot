@@ -52,6 +52,11 @@
       "type": "boolean",
       "default": false,
       "description": "True when an admin manually drops an auto-allocated compulsory or department subject for this student in this term"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [
