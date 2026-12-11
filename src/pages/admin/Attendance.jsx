@@ -4,7 +4,17 @@ import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import AttendanceRangeSelector from "@/components/admin/AttendanceRangeSelector";
-import { getExpectedSchoolDays, countNonSchoolDays, classifyDateRange, DAY_STATUS, STATUS_LABELS, STATUS_COLORS } from "@/lib/schoolCalendar";
+import {
+  getExpectedSchoolDays,
+  countNonSchoolDays,
+  classifyDate,
+  classifyDateRange,
+  filterExpectedSchoolDayRecords,
+  getClosedLabel,
+  DAY_STATUS,
+  STATUS_LABELS,
+  STATUS_COLORS,
+} from "@/lib/schoolCalendar";
 import { format, subDays, parseISO, eachDayOfInterval } from "date-fns";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -46,15 +56,28 @@ export default function AdminAttendance() {
     enabled: !!school,
   });
 
-  // Attendance records for the selected report range (server-side date filter)
+  // Attendance records for the selected report range (paginated to stay within /v2/list limits)
   const { data: reportAttendance = [], isLoading: reportLoading } = useQuery({
     queryKey: ["attendance-range", school?.id, reportRange?.start, reportRange?.end],
     queryFn: async () => {
-      const res = await base44.entities.Attendance.filter(
-        { school_id: school.id, date: { $gte: reportRange.start, $lte: reportRange.end } },
-        { limit: 2000 }
-      );
-      return Array.isArray(res) ? res : res.items || [];
+      const query = { school_id: school.id, date: { $gte: reportRange.start, $lte: reportRange.end } };
+      try {
+        const all = [];
+        let cursor = null;
+        for (let pageIndex = 0; pageIndex < 20; pageIndex++) {
+          const opts = { sort: "date", limit: 500 };
+          if (cursor) opts.cursor = cursor;
+          const page = await base44.entities.Attendance.filter(query, opts);
+          const items = Array.isArray(page) ? page : page?.items || [];
+          all.push(...items);
+          if (Array.isArray(page) || !page?.next_cursor || items.length < 500) break;
+          cursor = page.next_cursor;
+        }
+        return all;
+      } catch {
+        const res = await base44.entities.Attendance.filter(query, "date", 5000);
+        return Array.isArray(res) ? res : res?.items || [];
+      }
     },
     enabled: !!school && !!reportRange,
   });
@@ -71,10 +94,15 @@ export default function AdminAttendance() {
     enabled: !!school,
   });
 
-  // Calendar-aware report stats (must be after students query)
+  // Calendar-aware report stats (clamp end to today so future days aren't counted as absent)
+  const todayStr = format(new Date(), "yyyy-MM-dd");
   const reportStats = useMemo(() => {
     if (!reportRange) return null;
-    const expectedDays = getExpectedSchoolDays(reportRange.start, reportRange.end, calendarData);
+    const effectiveEnd = reportRange.end > todayStr ? todayStr : reportRange.end;
+    const expectedDays =
+      reportRange.start <= effectiveEnd
+        ? getExpectedSchoolDays(reportRange.start, effectiveEnd, calendarData)
+        : [];
     const nonSchoolCounts = countNonSchoolDays(reportRange.start, reportRange.end, calendarData);
     const expectedSet = new Set(expectedDays);
 
@@ -181,21 +209,32 @@ export default function AdminAttendance() {
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
   const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
 
-  // Daily view
+  // Daily view + calendar closure status
+  const dailyClassification = useMemo(
+    () => classifyDate(date, calendarData),
+    [date, calendarData]
+  );
+  const isDailyClosed = !dailyClassification.isExpectedSchoolDay;
+
   const dailyAttendance = attendance.filter((a) => {
     if (a.date !== date) return false;
     if (selectedClass !== "all" && a.class_id !== selectedClass) return false;
     return true;
   });
 
-  const presentCount = dailyAttendance.filter((a) => a.status === "present").length;
-  const absentCount = dailyAttendance.filter((a) => a.status === "absent").length;
-  const lateCount = dailyAttendance.filter((a) => a.status === "late").length;
-  const excusedCount = dailyAttendance.filter((a) => a.status === "excused").length;
+  const presentCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "present").length;
+  const absentCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "absent").length;
+  const lateCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "late").length;
+  const excusedCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "excused").length;
 
-  // Per-student attendance stats
+  // Per-student attendance stats (excluding closed school days & holidays)
+  const validSchoolDayAttendance = useMemo(
+    () => filterExpectedSchoolDayRecords(attendance, calendarData),
+    [attendance, calendarData]
+  );
+
   const studentStats = students.map((s) => {
-    const records = attendance.filter((a) => a.student_id === s.id);
+    const records = validSchoolDayAttendance.filter((a) => a.student_id === s.id);
     const presentDays = records.filter((a) => ["present", "late", "excused"].includes(a.status)).length;
     const pct = records.length > 0 ? Math.round((presentDays / records.length) * 100) : 0;
     return { ...s, totalDays: records.length, presentDays, pct };
@@ -203,13 +242,23 @@ export default function AdminAttendance() {
 
   const lowAttendance = studentStats.filter((s) => s.totalDays > 0 && s.pct < threshold);
 
-  // Heatmap: last 30 days
+  // Heatmap: last 30 days (mark closed days / holidays distinctly)
   const last30 = eachDayOfInterval({ start: subDays(new Date(), 29), end: new Date() });
   const heatmapData = last30.map((day) => {
     const dateStr = format(day, "yyyy-MM-dd");
-    const dayRecs = attendance.filter((a) => a.date === dateStr && (selectedClass === "all" || a.class_id === selectedClass));
-    const pct = dayRecs.length > 0 ? Math.round((dayRecs.filter((a) => a.status === "present").length / dayRecs.length) * 100) : null;
-    return { date: dateStr, label: format(day, "d"), pct };
+    const dayInfo = classifyDate(dateStr, calendarData);
+    const isClosed = !dayInfo.isExpectedSchoolDay;
+    const dayRecs = isClosed
+      ? []
+      : attendance.filter((a) => a.date === dateStr && (selectedClass === "all" || a.class_id === selectedClass));
+    const pct = dayRecs.length > 0 ? Math.round((dayRecs.filter((a) => a.status === "present" || a.status === "late").length / dayRecs.length) * 100) : null;
+    return {
+      date: dateStr,
+      label: format(day, "d"),
+      pct,
+      isClosed,
+      closedLabel: isClosed ? getClosedLabel(dayInfo) : "",
+    };
   });
 
   const columns = [
@@ -290,6 +339,14 @@ export default function AdminAttendance() {
 
       {view === "daily" && (
         <>
+          {isDailyClosed && (
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-3.5 py-2.5 border border-border bg-muted/50 text-sm">
+              <span className="font-semibold text-foreground">{getClosedLabel(dailyClassification)}</span>
+              <span className="text-xs text-muted-foreground">
+                School is marked closed — excluded from attendance calculations (not counted as absent).
+              </span>
+            </div>
+          )}
           <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
             <div className="flex gap-2">
               <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-40 h-9 rounded-lg" />
@@ -302,15 +359,27 @@ export default function AdminAttendance() {
               </Select>
             </div>
             <div className="flex flex-wrap gap-2 lg:ml-auto">
-              {[["Present", presentCount, "bg-success/10 text-success"], ["Absent", absentCount, "bg-destructive/10 text-destructive"], ["Late", lateCount, "bg-warning/10 text-warning"], ["Excused", excusedCount, "bg-primary/10 text-primary"]].map(([label, count, color]) => (
-                <div key={label} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${color}`}>
-                  <span className="text-lg font-bold font-mono leading-none">{count}</span>
-                  <span className="text-xs font-medium">{label}</span>
+              {isDailyClosed ? (
+                <div className="flex items-center gap-2 px-3 py-1.5 border border-border bg-muted text-foreground">
+                  <span className="text-sm font-bold uppercase tracking-wide">Closed</span>
+                  <span className="text-xs text-muted-foreground">{dailyClassification.label || "Non-school day"}</span>
                 </div>
-              ))}
+              ) : (
+                [["Present", presentCount, "bg-success/10 text-success"], ["Absent", absentCount, "bg-destructive/10 text-destructive"], ["Late", lateCount, "bg-warning/10 text-warning"], ["Excused", excusedCount, "bg-primary/10 text-primary"]].map(([label, count, color]) => (
+                  <div key={label} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${color}`}>
+                    <span className="text-lg font-bold font-mono leading-none">{count}</span>
+                    <span className="text-xs font-medium">{label}</span>
+                  </div>
+                ))
+              )}
             </div>
           </div>
-          <DataTable columns={columns} data={dailyAttendance} isLoading={isLoading} emptyMessage="No attendance recorded for this date" />
+          <DataTable
+            columns={columns}
+            data={isDailyClosed ? [] : dailyAttendance}
+            isLoading={isLoading}
+            emptyMessage={isDailyClosed ? `${getClosedLabel(dailyClassification)} — school closed, no attendance required` : "No attendance recorded for this date"}
+          />
         </>
       )}
 
@@ -328,8 +397,9 @@ export default function AdminAttendance() {
           </div>
           <div className="grid grid-cols-10 gap-2">
             {heatmapData.map((d) => (
-              <div key={d.date} title={`${d.date}: ${d.pct !== null ? d.pct + "%" : "No data"}`}
-                className={cn("aspect-square rounded-lg flex flex-col items-center justify-center text-xs font-medium",
+              <div key={d.date} title={`${d.date}: ${d.isClosed ? d.closedLabel : d.pct !== null ? d.pct + "%" : "No data"}`}
+                className={cn("aspect-square rounded-none flex flex-col items-center justify-center text-xs font-medium border border-border/50",
+                  d.isClosed ? "bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300" :
                   d.pct === null ? "bg-muted text-muted-foreground" :
                   d.pct >= 90 ? "bg-success text-white" :
                   d.pct >= 75 ? "bg-success/30 text-success" :
@@ -337,16 +407,17 @@ export default function AdminAttendance() {
                   "bg-destructive/30 text-destructive"
                 )}>
                 <span>{d.label}</span>
-                {d.pct !== null && <span className="text-[9px]">{d.pct}%</span>}
+                {d.isClosed ? <span className="text-[8px] uppercase">Closed</span> : d.pct !== null && <span className="text-[9px]">{d.pct}%</span>}
               </div>
             ))}
           </div>
-          <div className="flex items-center gap-4 mt-4 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-success" />≥90%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-success/30" />75–89%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-warning/30" />50–74%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-destructive/30" />&lt;50%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 rounded bg-muted" />No data</div>
+          <div className="flex flex-wrap items-center gap-4 mt-4 text-xs text-muted-foreground">
+            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-success" />≥90%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-success/30" />75–89%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-warning/30" />50–74%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-destructive/30" />&lt;50%</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-slate-300 dark:bg-slate-700" />Closed / Holiday</div>
+            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-muted" />No data</div>
           </div>
         </Card>
       )}
