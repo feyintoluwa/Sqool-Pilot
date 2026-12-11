@@ -31,7 +31,19 @@ Deno.serve(async (req) => {
 
     const today = nowNigeria.toISOString().slice(0, 10);
 
-    const schools = await base44.asServiceRole.entities.School.list();
+    // Every school is swept, so page through all of them with the cursor
+    // instead of relying on a single capped read.
+    const schools: any[] = [];
+    let schoolCursor: string | null = null;
+    do {
+      const schoolPage = await base44.asServiceRole.entities.School.list({
+        sort: 'created_date',
+        limit: 100,
+        cursor: schoolCursor,
+      });
+      schools.push(...(schoolPage?.items || []));
+      schoolCursor = schoolPage?.has_more ? schoolPage.next_cursor || null : null;
+    } while (schoolCursor);
 
     let flaggedCount = 0;
 

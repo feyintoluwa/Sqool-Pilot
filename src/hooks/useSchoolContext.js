@@ -85,7 +85,7 @@ async function resolveContext(user) {
     // Load classes, school, and admin records in parallel (all independent)
     const [allClasses, schools, adminRecords] = await Promise.all([
       base44.entities.Class.filter({ school_id: t.school_id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }).then(r => r.items),
-      base44.entities.School.list(),
+      base44.entities.School.filter({ id: t.school_id }),
       base44.entities.SchoolAdmin.filter({ user_id: user.id, status: "active" }),
     ]);
     if (needsUpdate) {
@@ -105,7 +105,7 @@ async function resolveContext(user) {
       window.location.reload();
       return { school: null, teacher: t, teacherLevel: level };
     }
-    return { school: schools.find((s) => s.id === t.school_id) || null, teacher: t, teacherLevel: level };
+    return { school: schools[0] || null, teacher: t, teacherLevel: level };
   }
 
   return { school: null, teacher: null, teacherLevel: null };

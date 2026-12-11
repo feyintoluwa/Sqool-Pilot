@@ -67,7 +67,19 @@ export default async function(req: Request): Promise<Response> {
         } catch (_) {}
 
         try {
-          const allClasses = await base44.asServiceRole.entities.Class.filter({});
+          // Page through every class so teachers on later pages are still cleaned up
+          const allClasses: any[] = [];
+          let classCursor: string | null = null;
+          do {
+            const classPage = await base44.asServiceRole.entities.Class.filter({}, {
+              sort: 'created_date',
+              limit: 100,
+              cursor: classCursor,
+            });
+            allClasses.push(...(classPage?.items || []));
+            classCursor = classPage?.has_more ? classPage.next_cursor || null : null;
+          } while (classCursor);
+
           for (const cls of allClasses) {
             if (Array.isArray(cls.teacher_ids) && cls.teacher_ids.includes(teacherId)) {
               const updatedIds = cls.teacher_ids.filter((id) => id !== teacherId);
