@@ -7,6 +7,8 @@ import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { Pencil, Camera, Upload, Loader2, ShieldCheck, Trash2 } from "@/lib/icons";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { filterExpectedSchoolDayRecords } from "@/lib/schoolCalendar";
 import { useAuth } from "@/lib/AuthContext";
 import { useAdminPermissions } from "@/hooks/useAdminPermissions";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
@@ -431,10 +433,13 @@ export default function TeacherProfile() {
     return names.size;
   }, [teacherSubjectItems]);
 
+  const { calendarData } = useSchoolCalendar();
+
   const attendanceStats = useMemo(() => {
-    // Deduplicate by date
+    // Exclude closed school days / holidays and deduplicate by date
+    const validRecords = filterExpectedSchoolDayRecords(attendance, calendarData);
     const byDate = new Map();
-    attendance.forEach((a) => {
+    validRecords.forEach((a) => {
       if (a.date && !byDate.has(a.date)) byDate.set(a.date, a);
     });
     const uniqueDays = Array.from(byDate.values());
@@ -443,7 +448,7 @@ export default function TeacherProfile() {
     const late = uniqueDays.filter((a) => a.status !== "on_time").length;
     const punctualityPct = total > 0 ? Math.round((onTime / total) * 100) : null;
     return { total, onTime, late, punctualityPct };
-  }, [attendance]);
+  }, [attendance, calendarData]);
 
   const adminGrant = useMemo(
     () => (teacher?.user_id ? schoolAdmins.find((a) => a.user_id === teacher.user_id) : null),
