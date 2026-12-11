@@ -10,7 +10,12 @@ import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 import { usePendingClockInApprovals } from "@/hooks/usePendingClockInApprovals";
-import { getExpectedSchoolDays } from "@/lib/schoolCalendar";
+import {
+  getExpectedSchoolDays,
+  classifyDate,
+  filterExpectedSchoolDayRecords,
+  getClosedLabel,
+} from "@/lib/schoolCalendar";
 import AdminAttendanceSetupWizard from "@/components/attendance-setup/AdminAttendanceSetupWizard";
 import PendingPhotoApprovals from "@/components/admin/PendingPhotoApprovals";
 import PendingClockInApprovals from "@/components/admin/PendingClockInApprovals";
@@ -118,6 +123,11 @@ const ROW_STYLE = {
     tile: "bg-[#FEF3C7] text-[#78350F]",
     badge: "bg-[#FEF3C7] text-[#78350F]",
     label: "Leave",
+  },
+  closed: {
+    tile: "bg-[#E7E7F2] text-[#434654]",
+    badge: "bg-[#E7E7F2] text-[#434654]",
+    label: "Closed",
   },
 };
 
@@ -268,6 +278,14 @@ export default function AdminTeacherAttendance() {
     return "";
   }, [mode, date, monthYear, termKey, allTerms]);
 
+  // Calendar classification for selected daily date
+  const selectedDayInfo = useMemo(
+    () => classifyDate(date, calendarData),
+    [date, calendarData]
+  );
+  const isSelectedDayClosed = mode === "daily" && !selectedDayInfo.isExpectedSchoolDay;
+  const closedBannerLabel = getClosedLabel(selectedDayInfo);
+
   // Daily register rows: every staff member + any clocked-in record whose teacher_id isn't in teachers
   const dailyRows = useMemo(() => {
     const clockByTeacher = new Map();
@@ -278,7 +296,7 @@ export default function AdminTeacherAttendance() {
     });
 
     const seenTeacherIds = new Set();
-    const order = { in: 0, late: 1, absent: 2, leave: 3 };
+    const order = { in: 0, late: 1, closed: 2, absent: 3, leave: 4 };
 
     const buildClockedNote = (rec) => {
       const inTime = rec.clock_in_time ? rec.clock_in_time.slice(0, 5) : "—";
@@ -291,7 +309,15 @@ export default function AdminTeacherAttendance() {
       seenTeacherIds.add(t.id);
       const rec = clockByTeacher.get(t.id) || null;
       const onLeave = t.status === "inactive" && !rec;
-      const key = onLeave ? "leave" : rec ? (rec.status === "late" ? "late" : "in") : "absent";
+      const key = onLeave
+        ? "leave"
+        : rec
+          ? rec.status === "late"
+            ? "late"
+            : "in"
+          : isSelectedDayClosed
+            ? "closed"
+            : "absent";
       const tab = key === "late" ? "in" : key;
       const role =
         (t.department || "").trim() ||
@@ -302,7 +328,9 @@ export default function AdminTeacherAttendance() {
           ? t.leave_notes || "Approved leave"
           : rec
             ? buildClockedNote(rec)
-            : "Not clocked in";
+            : isSelectedDayClosed
+              ? `${selectedDayInfo.label || "School closed"} · Excluded`
+              : "Not clocked in";
       return { teacher: t, rec, key, tab, role, note };
     });
 
@@ -330,12 +358,12 @@ export default function AdminTeacherAttendance() {
         (a.rec?.clock_in_time || "99:99").localeCompare(b.rec?.clock_in_time || "99:99") ||
         (a.teacher.full_name || "").localeCompare(b.teacher.full_name || "")
     );
-  }, [teachers, sortedRecords]);
+  }, [teachers, sortedRecords, isSelectedDayClosed, selectedDayInfo.label]);
 
   const dailyCounts = useMemo(() => {
-    const c = { all: dailyRows.length, in: 0, onTime: 0, absent: 0, leave: 0, late: 0 };
+    const c = { all: dailyRows.length, in: 0, onTime: 0, absent: 0, closed: 0, leave: 0, late: 0 };
     dailyRows.forEach((r) => {
-      c[r.tab] += 1;
+      c[r.tab] = (c[r.tab] || 0) + 1;
       if (r.key === "in") c.onTime += 1;
       if (r.key === "late") c.late += 1;
     });
@@ -379,19 +407,25 @@ export default function AdminTeacherAttendance() {
     };
   }, [dateRange, todayStr]);
 
+  // Exclude records falling on closed school days / holidays from period calculations
+  const expectedDayRecords = useMemo(
+    () => filterExpectedSchoolDayRecords(records, calendarData),
+    [records, calendarData]
+  );
+
   const periodStats = useMemo(() => {
     const elapsedDays =
       elapsedDateRange && !elapsedDateRange.isFuture
         ? getExpectedSchoolDays(elapsedDateRange.start, elapsedDateRange.end, calendarData).length
         : 0;
     const staffCount = teachers.filter((t) => t.status !== "inactive").length;
-    const total = records.length;
-    const onTime = records.filter((r) => r.status === "on_time").length;
-    const late = records.filter((r) => r.status === "late").length;
+    const total = expectedDayRecords.length;
+    const onTime = expectedDayRecords.filter((r) => r.status === "on_time").length;
+    const late = expectedDayRecords.filter((r) => r.status === "late").length;
 
     // Deduplicate (teacher_id, date) so multiple entries on one day never inflate attendance rate
     const uniqueStaffDays = new Set(
-      records.filter((r) => r.teacher_id && r.date).map((r) => `${r.teacher_id}::${r.date}`)
+      expectedDayRecords.filter((r) => r.teacher_id && r.date).map((r) => `${r.teacher_id}::${r.date}`)
     ).size;
 
     const expectedStaffDays = elapsedDays * staffCount;
@@ -401,7 +435,7 @@ export default function AdminTeacherAttendance() {
       expectedStaffDays > 0 ? Math.max(0, expectedStaffDays - uniqueStaffDays) : null;
     const onLeaveStaff = teachers.filter((t) => t.status === "inactive").length;
     return { elapsedDays, staffCount, total, onTime, late, rate, absences, onLeaveStaff };
-  }, [records, teachers, elapsedDateRange, calendarData]);
+  }, [expectedDayRecords, teachers, elapsedDateRange, calendarData]);
 
   const handleRefresh = () =>
     Promise.all([
@@ -443,12 +477,19 @@ export default function AdminTeacherAttendance() {
     { key: "term", label: "Term" },
   ];
 
-  const statusTabs = [
-    { key: "all", label: `All (${dailyCounts.all})` },
-    { key: "in", label: `In (${dailyCounts.in})` },
-    { key: "absent", label: `Absent (${dailyCounts.absent})` },
-    { key: "leave", label: `Leave (${dailyCounts.leave})` },
-  ];
+  const statusTabs = isSelectedDayClosed
+    ? [
+        { key: "all", label: `All (${dailyCounts.all})` },
+        { key: "in", label: `In (${dailyCounts.in})` },
+        { key: "closed", label: `Closed (${dailyCounts.closed})` },
+        { key: "leave", label: `Leave (${dailyCounts.leave})` },
+      ]
+    : [
+        { key: "all", label: `All (${dailyCounts.all})` },
+        { key: "in", label: `In (${dailyCounts.in})` },
+        { key: "absent", label: `Absent (${dailyCounts.absent})` },
+        { key: "leave", label: `Leave (${dailyCounts.leave})` },
+      ];
 
   const inputClass =
     "border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] px-3 py-2 text-[14px] leading-[20px] rounded-none focus:outline-none focus:border-[#0A52D4]";
@@ -706,30 +747,69 @@ export default function AdminTeacherAttendance() {
               )}
             </div>
 
+            {/* School Closed Banner (Daily mode) */}
+            {isSelectedDayClosed && (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3.5 py-2.5 flex items-center justify-between gap-3 flex-wrap">
+                <div className="flex items-center gap-2 min-w-0">
+                  <span className="w-2 h-2 bg-[#434654] dark:bg-[#C3C6D7] shrink-0" aria-hidden="true" />
+                  <span className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                    {closedBannerLabel}
+                  </span>
+                </div>
+                <span className="text-[11px] leading-[14px] tracking-[0.4px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Excluded from attendance calculations
+                </span>
+              </div>
+            )}
+
             {/* Summary panels */}
             {mode === "daily" ? (
-              <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#1D1F27]">
-                <SummaryCell
-                  bar="bg-[#0A52D4]"
-                  value={dailyCounts.in}
-                  label="Clocked in"
-                  sub={`${todayRatePct}% · ${dailyCounts.onTime} on time${
-                    dailyCounts.late > 0 ? `, ${dailyCounts.late} late` : ""
-                  }`}
-                />
-                <SummaryCell
-                  bar="bg-[#BA1A1A]"
-                  value={String(dailyCounts.absent).padStart(2, "0")}
-                  label="Absent"
-                  sub="Not clocked in"
-                />
-                <SummaryCell
-                  bar="bg-[#D97706]"
-                  value={String(dailyCounts.leave).padStart(2, "0")}
-                  label="On leave"
-                  sub="Approved"
-                />
-              </div>
+              isSelectedDayClosed ? (
+                <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#1D1F27]">
+                  <SummaryCell
+                    bar="bg-[#434654]"
+                    big={false}
+                    value="Closed"
+                    label="School status"
+                    sub={selectedDayInfo.label || "Non-school day"}
+                  />
+                  <SummaryCell
+                    bar="bg-[#0A52D4]"
+                    value={String(dailyCounts.in).padStart(2, "0")}
+                    label="Clocked in"
+                    sub="Optional / excluded"
+                  />
+                  <SummaryCell
+                    bar="bg-[#94A3B8]"
+                    value="00"
+                    label="Absent"
+                    sub="Excluded (closed)"
+                  />
+                </div>
+              ) : (
+                <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#1D1F27]">
+                  <SummaryCell
+                    bar="bg-[#0A52D4]"
+                    value={dailyCounts.in}
+                    label="Clocked in"
+                    sub={`${todayRatePct}% · ${dailyCounts.onTime} on time${
+                      dailyCounts.late > 0 ? `, ${dailyCounts.late} late` : ""
+                    }`}
+                  />
+                  <SummaryCell
+                    bar="bg-[#BA1A1A]"
+                    value={String(dailyCounts.absent).padStart(2, "0")}
+                    label="Absent"
+                    sub="Not clocked in"
+                  />
+                  <SummaryCell
+                    bar="bg-[#D97706]"
+                    value={String(dailyCounts.leave).padStart(2, "0")}
+                    label="On leave"
+                    sub="Approved"
+                  />
+                </div>
+              )
             ) : (
               <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#1D1F27]">
                 <SummaryCell
@@ -793,10 +873,14 @@ export default function AdminTeacherAttendance() {
                           <span
                             style={FONT_MONO}
                             className={`text-[13px] leading-[18px] font-semibold tabular-nums shrink-0 ${
-                              full ? "text-[#15803D]" : "text-[#0A52D4] dark:text-[#B4C5FF]"
+                              isSelectedDayClosed
+                                ? "text-[#434654] dark:text-[#C3C6D7]"
+                                : full
+                                  ? "text-[#15803D]"
+                                  : "text-[#0A52D4] dark:text-[#B4C5FF]"
                             }`}
                           >
-                            {u.present}/{u.total}
+                            {isSelectedDayClosed && u.present === 0 ? "Closed" : `${u.present}/${u.total}`}
                           </span>
                         </div>
                       );
@@ -816,7 +900,7 @@ export default function AdminTeacherAttendance() {
                       style={FONT_HEADLINE}
                       className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
                     >
-                      Clocked in &amp; absent
+                      {isSelectedDayClosed ? "School closed" : "Clocked in & absent"}
                     </h2>
                   </div>
                   <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
