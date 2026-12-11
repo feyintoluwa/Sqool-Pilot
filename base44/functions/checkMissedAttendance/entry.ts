@@ -5,6 +5,40 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 // Only proceeds if the current time is within a 30-minute window AFTER the school's deadline.
 // This ensures each school gets checked at their own configured time, not a global hardcoded time.
 
+const CLOSED_EVENT_TYPES = new Set([
+  "holiday",
+  "school_holiday",
+  "mid_term_break",
+  "emergency_closure",
+]);
+
+function isExpectedSchoolDay(
+  dateStr: string,
+  holidays: any[],
+  events: any[],
+  overrides: any[]
+): boolean {
+  if (!dateStr) return true;
+  const override = overrides.find((o) => o?.date === dateStr);
+  if (override) return override.operating_status === "open";
+
+  if (holidays.some((h) => h?.date === dateStr)) return false;
+
+  const closureEvent = events.find((e) => {
+    if (!e?.date) return false;
+    const start = String(e.date).slice(0, 10);
+    const end = e.end_date ? String(e.end_date).slice(0, 10) : start;
+    if (dateStr < start || dateStr > end) return false;
+    return e.is_school_open === false || (e.is_school_open == null && CLOSED_EVENT_TYPES.has(e.type));
+  });
+  if (closureEvent) return false;
+
+  const dow = new Date(`${dateStr}T00:00:00Z`).getUTCDay();
+  if (dow === 0 || dow === 6) return false;
+
+  return true;
+}
+
 Deno.serve(async (req) => {
   try {
     const base44 = createClientFromRequest(req);
@@ -59,6 +93,19 @@ Deno.serve(async (req) => {
       const minutesSinceClose = nowTotalMins - windowTotalMins;
       if (minutesSinceClose < 0 || minutesSinceClose >= 30) {
         // Either window hasn't closed yet, or we already handled this school earlier today
+        continue;
+      }
+
+      // Skip schools that are closed today (holiday, closed calendar event, override closed, or weekend)
+      const [holidaysRes, eventsRes, overridesRes] = await Promise.all([
+        base44.asServiceRole.entities.PublicHoliday.filter({ school_id: school.id }).catch(() => []),
+        base44.asServiceRole.entities.CalendarEvent.filter({ school_id: school.id }).catch(() => []),
+        base44.asServiceRole.entities.CalendarOverride.filter({ school_id: school.id }).catch(() => []),
+      ]);
+      const holidays = Array.isArray(holidaysRes) ? holidaysRes : holidaysRes?.items || [];
+      const events = Array.isArray(eventsRes) ? eventsRes : eventsRes?.items || [];
+      const overrides = Array.isArray(overridesRes) ? overridesRes : overridesRes?.items || [];
+      if (!isExpectedSchoolDay(today, holidays, events, overrides)) {
         continue;
       }
 
