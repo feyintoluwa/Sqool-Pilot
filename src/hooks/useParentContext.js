@@ -30,10 +30,17 @@ export function useParentContext() {
     const derivedSchoolId = me.school_id || parentLinks[0]?.school_id;
     setSchoolId(derivedSchoolId);
 
-    const studentIds = parentLinks.map((l) => l.student_id);
-    const studentPromises = studentIds.map((id) => base44.entities.Student.filter({ id }));
-    const studentResults = await Promise.all(studentPromises);
-    const validated = studentResults.flat().filter(Boolean);
+    const studentIds = [...new Set(parentLinks.map((l) => l.student_id).filter(Boolean))];
+    if (studentIds.length === 0) { setLinkedStudents([]); setLoading(false); return; }
+
+    // One batched read for every linked child, then restore the link order
+    const studentResult = await base44.entities.Student.filter(
+      { id: { $in: studentIds } },
+      { limit: Math.min(studentIds.length, 5000) }
+    );
+    const studentRecords = Array.isArray(studentResult) ? studentResult : studentResult?.items || [];
+    const byId = new Map(studentRecords.map((s) => [s.id, s]));
+    const validated = studentIds.map((id) => byId.get(id)).filter(Boolean);
 
     setLinkedStudents(validated);
     setLoading(false);
