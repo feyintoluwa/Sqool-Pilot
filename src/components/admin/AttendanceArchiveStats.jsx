@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import { Link } from "react-router-dom";
 import { Trophy, TrendingUp, ScanFace, ShieldCheck, Clock, Users, CalendarCheck, Ban } from "@/lib/icons";
 import { Card } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
@@ -27,7 +28,7 @@ const MIN_RECORDS = 3;
 
 function StatCard({ value, label, sublabel, icon: Icon, accent }) {
   return (
-    <Card className="p-4 border-border">
+    <Card className="p-4 border-border rounded-none">
       <div className="flex items-center gap-2 text-muted-foreground mb-1">
         {Icon && <Icon className={`h-4 w-4 ${accent || "text-primary"}`} />}
         <span className="text-xs font-medium uppercase tracking-wide">{label}</span>
@@ -40,7 +41,7 @@ function StatCard({ value, label, sublabel, icon: Icon, accent }) {
 
 function RankingCard({ title, teachers, icon: Icon, accent }) {
   return (
-    <Card className="p-4 border-border">
+    <Card className="p-4 border-border rounded-none">
       <div className="flex items-center gap-2 mb-3">
         <Icon className={`h-4 w-4 ${accent}`} />
         <h4 className="text-sm font-semibold">{title}</h4>
@@ -54,7 +55,7 @@ function RankingCard({ title, teachers, icon: Icon, accent }) {
           {teachers.map((t, i) => (
             <div key={t.teacher_id} className="flex items-start gap-3">
               <div
-                className={`h-7 w-7 rounded-lg flex items-center justify-center text-xs font-bold shrink-0 ${
+                className={`h-7 w-7 rounded-none flex items-center justify-center text-xs font-bold shrink-0 ${
                   i === 0
                     ? accent === "text-emerald-600"
                       ? "bg-emerald-100 text-emerald-700"
@@ -65,7 +66,16 @@ function RankingCard({ title, teachers, icon: Icon, accent }) {
                 {i + 1}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium truncate">{t.teacher_name}</p>
+                {t.teacher_id ? (
+                  <Link
+                    to={`/admin/teachers/${t.teacher_id}`}
+                    className="text-sm font-medium truncate block hover:underline text-foreground"
+                  >
+                    {t.teacher_name}
+                  </Link>
+                ) : (
+                  <p className="text-sm font-medium truncate">{t.teacher_name}</p>
+                )}
                 <div className="flex items-center gap-3 text-xs text-muted-foreground">
                   <span className="font-medium text-foreground">
                     {Math.round(t.onTimeRate)}% on-time
@@ -87,7 +97,13 @@ function RankingCard({ title, teachers, icon: Icon, accent }) {
 
 // ── Main component ──────────────────────────────────────────────────────
 
-export default function AttendanceArchiveStats({ records, periodLabel, dateRange, calendarData }) {
+export default function AttendanceArchiveStats({
+  records,
+  periodLabel,
+  dateRange,
+  calendarData,
+  staffCount,
+}) {
   const analytics = useMemo(() => {
     const total = records.length;
     const onTime = records.filter((r) => r.status === "on_time").length;
@@ -98,14 +114,17 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
     const expectedDays = dateRange ? getExpectedSchoolDays(dateRange.start, dateRange.end, calendarData) : [];
     const nonSchoolCounts = dateRange ? countNonSchoolDays(dateRange.start, dateRange.end, calendarData) : null;
     const expectedCount = expectedDays.length;
-    const attendanceRate = expectedCount > 0 ? Math.round((total / expectedCount) * 100) : 0;
 
     const faceVerified = records.filter((r) => r.verification_method === "face_verified").length;
     const adminApproved = records.filter((r) => r.verification_method === "admin_approved").length;
 
     // Per-teacher stats
     const byTeacher = {};
+    const uniqueStaffDaysSet = new Set();
     for (const r of records) {
+      if (r.teacher_id && r.date) {
+        uniqueStaffDaysSet.add(`${r.teacher_id}::${r.date}`);
+      }
       if (!byTeacher[r.teacher_id]) {
         byTeacher[r.teacher_id] = {
           teacher_id: r.teacher_id,
@@ -127,6 +146,15 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
         s.timeCount++;
       }
     }
+
+    const uniqueTeachers = Object.keys(byTeacher).length;
+    const denominatorStaff = staffCount && staffCount > 0 ? staffCount : Math.max(1, uniqueTeachers);
+    const expectedStaffDays = expectedCount * denominatorStaff;
+    const uniqueStaffDays = uniqueStaffDaysSet.size || total;
+    const attendanceRate =
+      expectedStaffDays > 0
+        ? Math.min(100, Math.round((uniqueStaffDays / expectedStaffDays) * 100))
+        : 0;
 
     const teacherStats = Object.values(byTeacher).map((s) => ({
       ...s,
@@ -160,8 +188,6 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
     }
     const dailyData = Object.values(byDate).sort((a, b) => a.date.localeCompare(b.date));
 
-    const uniqueTeachers = Object.keys(byTeacher).length;
-
     return {
       total,
       onTime,
@@ -177,7 +203,7 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
       nonSchoolCounts,
       attendanceRate,
     };
-  }, [records, dateRange, calendarData]);
+  }, [records, dateRange, calendarData, staffCount]);
 
   const {
     total,
@@ -231,7 +257,7 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
 
       {/* Expected school days vs actual */}
       {nonSchoolCounts && (
-        <div className="flex flex-wrap items-center gap-3 p-3 rounded-lg border border-border bg-muted/30">
+        <div className="flex flex-wrap items-center gap-3 p-3 rounded-none border border-border bg-muted/30">
           <div className="flex items-center gap-1.5">
             <CalendarCheck className="h-4 w-4 text-emerald-600" />
             <span className="text-sm font-medium">{expectedCount}</span>
@@ -273,12 +299,12 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
 
       {/* Verification breakdown */}
       <div className="flex flex-wrap gap-2 text-xs">
-        <span className="px-3 py-1.5 rounded-lg bg-card border border-border flex items-center gap-1.5">
+        <span className="px-3 py-1.5 rounded-none bg-card border border-border flex items-center gap-1.5">
           <ScanFace className="h-3.5 w-3.5 text-primary" />
           <span className="font-medium">{faceVerified}</span>
           <span className="text-muted-foreground">face-verified</span>
         </span>
-        <span className="px-3 py-1.5 rounded-lg bg-card border border-border flex items-center gap-1.5">
+        <span className="px-3 py-1.5 rounded-none bg-card border border-border flex items-center gap-1.5">
           <ShieldCheck className="h-3.5 w-3.5 text-amber-600" />
           <span className="font-medium">{adminApproved}</span>
           <span className="text-muted-foreground">admin-approved</span>
@@ -303,7 +329,7 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
 
       {/* Daily trend chart */}
       {dailyData.length > 1 && (
-        <Card className="p-4 border-border">
+        <Card className="p-4 border-border rounded-none">
           <h4 className="text-sm font-semibold mb-3">Daily Attendance Trend</h4>
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={dailyData} margin={{ top: 4, right: 4, bottom: 4, left: -16 }}>
@@ -316,13 +342,13 @@ export default function AttendanceArchiveStats({ records, periodLabel, dateRange
               <YAxis tick={{ fontSize: 10 }} allowDecimals={false} />
               <Tooltip
                 contentStyle={{
-                  borderRadius: "0.5rem",
+                  borderRadius: "0px",
                   border: "1px solid hsl(var(--border))",
                   fontSize: "12px",
                 }}
               />
               <Bar dataKey="on_time" stackId="a" fill="#22c55e" name="On Time" radius={[0, 0, 0, 0]} />
-              <Bar dataKey="late" stackId="a" fill="#eab308" name="Late" radius={[0, 0, 2, 2]} />
+              <Bar dataKey="late" stackId="a" fill="#eab308" name="Late" radius={[0, 0, 0, 0]} />
             </BarChart>
           </ResponsiveContainer>
         </Card>
