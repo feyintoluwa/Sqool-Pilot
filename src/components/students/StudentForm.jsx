@@ -51,8 +51,10 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
   const handleSubmit = () => {
     const fullName = upperName(`${form.first_name} ${form.surname}`.trim());
     const cleanedDept = selectedCls && !isSeniorSecondaryClass(selectedCls) ? "" : (form.department || "");
-    const data = { ...form, full_name: fullName, department: cleanedDept };
-    const matches = findSimilarStudents(data, existingStudents, initial?.id);
+    // first_name and surname are form helpers only — the record stores full_name
+    const matches = findSimilarStudents(form, existingStudents, initial?.id);
+    const { first_name: _firstName, surname: _surname, ...recordFields } = form;
+    const data = { ...recordFields, full_name: fullName, department: cleanedDept };
     if (matches.length > 0) {
       setPendingData(data);
       setReviewMatches(matches);
