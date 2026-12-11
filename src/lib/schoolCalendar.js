@@ -95,14 +95,18 @@ export function classifyDate(dateStr, calendarData) {
 
   // Closure event (school is closed)
   const closureEvent = dayEvents.find(
-    (e) => EVENT_TYPE_CLOSED[e.type] || e.is_school_open === false
+    (e) => e.is_school_open === false || (e.is_school_open == null && EVENT_TYPE_CLOSED[e.type])
   );
   if (closureEvent) {
-    const status = EVENT_TYPE_TO_STATUS[closureEvent.type] || DAY_STATUS.SCHOOL_CLOSURE;
+    const mappedStatus = EVENT_TYPE_TO_STATUS[closureEvent.type];
+    const status =
+      mappedStatus && mappedStatus !== DAY_STATUS.SCHOOL_EVENT
+        ? mappedStatus
+        : DAY_STATUS.SCHOOL_CLOSURE;
     return {
       status,
       isExpectedSchoolDay: false,
-      label: closureEvent.title,
+      label: closureEvent.title || "School Closed",
       source: "calendar_event",
     };
   }
@@ -124,7 +128,7 @@ export function classifyDate(dateStr, calendarData) {
 
   // 5. Open event (school is open, but there's an event)
   const openEvent = dayEvents.find(
-    (e) => !EVENT_TYPE_CLOSED[e.type] && e.is_school_open !== false
+    (e) => e.is_school_open === true || (e.is_school_open == null && !EVENT_TYPE_CLOSED[e.type])
   );
   if (openEvent) {
     return {
@@ -223,6 +227,43 @@ export function countNonSchoolDays(startDate, endDate, calendarData) {
     }
   }
   return counts;
+}
+
+/**
+ * Return true if the date is closed (holiday, closure event, override closed, or weekend).
+ */
+export function isSchoolClosed(dateStr, calendarData) {
+  if (!dateStr) return false;
+  return !classifyDate(dateStr, calendarData).isExpectedSchoolDay;
+}
+
+/**
+ * Exclude attendance records falling on closed school days / holidays / weekends.
+ */
+export function filterExpectedSchoolDayRecords(records, calendarData) {
+  if (!Array.isArray(records) || records.length === 0) return [];
+  const cache = new Map();
+  return records.filter((r) => {
+    if (!r?.date) return true;
+    if (!cache.has(r.date)) {
+      cache.set(r.date, classifyDate(r.date, calendarData).isExpectedSchoolDay);
+    }
+    return cache.get(r.date);
+  });
+}
+
+/**
+ * Human-readable closed label for UI banners and badges.
+ */
+export function getClosedLabel(classification) {
+  if (!classification || classification.isExpectedSchoolDay) return "";
+  if (classification.status === DAY_STATUS.PUBLIC_HOLIDAY) {
+    return classification.label ? `Holiday — ${classification.label}` : "Public Holiday";
+  }
+  if (classification.status === DAY_STATUS.WEEKEND) {
+    return "Weekend (School Closed)";
+  }
+  return classification.label ? `Closed — ${classification.label}` : "School Closed";
 }
 
 // ── Display helpers ───────────────────────────────────────────────────────
