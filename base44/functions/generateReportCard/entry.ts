@@ -154,6 +154,9 @@ Deno.serve(async (req) => {
       classEnrollmentsRaw,
       schoolDepartmentsRaw,
       studentTermCommentsRaw,
+      publicHolidaysRaw,
+      calendarEventsRaw,
+      calendarOverridesRaw,
     ] = await Promise.all([
       base44.asServiceRole.entities.Student.filter({ id: student_id }),
       base44.asServiceRole.entities.GradeEntry.filter({ student_id, class_id, school_id, term }),
@@ -178,6 +181,9 @@ Deno.serve(async (req) => {
         school_id,
         term,
       }).catch(() => []),
+      base44.asServiceRole.entities.PublicHoliday.filter({ school_id }).catch(() => []),
+      base44.asServiceRole.entities.CalendarEvent.filter({ school_id }).catch(() => []),
+      base44.asServiceRole.entities.CalendarOverride.filter({ school_id }).catch(() => []),
     ]);
 
     const students = toArr(studentsRaw);
@@ -194,6 +200,9 @@ Deno.serve(async (req) => {
     const classEnrollments = toArr(classEnrollmentsRaw);
     const schoolDepartments = toArr(schoolDepartmentsRaw);
     const studentTermComments = toArr(studentTermCommentsRaw);
+    const publicHolidays = toArr(publicHolidaysRaw);
+    const calendarEvents = toArr(calendarEventsRaw);
+    const calendarOverrides = toArr(calendarOverridesRaw);
 
     const student = students[0];
     const school = schoolArr[0];
@@ -358,15 +367,45 @@ Deno.serve(async (req) => {
       rankingPolicy,
     });
 
+    // Exclude closed school days / holidays from attendance summary
+    const closedEventTypes = new Set([
+      "holiday",
+      "school_holiday",
+      "mid_term_break",
+      "emergency_closure",
+    ]);
+    const isExpectedSchoolDay = (dateStr: string) => {
+      if (!dateStr) return true;
+      const d = String(dateStr).slice(0, 10);
+      const override = calendarOverrides.find((o: any) => o?.date === d);
+      if (override) return override.operating_status === "open";
+      if (publicHolidays.some((h: any) => h?.date === d)) return false;
+      const closureEvent = calendarEvents.find((e: any) => {
+        if (!e?.date) return false;
+        const start = String(e.date).slice(0, 10);
+        const end = e.end_date ? String(e.end_date).slice(0, 10) : start;
+        if (d < start || d > end) return false;
+        return e.is_school_open === false || (e.is_school_open == null && closedEventTypes.has(e.type));
+      });
+      if (closureEvent) return false;
+      const dow = new Date(`${d}T00:00:00Z`).getUTCDay();
+      if (dow === 0 || dow === 6) return false;
+      return true;
+    };
+
+    const openDayAttendanceAll = studentAttendanceAll.filter((a: any) =>
+      isExpectedSchoolDay(a.date)
+    );
+
     // Attendance summary for the term
-    let scopedAttendance = studentAttendanceAll.filter((a) => a.term === term);
+    let scopedAttendance = openDayAttendanceAll.filter((a) => a.term === term);
     if (scopedAttendance.length === 0 && matchedTermObj?.start_date && matchedTermObj?.end_date) {
-      scopedAttendance = studentAttendanceAll.filter(
+      scopedAttendance = openDayAttendanceAll.filter(
         (a) => a.date >= matchedTermObj.start_date && a.date <= matchedTermObj.end_date
       );
     }
     if (scopedAttendance.length === 0) {
-      scopedAttendance = studentAttendanceAll;
+      scopedAttendance = openDayAttendanceAll;
     }
 
     const timesPresentCount = scopedAttendance.filter(
