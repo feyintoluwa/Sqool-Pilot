@@ -7,6 +7,8 @@ import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { Pencil } from "@/lib/icons";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate, filterExpectedSchoolDayRecords } from "@/lib/schoolCalendar";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useAuth } from "@/lib/AuthContext";
 import { canUseFeature } from "@/lib/subscriptionConfig";
@@ -88,6 +90,9 @@ function getHeaderStatusBadge(student, todayStatus) {
   }
   if (student?.status === "graduated") {
     return { label: "Graduated", className: "bg-[#DBE1FF] text-[#1B2E5F]" };
+  }
+  if (todayStatus === "closed") {
+    return { label: "School closed", className: "bg-[#E7E7F2] text-[#434654]" };
   }
   if (todayStatus === "present") {
     return { label: "In today", className: "bg-[#DCFCE7] text-[#14532D]" };
@@ -421,19 +426,33 @@ export default function StudentProfile() {
     return "Current Term";
   }, [activeTermInfo, grades, attendance]);
 
+  const { calendarData } = useSchoolCalendar();
+  const isTodayClosed = useMemo(
+    () => !classifyDate(today, calendarData).isExpectedSchoolDay,
+    [today, calendarData]
+  );
+
+  const validAttendance = useMemo(
+    () => filterExpectedSchoolDayRecords(attendance, calendarData),
+    [attendance, calendarData]
+  );
+
   const termAttendance = useMemo(() => {
     if (activeTermInfo?.start_date && activeTermInfo?.end_date) {
-      const inRange = attendance.filter(
+      const inRange = validAttendance.filter(
         (a) => a.date >= activeTermInfo.start_date && a.date <= activeTermInfo.end_date
       );
       if (inRange.length > 0) return inRange;
     }
-    return attendance;
-  }, [attendance, activeTermInfo]);
+    return validAttendance;
+  }, [validAttendance, activeTermInfo]);
 
   const todayRecord = useMemo(
-    () => attendance.find((a) => a.date === today) || null,
-    [attendance, today]
+    () =>
+      isTodayClosed
+        ? { status: "closed" }
+        : attendance.find((a) => a.date === today) || null,
+    [attendance, today, isTodayClosed]
   );
 
   const totalMarkedDays = termAttendance.length;
