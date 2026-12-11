@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Trophy, TrendingUp, ScanFace, ShieldCheck, Clock, Users, CalendarCheck, Ban } from "@/lib/icons";
 import { Card } from "@/components/ui/card";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from "recharts";
-import { getExpectedSchoolDays, countNonSchoolDays } from "@/lib/schoolCalendar";
+import { getExpectedSchoolDays, countNonSchoolDays, filterExpectedSchoolDayRecords } from "@/lib/schoolCalendar";
 
 // ── Helpers ──────────────────────────────────────────────────────────────
 
@@ -105,9 +105,12 @@ export default function AttendanceArchiveStats({
   staffCount,
 }) {
   const analytics = useMemo(() => {
-    const total = records.length;
-    const onTime = records.filter((r) => r.status === "on_time").length;
-    const late = records.filter((r) => r.status === "late").length;
+    const effectiveRecords = calendarData
+      ? filterExpectedSchoolDayRecords(records, calendarData)
+      : records;
+    const total = effectiveRecords.length;
+    const onTime = effectiveRecords.filter((r) => r.status === "on_time").length;
+    const late = effectiveRecords.filter((r) => r.status === "late").length;
     const onTimeRate = total > 0 ? (onTime / total) * 100 : 0;
 
     // Calendar-aware expected days
@@ -115,13 +118,13 @@ export default function AttendanceArchiveStats({
     const nonSchoolCounts = dateRange ? countNonSchoolDays(dateRange.start, dateRange.end, calendarData) : null;
     const expectedCount = expectedDays.length;
 
-    const faceVerified = records.filter((r) => r.verification_method === "face_verified").length;
-    const adminApproved = records.filter((r) => r.verification_method === "admin_approved").length;
+    const faceVerified = effectiveRecords.filter((r) => r.verification_method === "face_verified").length;
+    const adminApproved = effectiveRecords.filter((r) => r.verification_method === "admin_approved").length;
 
     // Per-teacher stats
     const byTeacher = {};
     const uniqueStaffDaysSet = new Set();
-    for (const r of records) {
+    for (const r of effectiveRecords) {
       if (r.teacher_id && r.date) {
         uniqueStaffDaysSet.add(`${r.teacher_id}::${r.date}`);
       }
@@ -182,7 +185,7 @@ export default function AttendanceArchiveStats({
 
     // Daily trend
     const byDate = {};
-    for (const r of records) {
+    for (const r of effectiveRecords) {
       if (!byDate[r.date]) byDate[r.date] = { date: r.date, on_time: 0, late: 0 };
       byDate[r.date][r.status === "on_time" ? "on_time" : "late"]++;
     }
