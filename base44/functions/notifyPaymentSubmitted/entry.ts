@@ -41,8 +41,11 @@ export default async function (req) {
       return Response.json({ success: true, notified: 0, skipped: 'not_pending_payment' });
     }
 
-    const schools = await base44.asServiceRole.entities.School.filter({ id: subscription.school_id });
-    const school = schools[0];
+    const schoolPage = await base44.asServiceRole.entities.School.filter(
+      { id: subscription.school_id },
+      { limit: 1 }
+    );
+    const school = schoolPage.items[0];
     const schoolName = school?.name || 'Unknown School';
 
     const recipients = await base44.asServiceRole.entities.User.filter({
