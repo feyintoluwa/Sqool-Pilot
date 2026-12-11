@@ -1,4 +1,5 @@
 import { useState, useRef } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -162,7 +163,16 @@ export default function Classes() {
                     {(() => {
                       const classTeachers = getClassTeachers(cls);
                       if (classTeachers.length === 0) return "Unassigned";
-                      if (classTeachers.length === 1) return classTeachers[0].full_name;
+                      if (classTeachers.length === 1) {
+                        return (
+                          <Link
+                            to={`/admin/teachers/${classTeachers[0].id}`}
+                            className="hover:text-primary hover:underline"
+                          >
+                            {classTeachers[0].full_name}
+                          </Link>
+                        );
+                      }
                       return `${classTeachers.length} teachers`;
                     })()}
                   </span>
@@ -170,7 +180,11 @@ export default function Classes() {
                 {getClassTeachers(cls).length > 1 && (
                   <div className="flex flex-wrap gap-1 pt-1">
                     {getClassTeachers(cls).map((t) => (
-                      <Badge key={t.id} variant="secondary" className="text-xs font-normal rounded-md">{t.full_name}</Badge>
+                      <Link key={t.id} to={`/admin/teachers/${t.id}`}>
+                        <Badge variant="secondary" className="text-xs font-normal rounded-none hover:bg-primary/10 hover:text-primary">
+                          {t.full_name}
+                        </Badge>
+                      </Link>
                     ))}
                   </div>
                 )}
