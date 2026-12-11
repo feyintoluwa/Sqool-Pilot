@@ -24,8 +24,11 @@ export default async function (req) {
       return Response.json({ error: 'Subscription not found' }, { status: 404 });
     }
 
-    const subscriptions = await base44.asServiceRole.entities.Subscription.filter({ id: subscription_id });
-    const subscription = subscriptions[0];
+    const subscriptionPage = await base44.asServiceRole.entities.Subscription.filter(
+      { id: subscription_id },
+      { limit: 1 }
+    );
+    const subscription = subscriptionPage.items[0];
     if (!subscription) {
       return Response.json({ error: 'Subscription not found' }, { status: 404 });
     }

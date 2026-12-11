@@ -1,11 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useNotifications } from "@/hooks/useNotifications";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Megaphone } from "@/lib/icons";
 import { format } from "date-fns";
 import EmptyState from "@/components/shared/EmptyState";
@@ -22,15 +23,38 @@ export default function TeacherNotices() {
 
   useEffect(() => { markRead("notice"); }, []);
 
-  const { data: visible = [], isLoading } = useQuery({
+  const [morePages, setMorePages] = useState([]);
+  const [loadingMore, setLoadingMore] = useState(false);
+
+  const noticeQuery = {
+    school_id: school?.id,
+    target_audience: { $in: ["all", "teachers"] },
+  };
+
+  const { data: firstPage, isLoading } = useQuery({
     queryKey: ["notices", school?.id, "teachers"],
     queryFn: () =>
-      base44.entities.Notice.filter({
-        school_id: school.id,
-        target_audience: { $in: ["all", "teachers"] },
-      }),
+      base44.entities.Notice.filter(noticeQuery, { sort: "-created_date", limit: 100 }),
     enabled: !!school,
   });
+
+  // Newest first, straight from the read; older pages stay reachable below.
+  const visible = [...(firstPage?.items || []), ...morePages.flatMap((page) => page.items || [])];
+  const lastPage = morePages.length > 0 ? morePages[morePages.length - 1] : firstPage;
+
+  const loadMore = async () => {
+    setLoadingMore(true);
+    try {
+      const page = await base44.entities.Notice.filter(noticeQuery, {
+        sort: "-created_date",
+        limit: 100,
+        cursor: lastPage.next_cursor,
+      });
+      setMorePages((prev) => [...prev, page]);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   return (
     <div>
@@ -46,10 +70,7 @@ export default function TeacherNotices() {
         />
       ) : (
         <div className="space-y-4 max-w-2xl">
-          {visible
-            .slice()
-            .sort((a, b) => new Date(b.created_date) - new Date(a.created_date))
-            .map((notice) => (
+          {visible.map((notice) => (
               <Card key={notice.id} className="border shadow-sm">
                 <CardHeader className="pb-2">
                   <div className="flex items-start justify-between gap-3">
@@ -69,6 +90,13 @@ export default function TeacherNotices() {
                 </CardContent>
               </Card>
             ))}
+          {lastPage?.has_more && (
+            <div className="flex justify-center pt-2">
+              <Button variant="outline" size="sm" loading={loadingMore} onClick={loadMore}>
+                Load more
+              </Button>
+            </div>
+          )}
         </div>
       )}
     </div>
