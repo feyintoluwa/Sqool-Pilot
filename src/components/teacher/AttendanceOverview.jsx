@@ -1,6 +1,8 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate, filterExpectedSchoolDayRecords, getClosedLabel } from "@/lib/schoolCalendar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -39,38 +41,40 @@ export default function AttendanceOverview({ teacherId, schoolId }) {
     enabled: !!schoolId,
   });
 
+  const { calendarData } = useSchoolCalendar(schoolId);
   const attendanceConfig = config[0];
 
-  // Filter records for selected month
+  // Filter records for selected month (excluding closed days/holidays from calculations)
   const [year, month] = selectedMonth.split("-").map(Number);
   const monthStart = startOfMonth(new Date(year, month - 1));
   const monthEnd = endOfMonth(monthStart);
   const daysInMonth = eachDayOfInterval({ start: monthStart, end: monthEnd });
 
+  const validAllRecords = filterExpectedSchoolDayRecords(allRecords, calendarData);
   const monthRecords = allRecords.filter((r) => r.date?.startsWith(selectedMonth));
   const recordMap = {};
   monthRecords.forEach((r) => { recordMap[r.date] = r; });
 
-  // Stats for current period (current month)
+  // Stats for current period (current month, excluding closed days/holidays)
   const currentMonthKey = format(new Date(), "yyyy-MM");
-  const currentMonthRecords = allRecords.filter((r) => r.date?.startsWith(currentMonthKey));
+  const currentMonthRecords = validAllRecords.filter((r) => r.date?.startsWith(currentMonthKey));
   const lateCount = currentMonthRecords.filter((r) => r.status === "late").length;
   const onTimeCount = currentMonthRecords.filter((r) => r.status === "on_time").length;
   const totalDaysPresent = currentMonthRecords.length;
 
   // Flags / warnings
   const flags = [];
-  const totalLate = allRecords.filter((r) => r.status === "late").length;
+  const totalLate = validAllRecords.filter((r) => r.status === "late").length;
   if (lateCount >= 3) flags.push({ type: "warning", message: `${lateCount} late arrivals this month` });
   if (totalLate >= 5) flags.push({ type: "alert", message: `${totalLate} total late arrivals on record` });
 
-  // Missed days this month (weekdays with no record up to today)
+  // Missed days in selected month (only expected school days up to today, excluding holidays/closures/weekends)
   const today = new Date();
+  const todayStr = format(today, "yyyy-MM-dd");
   const missedDays = daysInMonth.filter((d) => {
-    const dow = getDay(d);
-    if (dow === 0 || dow === 6) return false; // skip weekends
-    if (d > today) return false;
     const key = format(d, "yyyy-MM-dd");
+    if (key > todayStr) return false;
+    if (!classifyDate(key, calendarData).isExpectedSchoolDay) return false;
     return !recordMap[key];
   }).length;
 
@@ -109,7 +113,7 @@ export default function AttendanceOverview({ teacherId, schoolId }) {
           <div className="flex items-center justify-center gap-1 mb-1">
             <XCircle className="h-4 w-4 text-red-500" />
           </div>
-          <p className="text-2xl font-bold text-red-600">{selectedMonth === currentMonthKey ? missedDays : daysInMonth.filter((d) => { const dow = getDay(d); return dow !== 0 && dow !== 6; }).length - monthRecords.length}</p>
+          <p className="text-2xl font-bold text-red-600">{missedDays}</p>
           <p className="text-xs text-muted-foreground mt-0.5">Days Missed</p>
         </Card>
       </div>
@@ -160,17 +164,19 @@ export default function AttendanceOverview({ teacherId, schoolId }) {
           {daysInMonth.map((day) => {
             const key = format(day, "yyyy-MM-dd");
             const record = recordMap[key];
-            const dow = getDay(day);
-            const isWeekend = dow === 0 || dow === 6;
-            const isFuture = day > today;
-            const isToday = key === format(today, "yyyy-MM-dd");
+            const dayInfo = classifyDate(key, calendarData);
+            const isClosed = !dayInfo.isExpectedSchoolDay;
+            const isFuture = key > todayStr;
+            const isToday = key === todayStr;
 
             let cellBg = "";
             let dotColor = "";
             let tooltip = "";
 
-            if (isWeekend) {
-              cellBg = "bg-muted/30";
+            if (isClosed) {
+              cellBg = "bg-slate-100 dark:bg-slate-800/50";
+              dotColor = dayInfo.status === "weekend" ? "" : "bg-slate-400";
+              tooltip = getClosedLabel(dayInfo);
             } else if (isFuture) {
               cellBg = "";
             } else if (record) {
@@ -180,15 +186,16 @@ export default function AttendanceOverview({ teacherId, schoolId }) {
             } else {
               cellBg = "bg-red-50";
               dotColor = "bg-red-400";
+              tooltip = "Absent";
             }
 
             return (
               <div
                 key={key}
                 title={tooltip || undefined}
-                className={`relative flex flex-col items-center justify-center rounded-lg p-1 min-h-[44px] ${cellBg} ${isToday ? "ring-2 ring-primary ring-offset-1" : ""}`}
+                className={`relative flex flex-col items-center justify-center rounded-none p-1 min-h-[44px] ${cellBg} ${isToday ? "ring-2 ring-primary ring-offset-1" : ""}`}
               >
-                <span className={`text-xs font-medium ${isWeekend ? "text-muted-foreground" : isFuture ? "text-muted-foreground" : "text-foreground"}`}>
+                <span className={`text-xs font-medium ${isClosed || isFuture ? "text-muted-foreground" : "text-foreground"}`}>
                   {format(day, "d")}
                 </span>
                 {dotColor && <div className={`w-1.5 h-1.5 rounded-full mt-0.5 ${dotColor}`} />}
@@ -199,7 +206,7 @@ export default function AttendanceOverview({ teacherId, schoolId }) {
 
         {/* Legend */}
         <div className="flex items-center gap-4 mt-4 flex-wrap">
-          {[["bg-emerald-500", "On Time"], ["bg-amber-400", "Late"], ["bg-red-400", "Absent"]].map(([color, label]) => (
+          {[["bg-emerald-500", "On Time"], ["bg-amber-400", "Late"], ["bg-red-400", "Absent"], ["bg-slate-400", "Closed / Holiday"]].map(([color, label]) => (
             <div key={label} className="flex items-center gap-1.5 text-xs text-muted-foreground">
               <div className={`w-2.5 h-2.5 rounded-full ${color}`} />
               {label}
