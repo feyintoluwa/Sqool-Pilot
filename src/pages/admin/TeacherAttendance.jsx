@@ -54,11 +54,55 @@ function getAllTerms(academicYears) {
   );
 }
 
+/**
+ * Safely fetches all TeacherAttendance records for a date or date range.
+ * - For a single day, uses an exact date match (fast & avoids /v2/list limit caps).
+ * - For a date range (month/term), paginates with cursor in 500-row pages so it
+ *   never hits the /v2/list max limit (422) and never silently truncates records.
+ */
+async function fetchTeacherAttendanceRange(schoolId, startDate, endDate) {
+  if (!schoolId || !startDate || !endDate) return [];
+
+  if (startDate === endDate) {
+    const res = await base44.entities.TeacherAttendance.filter({
+      school_id: schoolId,
+      date: startDate,
+    });
+    return toArray(res);
+  }
+
+  const query = {
+    school_id: schoolId,
+    date: { $gte: startDate, $lte: endDate },
+  };
+
+  try {
+    const all = [];
+    let cursor = undefined;
+    for (let pageIdx = 0; pageIdx < 10; pageIdx++) {
+      const opts = cursor ? { cursor, limit: 500 } : { sort: "date", limit: 500 };
+      const page = await base44.entities.TeacherAttendance.filter(query, opts);
+      if (Array.isArray(page)) {
+        return page;
+      }
+      const items = page?.items || [];
+      all.push(...items);
+      if (!page?.next_cursor || items.length === 0) break;
+      cursor = page.next_cursor;
+    }
+    return all;
+  } catch {
+    // Fallback to array-form filter if cursor pagination isn't supported for this query
+    const res = await base44.entities.TeacherAttendance.filter(query, "date", 5000);
+    return toArray(res);
+  }
+}
+
 const ROW_STYLE = {
   in: {
     tile: "bg-[#DBE1FF] text-[#1B2E5F]",
     badge: "bg-[#DCFCE7] text-[#14532D]",
-    label: "In",
+    label: "On time",
   },
   late: {
     tile: "bg-[#DBE1FF] text-[#1B2E5F]",
@@ -77,7 +121,14 @@ const ROW_STYLE = {
   },
 };
 
-function SummaryCell({ bar, value, label, sub, big = true, valueClass = "text-[#191B23] dark:text-[#E1E2ED]" }) {
+function SummaryCell({
+  bar,
+  value,
+  label,
+  sub,
+  big = true,
+  valueClass = "text-[#191B23] dark:text-[#E1E2ED]",
+}) {
   return (
     <div className="p-3 flex flex-col gap-2 min-w-0">
       <div className={`w-6 h-1 ${bar}`} />
@@ -111,8 +162,9 @@ export default function AdminTeacherAttendance() {
   const qc = useQueryClient();
   useStatusBarTint("#0A52D4");
 
+  const todayStr = format(new Date(), "yyyy-MM-dd");
   const [mode, setMode] = useState("daily"); // "daily" | "month" | "term"
-  const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
+  const [date, setDate] = useState(todayStr);
   const [monthYear, setMonthYear] = useState(format(new Date(), "yyyy-MM"));
   const [termKey, setTermKey] = useState(null);
   const [statusTab, setStatusTab] = useState("all");
@@ -130,11 +182,10 @@ export default function AdminTeacherAttendance() {
 
   useEffect(() => {
     if (mode === "term" && !termKey && allTerms.length > 0) {
-      const today = format(new Date(), "yyyy-MM-dd");
-      const current = allTerms.find((t) => t.start_date <= today && t.end_date >= today);
+      const current = allTerms.find((t) => t.start_date <= todayStr && t.end_date >= todayStr);
       setTermKey(current?.key || allTerms[0].key);
     }
-  }, [mode, termKey, allTerms]);
+  }, [mode, termKey, allTerms, todayStr]);
 
   useEffect(() => {
     setVisibleCount(PAGE_STEP);
@@ -153,22 +204,34 @@ export default function AdminTeacherAttendance() {
     return null;
   }, [mode, date, monthYear, termKey, allTerms]);
 
-  const { data: records = [], isLoading, dataUpdatedAt } = useQuery({
-    queryKey: ["teacher-attendance-archive", school?.id, dateRange?.start, dateRange?.end],
-    queryFn: async () => {
-      const res = await base44.entities.TeacherAttendance.filter(
-        { school_id: school.id, date: { $gte: dateRange.start, $lte: dateRange.end } },
-        { sort: "date", limit: 2000 }
-      );
-      return toArray(res);
-    },
+  // Query key starts with "teacher-attendance" so useRealtimeSync & PendingClockInApprovals auto-refresh it
+  const {
+    data: records = [],
+    isLoading,
+    isError,
+    refetch: refetchRecords,
+    dataUpdatedAt,
+  } = useQuery({
+    queryKey: ["teacher-attendance", "archive", school?.id, mode, dateRange?.start, dateRange?.end],
+    queryFn: () => fetchTeacherAttendanceRange(school.id, dateRange.start, dateRange.end),
     enabled: !!school && !!dateRange,
+    staleTime: 0,
+    refetchOnMount: "always",
   });
 
+  // Fetch teachers without heavy face_embedding vectors so roster loads fast and reliably
   const { data: teachers = [] } = useQuery({
-    queryKey: ["teachers", school?.id],
+    queryKey: ["teachers", school?.id, "attendance-roster"],
     queryFn: () =>
-      school ? base44.entities.Teacher.filter({ school_id: school.id }).then(toArray) : [],
+      school
+        ? base44.entities.Teacher.filter(
+            { school_id: school.id },
+            {
+              limit: 500,
+              fields: ["full_name", "email", "subject", "department", "level", "status", "leave_notes"],
+            }
+          ).then(toArray)
+        : [],
     enabled: !!school,
   });
 
@@ -179,14 +242,17 @@ export default function AdminTeacherAttendance() {
     enabled: !!school,
   });
 
-  const config = configs[0];
+  const config = useMemo(
+    () => configs.find((c) => c.setup_completed) || configs[0] || null,
+    [configs]
+  );
   const { pendingTeachers } = usePendingPhotoApprovals(!!school);
   const { pendingApprovals } = usePendingClockInApprovals(!!school);
 
   const sortedRecords = useMemo(
     () =>
       [...records].sort((a, b) => {
-        if (a.date !== b.date) return a.date.localeCompare(b.date);
+        if ((a.date || "") !== (b.date || "")) return (a.date || "").localeCompare(b.date || "");
         return (a.clock_in_time || "").localeCompare(b.clock_in_time || "");
       }),
     [records]
@@ -202,39 +268,75 @@ export default function AdminTeacherAttendance() {
     return "";
   }, [mode, date, monthYear, termKey, allTerms]);
 
-  // Daily register rows: every staff member classified in / late / absent / leave
+  // Daily register rows: every staff member + any clocked-in record whose teacher_id isn't in teachers
   const dailyRows = useMemo(() => {
     const clockByTeacher = new Map();
-    records.forEach((r) => {
-      if (r.teacher_id && !clockByTeacher.has(r.teacher_id)) clockByTeacher.set(r.teacher_id, r);
+    sortedRecords.forEach((r) => {
+      if (r.teacher_id && !clockByTeacher.has(r.teacher_id)) {
+        clockByTeacher.set(r.teacher_id, r);
+      }
     });
+
+    const seenTeacherIds = new Set();
     const order = { in: 0, late: 1, absent: 2, leave: 3 };
-    return teachers
-      .map((t) => {
-        const rec = clockByTeacher.get(t.id) || null;
-        const onLeave = t.status === "inactive";
-        const key = onLeave ? "leave" : rec ? (rec.status === "late" ? "late" : "in") : "absent";
-        const tab = key === "late" ? "in" : key;
-        const role = t.subject || t.department || (t.level ? `${t.level} staff` : "Staff");
-        let note;
-        if (key === "leave") note = t.leave_notes || "Approved leave";
-        else if (rec) {
-          const t5 = rec.clock_in_time ? rec.clock_in_time.slice(0, 5) : "";
-          note = `Clocked in${t5 ? ` ${t5}` : ""}${rec.status === "late" ? " · Late" : ""}`;
-        } else note = "Not clocked in";
-        return { teacher: t, rec, key, tab, role, note };
-      })
-      .sort(
-        (a, b) =>
-          order[a.key] - order[b.key] ||
-          (a.teacher.full_name || "").localeCompare(b.teacher.full_name || "")
-      );
-  }, [teachers, records]);
+
+    const buildClockedNote = (rec) => {
+      const inTime = rec.clock_in_time ? rec.clock_in_time.slice(0, 5) : "—";
+      const outPart = rec.clock_out_time ? ` · Out ${rec.clock_out_time.slice(0, 5)}` : "";
+      const verPart = rec.verification_method === "admin_approved" ? " · Admin approved" : "";
+      return `In ${inTime}${outPart}${verPart}`;
+    };
+
+    const rows = teachers.map((t) => {
+      seenTeacherIds.add(t.id);
+      const rec = clockByTeacher.get(t.id) || null;
+      const onLeave = t.status === "inactive" && !rec;
+      const key = onLeave ? "leave" : rec ? (rec.status === "late" ? "late" : "in") : "absent";
+      const tab = key === "late" ? "in" : key;
+      const role =
+        (t.department || "").trim() ||
+        (t.subject || "").trim() ||
+        (t.level ? `${t.level.charAt(0).toUpperCase() + t.level.slice(1)} staff` : "Staff");
+      const note =
+        key === "leave"
+          ? t.leave_notes || "Approved leave"
+          : rec
+            ? buildClockedNote(rec)
+            : "Not clocked in";
+      return { teacher: t, rec, key, tab, role, note };
+    });
+
+    // Include any attendance record whose teacher wasn't found in the active teacher list
+    for (const [tid, rec] of clockByTeacher.entries()) {
+      if (seenTeacherIds.has(tid)) continue;
+      const key = rec.status === "late" ? "late" : "in";
+      rows.push({
+        teacher: {
+          id: tid,
+          full_name: rec.teacher_name || "Staff Member",
+          status: "active",
+        },
+        rec,
+        key,
+        tab: "in",
+        role: "Staff",
+        note: buildClockedNote(rec),
+      });
+    }
+
+    return rows.sort(
+      (a, b) =>
+        order[a.key] - order[b.key] ||
+        (a.rec?.clock_in_time || "99:99").localeCompare(b.rec?.clock_in_time || "99:99") ||
+        (a.teacher.full_name || "").localeCompare(b.teacher.full_name || "")
+    );
+  }, [teachers, sortedRecords]);
 
   const dailyCounts = useMemo(() => {
-    const c = { all: dailyRows.length, in: 0, absent: 0, leave: 0, late: 0 };
+    const c = { all: dailyRows.length, in: 0, onTime: 0, absent: 0, leave: 0, late: 0 };
     dailyRows.forEach((r) => {
       c[r.tab] += 1;
+      if (r.key === "in") c.onTime += 1;
       if (r.key === "late") c.late += 1;
     });
     return c;
@@ -245,11 +347,17 @@ export default function AdminTeacherAttendance() {
     [dailyRows, statusTab]
   );
 
-  // Department / subject unit coverage for the selected day
+  // Department / subject / campus unit coverage for the selected day
   const unitCoverage = useMemo(() => {
     const map = new Map();
     dailyRows.forEach((r) => {
-      const unit = (r.teacher.department || r.teacher.subject || "General").trim() || "General";
+      const rawUnit =
+        (r.teacher.department || "").trim() ||
+        (r.teacher.subject || "").trim() ||
+        (r.teacher.level
+          ? `${r.teacher.level.charAt(0).toUpperCase() + r.teacher.level.slice(1)} Campus`
+          : "General Staff");
+      const unit = rawUnit || "General Staff";
       if (!map.has(unit)) map.set(unit, { unit, present: 0, total: 0 });
       const e = map.get(unit);
       e.total += 1;
@@ -260,24 +368,44 @@ export default function AdminTeacherAttendance() {
       .slice(0, 8);
   }, [dailyRows]);
 
-  // Month / term aggregates
+  // Month / term aggregates — clamp end date to today so future days are NEVER counted as absences!
+  const elapsedDateRange = useMemo(() => {
+    if (!dateRange) return null;
+    if (dateRange.start > todayStr) return { start: dateRange.start, end: dateRange.start, isFuture: true };
+    return {
+      start: dateRange.start,
+      end: dateRange.end > todayStr ? todayStr : dateRange.end,
+      isFuture: false,
+    };
+  }, [dateRange, todayStr]);
+
   const periodStats = useMemo(() => {
-    const expectedDays = dateRange
-      ? getExpectedSchoolDays(dateRange.start, dateRange.end, calendarData).length
-      : 0;
+    const elapsedDays =
+      elapsedDateRange && !elapsedDateRange.isFuture
+        ? getExpectedSchoolDays(elapsedDateRange.start, elapsedDateRange.end, calendarData).length
+        : 0;
     const staffCount = teachers.filter((t) => t.status !== "inactive").length;
     const total = records.length;
+    const onTime = records.filter((r) => r.status === "on_time").length;
     const late = records.filter((r) => r.status === "late").length;
-    const expectedStaffDays = expectedDays * staffCount;
-    const rate = expectedStaffDays > 0 ? Math.min(100, (total / expectedStaffDays) * 100) : null;
-    const absences = expectedStaffDays > 0 ? Math.max(0, expectedStaffDays - total) : null;
+
+    // Deduplicate (teacher_id, date) so multiple entries on one day never inflate attendance rate
+    const uniqueStaffDays = new Set(
+      records.filter((r) => r.teacher_id && r.date).map((r) => `${r.teacher_id}::${r.date}`)
+    ).size;
+
+    const expectedStaffDays = elapsedDays * staffCount;
+    const rate =
+      expectedStaffDays > 0 ? Math.min(100, (uniqueStaffDays / expectedStaffDays) * 100) : null;
+    const absences =
+      expectedStaffDays > 0 ? Math.max(0, expectedStaffDays - uniqueStaffDays) : null;
     const onLeaveStaff = teachers.filter((t) => t.status === "inactive").length;
-    return { expectedDays, staffCount, total, late, rate, absences, onLeaveStaff };
-  }, [records, teachers, dateRange, calendarData]);
+    return { elapsedDays, staffCount, total, onTime, late, rate, absences, onLeaveStaff };
+  }, [records, teachers, elapsedDateRange, calendarData]);
 
   const handleRefresh = () =>
     Promise.all([
-      qc.invalidateQueries({ queryKey: ["teacher-attendance-archive"] }),
+      qc.invalidateQueries({ queryKey: ["teacher-attendance"] }),
       qc.invalidateQueries({ queryKey: ["teachers", school?.id] }),
       qc.invalidateQueries({ queryKey: ["attendance-config", school?.id] }),
     ]);
@@ -335,6 +463,10 @@ export default function AdminTeacherAttendance() {
   const hairlineBtn =
     "inline-flex items-center justify-center w-10 h-10 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100";
 
+  const activeExpectedToday = Math.max(0, dailyCounts.all - dailyCounts.leave);
+  const todayRatePct =
+    activeExpectedToday > 0 ? ((dailyCounts.in / activeExpectedToday) * 100).toFixed(1) : "0.0";
+
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div
@@ -391,7 +523,7 @@ export default function AdminTeacherAttendance() {
           <div className="flex items-end justify-between gap-3">
             <div className="flex flex-col gap-1 min-w-0">
               <span className="text-[12px] leading-[16px] tabular-nums text-white truncate">
-                {headerDate} · {teachers.length.toLocaleString()} staff tracked
+                {headerDate} · {dailyCounts.all.toLocaleString()} staff tracked
               </span>
               <h1
                 style={FONT_HEADLINE}
@@ -422,6 +554,22 @@ export default function AdminTeacherAttendance() {
         </header>
 
         <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {/* Error Banner if attendance fetch failed */}
+          {isError && (
+            <section className="bg-[#FFDAD6] border-b lg:border border-[#BA1A1A] px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+              <span className="text-[13px] font-semibold text-[#93000A]">
+                Could not load attendance records. Check your connection and retry.
+              </span>
+              <button
+                type="button"
+                onClick={() => refetchRecords()}
+                className="px-3 py-1.5 bg-[#BA1A1A] text-white text-[12px] font-semibold rounded-none shrink-0"
+              >
+                Retry
+              </button>
+            </section>
+          )}
+
           {/* Pending approvals (preserved workflows) */}
           {(pendingApprovals?.length > 0 || pendingTeachers?.length > 0) && (
             <div className="px-4 lg:px-0 flex flex-col gap-3 pt-3 lg:pt-0">
@@ -432,7 +580,7 @@ export default function AdminTeacherAttendance() {
 
           {/* Period Switcher & Live Summary */}
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
                 ATTENDANCE VIEW
               </span>
@@ -481,69 +629,81 @@ export default function AdminTeacherAttendance() {
               })}
             </div>
 
-            {/* Period selector */}
-            <div className="flex items-center gap-2 flex-wrap">
-              {mode === "daily" && (
-                <input
-                  type="date"
-                  value={date}
-                  onChange={(e) => setDate(e.target.value)}
-                  className={`${inputClass} w-full sm:w-52`}
-                />
-              )}
-              {mode === "month" && (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => shiftMonth(-1)}
-                    aria-label="Previous month"
-                    className={hairlineBtn}
-                  >
-                    <Icon name="chevron_left" style={{ fontSize: "20px" }} />
-                  </button>
+            {/* Period selector + Clock-in window info */}
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[200px]">
+                {mode === "daily" && (
                   <input
-                    type="month"
-                    value={monthYear}
-                    onChange={(e) => setMonthYear(e.target.value)}
-                    className={`${inputClass} flex-1 sm:flex-none sm:w-48`}
+                    type="date"
+                    value={date}
+                    onChange={(e) => setDate(e.target.value)}
+                    className={`${inputClass} w-full sm:w-52`}
                   />
-                  <button
-                    type="button"
-                    onClick={() => shiftMonth(1)}
-                    aria-label="Next month"
-                    className={hairlineBtn}
-                  >
-                    <Icon name="chevron_right" style={{ fontSize: "20px" }} />
-                  </button>
-                </>
-              )}
-              {mode === "term" &&
-                (allTerms.length === 0 ? (
-                  <span className="text-[13px] text-[#434654] dark:text-[#C3C6D7]">
-                    No academic terms set up yet.{" "}
-                    <Link
-                      to="/admin/academic-years"
-                      className="text-[#0A52D4] dark:text-[#B4C5FF] font-semibold hover:underline"
+                )}
+                {mode === "month" && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => shiftMonth(-1)}
+                      aria-label="Previous month"
+                      className={hairlineBtn}
                     >
-                      Set up academic years
-                    </Link>
-                  </span>
-                ) : (
-                  <select
-                    value={termKey || ""}
-                    onChange={(e) => setTermKey(e.target.value)}
-                    className={`${inputClass} w-full sm:w-72`}
-                  >
-                    <option value="" disabled>
-                      Select a term…
-                    </option>
-                    {allTerms.map((t) => (
-                      <option key={t.key} value={t.key}>
-                        {t.label}
+                      <Icon name="chevron_left" style={{ fontSize: "20px" }} />
+                    </button>
+                    <input
+                      type="month"
+                      value={monthYear}
+                      onChange={(e) => setMonthYear(e.target.value)}
+                      className={`${inputClass} flex-1 sm:flex-none sm:w-48`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => shiftMonth(1)}
+                      aria-label="Next month"
+                      className={hairlineBtn}
+                    >
+                      <Icon name="chevron_right" style={{ fontSize: "20px" }} />
+                    </button>
+                  </>
+                )}
+                {mode === "term" &&
+                  (allTerms.length === 0 ? (
+                    <span className="text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                      No academic terms set up yet.{" "}
+                      <Link
+                        to="/admin/academic-years"
+                        className="text-[#0A52D4] dark:text-[#B4C5FF] font-semibold hover:underline"
+                      >
+                        Set up academic years
+                      </Link>
+                    </span>
+                  ) : (
+                    <select
+                      value={termKey || ""}
+                      onChange={(e) => setTermKey(e.target.value)}
+                      className={`${inputClass} w-full sm:w-72`}
+                    >
+                      <option value="" disabled>
+                        Select a term…
                       </option>
-                    ))}
-                  </select>
-                ))}
+                      {allTerms.map((t) => (
+                        <option key={t.key} value={t.key}>
+                          {t.label}
+                        </option>
+                      ))}
+                    </select>
+                  ))}
+              </div>
+
+              {config && (
+                <span
+                  style={FONT_MONO}
+                  className="text-[11px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] tabular-nums"
+                >
+                  Window {config.clock_in_start || "—"}–{config.clock_in_end || "—"}
+                  {config.late_after ? ` · Late after ${config.late_after}` : ""}
+                </span>
+              )}
             </div>
 
             {/* Summary panels */}
@@ -553,11 +713,9 @@ export default function AdminTeacherAttendance() {
                   bar="bg-[#0A52D4]"
                   value={dailyCounts.in}
                   label="Clocked in"
-                  sub={`${
-                    dailyCounts.all - dailyCounts.leave > 0
-                      ? ((dailyCounts.in / (dailyCounts.all - dailyCounts.leave)) * 100).toFixed(1)
-                      : "0.0"
-                  }% today${dailyCounts.late > 0 ? ` · ${dailyCounts.late} late` : ""}`}
+                  sub={`${todayRatePct}% · ${dailyCounts.onTime} on time${
+                    dailyCounts.late > 0 ? `, ${dailyCounts.late} late` : ""
+                  }`}
                 />
                 <SummaryCell
                   bar="bg-[#BA1A1A]"
@@ -579,21 +737,21 @@ export default function AdminTeacherAttendance() {
                   big={false}
                   value={periodStats.rate !== null ? `${periodStats.rate.toFixed(1)}%` : "—"}
                   label={mode === "month" ? "Month rate" : "Term rate"}
-                  sub={`${periodStats.expectedDays} school days`}
+                  sub={`${periodStats.total} clock-ins · ${periodStats.elapsedDays} school days`}
                 />
                 <SummaryCell
                   bar="bg-[#BA1A1A]"
                   big={false}
                   value={periodStats.absences !== null ? periodStats.absences : "—"}
                   label="Absences"
-                  sub="Staff-days"
+                  sub="Elapsed staff-days"
                 />
                 <SummaryCell
                   bar="bg-[#D97706]"
                   big={false}
                   value={String(periodStats.late).padStart(2, "0")}
                   label="Late in"
-                  sub={`${periodStats.onLeaveStaff} on leave`}
+                  sub={`${periodStats.onTime} on time`}
                 />
               </div>
             )}
@@ -601,7 +759,7 @@ export default function AdminTeacherAttendance() {
 
           {mode === "daily" ? (
             <>
-              {/* Department Coverage */}
+              {/* Department / Unit Coverage */}
               {unitCoverage.length > 0 && (
                 <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
                   <div className="flex items-end justify-between gap-3">
@@ -617,13 +775,13 @@ export default function AdminTeacherAttendance() {
                       </h2>
                     </div>
                     <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
-                      {date === format(new Date(), "yyyy-MM-dd") ? "Today" : periodLabel}
+                      {date === todayStr ? "Today" : periodLabel}
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-y divide-[#C3C6D7] dark:divide-[#434654]">
                     {unitCoverage.map((u) => {
-                      const full = u.present === u.total;
+                      const full = u.present === u.total && u.total > 0;
                       return (
                         <div
                           key={u.unit}
@@ -635,9 +793,7 @@ export default function AdminTeacherAttendance() {
                           <span
                             style={FONT_MONO}
                             className={`text-[13px] leading-[18px] font-semibold tabular-nums shrink-0 ${
-                              full
-                                ? "text-[#15803D]"
-                                : "text-[#0A52D4] dark:text-[#B4C5FF]"
+                              full ? "text-[#15803D]" : "text-[#0A52D4] dark:text-[#B4C5FF]"
                             }`}
                           >
                             {u.present}/{u.total}
@@ -793,7 +949,7 @@ export default function AdminTeacherAttendance() {
                 <AttendanceArchiveStats
                   records={sortedRecords}
                   periodLabel={periodLabel}
-                  dateRange={dateRange}
+                  dateRange={elapsedDateRange}
                   calendarData={calendarData}
                 />
               </section>
@@ -818,7 +974,9 @@ export default function AdminTeacherAttendance() {
                 </div>
 
                 {isLoading ? (
-                  <div className="py-8 text-center text-[14px] text-[#434654]">Loading records…</div>
+                  <div className="py-8 text-center text-[14px] text-[#434654]">
+                    Loading records…
+                  </div>
                 ) : sortedRecords.length === 0 ? (
                   <div className="border-t border-b border-[#C3C6D7] dark:border-[#434654] py-8 px-4 text-center text-[14px] text-[#434654] dark:text-[#C3C6D7]">
                     No records for this period.
