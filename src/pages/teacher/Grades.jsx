@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { bulkCreateGrades, bulkDeleteGrades, bulkUpdateGrades } from "@/lib/bulkWrites";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -454,6 +455,10 @@ export default function TeacherGrades() {
       const touchedSubjectNames = new Set();
       let savedCount = 0;
 
+      const updates = [];
+      const creates = [];
+      const deletes = [];
+
       for (const subj of activeStudentInfo.enrolledSubjects) {
         const row = studentRows[subj.subject_key];
         if (!row || row.isLocked) continue;
@@ -463,7 +468,7 @@ export default function TeacherGrades() {
 
         if (!scored) {
           if (existing && !existing.is_locked && !existing.report_published) {
-            await base44.entities.GradeEntry.delete(existing.id);
+            deletes.push(existing.id);
             touchedSubjectNames.add(subj.subject_name);
           }
           continue;
@@ -476,16 +481,9 @@ export default function TeacherGrades() {
         const grade = getGrade(total, schoolConfig.grade_scale);
 
         if (existing) {
-          await base44.entities.GradeEntry.update(existing.id, {
-            ca1,
-            ca2,
-            exam,
-            total,
-            grade,
-            teacher_id: teacher?.id,
-          });
+          updates.push({ id: existing.id, ca1, ca2, exam, total, grade, teacher_id: teacher?.id });
         } else {
-          await base44.entities.GradeEntry.create({
+          creates.push({
             student_id: activeStudent.id,
             class_id: selectedClass,
             school_id: school.id,
@@ -506,30 +504,41 @@ export default function TeacherGrades() {
         touchedSubjectNames.add(subj.subject_name);
       }
 
-      // Recalculate subject positions across enrolled graded students for any touched subject
-      for (const subjectName of touchedSubjectNames) {
+      if (deletes.length > 0) await bulkDeleteGrades(deletes);
+      if (updates.length > 0) await bulkUpdateGrades(updates);
+      if (creates.length > 0) await bulkCreateGrades(creates);
+
+      // Recalculate positions for every touched subject in one read and one bulk save
+      if (touchedSubjectNames.size > 0) {
         const q = {
           school_id: school.id,
           class_id: selectedClass,
-          subject: subjectName,
+          subject: { $in: [...touchedSubjectNames] },
           term,
         };
         if (academicYearId) q.academic_year_id = academicYearId;
-        const allSubjGrades = toArray(await base44.entities.GradeEntry.filter(q)).filter(
+        const allGrades = toArray(await base44.entities.GradeEntry.filter(q)).filter(
           hasEnteredScore
         );
-        if (allSubjGrades.length === 0) continue;
 
-        const sorted = [...allSubjGrades].sort((a, b) => (b.total || 0) - (a.total || 0));
-        let rank = 1;
-        await Promise.all(
-          sorted.map((rec, idx) => {
+        const bySubject = new Map();
+        for (const rec of allGrades) {
+          if (!bySubject.has(rec.subject)) bySubject.set(rec.subject, []);
+          bySubject.get(rec.subject).push(rec);
+        }
+
+        const positionUpdates = [];
+        for (const subjectGrades of bySubject.values()) {
+          const sorted = [...subjectGrades].sort((a, b) => (b.total || 0) - (a.total || 0));
+          let rank = 1;
+          sorted.forEach((rec, idx) => {
             if (idx > 0 && Math.abs((rec.total || 0) - (sorted[idx - 1].total || 0)) > 0.001) {
               rank = idx + 1;
             }
-            return base44.entities.GradeEntry.update(rec.id, { position: rank });
-          })
-        );
+            if (rec.position !== rank) positionUpdates.push({ id: rec.id, position: rank });
+          });
+        }
+        if (positionUpdates.length > 0) await bulkUpdateGrades(positionUpdates);
       }
 
       return { savedCount };
@@ -692,13 +701,17 @@ export default function TeacherGrades() {
   const saveSubjectSheetMutation = useMutation({
     mutationFn: async () => {
       if (!selectedClass || !selectedSubject || !school?.id) return;
+      const updates = [];
+      const creates = [];
+      const deletes = [];
+
       for (const s of subjectEnrolledStudents) {
         const e = subjectEntries[s.id] || {};
         if (e.is_locked) continue;
         const existing = existingSubjectGrades.find((g) => g.student_id === s.id);
         if (!hasEnteredScore(e)) {
           if (existing && !existing.is_locked && !existing.report_published) {
-            await base44.entities.GradeEntry.delete(existing.id);
+            deletes.push(existing.id);
           }
           continue;
         }
@@ -711,14 +724,9 @@ export default function TeacherGrades() {
         const grade = getGrade(total, schoolConfig.grade_scale);
 
         if (existing) {
-          await base44.entities.GradeEntry.update(existing.id, {
-            ...numEntry,
-            total,
-            grade,
-            teacher_id: teacher?.id,
-          });
+          updates.push({ id: existing.id, ...numEntry, total, grade, teacher_id: teacher?.id });
         } else {
-          await base44.entities.GradeEntry.create({
+          creates.push({
             student_id: s.id,
             class_id: selectedClass,
             school_id: school.id,
@@ -735,6 +743,10 @@ export default function TeacherGrades() {
         }
       }
 
+      if (deletes.length > 0) await bulkDeleteGrades(deletes);
+      if (updates.length > 0) await bulkUpdateGrades(updates);
+      if (creates.length > 0) await bulkCreateGrades(creates);
+
       const q = {
         school_id: school.id,
         class_id: selectedClass,
@@ -746,15 +758,15 @@ export default function TeacherGrades() {
         hasEnteredScore
       );
       const sorted = [...refreshed].sort((a, b) => (b.total || 0) - (a.total || 0));
+      const positionUpdates = [];
       let rank = 1;
-      await Promise.all(
-        sorted.map((rec, idx) => {
-          if (idx > 0 && Math.abs((rec.total || 0) - (sorted[idx - 1].total || 0)) > 0.001) {
-            rank = idx + 1;
-          }
-          return base44.entities.GradeEntry.update(rec.id, { position: rank });
-        })
-      );
+      sorted.forEach((rec, idx) => {
+        if (idx > 0 && Math.abs((rec.total || 0) - (sorted[idx - 1].total || 0)) > 0.001) {
+          rank = idx + 1;
+        }
+        if (rec.position !== rank) positionUpdates.push({ id: rec.id, position: rank });
+      });
+      if (positionUpdates.length > 0) await bulkUpdateGrades(positionUpdates);
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["grade-entries"] });

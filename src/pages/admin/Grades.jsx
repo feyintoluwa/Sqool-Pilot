@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { bulkUpdateGrades } from "@/lib/bulkWrites";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useSchoolDepartments, departmentLabel } from "@/lib/departments";
@@ -307,7 +308,8 @@ export default function AdminGrades() {
       let publishedStudentsCount = 0;
       let skippedIncompleteCount = 0;
       const toNotify = [];
-      const updateOps = [];
+      const publishIds = [];
+      const unpublishIds = [];
 
       for (const sid of candidateStudentIds) {
         if (paidOnly && !paidStudentIds.has(sid)) continue;
@@ -323,10 +325,10 @@ export default function AdminGrades() {
         const allStudentTermGrades = grades.filter((g) => g.student_id === sid);
         for (const g of allStudentTermGrades) {
           if (enrolledIds.has(g.id)) {
-            updateOps.push(base44.entities.GradeEntry.update(g.id, { report_published: true }));
+            publishIds.push(g.id);
           } else if (g.report_published) {
             // Unpublish any stray unenrolled subject grade so it never leaks
-            updateOps.push(base44.entities.GradeEntry.update(g.id, { report_published: false }));
+            unpublishIds.push(g.id);
           }
         }
 
@@ -339,8 +341,11 @@ export default function AdminGrades() {
         });
       }
 
-      if (updateOps.length > 0) {
-        await Promise.all(updateOps);
+      if (publishIds.length > 0) {
+        await bulkUpdateGrades(publishIds.map((id) => ({ id, report_published: true })));
+      }
+      if (unpublishIds.length > 0) {
+        await bulkUpdateGrades(unpublishIds.map((id) => ({ id, report_published: false })));
       }
 
       if (toNotify.length > 0) {
@@ -414,10 +419,8 @@ export default function AdminGrades() {
           toast.info("No published grades to unpublish for this student.");
           return { studentId, publish, skipped: true };
         }
-        await Promise.all(
-          studentGrades.map((g) =>
-            base44.entities.GradeEntry.update(g.id, { report_published: false })
-          )
+        await bulkUpdateGrades(
+          studentGrades.map((g) => ({ id: g.id, report_published: false }))
         );
         return { studentId, publish };
       }
@@ -464,20 +467,21 @@ export default function AdminGrades() {
       }
 
       const enrolledIds = new Set(enrolledGrades.map((g) => g.id));
-      await Promise.all(
-        studentGrades.map((g) => {
-          if (enrolledIds.has(g.id)) {
-            return base44.entities.GradeEntry.update(
-              g.id,
-              lock ? { report_published: true, is_locked: true } : { report_published: true }
-            );
-          }
-          if (g.report_published) {
-            return base44.entities.GradeEntry.update(g.id, { report_published: false });
-          }
-          return Promise.resolve();
-        })
-      );
+      const publishPayload = lock
+        ? { report_published: true, is_locked: true }
+        : { report_published: true };
+      const publishIds = [];
+      const unpublishIds = [];
+      for (const g of studentGrades) {
+        if (enrolledIds.has(g.id)) publishIds.push(g.id);
+        else if (g.report_published) unpublishIds.push(g.id);
+      }
+      if (publishIds.length > 0) {
+        await bulkUpdateGrades(publishIds.map((id) => ({ id, ...publishPayload })));
+      }
+      if (unpublishIds.length > 0) {
+        await bulkUpdateGrades(unpublishIds.map((id) => ({ id, report_published: false })));
+      }
 
       if (student) {
         await base44.functions.invoke("notifyReportCardPublished", {

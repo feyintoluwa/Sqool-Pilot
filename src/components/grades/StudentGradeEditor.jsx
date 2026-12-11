@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { bulkCreateGrades, bulkDeleteGrades, bulkUpdateGrades } from "@/lib/bulkWrites";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   AlertDialog,
@@ -288,12 +289,16 @@ export default function StudentGradeEditor({
         await refetchComment();
       }
 
+      const updates = [];
+      const creates = [];
+      const deletes = [];
+
       for (const r of rows) {
         const scored = hasScoreInput(r);
         if (!scored) {
           // If an existing row was cleared out completely, remove it so it returns to Incomplete (never 0/F!)
           if (r.id) {
-            await base44.entities.GradeEntry.delete(r.id);
+            deletes.push(r.id);
             touchedSubjects.add(r.subject);
           }
           continue;
@@ -305,15 +310,9 @@ export default function StudentGradeEditor({
         const total = Math.round((ca1 + ca2 + exam) * 10) / 10;
 
         if (r.id) {
-          await base44.entities.GradeEntry.update(r.id, {
-            ca1,
-            ca2,
-            exam,
-            total,
-            grade: gradeFor(total),
-          });
+          updates.push({ id: r.id, ca1, ca2, exam, total, grade: gradeFor(total) });
         } else {
-          await base44.entities.GradeEntry.create({
+          creates.push({
             student_id: student.id,
             class_id: student.class_id,
             school_id: school.id,
@@ -332,20 +331,37 @@ export default function StudentGradeEditor({
         touchedSubjects.add(r.subject);
       }
 
-      if (student?.class_id) {
-        for (const subject of touchedSubjects) {
-          const q = { school_id: school.id, class_id: student.class_id, subject, term };
-          if (academicYearId) q.academic_year_id = academicYearId;
-          const classGradesRaw = await base44.entities.GradeEntry.filter(q);
-          const classGrades = Array.isArray(classGradesRaw)
-            ? classGradesRaw
-            : classGradesRaw?.items || [];
-          if (classGrades.length === 0) continue;
-          const sorted = [...classGrades].sort((a, b) => (b.total || 0) - (a.total || 0));
-          await Promise.all(
-            sorted.map((g, i) => base44.entities.GradeEntry.update(g.id, { position: i + 1 }))
-          );
+      if (deletes.length > 0) await bulkDeleteGrades(deletes);
+      if (updates.length > 0) await bulkUpdateGrades(updates);
+      if (creates.length > 0) await bulkCreateGrades(creates);
+
+      if (student?.class_id && touchedSubjects.size > 0) {
+        const q = {
+          school_id: school.id,
+          class_id: student.class_id,
+          subject: { $in: [...touchedSubjects] },
+          term,
+        };
+        if (academicYearId) q.academic_year_id = academicYearId;
+        const classGradesRaw = await base44.entities.GradeEntry.filter(q);
+        const classGrades = Array.isArray(classGradesRaw)
+          ? classGradesRaw
+          : classGradesRaw?.items || [];
+
+        const bySubject = new Map();
+        for (const rec of classGrades) {
+          if (!bySubject.has(rec.subject)) bySubject.set(rec.subject, []);
+          bySubject.get(rec.subject).push(rec);
         }
+
+        const positionUpdates = [];
+        for (const subjectGrades of bySubject.values()) {
+          const sorted = [...subjectGrades].sort((a, b) => (b.total || 0) - (a.total || 0));
+          sorted.forEach((g, i) => {
+            if (g.position !== i + 1) positionUpdates.push({ id: g.id, position: i + 1 });
+          });
+        }
+        if (positionUpdates.length > 0) await bulkUpdateGrades(positionUpdates);
       }
 
       await refetch();
