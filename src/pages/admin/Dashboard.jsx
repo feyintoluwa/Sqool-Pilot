@@ -5,6 +5,8 @@ import { addDays, format, parseISO, startOfWeek, subDays } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate, filterExpectedSchoolDayRecords, getClosedLabel } from "@/lib/schoolCalendar";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
@@ -179,6 +181,13 @@ export default function AdminDashboard() {
   const onLeaveCount = useMemo(() => teachers.filter((t) => t.status === "inactive").length, [teachers]);
   const totalStaff = teachers.length;
 
+  const { calendarData } = useSchoolCalendar();
+  const todayClassification = useMemo(
+    () => classifyDate(today, calendarData),
+    [today, calendarData]
+  );
+  const isTodayClosed = !todayClassification.isExpectedSchoolDay;
+
   const clockedInTeacherIds = useMemo(() => {
     const ids = new Set();
     teacherAttendance.forEach((a) => {
@@ -191,9 +200,13 @@ export default function AdminDashboard() {
     () => activeTeachers.filter((t) => clockedInTeacherIds.has(t.id)).length,
     [activeTeachers, clockedInTeacherIds]
   );
-  const absentStaffCount = Math.max(0, activeTeachers.length - presentStaffCount);
+  const absentStaffCount = isTodayClosed
+    ? 0
+    : Math.max(0, activeTeachers.length - presentStaffCount);
   const absentStaffPct =
-    activeTeachers.length > 0 ? ((absentStaffCount / activeTeachers.length) * 100).toFixed(1) : "0.0";
+    !isTodayClosed && activeTeachers.length > 0
+      ? ((absentStaffCount / activeTeachers.length) * 100).toFixed(1)
+      : "0.0";
 
   const latestClockIn = useMemo(() => {
     const todays = teacherAttendance.filter((a) => a.date === today && a.clock_in_time);
@@ -207,7 +220,14 @@ export default function AdminDashboard() {
   }, [latestClockIn, staffUpdatedAt]);
 
   // ── Section 2: Student attendance & class coverage ─────────────────────────
-  const todayAttendance = useMemo(() => attendance.filter((a) => a.date === today), [attendance, today]);
+  const validAttendance = useMemo(
+    () => filterExpectedSchoolDayRecords(attendance, calendarData),
+    [attendance, calendarData]
+  );
+  const todayAttendance = useMemo(
+    () => (isTodayClosed ? [] : validAttendance.filter((a) => a.date === today)),
+    [validAttendance, today, isTodayClosed]
+  );
   const presentStudentsToday = useMemo(
     () => todayAttendance.filter((a) => a.status === "present" || a.status === "late").length,
     [todayAttendance]
@@ -229,7 +249,9 @@ export default function AdminDashboard() {
     return labels.map((label, idx) => {
       const dayDate = addDays(weekMonday, idx);
       const dateKey = format(dayDate, "yyyy-MM-dd");
-      const rows = attendance.filter((a) => a.date === dateKey);
+      const dayInfo = classifyDate(dateKey, calendarData);
+      const isClosed = !dayInfo.isExpectedSchoolDay;
+      const rows = isClosed ? [] : validAttendance.filter((a) => a.date === dateKey);
       const present = rows.filter((a) => a.status === "present" || a.status === "late").length;
       const rate = rows.length > 0 ? (present / rows.length) * 100 : null;
       const heightPx = rate !== null ? Math.max(10, Math.round((rate / 100) * 56)) : 4;
@@ -238,14 +260,16 @@ export default function AdminDashboard() {
         label,
         rate,
         heightPx,
+        isClosed,
+        closedLabel: isClosed ? getClosedLabel(dayInfo) : "",
         isHighlighted: idx === highlightIndex,
       };
     });
-  }, [attendance, weekMonday]);
+  }, [validAttendance, weekMonday, calendarData]);
 
   const { headlineRateStr, weeklyDeltaStr } = useMemo(() => {
-    const thisWeekRows = attendance.filter((a) => a.date >= weekMondayStr && a.date <= weekFridayStr);
-    const prevWeekRows = attendance.filter((a) => a.date >= prevWeekMondayStr && a.date <= prevWeekFridayStr);
+    const thisWeekRows = validAttendance.filter((a) => a.date >= weekMondayStr && a.date <= weekFridayStr);
+    const prevWeekRows = validAttendance.filter((a) => a.date >= prevWeekMondayStr && a.date <= prevWeekFridayStr);
 
     const calcRate = (rows) => {
       if (!rows.length) return null;
@@ -259,7 +283,9 @@ export default function AdminDashboard() {
     const displayRate = todayRate ?? thisWeekRate;
 
     let deltaText = "This week";
-    if (thisWeekRate !== null && prevWeekRate !== null) {
+    if (isTodayClosed) {
+      deltaText = getClosedLabel(todayClassification);
+    } else if (thisWeekRate !== null && prevWeekRate !== null) {
       const diff = thisWeekRate - prevWeekRate;
       deltaText = `${diff >= 0 ? "+" : ""}${diff.toFixed(1)}% this week`;
     } else if (todayAttendance.length > 0) {
@@ -269,10 +295,10 @@ export default function AdminDashboard() {
     }
 
     return {
-      headlineRateStr: displayRate !== null ? `${displayRate.toFixed(1)}%` : "0.0%",
+      headlineRateStr: displayRate !== null ? `${displayRate.toFixed(1)}%` : isTodayClosed ? "Closed" : "0.0%",
       weeklyDeltaStr: deltaText,
     };
-  }, [attendance, todayAttendance, weekMondayStr, weekFridayStr, prevWeekMondayStr, prevWeekFridayStr]);
+  }, [validAttendance, todayAttendance, weekMondayStr, weekFridayStr, prevWeekMondayStr, prevWeekFridayStr, isTodayClosed, todayClassification]);
 
   const coveredClassesCount = useMemo(() => classes.filter(hasAssignedTeacher).length, [classes]);
   const unassignedClassesCount = Math.max(0, classes.length - coveredClassesCount);
@@ -281,8 +307,11 @@ export default function AdminDashboard() {
     [todayAttendance]
   );
   const pendingAttendanceClasses = useMemo(
-    () => classes.filter((c) => hasAssignedTeacher(c) && !submittedClassIdsToday.has(c.id)).length,
-    [classes, submittedClassIdsToday]
+    () =>
+      isTodayClosed
+        ? 0
+        : classes.filter((c) => hasAssignedTeacher(c) && !submittedClassIdsToday.has(c.id)).length,
+    [classes, submittedClassIdsToday, isTodayClosed]
   );
 
   // ── Section 3: Today's priorities & urgent daily notices ───────────────────
@@ -624,14 +653,14 @@ export default function AdminDashboard() {
                       style={FONT_HEADLINE}
                       className="text-[24px] leading-[30px] tracking-[-0.25px] font-bold tabular-nums text-[#191B23] dark:text-[#E1E2ED]"
                     >
-                      {padTwo(absentStaffCount)}
+                      {isTodayClosed ? "—" : padTwo(absentStaffCount)}
                     </span>
                     <div className="flex flex-col">
                       <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
-                        Absent
+                        {isTodayClosed ? "Closed" : "Absent"}
                       </span>
-                      <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7]">
-                        {absentStaffPct}% today
+                      <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7] truncate">
+                        {isTodayClosed ? (todayClassification.label || "School closed") : `${absentStaffPct}% today`}
                       </span>
                     </div>
                   </div>
