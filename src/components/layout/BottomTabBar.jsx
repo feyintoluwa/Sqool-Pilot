@@ -26,10 +26,10 @@ const TAB_CONFIG = {
     { label: "Grades", materialIcon: "grading", icon: Trophy, path: "/teacher/grades" },
   ],
   parent: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/parent" },
-    { label: "Attendance", icon: ClipboardList, path: "/parent/attendance" },
-    { label: "Grades", icon: Trophy, path: "/parent/grades" },
-    { label: "Fees", icon: Receipt, path: "/parent/fees" },
+    { label: "Dashboard", materialIcon: "dashboard", icon: LayoutDashboard, path: "/parent" },
+    { label: "Attendance", materialIcon: "fact_check", icon: ClipboardList, path: "/parent/attendance" },
+    { label: "Grades", materialIcon: "grading", icon: Trophy, path: "/parent/grades" },
+    { label: "Fees", materialIcon: "receipt_long", icon: Receipt, path: "/parent/fees" },
   ],
   platform: [
     { label: "Overview", icon: LayoutDashboard, path: "/platform" },
@@ -50,7 +50,7 @@ export default function BottomTabBar({ role }) {
   const { totalUnread } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
 
-  if (role === "admin" || role === "teacher") {
+  if (role === "admin" || role === "teacher" || role === "parent") {
     return (
       <>
         <nav
