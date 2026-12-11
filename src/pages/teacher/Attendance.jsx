@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate, getClosedLabel } from "@/lib/schoolCalendar";
 import { format, parseISO, isFuture, isToday, parseISO as parseDateISO } from "date-fns";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -73,6 +75,10 @@ export default function TeacherAttendance() {
     enabled: !!school && !!date,
   });
 
+  const { calendarData } = useSchoolCalendar();
+  const dayClassification = classifyDate(date, calendarData);
+  const isClosedDay = !dayClassification.isExpectedSchoolDay;
+
   const schoolConfig = config[0] || {};
   const windowEnd = schoolConfig.attendance_window_end || "23:59";
   const now = format(new Date(), "HH:mm");
@@ -87,12 +93,12 @@ export default function TeacherAttendance() {
     (u) => u.class_id === "all" || u.class_id === selectedClass
   );
 
-  // Today: check the time window; past dates: only allowed if admin unlocked
-  const isWindowOpen = !isFutureDate && (
+  // Today: check the time window; past dates: only allowed if admin unlocked; closed days blocked
+  const isWindowOpen = !isFutureDate && !isClosedDay && (
     date === today ? now <= windowEnd : isUnlocked
   );
 
-  const windowClosed = date === today && now > windowEnd;
+  const windowClosed = !isClosedDay && date === today && now > windowEnd;
 
   const alreadySubmitted = existingAttendance.length > 0;
 
@@ -207,13 +213,24 @@ export default function TeacherAttendance() {
       <PageHeader title="Mark Attendance" description="Record daily attendance for your class" />
 
       {/* Banners */}
+      {isClosedDay && (
+        <div className="flex items-start gap-2.5 p-3.5 mb-4 border border-border bg-muted/60 text-foreground text-sm">
+          <Lock className="h-4 w-4 shrink-0 mt-0.5 text-muted-foreground" />
+          <div>
+            <p className="font-semibold">{getClosedLabel(dayClassification)}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              School is marked closed on this date. Attendance cannot be recorded and this day is automatically excluded from attendance calculations (not counted as absent).
+            </p>
+          </div>
+        </div>
+      )}
       {isFutureDate && (
         <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-destructive/10 text-destructive text-sm border border-destructive/20">
           <Lock className="h-4 w-4 shrink-0" />
           You cannot take attendance for a future date.
         </div>
       )}
-      {isPastDate && !isUnlocked && !isFutureDate && (
+      {isPastDate && !isUnlocked && !isFutureDate && !isClosedDay && (
         <div className="flex items-center gap-2 p-3 mb-4 rounded-xl bg-warning/15 text-warning text-sm border border-warning/20">
           <Lock className="h-4 w-4 shrink-0" />
           Past-date attendance is locked. Contact your admin to unlock this date.
@@ -326,7 +343,12 @@ export default function TeacherAttendance() {
               })}
             </div>
             <div className="p-4 bg-muted/30 flex items-center justify-between gap-3">
-              {!isWindowOpen ? (
+              {isClosedDay ? (
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <Lock className="h-4 w-4" />
+                  School closed — attendance not required
+                </div>
+              ) : !isWindowOpen ? (
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <Lock className="h-4 w-4" />
                   Window closed — editing disabled
