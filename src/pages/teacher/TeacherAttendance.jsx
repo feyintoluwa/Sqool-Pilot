@@ -2,6 +2,8 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate, getClosedLabel } from "@/lib/schoolCalendar";
 import { format } from "date-fns";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -96,7 +98,11 @@ export default function TeacherAttendancePage() {
     enabled: !!teacher,
   });
 
-  const config = configs[0];
+  const { calendarData } = useSchoolCalendar();
+  const todayInfo = classifyDate(today, calendarData);
+  const isTodayClosed = !todayInfo.isExpectedSchoolDay;
+
+  const config = configs.find((c) => c.setup_completed) || configs[0];
   const todayRecord = todayRecords[0];
 
   const fenceConfig = resolveFence(config, teacherLevel);
@@ -237,6 +243,16 @@ export default function TeacherAttendancePage() {
             </div>
           )}
 
+          {/* School Closed Banner */}
+          {isTodayClosed && (
+            <div className="border border-border bg-muted/50 p-3.5 text-sm">
+              <p className="font-semibold text-foreground">{getClosedLabel(todayInfo)}</p>
+              <p className="text-xs text-muted-foreground mt-0.5">
+                School is closed today. You do not need to clock in and this day is excluded from attendance calculations.
+              </p>
+            </div>
+          )}
+
           {/* Today's record */}
           {todayRecord ? (
             <div className="rounded-xl bg-muted/50 p-4 space-y-2">
@@ -260,6 +276,10 @@ export default function TeacherAttendancePage() {
                 <span className="font-semibold text-amber-800">Awaiting admin approval</span>
               </div>
               <p className="text-sm text-amber-700">Your clock-in was submitted for manual approval because face verification took too long. An admin will review it shortly.</p>
+            </div>
+          ) : isTodayClosed ? (
+            <div className="rounded-none bg-muted/40 border border-border p-4 text-sm text-muted-foreground text-center">
+              School closed today — excluded from attendance
             </div>
           ) : (
             <div className="rounded-xl bg-muted/30 p-4 text-sm text-muted-foreground text-center">
