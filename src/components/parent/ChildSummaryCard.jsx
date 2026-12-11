@@ -1,5 +1,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import { classifyDate, filterExpectedSchoolDayRecords } from "@/lib/schoolCalendar";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -93,20 +95,27 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
     enabled: !!schoolId,
   });
 
-  // --- Attendance ---
+  const { calendarData } = useSchoolCalendar(schoolId);
+
+  // --- Attendance (excluding closed days & holidays) ---
   const termAttendance = (() => {
-    if (!activeTerm?.start_date || !activeTerm?.end_date) return attendanceRecords;
-    return attendanceRecords.filter((a) => a.date >= activeTerm.start_date && a.date <= activeTerm.end_date);
+    const valid = filterExpectedSchoolDayRecords(attendanceRecords, calendarData);
+    if (!activeTerm?.start_date || !activeTerm?.end_date) return valid;
+    return valid.filter((a) => a.date >= activeTerm.start_date && a.date <= activeTerm.end_date);
   })();
   const sortedAttendance = [...termAttendance].sort((a, b) => b.date.localeCompare(a.date));
   const totalDays = termAttendance.length;
-  const presentDays = termAttendance.filter((a) => a.status === "present" || a.status === "late").length;
+  const presentDays = termAttendance.filter((a) => a.status === "present" || a.status === "late" || a.status === "excused").length;
   const absentDays = termAttendance.filter((a) => a.status === "absent").length;
   const lateDays = termAttendance.filter((a) => a.status === "late").length;
   const attendanceRate = totalDays > 0 ? Math.round((presentDays / totalDays) * 100) : null;
-  const todayRecord = attendanceRecords.find((a) => {
-    try { return isToday(parseISO(a.date)); } catch { return false; }
-  });
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const isTodayClosed = !classifyDate(todayStr, calendarData).isExpectedSchoolDay;
+  const todayRecord = isTodayClosed
+    ? null
+    : attendanceRecords.find((a) => {
+        try { return isToday(parseISO(a.date)); } catch { return false; }
+      });
 
   // --- Grades ---
   const publishedGrades = gradeEntries.filter((g) => g.report_published);
