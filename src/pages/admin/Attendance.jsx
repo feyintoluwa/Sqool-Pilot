@@ -1,174 +1,463 @@
 import { useState, useEffect, useMemo } from "react";
+import { useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { format, parseISO } from "date-fns";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
 import { base44 } from "@/api/base44Client";
+import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
-import AttendanceRangeSelector from "@/components/admin/AttendanceRangeSelector";
+import { useNotifications } from "@/hooks/useNotifications";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { hasPermission } from "@/lib/authorization/model";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
 import {
-  getExpectedSchoolDays,
-  countNonSchoolDays,
   classifyDate,
-  classifyDateRange,
-  filterExpectedSchoolDayRecords,
+  getExpectedSchoolDays,
   getClosedLabel,
-  DAY_STATUS,
-  STATUS_LABELS,
-  STATUS_COLORS,
 } from "@/lib/schoolCalendar";
-import { format, subDays, parseISO, eachDayOfInterval } from "date-fns";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { resolveActiveTerm } from "@/lib/academicTerm";
+import {
+  normalizeStudentStatus,
+  parseClassAndArm,
+  isStudentAdmittedOnDate,
+  buildAttendanceLookup,
+  computeStudentAttendanceMetrics,
+  resolveAnalyticsRange,
+  computePeriodAnalytics,
+  exportToExcel,
+  exportToPdf,
+} from "@/lib/studentAttendanceAnalytics";
+import StudentAttendanceHistoryModal from "@/components/admin/StudentAttendanceHistoryModal";
+import AttendanceCorrectionModal from "@/components/admin/AttendanceCorrectionModal";
+import GlobalSearch from "@/components/shared/GlobalSearch";
+import NotificationPanel from "@/components/shared/NotificationPanel";
+import PullToRefresh from "@/components/shared/PullToRefresh";
+import AppLoader from "@/components/shared/AppLoader";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2, Unlock, Trash2, CalendarClock, Save, CalendarCheck } from "@/lib/icons";
-import PageSkeleton from "@/components/shared/PageSkeleton";
-import DataTable from "@/components/shared/DataTable";
-import PageHeader from "@/components/shared/PageHeader";
-import { cn } from "@/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "sonner";
 
-const STATUS_STYLE = {
-  present: "bg-success/15 text-success",
-  absent: "bg-destructive/15 text-destructive",
-  late: "bg-warning/15 text-warning",
-  excused: "bg-primary/15 text-primary",
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
+
+const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
+const PAGE_SIZE = 25;
+
+function getSchoolInitials(name) {
+  const words = (name || "School").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return "SP";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+const STATUS_BADGE = {
+  present: { label: "Present", cls: "bg-[#DCFCE7] text-[#14532D]" },
+  absent: { label: "Absent", cls: "bg-[#FFDAD6] text-[#93000A]" },
+  excused: { label: "Excused", cls: "bg-[#DBE1FF] text-[#1B2E5F]" },
+  unmarked: { label: "Unmarked", cls: "bg-[#E7E7F2] text-[#434654]" },
+  closed: { label: "Closed", cls: "bg-[#E7E7F2] text-[#434654]" },
 };
+
+/**
+ * Paginated fetch of all student attendance records for a school so large schools
+ * never hit /v2/list page caps.
+ */
+async function fetchAllSchoolAttendance(schoolId) {
+  try {
+    const all = [];
+    let cursor = null;
+    for (let pageIdx = 0; pageIdx < 30; pageIdx++) {
+      const opts = { sort: "-date", limit: 500 };
+      if (cursor) opts.cursor = cursor;
+      const page = await base44.entities.Attendance.filter({ school_id: schoolId }, opts);
+      const items = Array.isArray(page) ? page : page?.items || [];
+      all.push(...items);
+      if (Array.isArray(page) || !page?.next_cursor || items.length < 500) break;
+      cursor = page.next_cursor;
+    }
+    return all;
+  } catch {
+    const res = await base44.entities.Attendance.filter({ school_id: schoolId }, "-date", 5000);
+    return toArray(res);
+  }
+}
 
 export default function AdminAttendance() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { calendarData } = useSchoolCalendar();
+  const { totalUnread } = useNotifications();
+  const { context } = useAuthorization();
+  const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
-  const [view, setView] = useState("daily"); // daily | heatmap | student | unlocks
-  const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd"));
-  const [selectedStudent, setSelectedStudent] = useState("all");
-  const [selectedClass, setSelectedClass] = useState("all");
+
+  useStatusBarTint("#0A52D4");
+
+  const todayStr = format(new Date(), "yyyy-MM-dd");
+  const [activeTab, setActiveTab] = useState("register"); // register | analytics | monitoring | audit | settings
+  const [date, setDate] = useState(todayStr);
+
+  // Register filters & pagination
+  const [search, setSearch] = useState("");
+  const [selectedClassId, setSelectedClassId] = useState("all");
+  const [selectedArm, setSelectedArm] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState("all");
+  const [page, setPage] = useState(1);
+
+  // Analytics period
+  const [analyticsPeriod, setAnalyticsPeriod] = useState("weekly"); // daily | weekly | monthly | termly
+
+  // Modals
+  const [historyStudent, setHistoryStudent] = useState(null);
+  const [correctionTarget, setCorrectionTarget] = useState(null); // { student, date, record }
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  // Threshold & Settings state (preserved Unlocks + Window)
+  const [thresholdInput, setThresholdInput] = useState(75);
+  const [savingThreshold, setSavingThreshold] = useState(false);
   const [unlockForm, setUnlockForm] = useState({ date: "", class_id: "all", note: "" });
   const [windowEnd, setWindowEnd] = useState("10:00");
   const [savingWindow, setSavingWindow] = useState(false);
-  const [reportRange, setReportRange] = useState(null);
 
-  const { calendarData } = useSchoolCalendar();
+  const canManageAttendance =
+    context?.role === "owner" ||
+    context?.account_type === "platform_admin" ||
+    hasPermission(context, "can_manage_students");
 
-  const { data: academicYears = [] } = useQuery({
-    queryKey: ["academic-years", school?.id],
-    queryFn: () => school ? base44.entities.AcademicYear.filter({ school_id: school.id }).then((r) => Array.isArray(r) ? r : r.items || []) : [],
-    enabled: !!school,
-  });
-
-  // Attendance records for the selected report range (paginated to stay within /v2/list limits)
-  const { data: reportAttendance = [], isLoading: reportLoading } = useQuery({
-    queryKey: ["attendance-range", school?.id, reportRange?.start, reportRange?.end],
-    queryFn: async () => {
-      const query = { school_id: school.id, date: { $gte: reportRange.start, $lte: reportRange.end } };
-      try {
-        const all = [];
-        let cursor = null;
-        for (let pageIndex = 0; pageIndex < 20; pageIndex++) {
-          const opts = { sort: "date", limit: 500 };
-          if (cursor) opts.cursor = cursor;
-          const page = await base44.entities.Attendance.filter(query, opts);
-          const items = Array.isArray(page) ? page : page?.items || [];
-          all.push(...items);
-          if (Array.isArray(page) || !page?.next_cursor || items.length < 500) break;
-          cursor = page.next_cursor;
-        }
-        return all;
-      } catch {
-        const res = await base44.entities.Attendance.filter(query, "date", 5000);
-        return Array.isArray(res) ? res : res?.items || [];
-      }
-    },
-    enabled: !!school && !!reportRange,
-  });
-
-  const { data: attendance = [], isLoading } = useQuery({
+  // Data queries (existing entities only — zero duplicate entities)
+  const { data: attendance = [], isLoading: attLoading } = useQuery({
     queryKey: ["attendance-all", school?.id],
-    queryFn: () => school ? base44.entities.Attendance.filter({ school_id: school.id }) : [],
+    queryFn: () => (school ? fetchAllSchoolAttendance(school.id) : []),
     enabled: !!school,
   });
 
-  const { data: students = [] } = useQuery({
+  const { data: students = [], isLoading: studentsLoading } = useQuery({
     queryKey: ["students", school?.id],
-    queryFn: () => school ? base44.entities.Student.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.Student.filter({ school_id: school.id }, undefined, 2000).then(toArray)
+        : [],
     enabled: !!school,
   });
-
-  // Calendar-aware report stats (clamp end to today so future days aren't counted as absent)
-  const todayStr = format(new Date(), "yyyy-MM-dd");
-  const reportStats = useMemo(() => {
-    if (!reportRange) return null;
-    const effectiveEnd = reportRange.end > todayStr ? todayStr : reportRange.end;
-    const expectedDays =
-      reportRange.start <= effectiveEnd
-        ? getExpectedSchoolDays(reportRange.start, effectiveEnd, calendarData)
-        : [];
-    const nonSchoolCounts = countNonSchoolDays(reportRange.start, reportRange.end, calendarData);
-    const expectedSet = new Set(expectedDays);
-
-    // Per-student stats
-    const byStudent = {};
-    for (const s of students) {
-      byStudent[s.id] = {
-        student: s,
-        expectedDays: expectedDays.length,
-        present: 0,
-        absent: 0,
-        late: 0,
-        excused: 0,
-        unmarked: 0,
-      };
-    }
-
-    for (const a of reportAttendance) {
-      if (!expectedSet.has(a.date)) continue; // skip non-school days
-      const stats = byStudent[a.student_id];
-      if (!stats) continue;
-      if (a.status === "present") stats.present++;
-      else if (a.status === "late") stats.late++;
-      else if (a.status === "excused") stats.excused++;
-      else if (a.status === "absent") stats.absent++;
-    }
-
-    // Count unmarked expected days as absent
-    for (const id of Object.keys(byStudent)) {
-      const stats = byStudent[id];
-      const recorded = stats.present + stats.absent + stats.late + stats.excused;
-      stats.unmarked = Math.max(0, stats.expectedDays - recorded);
-      stats.absent += stats.unmarked;
-      stats.rate = stats.expectedDays > 0
-        ? Math.round(((stats.present + stats.late + stats.excused) / stats.expectedDays) * 100)
-        : 0;
-    }
-
-    return {
-      expectedDays: expectedDays.length,
-      nonSchoolCounts,
-      students: Object.values(byStudent).sort((a, b) => b.rate - a.rate),
-    };
-  }, [reportRange, reportAttendance, calendarData, students]);
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
-    queryFn: () => school ? base44.entities.Class.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.Class.filter({ school_id: school.id }, undefined, 200).then(toArray)
+        : [],
     enabled: !!school,
   });
 
-  const { data: config = [] } = useQuery({
+  const { data: academicYears = [] } = useQuery({
+    queryKey: ["academic-years", school?.id],
+    queryFn: () =>
+      school
+        ? base44.entities.AcademicYear.filter({ school_id: school.id }).then(toArray)
+        : [],
+    enabled: !!school,
+  });
+
+  const { data: configs = [] } = useQuery({
     queryKey: ["grading-config", school?.id],
-    queryFn: () => school ? base44.entities.GradingConfig.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.GradingConfig.filter({ school_id: school.id }).then(toArray)
+        : [],
     enabled: !!school,
   });
 
   const { data: unlocks = [] } = useQuery({
     queryKey: ["attendance-unlocks", school?.id],
-    queryFn: () => school ? base44.entities.AttendanceUnlock.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.AttendanceUnlock.filter({ school_id: school.id }).then(toArray)
+        : [],
     enabled: !!school,
   });
 
-  const threshold = config[0]?.attendance_threshold || 75;
+  const { data: auditLogs = [] } = useQuery({
+    queryKey: ["attendance-audit-log", school?.id],
+    queryFn: () =>
+      school
+        ? base44.entities.AuditLog.filter(
+            { school_id: school.id, action: "ATTENDANCE_CORRECTION" },
+            "-created_date",
+            100
+          ).then(toArray)
+        : [],
+    enabled: !!school,
+  });
 
-  useEffect(() => { if (config[0]) setWindowEnd(config[0].attendance_window_end || "10:00"); }, [config]);
+  const config = configs[0] || null;
+  const threshold = Number(config?.attendance_threshold) || 75;
+
+  useEffect(() => {
+    if (config) {
+      setThresholdInput(Number(config.attendance_threshold) || 75);
+      setWindowEnd(config.attendance_window_end || "10:00");
+    }
+  }, [config]);
+
+  // Reset pagination when register filters change
+  useEffect(() => {
+    setPage(1);
+  }, [date, search, selectedClassId, selectedArm, selectedStatus]);
+
+  const currentYear = useMemo(
+    () => academicYears.find((y) => y.is_current) || academicYears[0] || null,
+    [academicYears]
+  );
+  const activeTerm = useMemo(
+    () => (currentYear ? resolveActiveTerm(currentYear) : null),
+    [currentYear]
+  );
+
+  // Deduplicated lookup of all student attendance records
+  const attendanceLookup = useMemo(() => buildAttendanceLookup(attendance), [attendance]);
+
+  const classMap = useMemo(() => {
+    const m = new Map();
+    classes.forEach((c) => m.set(c.id, c));
+    return m;
+  }, [classes]);
+
+  const activeStudents = useMemo(
+    () => students.filter((s) => s.status !== "inactive"),
+    [students]
+  );
+
+  // Available arms derived from school classes
+  const availableArms = useMemo(() => {
+    const set = new Set();
+    classes.forEach((c) => {
+      const { arm } = parseClassAndArm(c.name);
+      if (arm && arm !== "—") set.add(arm);
+    });
+    return Array.from(set).sort();
+  }, [classes]);
+
+  // Selected date classification (weekends, public holidays, approved school closures)
+  const selectedDayInfo = useMemo(
+    () => classifyDate(date, calendarData),
+    [date, calendarData]
+  );
+  const isSelectedDateClosed = !selectedDayInfo.isExpectedSchoolDay;
+
+  // ── 1 & 2. Selected Date Overview & Register Rows ────────────────────────
+  const dailyStudentRows = useMemo(() => {
+    return activeStudents
+      .filter((s) => isStudentAdmittedOnDate(s, date))
+      .map((s) => {
+        const cls = classMap.get(s.class_id);
+        const className = cls?.name || "Unassigned";
+        const { baseClass, arm } = parseClassAndArm(className);
+        const rec = isSelectedDateClosed ? null : attendanceLookup.get(`${s.id}::${date}`) || null;
+        const status = isSelectedDateClosed ? "closed" : normalizeStudentStatus(rec?.status);
+        return {
+          student: s,
+          classId: s.class_id || "",
+          className,
+          baseClass,
+          arm,
+          record: rec,
+          status,
+          note: rec?.description || "",
+        };
+      })
+      .sort((a, b) => (a.student.full_name || "").localeCompare(b.student.full_name || ""));
+  }, [activeStudents, date, classMap, isSelectedDateClosed, attendanceLookup]);
+
+  const overviewStats = useMemo(() => {
+    const total = dailyStudentRows.length;
+    if (isSelectedDateClosed) {
+      return { total, present: 0, absent: 0, excused: 0, unmarked: 0, pct: null };
+    }
+    let present = 0;
+    let absent = 0;
+    let excused = 0;
+    let unmarked = 0;
+    for (const r of dailyStudentRows) {
+      if (r.status === "present") present += 1;
+      else if (r.status === "absent") absent += 1;
+      else if (r.status === "excused") excused += 1;
+      else unmarked += 1;
+    }
+    const pct = total > 0 ? Math.round((present / total) * 1000) / 10 : 0;
+    return { total, present, absent, excused, unmarked, pct };
+  }, [dailyStudentRows, isSelectedDateClosed]);
+
+  // Filtered register rows
+  const filteredRegisterRows = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return dailyStudentRows.filter((row) => {
+      if (selectedClassId !== "all" && row.classId !== selectedClassId) return false;
+      if (selectedArm !== "all" && row.arm !== selectedArm) return false;
+      if (selectedStatus !== "all" && row.status !== selectedStatus) return false;
+      if (q) {
+        const nameMatch = (row.student.full_name || "").toLowerCase().includes(q);
+        const admMatch = (row.student.admission_number || "").toLowerCase().includes(q);
+        if (!nameMatch && !admMatch) return false;
+      }
+      return true;
+    });
+  }, [dailyStudentRows, selectedClassId, selectedArm, selectedStatus, search]);
+
+  const totalPages = Math.max(1, Math.ceil(filteredRegisterRows.length / PAGE_SIZE));
+  const paginatedRows = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredRegisterRows.slice(start, start + PAGE_SIZE);
+  }, [filteredRegisterRows, page]);
+
+  // ── 3. Class Attendance Breakdown (for selected date) ────────────────────
+  const classBreakdown = useMemo(() => {
+    return classes
+      .map((cls) => {
+        const rows = dailyStudentRows.filter((r) => r.classId === cls.id);
+        const total = rows.length;
+        const present = rows.filter((r) => r.status === "present").length;
+        const absent = rows.filter((r) => r.status === "absent").length;
+        const excused = rows.filter((r) => r.status === "excused").length;
+        const pct =
+          !isSelectedDateClosed && total > 0 ? Math.round((present / total) * 1000) / 10 : null;
+        return {
+          classId: cls.id,
+          className: cls.name,
+          total,
+          present,
+          absent,
+          excused,
+          pct,
+          isLow: pct !== null && pct < threshold,
+        };
+      })
+      .filter((c) => c.total > 0)
+      .sort((a, b) => (a.pct ?? 999) - (b.pct ?? 999));
+  }, [classes, dailyStudentRows, isSelectedDateClosed, threshold]);
+
+  // ── Term-wide expected school days (for Monitoring & Student History) ────
+  const termExpectedDays = useMemo(() => {
+    const range = resolveAnalyticsRange({
+      period: "termly",
+      referenceDate: todayStr,
+      activeTerm,
+      todayStr,
+    });
+    return getExpectedSchoolDays(range.start, range.end, calendarData);
+  }, [activeTerm, todayStr, calendarData]);
+
+  // ── 4. Period Analytics (Daily / Weekly / Monthly / Termly) ──────────────
+  const analyticsRange = useMemo(
+    () =>
+      resolveAnalyticsRange({
+        period: analyticsPeriod,
+        referenceDate: date,
+        activeTerm,
+        todayStr,
+      }),
+    [analyticsPeriod, date, activeTerm, todayStr]
+  );
+
+  const periodAnalytics = useMemo(
+    () =>
+      computePeriodAnalytics({
+        start: analyticsRange.start,
+        end: analyticsRange.end,
+        students: activeStudents,
+        classes,
+        attendanceLookup,
+        calendarData,
+      }),
+    [analyticsRange, activeStudents, classes, attendanceLookup, calendarData]
+  );
+
+  // ── 5. Poor Attendance Monitoring ────────────────────────────────────────
+  const monitoringList = useMemo(() => {
+    return activeStudents
+      .map((student) => {
+        const metrics = computeStudentAttendanceMetrics(
+          student,
+          termExpectedDays,
+          attendanceLookup
+        );
+        const cls = classMap.get(student.class_id);
+        return {
+          student,
+          className: cls?.name || "Unassigned",
+          ...metrics,
+        };
+      })
+      .filter(
+        (m) =>
+          m.recordedDays > 0 &&
+          ((m.attendancePct !== null && m.attendancePct < threshold) ||
+            m.currentConsecutiveAbsent >= 2)
+      )
+      .sort((a, b) => (a.attendancePct ?? 100) - (b.attendancePct ?? 100));
+  }, [activeStudents, termExpectedDays, attendanceLookup, classMap, threshold]);
+
+  // ── Mutations (Threshold, Window, Unlocks) ───────────────────────────────
+  const handleSaveThreshold = async () => {
+    if (!school?.id) return;
+    const clamped = Math.max(10, Math.min(100, Number(thresholdInput) || 75));
+    setSavingThreshold(true);
+    try {
+      if (config?.id) {
+        await base44.entities.GradingConfig.update(config.id, { attendance_threshold: clamped });
+      } else {
+        await base44.entities.GradingConfig.create({
+          school_id: school.id,
+          attendance_threshold: clamped,
+        });
+      }
+      qc.invalidateQueries({ queryKey: ["grading-config", school.id] });
+      toast.success(`Warning threshold saved (${clamped}%)`);
+    } catch {
+      toast.error("Could not save threshold");
+    } finally {
+      setSavingThreshold(false);
+    }
+  };
+
+  const handleSaveWindow = async () => {
+    if (!school?.id) return;
+    setSavingWindow(true);
+    try {
+      if (config?.id) {
+        await base44.entities.GradingConfig.update(config.id, {
+          attendance_window_end: windowEnd,
+        });
+      } else {
+        await base44.entities.GradingConfig.create({
+          school_id: school.id,
+          attendance_window_end: windowEnd,
+        });
+      }
+      qc.invalidateQueries({ queryKey: ["grading-config", school.id] });
+      toast.success("Attendance window updated");
+    } catch {
+      toast.error("Could not update window");
+    } finally {
+      setSavingWindow(false);
+    }
+  };
 
   const createUnlockMutation = useMutation({
     mutationFn: async (data) => {
@@ -190,453 +479,1246 @@ export default function AdminAttendance() {
 
   const deleteUnlockMutation = useMutation({
     mutationFn: (id) => base44.entities.AttendanceUnlock.delete(id),
-    onSuccess: () => { qc.invalidateQueries({ queryKey: ["attendance-unlocks"] }); toast.success("Unlock removed"); },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["attendance-unlocks"] });
+      toast.success("Unlock removed");
+    },
   });
 
-  const handleSaveWindow = async () => {
-    if (!school?.id) return;
-    setSavingWindow(true);
-    if (config[0]) {
-      await base44.entities.GradingConfig.update(config[0].id, { attendance_window_end: windowEnd });
-    } else {
-      await base44.entities.GradingConfig.create({ school_id: school.id, attendance_window_end: windowEnd });
-    }
-    qc.invalidateQueries({ queryKey: ["grading-config"] });
-    setSavingWindow(false);
-    toast.success("Attendance window updated");
+  // ── Export Handlers (NO arrival/clock-in timestamps!) ────────────────────
+  const handleExportRegisterExcel = () => {
+    exportToExcel({
+      filename: `student-attendance-${date}.xls`,
+      sheetName: "Attendance Register",
+      title: `${school?.name || "School"} — Student Attendance Register`,
+      subtitle: `Date: ${date} · Present: ${overviewStats.present} · Absent: ${overviewStats.absent} · Excused: ${overviewStats.excused} · Rate: ${overviewStats.pct ?? 0}%`,
+      headers: ["Student Name", "Admission Number", "Class", "Arm", "Attendance Status", "Administrative Note"],
+      rows: filteredRegisterRows.map((r) => [
+        r.student.full_name || "—",
+        r.student.admission_number || "—",
+        r.baseClass,
+        r.arm,
+        (STATUS_BADGE[r.status] || STATUS_BADGE.unmarked).label,
+        r.note || "",
+      ]),
+    });
+    toast.success("Exported attendance register to Excel");
   };
 
-  const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
-  const getClassName = (id) => classes.find((c) => c.id === id)?.name || "—";
+  const handleExportRegisterPdf = () => {
+    exportToPdf({
+      filename: `student-attendance-${date}.pdf`,
+      schoolName: school?.name,
+      title: "Student Attendance Register",
+      subtitle: `Date: ${date}${isSelectedDateClosed ? ` (${getClosedLabel(selectedDayInfo)})` : ""}`,
+      summaryItems: [
+        { label: "Total Students", value: overviewStats.total },
+        { label: "Present", value: overviewStats.present },
+        { label: "Absent", value: overviewStats.absent },
+        { label: "Excused", value: overviewStats.excused },
+        { label: "Rate", value: overviewStats.pct !== null ? `${overviewStats.pct}%` : "Closed" },
+      ],
+      headers: ["Student Name", "Admission No.", "Class", "Arm", "Status"],
+      rows: filteredRegisterRows.map((r) => [
+        r.student.full_name || "—",
+        r.student.admission_number || "—",
+        r.baseClass,
+        r.arm,
+        (STATUS_BADGE[r.status] || STATUS_BADGE.unmarked).label,
+      ]),
+    });
+    toast.success("Exported attendance register to PDF");
+  };
 
-  // Daily view + calendar closure status
-  const dailyClassification = useMemo(
-    () => classifyDate(date, calendarData),
-    [date, calendarData]
-  );
-  const isDailyClosed = !dailyClassification.isExpectedSchoolDay;
+  const handleExportAnalyticsExcel = () => {
+    exportToExcel({
+      filename: `attendance-analytics-${analyticsPeriod}-${analyticsRange.start}.xls`,
+      sheetName: "Attendance Analytics",
+      title: `${school?.name || "School"} — Student Attendance Analytics (${analyticsPeriod.toUpperCase()})`,
+      subtitle: `Period: ${analyticsRange.label} (${analyticsRange.start} to ${analyticsRange.end}) · Overall Rate: ${periodAnalytics.overallRate}%`,
+      headers: ["Class", "Students", "Scheduled Student-Days", "Present", "Absent", "Excused", "Attendance %"],
+      rows: periodAnalytics.classComparison.map((c) => [
+        c.className,
+        c.studentCount,
+        c.totalExpected,
+        c.present,
+        c.absent,
+        c.excused,
+        `${c.rate}%`,
+      ]),
+    });
+    toast.success("Exported analytics report to Excel");
+  };
 
-  const dailyAttendance = attendance.filter((a) => {
-    if (a.date !== date) return false;
-    if (selectedClass !== "all" && a.class_id !== selectedClass) return false;
-    return true;
-  });
+  const handleExportAnalyticsPdf = () => {
+    exportToPdf({
+      filename: `attendance-analytics-${analyticsPeriod}-${analyticsRange.start}.pdf`,
+      schoolName: school?.name,
+      title: `Student Attendance Analytics (${analyticsPeriod.charAt(0).toUpperCase() + analyticsPeriod.slice(1)})`,
+      subtitle: `Period: ${analyticsRange.label} (${analyticsRange.start} to ${analyticsRange.end})`,
+      summaryItems: [
+        { label: "Scheduled Days", value: periodAnalytics.expectedDays.length },
+        { label: "Present", value: periodAnalytics.totalPresent },
+        { label: "Absent", value: periodAnalytics.totalAbsent },
+        { label: "Excused", value: periodAnalytics.totalExcused },
+        { label: "Overall Rate", value: `${periodAnalytics.overallRate}%` },
+      ],
+      headers: ["Class", "Students", "Present", "Absent", "Excused", "Rate"],
+      rows: periodAnalytics.classComparison.map((c) => [
+        c.className,
+        c.studentCount,
+        c.present,
+        c.absent,
+        c.excused,
+        `${c.rate}%`,
+      ]),
+    });
+    toast.success("Exported analytics report to PDF");
+  };
 
-  const presentCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "present").length;
-  const absentCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "absent").length;
-  const lateCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "late").length;
-  const excusedCount = isDailyClosed ? 0 : dailyAttendance.filter((a) => a.status === "excused").length;
+  const handleRefresh = () =>
+    Promise.all([
+      qc.invalidateQueries({ queryKey: ["attendance-all", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["students", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["classes", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["attendance-audit-log", school?.id] }),
+    ]);
 
-  // Per-student attendance stats (excluding closed school days & holidays)
-  const validSchoolDayAttendance = useMemo(
-    () => filterExpectedSchoolDayRecords(attendance, calendarData),
-    [attendance, calendarData]
-  );
+  if (schoolLoading) return <AppLoader />;
 
-  const studentStats = students.map((s) => {
-    const records = validSchoolDayAttendance.filter((a) => a.student_id === s.id);
-    const presentDays = records.filter((a) => ["present", "late", "excused"].includes(a.status)).length;
-    const pct = records.length > 0 ? Math.round((presentDays / records.length) * 100) : 0;
-    return { ...s, totalDays: records.length, presentDays, pct };
-  });
+  const schoolName = school?.name || "School";
+  const schoolInitials = getSchoolInitials(schoolName);
+  let headerDateLabel = date;
+  try {
+    headerDateLabel = format(parseISO(date), "EEEE, d MMM yyyy");
+  } catch {
+    // keep raw
+  }
 
-  const lowAttendance = studentStats.filter((s) => s.totalDays > 0 && s.pct < threshold);
-
-  // Heatmap: last 30 days (mark closed days / holidays distinctly)
-  const last30 = eachDayOfInterval({ start: subDays(new Date(), 29), end: new Date() });
-  const heatmapData = last30.map((day) => {
-    const dateStr = format(day, "yyyy-MM-dd");
-    const dayInfo = classifyDate(dateStr, calendarData);
-    const isClosed = !dayInfo.isExpectedSchoolDay;
-    const dayRecs = isClosed
-      ? []
-      : attendance.filter((a) => a.date === dateStr && (selectedClass === "all" || a.class_id === selectedClass));
-    const pct = dayRecs.length > 0 ? Math.round((dayRecs.filter((a) => a.status === "present" || a.status === "late").length / dayRecs.length) * 100) : null;
-    return {
-      date: dateStr,
-      label: format(day, "d"),
-      pct,
-      isClosed,
-      closedLabel: isClosed ? getClosedLabel(dayInfo) : "",
-    };
-  });
-
-  const columns = [
-    { key: "student", label: "Student", render: (row) => <span className="font-medium">{getStudentName(row.student_id)}</span> },
-    { key: "class", label: "Class", render: (row) => <Badge variant="secondary">{getClassName(row.class_id)}</Badge> },
-    { key: "status", label: "Status", sortable: true, align: "center", render: (row) => <Badge className={STATUS_STYLE[row.status] || "bg-secondary"}>{row.status}</Badge> },
-    { key: "marked_by", label: "Marked By", render: (row) => <span className="text-sm text-muted-foreground">{row.marked_by || "—"}</span> },
-    {
-      key: "submitted_at", label: "Filled On", sortable: true,
-      render: (row) => row.submitted_at ? (
-        <div className="flex items-center gap-1.5">
-          <span className="text-xs text-muted-foreground">{format(new Date(row.submitted_at), "MMM d, yyyy HH:mm")}</span>
-          {row.is_backdated && (
-            <Badge className="bg-warning/15 text-warning text-[10px] px-1.5 py-0.5 flex items-center gap-1">
-              <CalendarClock className="h-3 w-3" />backdated
-            </Badge>
-          )}
-        </div>
-      ) : <span className="text-xs text-muted-foreground">—</span>,
-    },
+  const tabs = [
+    { key: "register", label: "Register" },
+    { key: "analytics", label: "Analytics" },
+    { key: "monitoring", label: `Alerts (${monitoringList.length})` },
+    { key: "audit", label: "Audit Trail" },
+    { key: "settings", label: "Unlocks" },
   ];
 
-  const studentHistoryColumns = [
-    {
-      key: "name", label: "Student", sortable: true, sortAccessor: (row) => row.full_name,
-      render: (row) => (
-        <div className="flex items-center gap-2">
-          <div className="h-8 w-8 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">{row.full_name?.charAt(0)}</div>
-          <div>
-            <p className="font-medium text-sm">{row.full_name}</p>
-            <p className="text-xs text-muted-foreground">{getClassName(row.class_id)}</p>
-          </div>
-        </div>
-      ),
-    },
-    { key: "days", label: "Days Recorded", numeric: true, sortable: true, sortAccessor: (row) => row.totalDays, render: (row) => <span className="font-mono">{row.totalDays}</span> },
-    { key: "present", label: "Present", numeric: true, sortable: true, sortAccessor: (row) => row.presentDays, render: (row) => <span className="text-success font-medium font-mono">{row.presentDays}</span> },
-    {
-      key: "pct", label: "Attendance %", sortable: true, sortAccessor: (row) => row.pct,
-      render: (row) => (
-        <div className="flex items-center gap-2">
-          <div className="flex-1 bg-muted rounded-full h-2 w-20">
-            <div className={`h-2 rounded-full ${row.pct >= threshold ? "bg-success" : "bg-destructive"}`} style={{ width: `${row.pct}%` }} />
-          </div>
-          <span className={`text-sm font-semibold font-mono ${row.pct >= threshold ? "text-success" : "text-destructive"}`}>{row.pct}%</span>
-        </div>
-      ),
-    },
-  ];
-
-  if (schoolLoading)
-    return <PageSkeleton variant="plain" rows={5} label="Loading attendance" />;
+  const inputClass =
+    "border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] px-3 py-2 text-[13px] rounded-none focus:outline-none focus:border-[#0A52D4]";
 
   return (
-    <div>
-      <PageHeader title="Attendance" description="School-wide attendance overview and reports" />
+    <PullToRefresh onRefresh={handleRefresh}>
+      <div
+        className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased"
+        style={FONT_BODY}
+      >
+        {/* Top Royal Blue Administrative Header */}
+        <header
+          className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-6"
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-9 h-9 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
+                <span className="text-[14px] leading-[18px] tracking-tight font-semibold">
+                  {schoolInitials}
+                </span>
+              </div>
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+                  {schoolName}
+                </span>
+                <span className="text-[14px] leading-[20px] font-normal text-white truncate">
+                  Administration
+                </span>
+              </div>
+            </div>
 
-      {/* View tabs */}
-      <div className="flex flex-wrap gap-1.5 mb-3">
-        {[["daily", "Daily", FileCheck], ["heatmap", "Heatmap", BarChart2], ["students", "History", Users], ["report", "Report", CalendarCheck], ["unlocks", "Unlocks", Unlock], ["window", "Window", Clock]].map(([v, label, Icon]) => (
-          <button key={v} onClick={() => setView(v)} className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors flex items-center gap-1.5 ${view === v ? "bg-primary text-primary-foreground" : "bg-card border border-border hover:bg-muted"}`}>
-            <Icon className="h-3.5 w-3.5" />{label}
-          </button>
-        ))}
-      </div>
-
-      {/* Alerts */}
-      {lowAttendance.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 mb-3 px-3 py-2 rounded-lg bg-destructive/10 border border-destructive/20">
-          <p className="font-semibold text-destructive text-xs flex items-center gap-1.5 whitespace-nowrap"><Users className="h-3.5 w-3.5" />{lowAttendance.length} below {threshold}%:</p>
-          <div className="flex flex-wrap gap-1.5">
-            {lowAttendance.slice(0, 6).map((s) => (
-              <Badge key={s.id} className="bg-destructive/15 text-destructive text-xs">{s.full_name} — {s.pct}%</Badge>
-            ))}
-            {lowAttendance.length > 6 && <Badge className="bg-destructive/15 text-destructive text-xs">+{lowAttendance.length - 6} more</Badge>}
+            <div className="flex items-center gap-2 shrink-0">
+              <GlobalSearch
+                disableShortcut
+                renderTrigger={({ openSearch }) => (
+                  <button
+                    type="button"
+                    onClick={openSearch}
+                    aria-label="Search students and classes"
+                    className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+                  >
+                    <Icon name="search" style={{ fontSize: "20px" }} />
+                  </button>
+                )}
+              />
+              <button
+                type="button"
+                onClick={() => outletCtx.toggleSidebar?.()}
+                aria-label="Open navigation menu"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+              >
+                <Icon name="menu" style={{ fontSize: "20px" }} />
+              </button>
+            </div>
           </div>
-        </div>
-      )}
 
-      {view === "daily" && (
-        <>
-          {isDailyClosed && (
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3 px-3.5 py-2.5 border border-border bg-muted/50 text-sm">
-              <span className="font-semibold text-foreground">{getClosedLabel(dailyClassification)}</span>
-              <span className="text-xs text-muted-foreground">
-                School is marked closed — excluded from attendance calculations (not counted as absent).
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-col gap-1 min-w-0">
+              <span className="text-[12px] leading-[16px] tabular-nums text-white truncate">
+                {headerDateLabel} · {overviewStats.total.toLocaleString()} students enrolled
               </span>
+              <h1
+                style={FONT_HEADLINE}
+                className="text-[28px] leading-[34px] tracking-[-0.25px] lg:text-[36px] lg:leading-[44px] lg:tracking-[-0.5px] font-bold text-white text-balance"
+              >
+                Student attendance
+              </h1>
             </div>
-          )}
-          <div className="flex flex-col lg:flex-row lg:items-center gap-3 mb-4">
-            <div className="flex gap-2">
-              <Input type="date" value={date} onChange={(e) => setDate(e.target.value)} className="w-full sm:w-40 h-9 rounded-lg" />
-              <Select value={selectedClass} onValueChange={setSelectedClass}>
-                <SelectTrigger className="w-full sm:w-40 h-9 rounded-lg"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Classes</SelectItem>
-                  {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex flex-wrap gap-2 lg:ml-auto">
-              {isDailyClosed ? (
-                <div className="flex items-center gap-2 px-3 py-1.5 border border-border bg-muted text-foreground">
-                  <span className="text-sm font-bold uppercase tracking-wide">Closed</span>
-                  <span className="text-xs text-muted-foreground">{dailyClassification.label || "Non-school day"}</span>
-                </div>
-              ) : (
-                [["Present", presentCount, "bg-success/10 text-success"], ["Absent", absentCount, "bg-destructive/10 text-destructive"], ["Late", lateCount, "bg-warning/10 text-warning"], ["Excused", excusedCount, "bg-primary/10 text-primary"]].map(([label, count, color]) => (
-                  <div key={label} className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg ${color}`}>
-                    <span className="text-lg font-bold font-mono leading-none">{count}</span>
-                    <span className="text-xs font-medium">{label}</span>
-                  </div>
-                ))
+
+            <div className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setNotifOpen(true)}
+                aria-label={totalUnread > 0 ? "Notifications, unread alerts" : "Notifications"}
+                className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100"
+              >
+                <Icon name="notifications" style={{ fontSize: "20px" }} />
+              </button>
+              {totalUnread > 0 && (
+                <span
+                  role="status"
+                  aria-label="Unread alerts"
+                  className="absolute top-1.5 right-1.5 inline-block w-2 h-2 bg-[#D97706] rounded-none pointer-events-none"
+                />
               )}
             </div>
           </div>
-          <DataTable
-            columns={columns}
-            data={isDailyClosed ? [] : dailyAttendance}
-            isLoading={isLoading}
-            emptyMessage={isDailyClosed ? `${getClosedLabel(dailyClassification)} — school closed, no attendance required` : "No attendance recorded for this date"}
-          />
-        </>
-      )}
+        </header>
 
-      {view === "heatmap" && (
-        <Card className="border shadow-sm p-6">
-          <div className="flex items-center justify-between mb-4">
-            <h3 className="font-semibold">Last 30 Days — Attendance Rate</h3>
-            <Select value={selectedClass} onValueChange={setSelectedClass}>
-              <SelectTrigger className="w-48 h-9 rounded-xl"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Classes</SelectItem>
-                {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="grid grid-cols-10 gap-2">
-            {heatmapData.map((d) => (
-              <div key={d.date} title={`${d.date}: ${d.isClosed ? d.closedLabel : d.pct !== null ? d.pct + "%" : "No data"}`}
-                className={cn("aspect-square rounded-none flex flex-col items-center justify-center text-xs font-medium border border-border/50",
-                  d.isClosed ? "bg-slate-200/80 dark:bg-slate-800 text-slate-600 dark:text-slate-300" :
-                  d.pct === null ? "bg-muted text-muted-foreground" :
-                  d.pct >= 90 ? "bg-success text-white" :
-                  d.pct >= 75 ? "bg-success/30 text-success" :
-                  d.pct >= 50 ? "bg-warning/30 text-warning" :
-                  "bg-destructive/30 text-destructive"
-                )}>
-                <span>{d.label}</span>
-                {d.isClosed ? <span className="text-[8px] uppercase">Closed</span> : d.pct !== null && <span className="text-[9px]">{d.pct}%</span>}
-              </div>
-            ))}
-          </div>
-          <div className="flex flex-wrap items-center gap-4 mt-4 text-xs text-muted-foreground">
-            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-success" />≥90%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-success/30" />75–89%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-warning/30" />50–74%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-destructive/30" />&lt;50%</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-slate-300 dark:bg-slate-700" />Closed / Holiday</div>
-            <div className="flex items-center gap-1"><div className="h-3 w-3 bg-muted" />No data</div>
-          </div>
-        </Card>
-      )}
-
-      {view === "students" && (
-        <DataTable columns={studentHistoryColumns} data={studentStats} isLoading={isLoading} paginate emptyMessage="No attendance recorded yet" />
-      )}
-
-      {view === "report" && (
-        <div className="space-y-4">
-          <AttendanceRangeSelector academicYears={academicYears} onChange={setReportRange} />
-
-          {reportRange && reportStats ? (
-            <>
-              {/* Range + summary */}
-              <div className="flex flex-wrap items-center gap-3">
-                <Badge className="bg-primary-tint text-primary-deep border border-primary-tint-strong">
-                  {reportRange.label}
-                </Badge>
-                <span className="text-sm text-muted-foreground">
-                  {reportRange.start} → {reportRange.end}
+        <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {/* 1. ATTENDANCE OVERVIEW (Selected Date Summary Cards) */}
+          <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  ATTENDANCE OVERVIEW
+                </span>
+                <span className="text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                  {headerDateLabel}
                 </span>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-3">
-                <Card className="p-3 border-border">
-                  <p className="text-xs text-muted-foreground mb-1">Expected School Days</p>
-                  <p className="text-xl font-bold">{reportStats.expectedDays}</p>
-                </Card>
-                <Card className="p-3 border-border">
-                  <p className="text-xs text-muted-foreground mb-1">Weekends</p>
-                  <p className="text-xl font-bold text-slate-500">{reportStats.nonSchoolCounts.weekends}</p>
-                </Card>
-                <Card className="p-3 border-border">
-                  <p className="text-xs text-muted-foreground mb-1">Public Holidays</p>
-                  <p className="text-xl font-bold text-red-600">{reportStats.nonSchoolCounts.publicHolidays}</p>
-                </Card>
-                <Card className="p-3 border-border">
-                  <p className="text-xs text-muted-foreground mb-1">School Holidays</p>
-                  <p className="text-xl font-bold text-orange-600">{reportStats.nonSchoolCounts.schoolHolidays}</p>
-                </Card>
-                <Card className="p-3 border-border">
-                  <p className="text-xs text-muted-foreground mb-1">School Breaks</p>
-                  <p className="text-xl font-bold text-amber-600">{reportStats.nonSchoolCounts.schoolBreaks}</p>
-                </Card>
-                <Card className="p-3 border-border">
-                  <p className="text-xs text-muted-foreground mb-1">Closures</p>
-                  <p className="text-xl font-bold text-red-700">{reportStats.nonSchoolCounts.schoolClosures}</p>
-                </Card>
+              <div className="flex items-center gap-2">
+                <input
+                  type="date"
+                  aria-label="Select attendance date"
+                  value={date}
+                  max={todayStr}
+                  onChange={(e) => setDate(e.target.value)}
+                  className={`${inputClass} h-9`}
+                />
+                {date !== todayStr && (
+                  <button
+                    type="button"
+                    onClick={() => setDate(todayStr)}
+                    className="h-9 px-3 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[12px] font-semibold text-[#0A52D4] hover:bg-[#F3F3FE] rounded-none"
+                  >
+                    Today
+                  </button>
+                )}
               </div>
+            </div>
 
-              {/* Per-student report table */}
-              <div className="border border-border overflow-hidden">
-                <div className="p-4 border-b border-border">
-                  <h3 className="font-semibold">Per-Student Attendance ({reportStats.students.length})</h3>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    Attendance rate = (present + late + excused) ÷ expected school days. Non-school days are excluded.
-                  </p>
+            {isSelectedDateClosed && (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+                <span className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                  {getClosedLabel(selectedDayInfo)}
+                </span>
+                <span className="text-[11px] uppercase tracking-[0.4px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Excluded from attendance calculations
+                </span>
+              </div>
+            )}
+
+            {/* 5 Dynamic Summary Cards */}
+            <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#C3C6D7] dark:border-[#434654] divide-y sm:divide-y-0 sm:divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#191B23]">
+              <div className="p-3 flex flex-col gap-1.5">
+                <div className="w-6 h-1 bg-[#191B23] dark:bg-[#E1E2ED]" />
+                <span style={FONT_HEADLINE} className="text-[22px] font-bold tabular-nums">
+                  {overviewStats.total}
+                </span>
+                <span className="text-[12px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Total Students
+                </span>
+              </div>
+              <div className="p-3 flex flex-col gap-1.5">
+                <div className="w-6 h-1 bg-[#15803D]" />
+                <span style={FONT_HEADLINE} className="text-[22px] font-bold tabular-nums text-[#15803D]">
+                  {isSelectedDateClosed ? "—" : overviewStats.present}
+                </span>
+                <span className="text-[12px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Present
+                </span>
+              </div>
+              <div className="p-3 flex flex-col gap-1.5">
+                <div className="w-6 h-1 bg-[#BA1A1A]" />
+                <span style={FONT_HEADLINE} className="text-[22px] font-bold tabular-nums text-[#BA1A1A]">
+                  {isSelectedDateClosed ? "0" : overviewStats.absent}
+                </span>
+                <span className="text-[12px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Absent
+                </span>
+              </div>
+              <div className="p-3 flex flex-col gap-1.5">
+                <div className="w-6 h-1 bg-[#0A52D4]" />
+                <span
+                  style={FONT_HEADLINE}
+                  className="text-[22px] font-bold tabular-nums text-[#0A52D4] dark:text-[#B4C5FF]"
+                >
+                  {isSelectedDateClosed ? "—" : overviewStats.excused}
+                </span>
+                <span className="text-[12px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Excused
+                </span>
+              </div>
+              <div className="p-3 flex flex-col gap-1.5 col-span-2 sm:col-span-1">
+                <div
+                  className={`w-6 h-1 ${
+                    isSelectedDateClosed
+                      ? "bg-[#94A3B8]"
+                      : (overviewStats.pct ?? 0) >= threshold
+                        ? "bg-[#15803D]"
+                        : "bg-[#D97706]"
+                  }`}
+                />
+                <span
+                  style={FONT_HEADLINE}
+                  className={`text-[22px] font-bold tabular-nums ${
+                    isSelectedDateClosed
+                      ? "text-[#434654] dark:text-[#C3C6D7]"
+                      : (overviewStats.pct ?? 0) >= threshold
+                        ? "text-[#15803D]"
+                        : "text-[#D97706]"
+                  }`}
+                >
+                  {isSelectedDateClosed ? "Closed" : `${overviewStats.pct ?? 0}%`}
+                </span>
+                <span className="text-[12px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Overall Attendance
+                </span>
+              </div>
+            </div>
+
+            {/* Section Navigation Tabs */}
+            <div
+              role="tablist"
+              aria-label="Student attendance views"
+              className="grid grid-cols-5 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+            >
+              {tabs.map((tab) => {
+                const selected = activeTab === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={selected}
+                    onClick={() => setActiveTab(tab.key)}
+                    className={`py-2 px-1 text-center rounded-none transition-colors duration-100 ${
+                      selected
+                        ? "bg-[#0A52D4] text-white"
+                        : "bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE]"
+                    }`}
+                  >
+                    <span className="text-[11px] leading-[14px] tracking-[0.4px] font-semibold truncate block">
+                      {tab.label}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* ── TAB 1: REGISTER + CLASS ATTENDANCE BREAKDOWN ─────────────────── */}
+          {activeTab === "register" && (
+            <>
+              {/* 3. Class Attendance Breakdown */}
+              {classBreakdown.length > 0 && (
+                <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
+                  <div className="flex items-end justify-between gap-3">
+                    <div className="flex flex-col gap-0.5">
+                      <span className="text-[11px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                        CLASS BREAKDOWN
+                      </span>
+                      <h2 style={FONT_HEADLINE} className="text-[18px] font-bold">
+                        Attendance by class
+                      </h2>
+                    </div>
+                    {selectedClassId !== "all" && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedClassId("all")}
+                        className="text-[12px] font-semibold text-[#0A52D4] hover:underline"
+                      >
+                        Show all classes
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                    {classBreakdown.map((cls) => {
+                      const active = selectedClassId === cls.classId;
+                      return (
+                        <button
+                          key={cls.classId}
+                          type="button"
+                          onClick={() =>
+                            setSelectedClassId(active ? "all" : cls.classId)
+                          }
+                          className={`text-left p-3 border rounded-none transition-colors duration-100 ${
+                            active
+                              ? "border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#282A32]"
+                              : cls.isLow
+                                ? "border-[#BA1A1A]/50 bg-[#FFDAD6]/20 hover:bg-[#FFDAD6]/35"
+                                : "border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] hover:bg-[#F3F3FE]"
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2 mb-1.5">
+                            <span className="text-[14px] font-semibold truncate">
+                              {cls.className}
+                            </span>
+                            <span
+                              style={FONT_MONO}
+                              className={`text-[13px] font-bold tabular-nums ${
+                                isSelectedDateClosed
+                                  ? "text-[#434654]"
+                                  : cls.isLow
+                                    ? "text-[#BA1A1A]"
+                                    : "text-[#15803D]"
+                              }`}
+                            >
+                              {isSelectedDateClosed ? "Closed" : `${cls.pct ?? 0}%`}
+                            </span>
+                          </div>
+                          <div className="w-full h-1.5 bg-[#E7E7F2] dark:bg-[#282A32] mb-1.5">
+                            <div
+                              className={`h-1.5 ${
+                                isSelectedDateClosed
+                                  ? "bg-[#94A3B8]"
+                                  : cls.isLow
+                                    ? "bg-[#BA1A1A]"
+                                    : "bg-[#15803D]"
+                              }`}
+                              style={{ width: `${isSelectedDateClosed ? 0 : cls.pct ?? 0}%` }}
+                            />
+                          </div>
+                          <p className="text-[11px] text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                            {isSelectedDateClosed
+                              ? `${cls.total} students · School closed`
+                              : `${cls.present} present · ${cls.absent} absent · ${cls.excused} excused`}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {/* 2. Attendance Register Table */}
+              <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="text-[11px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                      ATTENDANCE REGISTER
+                    </span>
+                    <h2 style={FONT_HEADLINE} className="text-[20px] font-bold">
+                      Students ({filteredRegisterRows.length})
+                    </h2>
+                  </div>
+
+                  {/* Export Excel & PDF */}
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={handleExportRegisterExcel}
+                      disabled={filteredRegisterRows.length === 0}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] disabled:opacity-50 rounded-none"
+                    >
+                      <Icon name="table_view" style={{ fontSize: "16px" }} />
+                      <span>Excel</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleExportRegisterPdf}
+                      disabled={filteredRegisterRows.length === 0}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold hover:bg-[#003CA4] disabled:opacity-50 rounded-none"
+                    >
+                      <Icon name="picture_as_pdf" style={{ fontSize: "16px" }} />
+                      <span>PDF</span>
+                    </button>
+                  </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full min-w-[700px]">
-                    <thead className="bg-muted sticky top-0">
+
+                {/* Search + Class + Arm + Status Filters */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+                  <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23]">
+                    <Icon
+                      name="search"
+                      style={{ fontSize: "18px" }}
+                      className="text-[#434654] pl-2.5 shrink-0"
+                    />
+                    <input
+                      type="search"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search name or admission no..."
+                      className="w-full bg-transparent border-0 px-2 py-2 text-[13px] focus:outline-none focus:ring-0"
+                    />
+                  </div>
+
+                  <select
+                    aria-label="Filter by class"
+                    value={selectedClassId}
+                    onChange={(e) => setSelectedClassId(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="all">All Classes</option>
+                    {classes.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.name}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter by arm"
+                    value={selectedArm}
+                    onChange={(e) => setSelectedArm(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="all">All Arms</option>
+                    {availableArms.map((arm) => (
+                      <option key={arm} value={arm}>
+                        Arm {arm}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Filter by attendance status"
+                    value={selectedStatus}
+                    onChange={(e) => setSelectedStatus(e.target.value)}
+                    className={inputClass}
+                  >
+                    <option value="all">All Statuses</option>
+                    <option value="present">Present</option>
+                    <option value="absent">Absent</option>
+                    <option value="excused">Excused</option>
+                    <option value="unmarked">Unmarked</option>
+                  </select>
+                </div>
+
+                {/* Register Table (NO arrival/clock-in times or timestamps!) */}
+                <div className="border border-[#C3C6D7] dark:border-[#434654] overflow-x-auto">
+                  <table className="w-full min-w-[640px] border-collapse">
+                    <thead className="bg-[#F3F3FE] dark:bg-[#191B23] border-b border-[#C3C6D7] dark:border-[#434654]">
                       <tr>
-                        <th className="text-left text-xs font-medium px-4 py-3">Student</th>
-                        <th className="text-center text-xs font-medium px-3 py-3">Expected</th>
-                        <th className="text-center text-xs font-medium px-3 py-3 text-success">Present</th>
-                        <th className="text-center text-xs font-medium px-3 py-3 text-warning">Late</th>
-                        <th className="text-center text-xs font-medium px-3 py-3 text-primary">Excused</th>
-                        <th className="text-center text-xs font-medium px-3 py-3 text-destructive">Absent</th>
-                        <th className="text-center text-xs font-medium px-3 py-3">Rate</th>
+                        <th className="text-left text-[11px] uppercase tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] px-3.5 py-2.5">
+                          Student Name
+                        </th>
+                        <th className="text-left text-[11px] uppercase tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] px-3 py-2.5">
+                          Admission No.
+                        </th>
+                        <th className="text-left text-[11px] uppercase tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] px-3 py-2.5">
+                          Class
+                        </th>
+                        <th className="text-left text-[11px] uppercase tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] px-3 py-2.5">
+                          Arm
+                        </th>
+                        <th className="text-center text-[11px] uppercase tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] px-3 py-2.5">
+                          Status
+                        </th>
+                        {canManageAttendance && !isSelectedDateClosed && (
+                          <th className="text-right text-[11px] uppercase tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] px-3.5 py-2.5">
+                            Manage
+                          </th>
+                        )}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-border">
-                      {reportLoading ? (
-                        <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">Loading...</td></tr>
-                      ) : reportStats.students.length === 0 ? (
-                        <tr><td colSpan={7} className="text-center py-8 text-muted-foreground">No students found</td></tr>
+                    <tbody className="divide-y divide-[#C3C6D7] dark:divide-[#434654]">
+                      {attLoading || studentsLoading ? (
+                        <tr>
+                          <td colSpan={6} className="text-center py-8 text-sm text-muted-foreground">
+                            Loading attendance register...
+                          </td>
+                        </tr>
+                      ) : paginatedRows.length === 0 ? (
+                        <tr>
+                          <td colSpan={6} className="text-center py-8 text-sm text-muted-foreground">
+                            No students match the selected filters.
+                          </td>
+                        </tr>
                       ) : (
-                        reportStats.students.map((s) => (
-                          <tr key={s.student.id} className="hover:bg-muted/30">
-                            <td className="px-4 py-3">
-                              <div className="flex items-center gap-2">
-                                <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-bold text-primary">
-                                  {s.student.full_name?.charAt(0)}
-                                </div>
-                                <div>
-                                  <p className="text-sm font-medium">{s.student.full_name}</p>
-                                  <p className="text-xs text-muted-foreground">{getClassName(s.student.class_id)}</p>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="text-center font-mono text-sm px-3 py-3">{s.expectedDays}</td>
-                            <td className="text-center font-mono text-sm text-success px-3 py-3">{s.present}</td>
-                            <td className="text-center font-mono text-sm text-warning px-3 py-3">{s.late}</td>
-                            <td className="text-center font-mono text-sm text-primary px-3 py-3">{s.excused}</td>
-                            <td className="text-center font-mono text-sm text-destructive px-3 py-3">{s.absent}</td>
-                            <td className="px-3 py-3">
-                              <div className="flex items-center gap-2 justify-center">
-                                <div className="flex-1 bg-muted rounded-full h-2 w-16 max-w-[80px]">
-                                  <div className={`h-2 rounded-full ${s.rate >= threshold ? "bg-success" : "bg-destructive"}`} style={{ width: `${s.rate}%` }} />
-                                </div>
-                                <span className={`text-sm font-semibold font-mono ${s.rate >= threshold ? "text-success" : "text-destructive"}`}>{s.rate}%</span>
-                              </div>
-                            </td>
-                          </tr>
-                        ))
+                        paginatedRows.map((row) => {
+                          const badge = STATUS_BADGE[row.status] || STATUS_BADGE.unmarked;
+                          return (
+                            <tr
+                              key={row.student.id}
+                              className="hover:bg-[#F3F3FE]/70 dark:hover:bg-[#282A32] transition-colors"
+                            >
+                              <td className="px-3.5 py-2.5">
+                                <button
+                                  type="button"
+                                  onClick={() => setHistoryStudent(row.student)}
+                                  className="text-left group"
+                                >
+                                  <span className="text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED] group-hover:text-[#0A52D4] group-hover:underline block">
+                                    {row.student.full_name}
+                                  </span>
+                                  {row.note && (
+                                    <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7] block truncate max-w-[240px]">
+                                      Note: {row.note}
+                                    </span>
+                                  )}
+                                </button>
+                              </td>
+                              <td
+                                style={FONT_MONO}
+                                className="px-3 py-2.5 text-[12px] text-[#434654] dark:text-[#C3C6D7] tabular-nums"
+                              >
+                                {row.student.admission_number || "—"}
+                              </td>
+                              <td className="px-3 py-2.5 text-[13px] font-medium">
+                                {row.baseClass}
+                              </td>
+                              <td className="px-3 py-2.5 text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                                {row.arm}
+                              </td>
+                              <td className="px-3 py-2.5 text-center">
+                                <span
+                                  className={`inline-block px-2 py-0.5 text-[11px] font-semibold rounded-none ${badge.cls}`}
+                                >
+                                  {badge.label}
+                                </span>
+                              </td>
+                              {canManageAttendance && !isSelectedDateClosed && (
+                                <td className="px-3.5 py-2.5 text-right">
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setCorrectionTarget({
+                                        student: row.student,
+                                        className: row.className,
+                                        date,
+                                        record: row.record,
+                                      })
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[11px] font-semibold text-[#0A52D4] hover:bg-[#F3F3FE] rounded-none"
+                                  >
+                                    <Icon name="edit" style={{ fontSize: "14px" }} />
+                                    <span>Edit</span>
+                                  </button>
+                                </td>
+                              )}
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
                 </div>
-              </div>
-            </>
-          ) : (
-            <Card className="p-8 border-border text-center">
-              <CalendarCheck className="h-8 w-8 text-muted-foreground mx-auto mb-2" />
-              <p className="text-sm text-muted-foreground">
-                Select a term, session, or custom range above to generate the attendance report.
-              </p>
-            </Card>
-          )}
-        </div>
-      )}
 
-      {view === "unlocks" && (
-        <div className="space-y-6 max-w-2xl">
-          {/* Create unlock */}
-          <Card className="border shadow-sm p-6">
-            <h3 className="font-semibold mb-1 flex items-center gap-2"><Unlock className="h-4 w-4 text-primary" />Unlock a past date</h3>
-            <p className="text-sm text-muted-foreground mb-4">Allow teachers to submit attendance for a past date. They'll be able to fill it once, and it will be marked as backdated.</p>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
-              <div>
-                <Label className="text-xs">Date to Unlock</Label>
-                <Input
-                  type="date"
-                  max={format(new Date(Date.now() - 86400000), "yyyy-MM-dd")}
-                  value={unlockForm.date}
-                  onChange={(e) => setUnlockForm((f) => ({ ...f, date: e.target.value }))}
-                  className="mt-1 h-9 rounded-xl"
-                />
-              </div>
-              <div>
-                <Label className="text-xs">Class</Label>
-                <Select value={unlockForm.class_id} onValueChange={(v) => setUnlockForm((f) => ({ ...f, class_id: v }))}>
-                  <SelectTrigger className="mt-1 h-9 rounded-xl"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="all">All Classes</SelectItem>
-                    {classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label className="text-xs">Note (optional)</Label>
-                <Input
-                  value={unlockForm.note}
-                  onChange={(e) => setUnlockForm((f) => ({ ...f, note: e.target.value }))}
-                  placeholder="Reason..."
-                  className="mt-1 h-9 rounded-xl"
-                />
-              </div>
-            </div>
-            <Button
-              onClick={() => createUnlockMutation.mutate(unlockForm)}
-              disabled={createUnlockMutation.isPending || !unlockForm.date}
-              className="rounded-xl"
-            >
-              <Unlock className="h-4 w-4 mr-2" />{createUnlockMutation.isPending ? "Unlocking..." : "Grant unlock"}
-            </Button>
-          </Card>
-
-          {/* Existing unlocks */}
-          <Card className="border shadow-sm p-6">
-            <h3 className="font-semibold mb-4">Active Unlocks</h3>
-            {unlocks.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-6">No unlocks granted</p>
-            ) : (
-              <div className="space-y-2">
-                {unlocks.sort((a, b) => b.date.localeCompare(a.date)).map((u) => (
-                  <div key={u.id} className="flex items-center justify-between p-3 rounded-xl border border-border bg-muted/30">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Badge className="bg-warning/15 text-warning">{u.date}</Badge>
-                        <Badge variant="secondary">{u.class_id === "all" ? "All Classes" : classes.find((c) => c.id === u.class_id)?.name || u.class_id}</Badge>
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        Unlocked by {u.unlocked_by || "admin"}
-                        {u.note && ` · ${u.note}`}
-                      </p>
+                {/* Pagination */}
+                {filteredRegisterRows.length > PAGE_SIZE && (
+                  <div className="flex items-center justify-between gap-2 pt-1 text-[12px]">
+                    <span className="text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                      Showing {(page - 1) * PAGE_SIZE + 1}–
+                      {Math.min(page * PAGE_SIZE, filteredRegisterRows.length)} of{" "}
+                      {filteredRegisterRows.length}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] font-semibold disabled:opacity-40 hover:bg-[#F3F3FE] rounded-none"
+                      >
+                        Prev
+                      </button>
+                      <span style={FONT_MONO} className="px-2 font-semibold tabular-nums">
+                        {page} / {totalPages}
+                      </span>
+                      <button
+                        type="button"
+                        disabled={page >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        className="px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] font-semibold disabled:opacity-40 hover:bg-[#F3F3FE] rounded-none"
+                      >
+                        Next
+                      </button>
                     </div>
-                    <Button
-                      size="icon"
-                      variant="ghost"
-                      className="h-8 w-8 text-destructive hover:text-destructive"
-                      onClick={() => deleteUnlockMutation.mutate(u.id)}
-                      disabled={deleteUnlockMutation.isPending}
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
                   </div>
+                )}
+              </section>
+            </>
+          )}
+
+          {/* ── TAB 2: ATTENDANCE ANALYTICS (Daily / Weekly / Monthly / Termly) ─ */}
+          {activeTab === "analytics" && (
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    ATTENDANCE ANALYTICS
+                  </span>
+                  <h2 style={FONT_HEADLINE} className="text-[20px] font-bold">
+                    {analyticsRange.label}
+                  </h2>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportAnalyticsExcel}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[12px] font-semibold hover:bg-[#F3F3FE] rounded-none"
+                  >
+                    <Icon name="table_view" style={{ fontSize: "16px" }} />
+                    <span>Excel</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleExportAnalyticsPdf}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold hover:bg-[#003CA4] rounded-none"
+                  >
+                    <Icon name="picture_as_pdf" style={{ fontSize: "16px" }} />
+                    <span>PDF</span>
+                  </button>
+                </div>
+              </div>
+
+              {/* Period Switcher */}
+              <div
+                role="tablist"
+                aria-label="Analytics period"
+                className="grid grid-cols-4 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+              >
+                {[
+                  { key: "daily", label: "Daily" },
+                  { key: "weekly", label: "Weekly" },
+                  { key: "monthly", label: "Monthly" },
+                  { key: "termly", label: "Termly" },
+                ].map((p) => (
+                  <button
+                    key={p.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={analyticsPeriod === p.key}
+                    onClick={() => setAnalyticsPeriod(p.key)}
+                    className={`py-2 text-[12px] font-semibold rounded-none transition-colors ${
+                      analyticsPeriod === p.key
+                        ? "bg-[#0A52D4] text-white"
+                        : "bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE]"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
                 ))}
               </div>
-            )}
-          </Card>
-        </div>
-      )}
 
-      {view === "window" && (
-        <Card className="border shadow-sm p-6 max-w-lg">
-          <h3 className="font-semibold mb-1 flex items-center gap-2"><Clock className="h-4 w-4 text-primary" />Attendance Submission Window</h3>
-          <p className="text-sm text-muted-foreground mb-4">Set the daily deadline for teachers to submit attendance. After this time, teachers can no longer mark attendance for the day, and any class that has not submitted triggers a missed-attendance alert to you.</p>
-          <div>
-            <Label>Submission Deadline (Time)</Label>
-            <Input type="time" value={windowEnd} onChange={(e) => setWindowEnd(e.target.value)} className="mt-1.5 h-10 rounded-xl w-36" />
-          </div>
-          <Button onClick={handleSaveWindow} disabled={savingWindow} className="mt-6 rounded-xl">
-            <Save className="h-4 w-4 mr-2" />{savingWindow ? "Saving..." : "Save window"}
-          </Button>
-        </Card>
-      )}
-    </div>
+              {/* Period Summary Strip */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 border border-[#C3C6D7] dark:border-[#434654] divide-y sm:divide-y-0 sm:divide-x divide-[#C3C6D7] dark:divide-[#434654]">
+                <div className="p-3">
+                  <p className="text-[11px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                    Scheduled Days
+                  </p>
+                  <p style={FONT_MONO} className="text-[20px] font-bold mt-0.5">
+                    {periodAnalytics.expectedDays.length}
+                  </p>
+                </div>
+                <div className="p-3">
+                  <p className="text-[11px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                    Overall Rate
+                  </p>
+                  <p style={FONT_MONO} className="text-[20px] font-bold text-[#15803D] mt-0.5">
+                    {periodAnalytics.overallRate}%
+                  </p>
+                </div>
+                <div className="p-3">
+                  <p className="text-[11px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                    Present
+                  </p>
+                  <p style={FONT_MONO} className="text-[20px] font-bold mt-0.5">
+                    {periodAnalytics.totalPresent}
+                  </p>
+                </div>
+                <div className="p-3">
+                  <p className="text-[11px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                    Absent
+                  </p>
+                  <p style={FONT_MONO} className="text-[20px] font-bold text-[#BA1A1A] mt-0.5">
+                    {periodAnalytics.totalAbsent}
+                  </p>
+                </div>
+                <div className="p-3 col-span-2 sm:col-span-1">
+                  <p className="text-[11px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                    Excluded Days
+                  </p>
+                  <p style={FONT_MONO} className="text-[20px] font-bold text-[#434654] mt-0.5">
+                    {periodAnalytics.nonSchoolCounts.totalNonSchoolDays}
+                  </p>
+                </div>
+              </div>
+
+              {/* Trend Chart */}
+              {periodAnalytics.dailyTrend.length > 0 && (
+                <div className="border border-[#C3C6D7] dark:border-[#434654] p-4">
+                  <h3 className="text-[13px] font-semibold mb-3">
+                    Attendance Trend (% Present on Scheduled School Days)
+                  </h3>
+                  <ResponsiveContainer width="100%" height={220}>
+                    <BarChart
+                      data={periodAnalytics.dailyTrend}
+                      margin={{ top: 4, right: 8, bottom: 4, left: -16 }}
+                    >
+                      <CartesianGrid strokeDasharray="3 3" stroke="#C3C6D7" opacity={0.4} />
+                      <XAxis dataKey="label" tick={{ fontSize: 11 }} />
+                      <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} unit="%" />
+                      <Tooltip
+                        formatter={(val) => [`${val}%`, "Attendance Rate"]}
+                        contentStyle={{
+                          borderRadius: "0px",
+                          border: "1px solid #C3C6D7",
+                          fontSize: "12px",
+                        }}
+                      />
+                      <Bar dataKey="rate" fill="#0A52D4" radius={[0, 0, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              )}
+
+              {/* Class Comparisons */}
+              <div className="space-y-2">
+                <h3 className="text-[13px] font-semibold">Class Comparison</h3>
+                <div className="border border-[#C3C6D7] dark:border-[#434654] overflow-x-auto">
+                  <table className="w-full min-w-[540px] border-collapse">
+                    <thead className="bg-[#F3F3FE] dark:bg-[#191B23] border-b border-[#C3C6D7] dark:border-[#434654]">
+                      <tr>
+                        <th className="text-left text-[11px] uppercase font-semibold px-3.5 py-2.5">
+                          Class
+                        </th>
+                        <th className="text-center text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Students
+                        </th>
+                        <th className="text-center text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Present
+                        </th>
+                        <th className="text-center text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Absent
+                        </th>
+                        <th className="text-center text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Excused
+                        </th>
+                        <th className="text-right text-[11px] uppercase font-semibold px-3.5 py-2.5">
+                          Rate
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#C3C6D7] dark:divide-[#434654]">
+                      {periodAnalytics.classComparison.map((c) => (
+                        <tr key={c.classId} className="hover:bg-[#F3F3FE]/60">
+                          <td className="px-3.5 py-2.5 text-[13px] font-semibold">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedClassId(c.classId);
+                                setActiveTab("register");
+                              }}
+                              className="hover:text-[#0A52D4] hover:underline"
+                            >
+                              {c.className}
+                            </button>
+                          </td>
+                          <td style={FONT_MONO} className="px-3 py-2.5 text-center text-[12px]">
+                            {c.studentCount}
+                          </td>
+                          <td
+                            style={FONT_MONO}
+                            className="px-3 py-2.5 text-center text-[12px] text-[#15803D]"
+                          >
+                            {c.present}
+                          </td>
+                          <td
+                            style={FONT_MONO}
+                            className="px-3 py-2.5 text-center text-[12px] text-[#BA1A1A]"
+                          >
+                            {c.absent}
+                          </td>
+                          <td
+                            style={FONT_MONO}
+                            className="px-3 py-2.5 text-center text-[12px] text-[#0A52D4]"
+                          >
+                            {c.excused}
+                          </td>
+                          <td
+                            style={FONT_MONO}
+                            className={`px-3.5 py-2.5 text-right text-[13px] font-bold ${
+                              c.rate >= threshold ? "text-[#15803D]" : "text-[#BA1A1A]"
+                            }`}
+                          >
+                            {c.rate}%
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+          )}
+
+          {/* ── TAB 3: POOR ATTENDANCE MONITORING ────────────────────────────── */}
+          {activeTab === "monitoring" && (
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-4">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-[11px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    EARLY INTERVENTION
+                  </span>
+                  <h2 style={FONT_HEADLINE} className="text-[20px] font-bold">
+                    Poor attendance monitoring ({monitoringList.length})
+                  </h2>
+                </div>
+
+                {/* Configurable Warning Threshold */}
+                <div className="flex items-center gap-2">
+                  <Label className="text-xs font-semibold whitespace-nowrap">
+                    Warning Threshold (%)
+                  </Label>
+                  <Input
+                    type="number"
+                    min="10"
+                    max="100"
+                    value={thresholdInput}
+                    onChange={(e) => setThresholdInput(e.target.value)}
+                    className="w-20 h-9 rounded-none"
+                  />
+                  <Button
+                    size="sm"
+                    onClick={handleSaveThreshold}
+                    loading={savingThreshold}
+                    className="h-9 rounded-none bg-[#0A52D4] hover:bg-[#003CA4]"
+                  >
+                    Save
+                  </Button>
+                </div>
+              </div>
+
+              {monitoringList.length === 0 ? (
+                <div className="border border-[#C3C6D7] dark:border-[#434654] py-10 px-4 text-center">
+                  <p className="text-[14px] font-semibold text-[#15803D]">
+                    No students currently flagged
+                  </p>
+                  <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-1">
+                    All students with recorded attendance are at or above {threshold}% with no consecutive unexplained absences.
+                  </p>
+                </div>
+              ) : (
+                <div className="border border-[#C3C6D7] dark:border-[#434654] overflow-x-auto">
+                  <table className="w-full min-w-[640px] border-collapse">
+                    <thead className="bg-[#F3F3FE] dark:bg-[#191B23] border-b border-[#C3C6D7] dark:border-[#434654]">
+                      <tr>
+                        <th className="text-left text-[11px] uppercase font-semibold px-3.5 py-2.5">
+                          Student
+                        </th>
+                        <th className="text-left text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Admission No.
+                        </th>
+                        <th className="text-left text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Class
+                        </th>
+                        <th className="text-center text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Days Absent
+                        </th>
+                        <th className="text-center text-[11px] uppercase font-semibold px-3 py-2.5">
+                          Consecutive Absent
+                        </th>
+                        <th className="text-right text-[11px] uppercase font-semibold px-3.5 py-2.5">
+                          Attendance %
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-[#C3C6D7] dark:divide-[#434654]">
+                      {monitoringList.map((m) => (
+                        <tr
+                          key={m.student.id}
+                          onClick={() => setHistoryStudent(m.student)}
+                          className="cursor-pointer hover:bg-[#FFDAD6]/30 transition-colors"
+                        >
+                          <td className="px-3.5 py-2.5 text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                            {m.student.full_name}
+                          </td>
+                          <td
+                            style={FONT_MONO}
+                            className="px-3 py-2.5 text-[12px] text-[#434654] dark:text-[#C3C6D7]"
+                          >
+                            {m.student.admission_number || "—"}
+                          </td>
+                          <td className="px-3 py-2.5 text-[13px]">{m.className}</td>
+                          <td
+                            style={FONT_MONO}
+                            className="px-3 py-2.5 text-center text-[13px] font-bold text-[#BA1A1A]"
+                          >
+                            {m.absent}
+                          </td>
+                          <td className="px-3 py-2.5 text-center">
+                            {m.currentConsecutiveAbsent >= 2 ? (
+                              <span className="px-2 py-0.5 bg-[#FFDAD6] text-[#93000A] text-[11px] font-semibold">
+                                {m.currentConsecutiveAbsent} days streak
+                              </span>
+                            ) : (
+                              <span className="text-[12px] text-muted-foreground">—</span>
+                            )}
+                          </td>
+                          <td
+                            style={FONT_MONO}
+                            className={`px-3.5 py-2.5 text-right text-[13px] font-bold ${
+                              (m.attendancePct ?? 100) < threshold
+                                ? "text-[#BA1A1A]"
+                                : "text-[#D97706]"
+                            }`}
+                          >
+                            {m.attendancePct !== null ? `${m.attendancePct.toFixed(1)}%` : "—"}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* ── TAB 4: MANUAL CORRECTION AUDIT TRAIL ─────────────────────────── */}
+          {activeTab === "audit" && (
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  COMPLIANCE &amp; ACCOUNTABILITY
+                </span>
+                <h2 style={FONT_HEADLINE} className="text-[20px] font-bold">
+                  Attendance correction audit trail ({auditLogs.length})
+                </h2>
+              </div>
+
+              {auditLogs.length === 0 ? (
+                <div className="border border-[#C3C6D7] dark:border-[#434654] py-8 px-4 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                  No manual attendance corrections have been recorded yet.
+                </div>
+              ) : (
+                <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border border-[#C3C6D7] dark:border-[#434654]">
+                  {auditLogs.map((log) => {
+                    let parsed = null;
+                    try {
+                      parsed = log.details ? JSON.parse(log.details) : null;
+                    } catch {
+                      parsed = null;
+                    }
+                    return (
+                      <li key={log.id} className="px-4 py-3 flex flex-col gap-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="text-[14px] font-semibold">
+                            {log.target_name || "Student"}{" "}
+                            {parsed?.class_name ? `(${parsed.class_name})` : ""}
+                          </span>
+                          <span
+                            style={FONT_MONO}
+                            className="text-[11px] text-[#434654] dark:text-[#C3C6D7] tabular-nums"
+                          >
+                            {log.created_date
+                              ? format(new Date(log.created_date), "dd MMM yyyy, HH:mm")
+                              : ""}
+                          </span>
+                        </div>
+                        <p className="text-[13px] text-[#191B23] dark:text-[#E1E2ED]">
+                          Date <strong>{parsed?.date || "—"}</strong>:{" "}
+                          <span className="uppercase text-[11px] font-semibold px-1.5 py-0.5 bg-[#E7E7F2] text-[#434654]">
+                            {parsed?.previous_status || "unmarked"}
+                          </span>{" "}
+                          →{" "}
+                          <span className="uppercase text-[11px] font-semibold px-1.5 py-0.5 bg-[#DBE1FF] text-[#1B2E5F]">
+                            {parsed?.new_status || "updated"}
+                          </span>
+                        </p>
+                        <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                          Corrected by <strong>{log.actor_name || log.actor_email || "Admin"}</strong>
+                          {parsed?.reason ? ` · Reason: "${parsed.reason}"` : ""}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </section>
+          )}
+
+          {/* ── TAB 5: UNLOCKS & ATTENDANCE WINDOW (Preserved Functionality) ── */}
+          {activeTab === "settings" && (
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-5">
+              {/* Attendance Window */}
+              <div className="border border-[#C3C6D7] dark:border-[#434654] p-4 max-w-xl space-y-3">
+                <div>
+                  <h3 className="text-[15px] font-bold">Daily Submission Window</h3>
+                  <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+                    Teachers can submit or update class attendance for today until this cutoff time.
+                  </p>
+                </div>
+                <div className="flex items-end gap-2">
+                  <div className="flex-1">
+                    <Label className="text-xs">Window Cutoff Time</Label>
+                    <Input
+                      type="time"
+                      value={windowEnd}
+                      onChange={(e) => setWindowEnd(e.target.value)}
+                      className="mt-1 h-9 rounded-none"
+                    />
+                  </div>
+                  <Button
+                    onClick={handleSaveWindow}
+                    loading={savingWindow}
+                    className="h-9 rounded-none bg-[#0A52D4] hover:bg-[#003CA4]"
+                  >
+                    Save Window
+                  </Button>
+                </div>
+              </div>
+
+              {/* Unlock Past Date */}
+              <div className="border border-[#C3C6D7] dark:border-[#434654] p-4 max-w-2xl space-y-3">
+                <div>
+                  <h3 className="text-[15px] font-bold">Unlock a Past Date for Teachers</h3>
+                  <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+                    Allow teachers to submit attendance for a past scheduled school date.
+                  </p>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <div>
+                    <Label className="text-xs">Date to Unlock</Label>
+                    <Input
+                      type="date"
+                      max={format(new Date(Date.now() - 86400000), "yyyy-MM-dd")}
+                      value={unlockForm.date}
+                      onChange={(e) => setUnlockForm((f) => ({ ...f, date: e.target.value }))}
+                      className="mt-1 h-9 rounded-none"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs">Class</Label>
+                    <Select
+                      value={unlockForm.class_id}
+                      onValueChange={(v) => setUnlockForm((f) => ({ ...f, class_id: v }))}
+                    >
+                      <SelectTrigger className="mt-1 h-9 rounded-none">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="rounded-none">
+                        <SelectItem value="all">All Classes</SelectItem>
+                        {classes.map((c) => (
+                          <SelectItem key={c.id} value={c.id}>
+                            {c.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div>
+                    <Label className="text-xs">Note (optional)</Label>
+                    <Input
+                      value={unlockForm.note}
+                      onChange={(e) => setUnlockForm((f) => ({ ...f, note: e.target.value }))}
+                      placeholder="Reason..."
+                      className="mt-1 h-9 rounded-none"
+                    />
+                  </div>
+                </div>
+                <Button
+                  onClick={() => createUnlockMutation.mutate(unlockForm)}
+                  disabled={createUnlockMutation.isPending || !unlockForm.date}
+                  className="rounded-none bg-[#0A52D4] hover:bg-[#003CA4]"
+                >
+                  {createUnlockMutation.isPending ? "Unlocking..." : "Grant Unlock"}
+                </Button>
+
+                {unlocks.length > 0 && (
+                  <div className="pt-3 border-t border-[#C3C6D7] dark:border-[#434654] space-y-2">
+                    <p className="text-[11px] uppercase font-semibold text-[#434654]">
+                      Active Unlocks ({unlocks.length})
+                    </p>
+                    {unlocks.map((u) => (
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between gap-2 p-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-xs"
+                      >
+                        <div>
+                          <span className="font-semibold">{u.date}</span> ·{" "}
+                          {u.class_id === "all"
+                            ? "All Classes"
+                            : classMap.get(u.class_id)?.name || "Class"}
+                          {u.note ? ` · ${u.note}` : ""}
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => deleteUnlockMutation.mutate(u.id)}
+                          className="text-[#BA1A1A] font-semibold hover:underline"
+                        >
+                          Remove
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </section>
+          )}
+        </div>
+
+        {/* Individual Student Attendance History Modal */}
+        <StudentAttendanceHistoryModal
+          open={!!historyStudent}
+          onOpenChange={(o) => {
+            if (!o) setHistoryStudent(null);
+          }}
+          student={historyStudent}
+          className={
+            historyStudent ? classMap.get(historyStudent.class_id)?.name || "Unassigned" : ""
+          }
+          expectedDays={termExpectedDays}
+          attendanceLookup={attendanceLookup}
+          auditLogs={auditLogs}
+          threshold={threshold}
+          canEdit={canManageAttendance}
+          onEditRecord={(student, recDate, rec) => {
+            setCorrectionTarget({
+              student,
+              className: classMap.get(student.class_id)?.name || "Unassigned",
+              date: recDate,
+              record: rec,
+            });
+          }}
+        />
+
+        {/* Manual Correction & Confirmation Modal */}
+        <AttendanceCorrectionModal
+          open={!!correctionTarget}
+          onOpenChange={(o) => {
+            if (!o) setCorrectionTarget(null);
+          }}
+          schoolId={school?.id}
+          student={correctionTarget?.student}
+          className={correctionTarget?.className}
+          date={correctionTarget?.date}
+          existingRecord={correctionTarget?.record}
+          activeTerm={activeTerm?.value || "term_1"}
+        />
+
+        <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
+      </div>
+    </PullToRefresh>
   );
 }
