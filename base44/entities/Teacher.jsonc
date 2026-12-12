@@ -168,25 +168,53 @@
       "$or": [
         {
           "user_condition": {
-            "data.app_role": "admin"
+            "role": "admin"
           }
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
         }
       ]
     },
     "read": {
       "$or": [
         {
-          "data.school_id": "{{user.data.school_id}}"
-        },
-        {
           "user_condition": {
             "role": "admin"
           }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "teacher"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
         }
       ]
     },
@@ -194,13 +222,20 @@
       "$or": [
         {
           "user_condition": {
-            "data.app_role": "admin"
+            "role": "admin"
           }
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
         }
       ]
     },
@@ -208,13 +243,20 @@
       "$or": [
         {
           "user_condition": {
-            "data.app_role": "admin"
+            "role": "admin"
           }
         },
         {
-          "user_condition": {
-            "role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
         }
       ]
     }
