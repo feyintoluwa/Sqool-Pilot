@@ -16,7 +16,7 @@ import usePhotoUrls from "@/hooks/usePhotoUrls";
 import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import { isSeniorSecondaryClass } from "@/lib/subjectEnrollment";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import TeacherForm from "@/components/teachers/TeacherForm";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
@@ -464,7 +464,7 @@ export default function TeacherProfile() {
       qc.invalidateQueries({ queryKey: ["school-admins", effectiveSchoolId] }),
     ]);
 
-  if (isLoading) return <AppLoader />;
+  if (isLoading) return <PageSkeleton variant="band" rows={4} label="Loading staff profile" />;
 
   if (!teacher) {
     return (

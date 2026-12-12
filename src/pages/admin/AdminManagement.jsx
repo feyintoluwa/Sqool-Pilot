@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkSubAdminLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
@@ -165,11 +166,8 @@ export default function AdminManagement() {
     }
   };
 
-  if (schoolLoading || permLoading) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (schoolLoading || permLoading)
+    return <PageSkeleton variant="plain" rows={4} label="Loading administrators" />;
 
   const sortedLogs = [...auditLogs].sort((a, b) => (b.created_date || "").localeCompare(a.created_date || ""));
 

@@ -15,7 +15,7 @@ import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import StudentForm from "@/components/students/StudentForm";
 import StudentProfileModal from "@/components/students/StudentProfileModal";
@@ -186,10 +186,9 @@ export default function Students() {
     queryKey: ["teachers", school?.id],
     queryFn: () =>
       school
-        ? base44.entities.Teacher.filter(
-            { school_id: school.id },
-            { limit: 500, fields: ["full_name", "email", "status"] }
-          ).then((r) => (Array.isArray(r) ? r : r?.items || []))
+        ? base44.entities.Teacher.filter({ school_id: school.id }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
         : [],
     enabled: !!school,
   });
@@ -563,7 +562,7 @@ export default function Students() {
       qc.invalidateQueries({ queryKey: ["attendance-today-directory", school?.id] }),
     ]);
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading) return <PageSkeleton variant="band" rows={6} label="Loading student directory" />;
 
   return (
     <PullToRefresh onRefresh={handleRefresh}>

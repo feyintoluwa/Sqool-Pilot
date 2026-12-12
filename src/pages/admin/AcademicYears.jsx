@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { Plus, CalendarDays, Trash2, CheckCircle2, ChevronDown, ChevronUp, BookOpen, Info } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
@@ -76,11 +77,8 @@ export default function AcademicYears() {
 
   const activeTerms = (year) => (year.terms || []).filter((t) => t.is_active);
 
-  if (schoolLoading) return (
-    <div className="flex items-center justify-center h-64">
-      <div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" />
-    </div>
-  );
+  if (schoolLoading)
+    return <PageSkeleton variant="plain" rows={4} label="Loading academic years" />;
 
   return (
     <div>

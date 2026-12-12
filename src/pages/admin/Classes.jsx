@@ -12,7 +12,7 @@ import MultiTeacherPicker from "@/components/classes/MultiTeacherPicker";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -123,13 +123,7 @@ export default function Classes() {
     queryKey: ["teachers", school?.id],
     queryFn: () =>
       school
-        ? base44.entities.Teacher.filter(
-            { school_id: school.id },
-            undefined,
-            500,
-            undefined,
-            ["full_name", "email", "subject", "department", "status"]
-          ).then(toArray)
+        ? base44.entities.Teacher.filter({ school_id: school.id }).then(toArray)
         : [],
     enabled: !!school,
   });
@@ -300,7 +294,7 @@ export default function Classes() {
       qc.invalidateQueries({ queryKey: ["attendance-today-classes", school?.id] }),
     ]);
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading) return <PageSkeleton variant="band" rows={5} label="Loading classes" />;
 
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);

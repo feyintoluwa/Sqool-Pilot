@@ -1,19 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
-import { useEffect, useState } from "react";
+import { useAuth } from "@/lib/AuthContext";
 
 /**
  * Hook to get notifications for the current user.
  * Fetches all recent notifications (read + unread) for the panel,
  * and derives unread counts by type for badges.
+ *
+ * The signed-in user comes from the already-resolved auth context instead of a
+ * separate `auth.me()` round trip on every page that shows a bell.
  */
 export function useNotifications() {
-  const [user, setUser] = useState(null);
+  const { user } = useAuth();
   const qc = useQueryClient();
-
-  useEffect(() => {
-    base44.auth.me().then(setUser);
-  }, []);
 
   const { data: notifications = [] } = useQuery({
     queryKey: ["notifications", user?.email],

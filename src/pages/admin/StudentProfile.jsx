@@ -14,7 +14,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { canUseFeature } from "@/lib/subscriptionConfig";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { downloadReportCardPdf } from "@/lib/reportCardPdf";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import StudentForm from "@/components/students/StudentForm";
@@ -224,10 +224,9 @@ export default function StudentProfile() {
     queryKey: ["teachers", studentSchoolId],
     queryFn: () =>
       studentSchoolId
-        ? base44.entities.Teacher.filter(
-            { school_id: studentSchoolId },
-            { limit: 500, fields: ["full_name", "email", "subject"] }
-          ).then((r) => (Array.isArray(r) ? r : r?.items || []))
+        ? base44.entities.Teacher.filter({ school_id: studentSchoolId }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
         : [],
     enabled: !!studentSchoolId,
   });
@@ -682,7 +681,7 @@ export default function StudentProfile() {
       qc.invalidateQueries({ queryKey: ["class-subjects", studentSchoolId, student?.class_id] }),
     ]);
 
-  if (isLoading) return <AppLoader />;
+  if (isLoading) return <PageSkeleton variant="band" rows={4} label="Loading student profile" />;
 
   if (!student) {
     return (

@@ -125,7 +125,9 @@ export function useSchoolContext() {
     queryKey: ["school-context", authUser?.id],
     queryFn: () => resolveContext(authUser),
     enabled: !!authUser,
-    staleTime: 60_000,
+    // The school record and its links change rarely; keeping this cached stops
+    // every page navigation from re-running the whole resolution chain.
+    staleTime: 5 * 60_000,
   });
 
   const school = data?.school || null;

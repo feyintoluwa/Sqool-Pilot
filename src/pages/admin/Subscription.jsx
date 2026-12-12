@@ -7,7 +7,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { CheckCircle, Clock, AlertTriangle, CreditCard } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import PlanCard from "@/components/subscription/PlanCard";
 import WhatsAppCheckout from "@/components/subscription/WhatsAppCheckout";
 import PaystackPaymentStatus from "@/components/subscription/PaystackPaymentStatus";
@@ -36,7 +36,8 @@ export default function Subscription() {
     prevStatusRef.current = status;
   }, [status]);
 
-  if (schoolLoading || subLoading) return <AppLoader />;
+  if (schoolLoading || subLoading)
+    return <PageSkeleton variant="plain" rows={4} label="Loading subscription" />;
 
   const handleSelectPlan = (planId) => {
     setSelectedPlan(planId);

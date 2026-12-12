@@ -1,8 +1,9 @@
 import { useState, Suspense } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { motion } from "framer-motion";
 
-import { Menu, X, Calendar, Loader2 } from "@/lib/icons";
+import { Menu, X, Calendar } from "@/lib/icons";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { format } from "date-fns";
 import { Button } from "@/components/ui/button";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
@@ -156,27 +157,22 @@ export default function DashboardLayout() {
           </div>
         </header>
         <main className={`flex-1 overflow-y-auto overflow-x-hidden overscroll-y-none pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0 scrollbar-thin ${isAdminDashboard ? "p-0 lg:p-8 bg-[#F4F7FC] dark:bg-[#11131B]" : "p-4 sm:p-6 lg:p-8"}`}>
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={location.pathname}
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -6 }}
-              transition={{ duration: 0.15, ease: "easeOut" }}>
+          {/* No exit animation: the next page mounts immediately on navigation instead of
+              waiting for the previous one to fade out. */}
+          <motion.div
+            key={location.pathname}
+            initial={{ opacity: 0.7 }}
+            animate={{ opacity: 1 }}
+            transition={{ duration: 0.12, ease: "easeOut" }}>
 
-              <Suspense fallback={
-                <div className="flex items-center justify-center min-h-[50vh]">
-                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
-                </div>
-              }>
-                {access.allowed ? (
-                  <Outlet context={{ toggleSidebar: () => setSidebarOpen((prev) => !prev), sidebarOpen }} />
-                ) : (
-                  <AccessDenied reason={access.reason} />
-                )}
-              </Suspense>
-            </motion.div>
-          </AnimatePresence>
+            <Suspense fallback={<PageSkeleton variant={isAdminDashboard ? "band" : "plain"} />}>
+              {access.allowed ? (
+                <Outlet context={{ toggleSidebar: () => setSidebarOpen((prev) => !prev), sidebarOpen }} />
+              ) : (
+                <AccessDenied reason={access.reason} />
+              )}
+            </Suspense>
+          </motion.div>
         </main>
       </div>
 

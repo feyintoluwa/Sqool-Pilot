@@ -23,7 +23,7 @@ import AttendanceArchiveStats from "@/components/admin/AttendanceArchiveStats";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -444,7 +444,8 @@ export default function AdminTeacherAttendance() {
       qc.invalidateQueries({ queryKey: ["attendance-config", school?.id] }),
     ]);
 
-  if (schoolLoading || configLoading) return <AppLoader />;
+  if (schoolLoading || configLoading)
+    return <PageSkeleton variant="band" rows={5} label="Loading staff attendance" />;
 
   if (!school) {
     return (

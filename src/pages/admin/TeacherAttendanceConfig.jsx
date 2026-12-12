@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { useSubscription } from "@/hooks/useSubscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import PageHeader from "@/components/shared/PageHeader";
@@ -126,7 +127,8 @@ export default function TeacherAttendanceConfig() {
     );
   };
 
-  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (schoolLoading)
+    return <PageSkeleton variant="plain" rows={4} label="Loading attendance settings" />;
 
   if (isGeoLocked) {
     return (

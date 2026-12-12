@@ -6,7 +6,7 @@ import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useNotifications } from "@/hooks/useNotifications";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import { DEFAULT_GRADING_KEY } from "@/lib/reportCardPdf";
@@ -328,7 +328,8 @@ export default function ReportCardSettings() {
     setGradeScale((prev) => [...prev, { grade: "", min: 0, max: 0, remark: "" }]);
   };
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading)
+    return <PageSkeleton variant="band" rows={4} label="Loading report card settings" />;
 
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);

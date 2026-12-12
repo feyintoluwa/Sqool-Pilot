@@ -15,7 +15,7 @@ import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -321,7 +321,7 @@ export default function Teachers() {
       qc.invalidateQueries({ queryKey: ["teacher-attendance-today", school?.id] }),
     ]);
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading) return <PageSkeleton variant="band" rows={6} label="Loading staff directory" />;
 
   const statusTabs = [
     { key: "all", label: `All (${counts.all})` },

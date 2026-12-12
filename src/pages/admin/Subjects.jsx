@@ -7,7 +7,7 @@ import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useAuth } from "@/lib/AuthContext";
 import { useNotifications } from "@/hooks/useNotifications";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import MultiClassPicker from "@/components/subjects/MultiClassPicker";
@@ -660,7 +660,7 @@ export default function Subjects() {
     setSubjectModalOpen(true);
   };
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading) return <PageSkeleton variant="band" rows={5} label="Loading subjects" />;
 
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);

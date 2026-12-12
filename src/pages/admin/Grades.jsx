@@ -36,6 +36,7 @@ import {
   Pencil,
   BookOpen,
 } from "@/lib/icons";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import AppLoader from "@/components/shared/AppLoader";
 import {
   Dialog,
@@ -655,7 +656,8 @@ export default function AdminGrades() {
     },
   ];
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading)
+    return <PageSkeleton variant="plain" rows={5} label="Loading grades" />;
 
   const enrollModalClass = enrollModalStudent
     ? classes.find((c) => c.id === enrollModalStudent.class_id) || null

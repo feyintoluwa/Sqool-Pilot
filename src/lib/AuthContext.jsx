@@ -1,13 +1,17 @@
-import React, { createContext, useState, useContext, useEffect } from 'react';
+import React, { createContext, useState, useContext, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { base44 } from '@/api/base44Client';
 import { appParams } from '@/lib/app-params';
+import { queryClientInstance } from '@/lib/query-client';
 import { createAxiosClient } from '@base44/sdk/dist/utils/axios-client';
 
 const AuthContext = createContext();
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
+  // Tracks whose data is in the React Query cache, so a different account on the
+  // same browser can never be shown records cached for the previous one.
+  const activeUserIdRef = useRef(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [isLoadingAuth, setIsLoadingAuth] = useState(true);
   const [isLoadingPublicSettings, setIsLoadingPublicSettings] = useState(true);
@@ -99,6 +103,14 @@ export const AuthProvider = ({ children }) => {
       // otherwise the AuthenticatedApp flashes StartupScreen, unmounting the
       // page the user is on (e.g. SchoolOnboarding mid-flow).
       const currentUser = await base44.auth.me();
+      if (
+        activeUserIdRef.current &&
+        currentUser?.id &&
+        activeUserIdRef.current !== currentUser.id
+      ) {
+        queryClientInstance.clear();
+      }
+      activeUserIdRef.current = currentUser?.id || null;
       setUser(currentUser);
       setIsAuthenticated(true);
       setIsLoadingAuth(false);
@@ -122,6 +134,9 @@ export const AuthProvider = ({ children }) => {
   const logout = (shouldRedirect = true) => {
     setUser(null);
     setIsAuthenticated(false);
+    activeUserIdRef.current = null;
+    // Never leave one account's cached records in memory for the next sign-in.
+    queryClientInstance.clear();
     
     if (shouldRedirect) {
       // Redirect to custom login page after logout

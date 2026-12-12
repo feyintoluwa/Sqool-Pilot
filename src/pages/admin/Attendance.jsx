@@ -23,7 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { CheckCircle, XCircle, Clock, FileCheck, Users, BarChart2, Unlock, Trash2, CalendarClock, Save, CalendarCheck } from "@/lib/icons";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
 import { cn } from "@/lib/utils";
@@ -309,7 +309,8 @@ export default function AdminAttendance() {
     },
   ];
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading)
+    return <PageSkeleton variant="plain" rows={5} label="Loading attendance" />;
 
   return (
     <div>

@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import { useSubscription } from "@/hooks/useSubscription";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
@@ -118,7 +119,8 @@ export default function SchoolCalendar() {
       .slice(0, 10);
   }, [events, holidays]);
 
-  if (schoolLoading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (schoolLoading)
+    return <PageSkeleton variant="plain" rows={4} label="Loading school calendar" />;
 
   const handleTypeChange = (type) => {
     const closesSchool = EVENT_TYPES[type]?.closesSchool;

@@ -11,7 +11,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 import { useNotifications } from "@/hooks/useNotifications";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -80,14 +80,12 @@ export default function AdminDashboard() {
   // Staff list
   const { data: teachers = [] } = useQuery({
     queryKey: ["teachers", school?.id],
+    // Full records so this shared cache entry is complete for every page that
+    // reads ["teachers", schoolId] — one request serves the whole admin area.
     queryFn: () =>
-      base44.entities.Teacher.filter(
-        { school_id: school.id },
-        {
-          limit: 500,
-          fields: ["full_name", "email", "subject", "status", "pending_photo_url", "photo_status"],
-        }
-      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+      base44.entities.Teacher.filter({ school_id: school.id }).then((r) =>
+        Array.isArray(r) ? r : r?.items || []
+      ),
     enabled: !!school,
   });
 
@@ -95,10 +93,9 @@ export default function AdminDashboard() {
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", school?.id],
     queryFn: () =>
-      base44.entities.Class.filter(
-        { school_id: school.id },
-        { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "capacity", "level"] }
-      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+      base44.entities.Class.filter({ school_id: school.id }).then((r) =>
+        Array.isArray(r) ? r : r?.items || []
+      ),
     enabled: !!school,
   });
 
@@ -500,7 +497,7 @@ export default function AdminDashboard() {
       qc.invalidateQueries({ queryKey: ["notices-dashboard", school?.id] }),
     ]);
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading) return <PageSkeleton variant="band" rows={5} label="Loading dashboard" />;
 
   const studentsTotalDenominator =
     todayAttendance.length > 0 ? todayAttendance.length : activeStudentCount;
