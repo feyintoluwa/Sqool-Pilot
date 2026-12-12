@@ -227,7 +227,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         {/* Drawer Header */}
         <div
           className="px-4 pb-3 border-b border-[#C3C6D7] dark:border-[#434654] flex items-center justify-between gap-3 bg-white dark:bg-[#11131B] shrink-0"
-          style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 bg-[#0A52D4] text-white flex items-center justify-center rounded-none shrink-0">
@@ -342,7 +342,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         {/* Bottom Account & Session Footer */}
         <footer
           className="mt-auto border-t border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-4 py-3 flex flex-col gap-3 shrink-0"
-          style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+          style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
         >
           <div className="flex items-center gap-3 min-w-0">
             <div className="w-9 h-9 bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center rounded-none shrink-0">
