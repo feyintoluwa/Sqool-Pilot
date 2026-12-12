@@ -247,7 +247,9 @@ export default function ReportCardSettings() {
 
       await base44.entities.School.update(school.id, {
         report_school_name: form.report_school_name.trim(),
-        address: form.address.trim(),
+        // Only rewrite the address when it was actually readable for this admin,
+        // so a restricted read can never blank the school's saved address.
+        ...(school.address !== undefined ? { address: form.address.trim() } : {}),
         report_phone: form.report_phone.trim(),
         report_email: form.report_email.trim(),
         report_session_override: form.report_session_override.trim(),

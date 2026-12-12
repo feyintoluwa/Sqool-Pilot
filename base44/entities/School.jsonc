@@ -44,7 +44,33 @@
     "address": {
       "type": "string",
       "maxLength": 300,
-      "description": "Full street address of the school, set by the school admin in Settings"
+      "description": "Full street address of the school, set by the school admin in Settings",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.app_role": "admin"
+                  }
+                },
+                {
+                  "id": "{{user.data.school_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      }
     },
     "admin_email": {
       "type": "string",
