@@ -365,7 +365,7 @@ export default function ParentDashboard() {
         {/* Top Royal Blue Guardian Header */}
         <header
           className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-6"
-          style={{ paddingTop: "max(1rem, env(safe-area-inset-top))" }}
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
