@@ -57,7 +57,9 @@ export default function BottomTabBar({ role }) {
           aria-label="Bottom navigation"
           className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#11131B] border-t border-[#C3C6D7] dark:border-[#434654]"
           style={{
-            paddingBottom: "env(safe-area-inset-bottom)",
+            paddingBottom: "env(safe-area-inset-bottom, 0px)",
+            paddingLeft: "env(safe-area-inset-left, 0px)",
+            paddingRight: "env(safe-area-inset-right, 0px)",
             fontFamily: '"Instrument Sans", var(--font-inter), sans-serif',
           }}
         >
@@ -144,7 +146,11 @@ export default function BottomTabBar({ role }) {
     <>
       <nav
         className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t border-border flex items-stretch"
-        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+        style={{
+          paddingBottom: "env(safe-area-inset-bottom, 0px)",
+          paddingLeft: "env(safe-area-inset-left, 0px)",
+          paddingRight: "env(safe-area-inset-right, 0px)",
+        }}
       >
         {tabs.map((tab) => {
           const isActive = ROOT_PATHS.has(tab.path)
