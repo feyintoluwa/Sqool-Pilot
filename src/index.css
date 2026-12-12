@@ -104,18 +104,23 @@
 }
 
 :root {
-  --sat: env(safe-area-inset-top);
-  --sab: env(safe-area-inset-bottom);
+  --sat: env(safe-area-inset-top, 0px);
+  --sab: env(safe-area-inset-bottom, 0px);
+  --sal: env(safe-area-inset-left, 0px);
+  --sar: env(safe-area-inset-right, 0px);
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  /* The page canvas carries the app's own background, so the area the phone
-     paints for its status bar and around the app is never white. The app draws
-     behind that status strip, so it must always read as part of the theme. */
+  /* Edge-to-edge full-screen canvas for iOS standalone PWA and mobile browsers.
+     The document background matches the active header/canvas surface so the
+     status bar area never shows a separate strip or overscroll seam. */
   html {
+    height: 100%;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
     background-color: hsl(var(--background));
     color-scheme: light;
   }
@@ -124,36 +129,48 @@
   }
   body {
     @apply bg-background text-foreground font-inter;
+    height: 100%;
     min-height: 100dvh;
+    min-height: -webkit-fill-available;
     overflow-x: hidden;
     overscroll-behavior-y: none;
+    -webkit-tap-highlight-color: transparent;
   }
   #root {
+    height: 100%;
     min-height: 100dvh;
+    min-height: -webkit-fill-available;
     background-color: hsl(var(--background));
   }
-  /* A page with its own coloured header band tints the strip behind the phone's
-     status bar with the same colour, so the band runs edge to edge. */
+  /* When a page or layout sets an active status bar tint (e.g. Royal Blue #0A52D4
+     on Stitch headers or card surface on standard mobile headers), paint html, body,
+     and #root so the edge-to-edge area behind the status bar and overscroll match seamlessly. */
   html.status-bar-tint,
+  html.status-bar-tint body,
   html.status-bar-tint #root {
     background-color: var(--status-bar-tint);
   }
-  /* iOS blurs whatever sits at the very top of an installed (home screen) app.
-     A fixed, full-width surface in the status bar strip gives the system one
-     solid colour to paint there, so the top edge reads as a clean band instead
-     of a smeared copy of the header underneath it. */
+  /* Solid safe-area-inset-top backing layer on mobile/iOS standalone so scrolled
+     content never visually collides with the status bar / Dynamic Island.
+     Its background is synchronized with the active page header surface so there
+     is never a visible horizontal demarcation. */
   .status-bar-surface {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
-    height: env(safe-area-inset-top);
-    background-color: hsl(var(--card));
+    height: env(safe-area-inset-top, 0px);
+    background-color: hsl(var(--background));
     pointer-events: none;
     z-index: 40;
   }
   html.status-bar-tint .status-bar-surface {
     background-color: var(--status-bar-tint);
+  }
+  @media (min-width: 1024px) {
+    .status-bar-surface {
+      display: none;
+    }
   }
   button, [role="button"] {
     user-select: none;
