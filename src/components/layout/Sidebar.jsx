@@ -1,155 +1,145 @@
+import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/lib/utils";
-import {
-  LayoutDashboard, Users, GraduationCap, BookCopy, ClipboardList, Timer,
-  Trophy, Newspaper, CalendarRange, Library, CalendarClock, Wallet,
-  Receipt, Link2, ShieldCheck, KeyRound, CreditCard, School,
-  SlidersHorizontal, CalendarCheck, Sun, Moon, UserX, LogOut, Menu, X,
-  UserPlus, Award, RecycleBin, FileText } from
-"@/lib/icons";
-import { Button } from "@/components/ui/button";
+import Icon from "@/components/ui/icon";
 import { base44 } from "@/api/base44Client";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useTheme } from "@/lib/ThemeContext";
-import { useState } from "react";
 import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
-import { hasPermission } from "@/lib/authorization/model";
+import { hasPermission, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
+
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const ROOT_PATHS = new Set(["/admin", "/teacher", "/parent", "/platform"]);
+
+function getInitials(name, fallback = "SP") {
+  const words = (name || "").trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return fallback;
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[words.length - 1][0]).toUpperCase();
+}
 
 const roleNavSections = {
   admin: [
-  {
-    section: "School",
-    items: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/admin" },
-    { label: "Teachers", icon: Users, path: "/admin/teachers", perm: "can_manage_teachers" },
-    { label: "Students", icon: GraduationCap, path: "/admin/students", perm: "can_manage_students" },
-    { label: "Classes", icon: BookCopy, path: "/admin/classes", perm: "can_manage_students" }]
-
-  },
-  {
-    section: "Academics",
-    items: [
-    { label: "Student Attendance", icon: ClipboardList, path: "/admin/attendance", perm: "can_manage_students" },
-    { label: "Teacher Attendance", icon: Timer, path: "/admin/teacher-attendance", perm: "can_manage_teachers" },
-    { label: "Grades", icon: Trophy, path: "/admin/grades", perm: "can_manage_reports" },
-    { label: "Academic Years", icon: CalendarRange, path: "/admin/academic-years", perm: "can_manage_reports" },
-    { label: "Departments & Subjects", icon: Library, path: "/admin/subjects", perm: "can_manage_teachers" },
-    { label: "School Calendar", icon: CalendarClock, path: "/admin/calendar" }]
-
-  },
-  {
-    section: "Finance",
-    items: [
-    { label: "Fee Structure", icon: Wallet, path: "/admin/fee-structure", perm: "can_manage_fees" },
-    { label: "Fee Records", icon: Receipt, path: "/admin/fee-records", perm: "can_manage_fees" },
-    { label: "Subscription", icon: CreditCard, path: "/admin/subscription", ownerOnly: true }]
-
-  },
-  {
-    section: "Communication",
-    items: [
-    { label: "Notices", icon: Newspaper, path: "/admin/notices" },
-    { label: "Parent Links", icon: Link2, path: "/admin/parent-links", perm: "can_manage_parents" }]
-
-  },
-  {
-    section: "System",
-    items: [
-    { label: "Admin Management", icon: ShieldCheck, path: "/admin/admin-management", perm: "can_manage_admins" },
-    { label: "Invite Codes", icon: KeyRound, path: "/admin/invite-codes", perm: "can_manage_teachers" },
-    { label: "Recycle Bin", icon: RecycleBin, path: "/admin/recycle-bin", perm: "can_delete_records" },
-    { label: "Refer a School", icon: UserPlus, path: "/admin/refer" },
-    { label: "Settings", icon: SlidersHorizontal, path: "/admin/settings" },
-    { label: "School Report Card Settings", icon: FileText, path: "/admin/report-card-settings" }]
-
-  }],
+    {
+      section: "School",
+      items: [
+        { label: "Dashboard", icon: "dashboard", path: "/admin" },
+        { label: "Teachers", icon: "group", path: "/admin/teachers", perm: "can_manage_teachers" },
+        { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
+        { label: "Classes", icon: "meeting_room", path: "/admin/classes", perm: "can_manage_students" },
+      ],
+    },
+    {
+      section: "Academics",
+      items: [
+        { label: "Student Attendance", icon: "fact_check", path: "/admin/attendance", perm: "can_manage_students" },
+        { label: "Teacher Attendance", icon: "schedule", path: "/admin/teacher-attendance", perm: "can_manage_teachers" },
+        { label: "Grades", icon: "grade", path: "/admin/grades", perm: "can_manage_reports" },
+        { label: "Academic Years", icon: "calendar_today", path: "/admin/academic-years", perm: "can_manage_reports" },
+        { label: "Departments & Subjects", icon: "menu_book", path: "/admin/subjects", perm: "can_manage_teachers" },
+        { label: "School Calendar", icon: "event_note", path: "/admin/calendar" },
+      ],
+    },
+    {
+      section: "Finance",
+      items: [
+        { label: "Fee Structure", icon: "account_balance_wallet", path: "/admin/fee-structure", perm: "can_manage_fees" },
+        { label: "Fee Records", icon: "receipt_long", path: "/admin/fee-records", perm: "can_manage_fees" },
+        { label: "Subscription", icon: "credit_card", path: "/admin/subscription", ownerOnly: true },
+      ],
+    },
+    {
+      section: "Communication",
+      items: [
+        { label: "Notices", icon: "campaign", path: "/admin/notices" },
+        { label: "Parent Links", icon: "link", path: "/admin/parent-links", perm: "can_manage_parents" },
+      ],
+    },
+    {
+      section: "System",
+      items: [
+        { label: "Admin Management", icon: "admin_panel_settings", path: "/admin/admin-management", perm: "can_manage_admins" },
+        { label: "Invite Codes", icon: "vpn_key", path: "/admin/invite-codes", perm: "can_manage_teachers" },
+        { label: "Recycle Bin", icon: "delete_sweep", path: "/admin/recycle-bin", perm: "can_delete_records" },
+        { label: "Refer a School", icon: "person_add", path: "/admin/refer" },
+        { label: "Settings", icon: "tune", path: "/admin/settings" },
+        { label: "School Report Card Settings", icon: "description", path: "/admin/report-card-settings" },
+      ],
+    },
+  ],
 
   platform: [
-  {
-    section: "Overview",
-    items: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/platform" }]
-
-  },
-  {
-    section: "Management",
-    items: [
-    { label: "Schools", icon: School, path: "/platform/schools" },
-    { label: "All Subscriptions", icon: CreditCard, path: "/platform/subscriptions" },
-    { label: "Referrals", icon: Award, path: "/platform/referrals" }]
-
-  },
-  {
-    section: "System",
-    items: [
-    { label: "Activity & Audit Logs", icon: ShieldCheck, path: "/platform/audit" }]
-
-  }],
+    {
+      section: "Overview",
+      items: [{ label: "Dashboard", icon: "dashboard", path: "/platform" }],
+    },
+    {
+      section: "Management",
+      items: [
+        { label: "Schools", icon: "school", path: "/platform/schools" },
+        { label: "All Subscriptions", icon: "credit_card", path: "/platform/subscriptions" },
+        { label: "Referrals", icon: "person_add", path: "/platform/referrals" },
+      ],
+    },
+    {
+      section: "System",
+      items: [{ label: "Activity & Audit Logs", icon: "admin_panel_settings", path: "/platform/audit" }],
+    },
+  ],
 
   teacher: [
-  {
-    section: "School",
-    items: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/teacher" },
-    { label: "My Class", icon: BookCopy, path: "/teacher/class" }]
-
-  },
-  {
-    section: "Academics",
-    items: [
-    { label: "Attendance", icon: ClipboardList, path: "/teacher/attendance" },
-    { label: "My Attendance", icon: Timer, path: "/teacher/my-attendance" },
-    { label: "Grades", icon: Trophy, path: "/teacher/grades" }]
-
-  },
-  {
-    section: "Communication",
-    items: [
-    { label: "Notices", icon: Newspaper, path: "/teacher/notices" }]
-
-  },
-  {
-    section: "Account",
-    items: [
-    { label: "Settings", icon: SlidersHorizontal, path: "/teacher/settings" }]
-
-  }],
+    {
+      section: "School",
+      items: [
+        { label: "Dashboard", icon: "dashboard", path: "/teacher" },
+        { label: "My Class", icon: "meeting_room", path: "/teacher/class" },
+      ],
+    },
+    {
+      section: "Academics",
+      items: [
+        { label: "Attendance", icon: "fact_check", path: "/teacher/attendance" },
+        { label: "My Attendance", icon: "schedule", path: "/teacher/my-attendance" },
+        { label: "Grades", icon: "grade", path: "/teacher/grades" },
+      ],
+    },
+    {
+      section: "Communication",
+      items: [{ label: "Notices", icon: "campaign", path: "/teacher/notices" }],
+    },
+    {
+      section: "Account",
+      items: [{ label: "Settings", icon: "tune", path: "/teacher/settings" }],
+    },
+  ],
 
   parent: [
-  {
-    section: "School",
-    items: [
-    { label: "Dashboard", icon: LayoutDashboard, path: "/parent" }]
-
-  },
-  {
-    section: "Academics",
-    items: [
-    { label: "Attendance", icon: CalendarCheck, path: "/parent/attendance" },
-    { label: "Grades", icon: Trophy, path: "/parent/grades" }]
-
-  },
-  {
-    section: "Communication",
-    items: [
-    { label: "Notices", icon: Newspaper, path: "/parent/notices" }]
-
-  },
-  {
-    section: "Finance",
-    items: [
-    { label: "Fee Statement", icon: Receipt, path: "/parent/fees" }]
-
-  },
-  {
-    section: "Account",
-    items: [
-    { label: "Settings", icon: SlidersHorizontal, path: "/parent/settings" }]
-
-  }]
-
+    {
+      section: "School",
+      items: [{ label: "Dashboard", icon: "dashboard", path: "/parent" }],
+    },
+    {
+      section: "Academics",
+      items: [
+        { label: "Attendance", icon: "fact_check", path: "/parent/attendance" },
+        { label: "Grades", icon: "grade", path: "/parent/grades" },
+      ],
+    },
+    {
+      section: "Communication",
+      items: [{ label: "Notices", icon: "campaign", path: "/parent/notices" }],
+    },
+    {
+      section: "Finance",
+      items: [{ label: "Fee Statement", icon: "receipt_long", path: "/parent/fees" }],
+    },
+    {
+      section: "Account",
+      items: [{ label: "Settings", icon: "tune", path: "/parent/settings" }],
+    },
+  ],
 };
 
 // Map nav paths to notification types
@@ -157,37 +147,50 @@ const pathToNotifType = {
   "/parent/notices": "notice",
   "/teacher/notices": "notice",
   "/parent/grades": "grade",
-  "/parent/fees": "fee"
+  "/parent/fees": "fee",
 };
 
 export default function Sidebar({ role, isOpen, onToggle }) {
   const location = useLocation();
   const { context } = useAuthorization();
-  const userName = context?.display_name || "";
   const displayName = context?.display_name || "";
   const userEmail = context?.email || "";
   const schoolName =
     context?.account_type === "platform_admin" ? "Sqool Pilot" : context?.school_name || "School";
-  const navSections = (roleNavSections[role] || []).map((section) => ({
-    ...section,
-    items: section.items.filter((item) => {
-      if (item.platformOnly && context?.account_type !== "platform_admin") return false;
-      if (item.ownerOnly && context?.role !== "owner") return false;
-      if (item.perm && !hasPermission(context, item.perm)) return false;
-      return true;
-    })
-  }));
+
+  const portalSubtitle =
+    role === "admin"
+      ? `${SCHOOL_ROLE_LABELS[context?.role] || "Admin"} Portal`
+      : role === "teacher"
+        ? "Faculty Portal"
+        : role === "parent"
+          ? "Guardian Portal"
+          : "Platform Portal";
+
+  const navSections = (roleNavSections[role] || [])
+    .map((section) => ({
+      ...section,
+      items: section.items.filter((item) => {
+        if (item.platformOnly && context?.account_type !== "platform_admin") return false;
+        if (item.ownerOnly && context?.role !== "owner") return false;
+        if (item.perm && !hasPermission(context, item.perm)) return false;
+        return true;
+      }),
+    }))
+    .filter((section) => section.items.length > 0);
+
   // For hybrid admins who also teach, add a "My Teaching" section
   if (role === "admin" && context?.teacher_id) {
     navSections.push({
       section: "My Teaching",
       items: [
-      { label: "My Class", icon: BookCopy, path: "/teacher/class" },
-      { label: "My Attendance", icon: Timer, path: "/teacher/my-attendance" },
-      { label: "My Grades", icon: Trophy, path: "/teacher/grades" }]
-
+        { label: "My Class", icon: "meeting_room", path: "/teacher/class" },
+        { label: "My Attendance", icon: "schedule", path: "/teacher/my-attendance" },
+        { label: "My Grades", icon: "grade", path: "/teacher/grades" },
+      ],
     });
   }
+
   const { countByType, markRead } = useNotifications();
   const { theme, toggleTheme } = useTheme();
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
@@ -197,123 +200,210 @@ export default function Sidebar({ role, isOpen, onToggle }) {
     base44.auth.logout("/");
   };
 
+  const schoolInitials = getInitials(schoolName, "SP");
+  const userInitials = getInitials(displayName || userEmail, "U");
+
   return (
     <>
-      {/* Mobile overlay */}
-      {isOpen &&
-      <div className="fixed inset-0 bg-black/20 backdrop-blur-sm z-40 lg:hidden" onClick={onToggle} />
-      }
-
-      {/* Sidebar */}
-      <aside className={cn(
-        "fixed top-0 left-0 z-50 h-full w-[280px] bg-card border-r border-border flex flex-col transition-transform duration-300 ease-in-out",
-        "lg:translate-x-0 lg:static lg:z-auto",
-        isOpen ? "translate-x-0" : "-translate-x-full"
-      )}>
-        {/* Header */}
+      {/* Flat Dimmed Scrim (Mobile) */}
+      {isOpen && (
         <div
-          className="px-4 pb-3 border-b border-border shrink-0"
+          aria-label="Close navigation drawer"
+          className="fixed inset-0 bg-[#191B23]/50 z-40 lg:hidden"
+          onClick={onToggle}
+        />
+      )}
+
+      {/* Sharp Hairline Side Panel Drawer */}
+      <aside
+        aria-label="Navigation drawer"
+        style={FONT_BODY}
+        className={cn(
+          "fixed top-0 left-0 z-50 h-full w-[318px] max-w-[86vw] lg:w-[272px] bg-white dark:bg-[#11131B] border-r border-[#C3C6D7] dark:border-[#434654] rounded-none flex flex-col transition-transform duration-200 ease-out antialiased",
+          "lg:translate-x-0 lg:static lg:z-auto",
+          isOpen ? "translate-x-0" : "-translate-x-full"
+        )}
+      >
+        {/* Drawer Header */}
+        <div
+          className="px-4 pb-3 border-b border-[#C3C6D7] dark:border-[#434654] flex items-center justify-between gap-3 bg-white dark:bg-[#11131B] shrink-0"
           style={{ paddingTop: "max(0.75rem, env(safe-area-inset-top))" }}
         >
-          <div className="flex items-center gap-2.5">
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/4877e0721_SP_SVG_Logo.svg" alt="Sqool Pilot" className="h-8 w-8 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <h2 className="font-semibold text-sm leading-tight truncate text-foreground uppercase">{schoolName || "School"}</h2>
-              <p className="text-[11px] text-muted-foreground leading-tight">Sqool Pilot</p>
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 bg-[#0A52D4] text-white flex items-center justify-center rounded-none shrink-0">
+              <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold">
+                {schoolInitials}
+              </span>
             </div>
-            <Button variant="ghost" size="icon" className="lg:hidden shrink-0 h-7 w-7 hover:bg-muted" onClick={onToggle}>
-              <X className="h-4 w-4" />
-            </Button>
+            <div className="flex flex-col min-w-0">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#191B23] dark:text-[#E1E2ED] truncate">
+                {schoolName}
+              </span>
+              <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                {portalSubtitle}
+              </span>
+            </div>
           </div>
+
+          <button
+            type="button"
+            onClick={onToggle}
+            aria-label="Close side panel"
+            className="lg:hidden inline-flex items-center justify-center w-9 h-9 border border-[#C3C6D7] dark:border-[#434654] text-[#434654] dark:text-[#C3C6D7] bg-white dark:bg-[#11131B] rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#191B23] hover:text-[#191B23] dark:hover:text-[#E1E2ED] transition-colors duration-100 shrink-0"
+          >
+            <Icon name="close" style={{ fontSize: "18px" }} />
+          </button>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 px-3 py-4 overflow-y-auto scrollbar-thin">
-          {navSections.map((section) =>
-          <div key={section.section} className="mb-4">
-              <p className="px-3 mb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">{section.section}</p>
-              <div className="space-y-0.5">
-                {section.items.map((item) => {
-                // Nested routes (e.g. a school detail page) keep their section lit.
-                const isActive =
-                  location.pathname === item.path ||
-                  (item.path !== "/" && location.pathname.startsWith(`${item.path}/`));
-                const notifType = pathToNotifType[item.path];
-                const unread = notifType ? countByType[notifType] || 0 : 0;
-                const photoBadge = item.path === "/admin/teacher-attendance" ? pendingPhotoCount : 0;
-                const totalBadge = unread + photoBadge;
-                return (
-                  <Link
-                    key={item.path}
-                    to={item.path}
-                    onClick={() => {
-                      if (window.innerWidth < 1024) onToggle();
-                      if (notifType && unread > 0) markRead(notifType);
-                    }}
-                    className={cn(
-                      "relative flex items-center gap-2.5 px-3 py-2 rounded-lg text-[13px] font-medium transition-colors duration-200 active:scale-95",
-                      isActive ?
-                      "bg-primary/10 text-primary" :
-                      "text-muted-foreground hover:text-foreground hover:bg-muted"
-                    )}>
-                    
-                      {isActive &&
-                    <span className="absolute left-0 top-1/2 -translate-y-1/2 h-4 w-[3px] bg-primary rounded-r-full" />
-                    }
-                      <item.icon className="h-4 w-4 shrink-0" />
-                      <span className="flex-1">{item.label}</span>
-                      {totalBadge > 0 &&
-                    <span className={cn(
-                      "text-[10px] font-bold rounded h-4 min-w-4 flex items-center justify-center px-1 font-mono",
-                      isActive ? "bg-primary/20 text-primary" : "bg-primary text-primary-foreground"
-                    )}>
-                          {totalBadge > 99 ? "99+" : totalBadge}
-                        </span>
-                    }
-                    </Link>);
-
-              })}
+        {/* Navigation Groups */}
+        <nav aria-label="Portal sections" className="flex-1 py-3 overflow-y-auto scrollbar-thin flex flex-col gap-4">
+          {navSections.map((section, idx) => (
+            <div
+              key={section.section}
+              className={cn(
+                "flex flex-col",
+                idx > 0 && "border-t border-[#C3C6D7] dark:border-[#434654] pt-3"
+              )}
+            >
+              <div className="px-4 pb-1">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  {section.section}
+                </span>
               </div>
+              <ul className="flex flex-col">
+                {section.items.map((item) => {
+                  const isActive = ROOT_PATHS.has(item.path)
+                    ? location.pathname === item.path
+                    : location.pathname === item.path ||
+                      location.pathname.startsWith(`${item.path}/`);
+                  const notifType = pathToNotifType[item.path];
+                  const unread = notifType ? countByType[notifType] || 0 : 0;
+                  const photoBadge =
+                    item.path === "/admin/teacher-attendance" ? pendingPhotoCount : 0;
+                  const totalBadge = unread + photoBadge;
+
+                  return (
+                    <li key={item.path}>
+                      <Link
+                        to={item.path}
+                        aria-current={isActive ? "page" : undefined}
+                        onClick={() => {
+                          if (window.innerWidth < 1024) onToggle();
+                          if (notifType && unread > 0) markRead(notifType);
+                        }}
+                        className={cn(
+                          "px-4 py-2 border-l-2 flex items-center gap-3 transition-colors duration-100 ease-out rounded-none",
+                          isActive
+                            ? "border-[#0A52D4] dark:border-[#B4C5FF] bg-[#F3F3FE] dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF]"
+                            : "border-transparent text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] dark:hover:bg-[#191B23]"
+                        )}
+                      >
+                        <Icon
+                          name={item.icon}
+                          style={{ fontSize: "18px" }}
+                          className={cn(
+                            "shrink-0",
+                            isActive
+                              ? "text-[#0A52D4] dark:text-[#B4C5FF]"
+                              : "text-[#434654] dark:text-[#C3C6D7]"
+                          )}
+                        />
+                        <span
+                          className={cn(
+                            "flex-1 truncate",
+                            isActive
+                              ? "text-[14px] leading-[18px] tracking-[0.1px] font-semibold"
+                              : "text-[14px] leading-[20px] font-normal"
+                          )}
+                        >
+                          {item.label}
+                        </span>
+                        {totalBadge > 0 && (
+                          <span
+                            className={cn(
+                              "text-[10px] font-bold rounded-none h-4 min-w-4 flex items-center justify-center px-1.5 font-mono tabular-nums",
+                              isActive
+                                ? "bg-[#0A52D4] text-white"
+                                : "bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF]"
+                            )}
+                          >
+                            {totalBadge > 99 ? "99+" : totalBadge}
+                          </span>
+                        )}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
             </div>
-          )}
+          ))}
         </nav>
 
-        {/* Footer */}
-        <div className="px-3 py-3 border-t border-border">
-          <div className="flex items-center gap-2.5 px-2 py-2 mb-1">
-            <div className="h-7 w-7 rounded-full bg-primary/10 flex items-center justify-center text-xs font-semibold text-primary shrink-0">
-              {(displayName || userName)?.charAt(0)?.toUpperCase() || "U"}
+        {/* Bottom Account & Session Footer */}
+        <footer
+          className="mt-auto border-t border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-4 py-3 flex flex-col gap-3 shrink-0"
+          style={{ paddingBottom: "max(0.75rem, env(safe-area-inset-bottom))" }}
+        >
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-9 h-9 bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center rounded-none shrink-0">
+              <span className="text-[14px] leading-[18px] font-semibold">{userInitials}</span>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-[13px] font-medium truncate uppercase">{displayName || userName || "User"}</p>
-              <p className="text-[11px] text-muted-foreground truncate">{userEmail || role}</p>
+            <div className="flex flex-col min-w-0">
+              <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                {displayName || "User"}
+              </span>
+              <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                {userEmail || role}
+              </span>
             </div>
           </div>
-          <button
-            onClick={toggleTheme}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors duration-200 active:scale-95 w-full">
-            
-            {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-            {theme === "dark" ? "Light Mode" : "Dark Mode"}
-          </button>
-          <button
-            onClick={() => setDeleteAccountOpen(true)}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors duration-200 active:scale-95 w-full">
-            
-            <UserX className="h-4 w-4" />
-            Delete My Account
-          </button>
-          <button
-            onClick={handleLogout}
-            className="flex items-center gap-2.5 px-2 py-2 rounded-lg text-[13px] font-medium text-muted-foreground hover:text-destructive hover:bg-destructive/5 transition-colors duration-200 active:scale-95 w-full">
-            
-            <LogOut className="h-4 w-4" />
-            Logout
-          </button>
-        </div>
+
+          <ul className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2 flex flex-col">
+            <li>
+              <button
+                type="button"
+                onClick={toggleTheme}
+                className="w-full py-2 text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4] dark:hover:text-[#B4C5FF] flex items-center gap-3 transition-colors duration-100 text-left rounded-none"
+              >
+                <Icon
+                  name={theme === "dark" ? "light_mode" : "dark_mode"}
+                  style={{ fontSize: "18px" }}
+                  className="text-[#434654] dark:text-[#C3C6D7] shrink-0"
+                />
+                <span className="text-[14px] leading-[20px] font-normal">
+                  {theme === "dark" ? "Light Mode" : "Dark Mode"}
+                </span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={() => setDeleteAccountOpen(true)}
+                className="w-full py-2 text-[#BA1A1A] dark:text-[#FFB4AB] hover:text-[#93000A] flex items-center gap-3 transition-colors duration-100 text-left rounded-none"
+              >
+                <Icon name="person_remove" style={{ fontSize: "18px" }} className="shrink-0" />
+                <span className="text-[14px] leading-[20px] font-normal">Delete My Account</span>
+              </button>
+            </li>
+            <li>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="w-full py-2 text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4] dark:hover:text-[#B4C5FF] flex items-center gap-3 transition-colors duration-100 text-left rounded-none"
+              >
+                <Icon
+                  name="logout"
+                  style={{ fontSize: "18px" }}
+                  className="text-[#434654] dark:text-[#C3C6D7] shrink-0"
+                />
+                <span className="text-[14px] leading-[20px] font-normal">Logout</span>
+              </button>
+            </li>
+          </ul>
+        </footer>
       </aside>
 
       <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
-    </>);
-
+    </>
+  );
 }
