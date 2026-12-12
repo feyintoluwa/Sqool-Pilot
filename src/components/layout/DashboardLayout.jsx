@@ -86,7 +86,12 @@ export default function DashboardLayout() {
   "bg-amber-500";
 
   return (
-    <div className="h-full min-h-[100dvh] flex bg-background overflow-hidden">
+    <div className="h-[100dvh] flex bg-background overflow-hidden">
+      {/* Opaque backing for the iOS status bar / Dynamic Island. It is painted with
+          the same colour as the header directly beneath it, so the app reads as one
+          continuous surface instead of a page sitting inside a separate container. */}
+      <div className="status-bar-surface" aria-hidden="true" />
+
       <Sidebar role={role} isOpen={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
       
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">

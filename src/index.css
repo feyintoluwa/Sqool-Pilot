@@ -6,7 +6,9 @@
   :root {
     --font-inter: 'IBM Plex Sans', sans-serif;
     --font-mono: 'IBM Plex Mono', monospace;
-    --background: 216 25% 97%;
+    /* Matches <meta name="theme-color"> and the manifest exactly (#F4F7FC), so the
+       canvas, the safe-area backdrop and the phone chrome are the same colour. */
+    --background: 217 57% 97%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
@@ -119,8 +121,9 @@
      status bar area never shows a separate strip or overscroll seam. */
   html {
     height: 100%;
-    min-height: 100dvh;
+    /* dvh wins where supported; -webkit-fill-available is the older iOS fallback */
     min-height: -webkit-fill-available;
+    min-height: 100dvh;
     background-color: hsl(var(--background));
     color-scheme: light;
   }
@@ -130,16 +133,16 @@
   body {
     @apply bg-background text-foreground font-inter;
     height: 100%;
-    min-height: 100dvh;
     min-height: -webkit-fill-available;
+    min-height: 100dvh;
     overflow-x: hidden;
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
   }
   #root {
     height: 100%;
-    min-height: 100dvh;
     min-height: -webkit-fill-available;
+    min-height: 100dvh;
     background-color: hsl(var(--background));
   }
   /* When a page or layout sets an active status bar tint (e.g. Royal Blue #0A52D4
@@ -150,17 +153,18 @@
   html.status-bar-tint #root {
     background-color: var(--status-bar-tint);
   }
-  /* Solid safe-area-inset-top backing layer on mobile/iOS standalone so scrolled
-     content never visually collides with the status bar / Dynamic Island.
-     Its background is synchronized with the active page header surface so there
-     is never a visible horizontal demarcation. */
+  /* Solid safe-area-inset-top backing layer for the authenticated app shell only.
+     It sits over the scroll container so content scrolling under the status bar /
+     Dynamic Island never collides with it, and it is painted with the same surface
+     colour as the header directly beneath it (--card by default, the page's own
+     header colour when a page sets a tint) so no separate strip is ever visible. */
   .status-bar-surface {
     position: fixed;
     top: 0;
     left: 0;
     right: 0;
     height: env(safe-area-inset-top, 0px);
-    background-color: hsl(var(--background));
+    background-color: hsl(var(--card));
     pointer-events: none;
     z-index: 40;
   }

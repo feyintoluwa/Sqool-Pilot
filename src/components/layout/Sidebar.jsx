@@ -219,7 +219,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         aria-label="Navigation drawer"
         style={FONT_BODY}
         className={cn(
-          "fixed top-0 left-0 z-50 h-full w-[318px] max-w-[86vw] lg:w-[272px] bg-white dark:bg-[#11131B] border-r border-[#C3C6D7] dark:border-[#434654] rounded-none flex flex-col transition-transform duration-200 ease-out antialiased",
+          "fixed top-0 left-0 z-50 h-[100dvh] w-[318px] max-w-[86vw] lg:w-[272px] bg-white dark:bg-[#11131B] border-r border-[#C3C6D7] dark:border-[#434654] rounded-none flex flex-col transition-transform duration-200 ease-out antialiased",
           "lg:translate-x-0 lg:static lg:z-auto",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}

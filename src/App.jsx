@@ -261,7 +261,6 @@ function App() {
         <AuthProvider>
           <QueryClientProvider client={queryClientInstance}>
             <AuthenticatedApp />
-            <div className="status-bar-surface" aria-hidden="true" />
             <Toaster />
             <SonnerToaster position="top-right" richColors closeButton />
             <NetworkStatusToast />
