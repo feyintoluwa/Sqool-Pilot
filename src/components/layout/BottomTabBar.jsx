@@ -104,35 +104,67 @@ export default function BottomTabBar({ role }) {
             })}
 
             <li className="flex-1">
-              <button
-                type="button"
-                onClick={() => setNotifOpen(true)}
-                className={cn(
-                  "w-full flex flex-col items-center justify-center gap-0.5 py-2 px-1 border-t-2 transition-colors duration-100",
-                  notifOpen
-                    ? "border-[#0A52D4] text-[#0A52D4] dark:border-[#B4C5FF] dark:text-[#B4C5FF]"
-                    : "border-transparent text-[#434654] hover:text-[#191B23] dark:text-[#C3C6D7] dark:hover:text-[#E1E2ED]"
-                )}
-              >
-                <div className="relative flex items-center justify-center">
-                  <Icon name="notifications" className="h-5 w-5" />
-                  {totalUnread > 0 && (
-                    <span
-                      aria-label={`${totalUnread} unread alerts`}
-                      className="absolute -top-0.5 -right-1 w-2 h-2 bg-[#D97706] rounded-none"
-                    />
-                  )}
-                </div>
-                <span
+              {role === "parent" ? (
+                <Link
+                  to="/parent/notices"
+                  aria-current={location.pathname === "/parent/notices" ? "page" : undefined}
                   className={cn(
-                    notifOpen
-                      ? "text-[11px] leading-[14px] tracking-[0.6px] font-semibold"
-                      : "text-[12px] leading-[16px] font-normal"
+                    "w-full flex flex-col items-center justify-center gap-0.5 py-2 px-1 border-t-2 transition-colors duration-100",
+                    location.pathname === "/parent/notices"
+                      ? "border-[#0A52D4] text-[#0A52D4] dark:border-[#B4C5FF] dark:text-[#B4C5FF]"
+                      : "border-transparent text-[#434654] hover:text-[#191B23] dark:text-[#C3C6D7] dark:hover:text-[#E1E2ED]"
                   )}
                 >
-                  Alerts
-                </span>
-              </button>
+                  <div className="relative flex items-center justify-center">
+                    <Icon name="notifications" className="h-5 w-5" />
+                    {totalUnread > 0 && (
+                      <span
+                        aria-label={`${totalUnread} unread alerts`}
+                        className="absolute -top-0.5 -right-1 w-2 h-2 bg-[#D97706] rounded-none"
+                      />
+                    )}
+                  </div>
+                  <span
+                    className={cn(
+                      location.pathname === "/parent/notices"
+                        ? "text-[11px] leading-[14px] tracking-[0.6px] font-semibold"
+                        : "text-[12px] leading-[16px] font-normal"
+                    )}
+                  >
+                    Alerts
+                  </span>
+                </Link>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen(true)}
+                  className={cn(
+                    "w-full flex flex-col items-center justify-center gap-0.5 py-2 px-1 border-t-2 transition-colors duration-100",
+                    notifOpen
+                      ? "border-[#0A52D4] text-[#0A52D4] dark:border-[#B4C5FF] dark:text-[#B4C5FF]"
+                      : "border-transparent text-[#434654] hover:text-[#191B23] dark:text-[#C3C6D7] dark:hover:text-[#E1E2ED]"
+                  )}
+                >
+                  <div className="relative flex items-center justify-center">
+                    <Icon name="notifications" className="h-5 w-5" />
+                    {totalUnread > 0 && (
+                      <span
+                        aria-label={`${totalUnread} unread alerts`}
+                        className="absolute -top-0.5 -right-1 w-2 h-2 bg-[#D97706] rounded-none"
+                      />
+                    )}
+                  </div>
+                  <span
+                    className={cn(
+                      notifOpen
+                        ? "text-[11px] leading-[14px] tracking-[0.6px] font-semibold"
+                        : "text-[12px] leading-[16px] font-normal"
+                    )}
+                  >
+                    Alerts
+                  </span>
+                </button>
+              )}
             </li>
           </ul>
         </nav>
