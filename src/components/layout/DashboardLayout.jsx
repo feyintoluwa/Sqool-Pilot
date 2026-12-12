@@ -59,7 +59,8 @@ export default function DashboardLayout() {
     (role === "parent" &&
       (location.pathname === "/parent" ||
         location.pathname === "/parent/attendance" ||
-        location.pathname === "/parent/grades"));
+        location.pathname === "/parent/grades" ||
+        location.pathname === "/parent/fees"));
 
   // Synchronize the iOS status bar & safe-area backing surface with the active
   // mobile header so there is zero visible seam on any authenticated route.
