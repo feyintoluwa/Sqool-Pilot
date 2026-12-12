@@ -35,20 +35,24 @@ export function ThemeProvider({ children }) {
     }
     localStorage.setItem("sqool-theme", theme);
 
-    // Keep the phone's own status bar identical to the app's header surface, in
-    // whichever theme is active, so the top is never treated differently.
+    // Keep the phone's own status bar identical to the active page surface, in
+    // whichever theme is active, so the top never shows a separate strip.
     root.style.colorScheme = theme;
-    const barColor = tokenToHex(
-      getComputedStyle(root).getPropertyValue("--card"),
-      theme === "dark" ? "#0c1322" : "#ffffff"
+    const baseBgColor = tokenToHex(
+      getComputedStyle(root).getPropertyValue("--background"),
+      theme === "dark" ? "#080d17" : "#F4F7FC"
     );
-    let meta = document.querySelector('meta[name="theme-color"]');
-    if (!meta) {
-      meta = document.createElement("meta");
-      meta.setAttribute("name", "theme-color");
-      document.head.appendChild(meta);
+    root.setAttribute("data-theme-base-color", baseBgColor);
+
+    if (!root.classList.contains("status-bar-tint")) {
+      let meta = document.querySelector('meta[name="theme-color"]');
+      if (!meta) {
+        meta = document.createElement("meta");
+        meta.setAttribute("name", "theme-color");
+        document.head.appendChild(meta);
+      }
+      meta.setAttribute("content", baseBgColor);
     }
-    meta.setAttribute("content", barColor);
   }, [theme]);
 
   const setTheme = (t) => setThemeState(t);
