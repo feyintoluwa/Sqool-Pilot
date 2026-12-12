@@ -11,6 +11,8 @@ import BottomTabBar from "./BottomTabBar";
 import AccessDenied from "@/components/admin/AccessDenied";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
+import { useTheme } from "@/lib/ThemeContext";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { resolveRouteAccess, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
@@ -20,6 +22,7 @@ export default function DashboardLayout() {
   useRealtimeSync();
   const location = useLocation();
   const { context } = useAuthorization();
+  const { theme } = useTheme();
 
   // Shell, identity and permissions all come from the resolved context only.
   const role =
@@ -58,6 +61,15 @@ export default function DashboardLayout() {
         location.pathname === "/parent/attendance" ||
         location.pathname === "/parent/grades"));
 
+  // Synchronize the iOS status bar & safe-area backing surface with the active
+  // mobile header so there is zero visible seam on any authenticated route.
+  const statusBarColor = isAdminDashboard
+    ? "#0A52D4"
+    : theme === "dark"
+      ? "#0c1322"
+      : "#ffffff";
+  useStatusBarTint(statusBarColor);
+
   const _now = new Date();
   const _hour = _now.getHours();
   const greeting = _hour < 5 ? "Good evening" : _hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening";
@@ -74,13 +86,21 @@ export default function DashboardLayout() {
   "bg-amber-500";
 
   return (
-    <div className="h-[100dvh] flex bg-background overflow-hidden">
+    <div className="h-full min-h-[100dvh] flex bg-background overflow-hidden">
       <Sidebar role={role} isOpen={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
       
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
-        {/* Mobile header (suppressed on /admin because AdminDashboard renders its own Royal Blue Administrative Header) */}
+        {/* Mobile header (suppressed on Stitch Royal Blue pages which render their own full-bleed header) */}
         {!isAdminDashboard && (
-        <header className="lg:hidden sticky top-0 z-30 bg-card border-b border-border" style={{ paddingTop: "max(0.625rem, env(safe-area-inset-top))", paddingBottom: "0.75rem" }}>
+        <header
+          className="lg:hidden sticky top-0 z-30 bg-card border-b border-border"
+          style={{
+            paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.625rem)",
+            paddingBottom: "0.75rem",
+            paddingLeft: "env(safe-area-inset-left, 0px)",
+            paddingRight: "env(safe-area-inset-right, 0px)",
+          }}
+        >
           <div className="flex items-center gap-2 px-3">
             <Button
               variant="ghost"
