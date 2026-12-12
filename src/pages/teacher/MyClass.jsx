@@ -9,6 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DataTable from "@/components/shared/DataTable";
 import PageHeader from "@/components/shared/PageHeader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import EmptyState from "@/components/shared/EmptyState";
 import { BookOpen, Plus, Trash2, Pencil } from "@/lib/icons";
 import { DEPARTMENTS, departmentLabel, useSchoolDepartments } from "@/lib/departments";
@@ -136,7 +137,7 @@ export default function MyClass() {
     },
   ];
 
-  if (loading) return <div className="flex items-center justify-center h-64"><div className="w-6 h-6 border-4 border-muted border-t-primary rounded-full animate-spin" /></div>;
+  if (loading) return <PageSkeleton variant="plain" rows={5} label="Loading my class" />;
 
   if (!teacher) {
     return (

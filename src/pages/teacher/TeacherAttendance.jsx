@@ -10,7 +10,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MapPin, Clock, CheckCircle2, AlertCircle, LogIn, LogOut, Loader2, ExternalLink } from "@/lib/icons";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { toast } from "sonner";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModal";
@@ -146,7 +146,8 @@ export default function TeacherAttendancePage() {
     clockOutMutation.mutate({ id: todayRecord.id, lat: bestCoords.lat, lng: bestCoords.lng });
   };
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading)
+    return <PageSkeleton variant="plain" rows={4} label="Loading my attendance" />;
 
   if (!teacher) {
     return (

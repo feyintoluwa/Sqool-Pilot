@@ -15,7 +15,7 @@ import StudentReportCardButton from "@/components/grades/StudentReportCardButton
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -238,7 +238,7 @@ export default function ParentGrades() {
       qc.invalidateQueries({ queryKey: ["parent-subject-enrollments", schoolId, activeChildId] }),
     ]);
 
-  if (loading) return <AppLoader />;
+  if (loading) return <PageSkeleton variant="band" rows={5} label="Loading grades" />;
 
   const schoolName = schools[0]?.name || context?.school_name || "School";
   const schoolInitials = getSchoolInitials(schoolName);

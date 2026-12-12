@@ -28,7 +28,7 @@ import {
   User,
   BookOpen,
 } from "@/lib/icons";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import PageHeader from "@/components/shared/PageHeader";
 import NoClassAssigned from "@/components/teacher/NoClassAssigned";
 import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
@@ -777,7 +777,7 @@ export default function TeacherGrades() {
     onError: (err) => toast.error(err?.message || "Could not save subject grades."),
   });
 
-  if (loading) return <AppLoader />;
+  if (loading) return <PageSkeleton variant="plain" rows={5} label="Loading grades" />;
 
   if (teacher && myClasses.length === 0) {
     return (

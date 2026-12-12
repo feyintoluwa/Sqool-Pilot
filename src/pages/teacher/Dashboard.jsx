@@ -14,7 +14,7 @@ import AttendanceOverview from "@/components/teacher/AttendanceOverview";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -287,7 +287,7 @@ export default function TeacherDashboard() {
       qc.invalidateQueries({ queryKey: ["teacher-dashboard-notices", schoolId] }),
     ]);
 
-  if (schoolLoading) return <AppLoader />;
+  if (schoolLoading) return <PageSkeleton variant="band" rows={4} label="Loading dashboard" />;
 
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);

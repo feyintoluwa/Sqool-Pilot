@@ -15,7 +15,7 @@ import ClaimChildCard from "@/components/parent/ClaimChildCard";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -346,7 +346,7 @@ export default function ParentDashboard() {
       qc.invalidateQueries({ queryKey: ["notices-parent-dashboard", schoolId] }),
     ]);
 
-  if (loading) return <AppLoader />;
+  if (loading) return <PageSkeleton variant="band" rows={4} label="Loading dashboard" />;
 
   const schoolName = schools[0]?.name || context?.school_name || "School";
   const schoolInitials = getSchoolInitials(schoolName);

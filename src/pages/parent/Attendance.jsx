@@ -29,7 +29,7 @@ import { resolveActiveTerm } from "@/lib/academicTerm";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import {
   Dialog,
   DialogContent,
@@ -306,7 +306,7 @@ export default function ParentAttendance() {
   const handleRefresh = () =>
     qc.invalidateQueries({ queryKey: ["attendance-parent-detail", activeChildId] });
 
-  if (loading) return <AppLoader />;
+  if (loading) return <PageSkeleton variant="band" rows={5} label="Loading attendance" />;
 
   const schoolName = schools[0]?.name || context?.school_name || "School";
   const schoolInitials = getSchoolInitials(schoolName);

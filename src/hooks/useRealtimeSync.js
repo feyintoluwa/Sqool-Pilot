@@ -26,7 +26,7 @@ const ENTITY_QUERY_PREFIXES = {
   CalendarEvent: ["calendar-events"],
   AcademicYear: ["academic_years", "academic-years"],
   InvitationCode: ["invitation-codes", "invite-codes"],
-  ParentStudentLink: ["parent-links", "parent-student-links"],
+  ParentStudentLink: ["parent-links", "parent-student-links", "parent-context"],
   ParentFeedback: ["parent-feedback"],
   SchoolAdmin: ["school-admins", "admin-management"],
   AttendanceUnlock: ["attendance-unlocks"],

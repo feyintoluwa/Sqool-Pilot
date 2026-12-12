@@ -1,52 +1,65 @@
-import { useState, useEffect } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 
 /**
  * Loads the current parent's linked students with full school validation:
  * - parent.school_id === student.school_id
  * - parent is explicitly linked to the student via ParentStudentLink
- * Returns: { user, schoolId, linkedStudents, links, loading }
+ * Returns: { user, schoolId, linkedStudents, links, loading, reload }
+ *
+ * The result is cached under one React Query key per parent, so moving between
+ * the parent pages shows the children immediately instead of re-running the
+ * whole resolution chain and blocking the screen again.
  */
+async function resolveParentContext(user) {
+  if (!user?.email) return { schoolId: null, linkedStudents: [], links: [] };
+
+  const parentLinks = await base44.entities.ParentStudentLink.filter({
+    parent_email: user.email.toLowerCase().trim(),
+  });
+
+  if (parentLinks.length === 0) {
+    return { schoolId: null, linkedStudents: [], links: [] };
+  }
+
+  const derivedSchoolId = user.school_id || parentLinks[0]?.school_id || null;
+  const studentIds = [...new Set(parentLinks.map((l) => l.student_id).filter(Boolean))];
+
+  if (studentIds.length === 0) {
+    return { schoolId: derivedSchoolId, linkedStudents: [], links: parentLinks };
+  }
+
+  // One batched read for every linked child, then restore the link order
+  const studentResult = await base44.entities.Student.filter(
+    { id: { $in: studentIds } },
+    { limit: Math.min(studentIds.length, 5000) }
+  );
+  const studentRecords = Array.isArray(studentResult) ? studentResult : studentResult?.items || [];
+  const byId = new Map(studentRecords.map((s) => [s.id, s]));
+  const validated = studentIds.map((id) => byId.get(id)).filter(Boolean);
+
+  return { schoolId: derivedSchoolId, linkedStudents: validated, links: parentLinks };
+}
+
 export function useParentContext() {
-  const [user, setUser] = useState(null);
-  const [schoolId, setSchoolId] = useState(null);
-  const [linkedStudents, setLinkedStudents] = useState([]);
-  const [links, setLinks] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const { user } = useAuth();
 
-  const load = async () => {
-    setLoading(true);
-    const me = await base44.auth.me();
-    if (!me) { setLoading(false); return; }
-    setUser(me);
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: ["parent-context", user?.id],
+    queryFn: () => resolveParentContext(user),
+    enabled: !!user?.id,
+    // Links and children change rarely; a new link is reflected by the realtime
+    // ParentStudentLink invalidation, so this can stay fresh for longer.
+    staleTime: 5 * 60_000,
+  });
 
-    const parentLinks = await base44.entities.ParentStudentLink.filter({
-      parent_email: me.email.toLowerCase().trim(),
-    });
-    setLinks(parentLinks);
-
-    if (parentLinks.length === 0) { setLinkedStudents([]); setLoading(false); return; }
-
-    const derivedSchoolId = me.school_id || parentLinks[0]?.school_id;
-    setSchoolId(derivedSchoolId);
-
-    const studentIds = [...new Set(parentLinks.map((l) => l.student_id).filter(Boolean))];
-    if (studentIds.length === 0) { setLinkedStudents([]); setLoading(false); return; }
-
-    // One batched read for every linked child, then restore the link order
-    const studentResult = await base44.entities.Student.filter(
-      { id: { $in: studentIds } },
-      { limit: Math.min(studentIds.length, 5000) }
-    );
-    const studentRecords = Array.isArray(studentResult) ? studentResult : studentResult?.items || [];
-    const byId = new Map(studentRecords.map((s) => [s.id, s]));
-    const validated = studentIds.map((id) => byId.get(id)).filter(Boolean);
-
-    setLinkedStudents(validated);
-    setLoading(false);
+  return {
+    user: user || null,
+    schoolId: data?.schoolId ?? null,
+    linkedStudents: data?.linkedStudents ?? [],
+    links: data?.links ?? [],
+    loading: !!user && isLoading,
+    reload: refetch,
   };
-
-  useEffect(() => { load(); }, []);
-
-  return { user, schoolId, linkedStudents, links, loading, reload: load };
 }

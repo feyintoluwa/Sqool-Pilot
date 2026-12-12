@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import PageHeader from "@/components/shared/PageHeader";
-import AppLoader from "@/components/shared/AppLoader";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -99,7 +99,8 @@ export default function PlatformSubscriptions() {
     return matchesSearch && matchesStatus;
   });
 
-  if (isLoading) return <AppLoader />;
+  if (isLoading)
+    return <PageSkeleton variant="plain" rows={5} label="Loading subscriptions" />;
 
   return (
     <div>
