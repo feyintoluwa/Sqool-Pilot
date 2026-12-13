@@ -22,6 +22,7 @@ const cols = [
   {
     title: "Company",
     links: [
+      { label: "Careers", to: "/careers" },
       { label: "About", to: "/about" },
       { label: "Contact", to: "/contact" },
       { label: "How it works", href: "#how" },
