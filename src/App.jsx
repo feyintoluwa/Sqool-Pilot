@@ -47,6 +47,7 @@ const PlatformOverview = lazy(() => import("./pages/platform/Overview"));
 const PlatformSchools = lazy(() => import("./pages/platform/Schools"));
 const PlatformSchoolDetail = lazy(() => import("./pages/platform/SchoolDetail"));
 const PlatformAuditLog = lazy(() => import("./pages/platform/AuditLog"));
+const PlatformFlaggedVacancies = lazy(() => import("./pages/platform/FlaggedVacancies"));
 const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
 const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
@@ -63,6 +64,7 @@ const PublicCareersIndex = lazy(() => import("./pages/public/PublicCareersIndex"
 const SchoolCareers = lazy(() => import("./pages/public/SchoolCareers"));
 const VacancyDetail = lazy(() => import("./pages/public/VacancyDetail"));
 const EmbedCareers = lazy(() => import("./pages/public/EmbedCareers"));
+const JobBoard = lazy(() => import("./pages/public/JobBoard"));
 
 // Auth
 const Login = lazy(() => import("./pages/Login"));
@@ -171,6 +173,7 @@ function AppRoutes() {
           <Route path="/platform/schools" element={<PlatformSchools />} />
           <Route path="/platform/schools/:id" element={<PlatformSchoolDetail />} />
           <Route path="/platform/audit" element={<PlatformAuditLog />} />
+          <Route path="/platform/flagged-vacancies" element={<PlatformFlaggedVacancies />} />
           <Route path="/platform/subscriptions" element={<PlatformSubscriptions />} />
           <Route path="/platform/referrals" element={<Referrals />} />
         </Route>
@@ -283,12 +286,17 @@ function AppShellRouter() {
     );
   }
 
-  // Public careers routes: fast first paint on weak networks without waiting on auth
-  if (pathname === "/careers" || pathname.startsWith("/careers/")) {
+  // Public careers & job board routes: fast first paint on weak networks without waiting on auth
+  if (
+    pathname === "/jobs" ||
+    pathname === "/careers" ||
+    pathname.startsWith("/careers/")
+  ) {
     return (
       <>
         <Suspense fallback={<DefaultSpinner />}>
           <Routes>
+            <Route path="/jobs" element={<JobBoard />} />
             <Route path="/careers" element={<PublicCareersIndex />} />
             <Route path="/careers/:schoolSlug" element={<SchoolCareers />} />
             <Route path="/careers/:schoolSlug/:vacancyId" element={<VacancyDetail />} />
