@@ -1,0 +1,209 @@
+{
+  "name": "Application",
+  "type": "object",
+  "properties": {
+    "vacancy_id": {
+      "type": "string",
+      "description": "ID of the Vacancy being applied for"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school owning the vacancy"
+    },
+    "applicant_name": {
+      "type": "string",
+      "description": "Full name of the applicant"
+    },
+    "phone": {
+      "type": "string",
+      "description": "Applicant phone number"
+    },
+    "email": {
+      "type": "string",
+      "description": "Applicant email address"
+    },
+    "qualification": {
+      "type": "string",
+      "description": "Highest academic/teaching qualification (e.g. B.Sc (Ed), NCE, PGDE, M.Ed)"
+    },
+    "years_experience": {
+      "type": "number",
+      "description": "Total years of teaching or relevant experience"
+    },
+    "subjects_can_teach": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "Subjects the applicant can teach"
+    },
+    "cover_note": {
+      "type": "string",
+      "description": "Applicant cover note or personal statement"
+    },
+    "screening_answers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "question": {
+            "type": "string"
+          },
+          "answer": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [],
+      "description": "Answers to the vacancy's screening questions"
+    },
+    "cv_file_url": {
+      "type": "string",
+      "description": "Uploaded CV/resume file URL"
+    },
+    "other_documents": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "List of additional supporting document file URLs"
+    },
+    "stage": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "shortlisted",
+        "interview",
+        "offer",
+        "hired",
+        "rejected"
+      ],
+      "default": "applied",
+      "description": "Current recruitment pipeline stage"
+    },
+    "reference_number": {
+      "type": "string",
+      "description": "Unique human-readable application reference number (e.g. APP-2026-4821)"
+    },
+    "status_token": {
+      "type": "string",
+      "description": "Long random unguessable token used by applicant to check application status via backend function"
+    },
+    "consent_given": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the applicant explicitly consented to recruitment data processing"
+    },
+    "consent_timestamp": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when consent was given"
+    },
+    "email_verified": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether the applicant's email address has been verified"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the application was submitted"
+    }
+  },
+  "required": [
+    "vacancy_id",
+    "school_id",
+    "applicant_name",
+    "email",
+    "reference_number",
+    "status_token"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
