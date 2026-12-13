@@ -1,0 +1,269 @@
+{
+  "name": "TimetableConfig",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school"
+    },
+    "academic_year_id": {
+      "type": "string",
+      "description": "Optional AcademicYear ID"
+    },
+    "term_name": {
+      "type": "string",
+      "description": "Term label e.g. First Term"
+    },
+    "days": {
+      "type": "array",
+      "description": "School week days with individual start and closing times (supports shorter Friday)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string"
+          },
+          "enabled": {
+            "type": "boolean"
+          },
+          "start_time": {
+            "type": "string"
+          },
+          "close_time": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "period_minutes": {
+      "type": "number",
+      "default": 40,
+      "description": "Duration of one standard teaching period in minutes"
+    },
+    "breaks": {
+      "type": "array",
+      "description": "Fixed daily breaks (short break, lunch) and after which period they occur",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "after_period": {
+            "type": "number"
+          },
+          "duration_minutes": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "blocked_slots": {
+      "type": "array",
+      "description": "Fixed events such as Monday assembly or Wednesday sports blocked from regular lessons",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "period": {
+            "type": "number"
+          },
+          "class_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "rooms": {
+      "type": "array",
+      "description": "Shared and dedicated rooms (labs, computer room, field, classrooms) with capacity",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "room_type": {
+            "type": "string"
+          },
+          "capacity": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "class_meta": {
+      "type": "object",
+      "description": "Per-class homeroom_id and stream/group metadata keyed by class_id"
+    },
+    "subject_profiles": {
+      "type": "object",
+      "description": "Per-subject metadata (code, core/elective, heavy/light weight, special_room_type, avoid_after_lunch)"
+    },
+    "curriculum": {
+      "type": "array",
+      "description": "Class x Subject curriculum matrix (periods_per_week, max_per_day, double_rule, teacher_id, parallel_group_id, combined_with_class_id)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "class_id": {
+            "type": "string"
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "teacher_id": {
+            "type": "string"
+          },
+          "periods_per_week": {
+            "type": "number"
+          },
+          "max_per_day": {
+            "type": "number"
+          },
+          "double_rule": {
+            "type": "string"
+          },
+          "parallel_group_id": {
+            "type": "string"
+          },
+          "combined_with_class_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "teacher_rules": {
+      "type": "object",
+      "description": "Per-teacher max_per_day, max_per_week, max_consecutive, unavailable_slots, off_days, and preferences keyed by teacher_id"
+    },
+    "pinned_lessons": {
+      "type": "array",
+      "description": "Lessons pinned to a specific day and period before solving (e.g. Games on Friday last period)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "class_id": {
+            "type": "string"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "teacher_id": {
+            "type": "string"
+          },
+          "room_id": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "period": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    "soft_weights": {
+      "type": "object",
+      "description": "Adjustable weights (0-10) for soft optimization rules"
+    }
+  },
+  "required": [
+    "school_id"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
