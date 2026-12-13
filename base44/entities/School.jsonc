@@ -270,6 +270,11 @@
         "type": "string"
       },
       "description": "Default onboarding checklist items created for newly hired staff"
+    },
+    "recruitment_retention_months": {
+      "type": "number",
+      "default": 12,
+      "description": "Number of months to retain rejected applicants' personal data before automatic anonymization/deletion (default 12)"
     }
   },
   "required": [
