@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import LandingNav from "@/components/landing/LandingNav";
 import LandingFooter from "@/components/landing/LandingFooter";
 import { Container, Eyebrow } from "@/components/landing/primitives";
+import ReportVacancyModal from "@/components/public/ReportVacancyModal";
 import useDocumentMeta from "@/hooks/useDocumentMeta";
 import {
   fetchPublicCareers,
@@ -20,6 +21,7 @@ export default function VacancyDetail() {
   const [notFound, setNotFound] = useState(false);
   const [error, setError] = useState("");
   const [showApplyPanel, setShowApplyPanel] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
 
   useDocumentMeta(
     vacancy && school
@@ -152,8 +154,14 @@ export default function VacancyDetail() {
                         </div>
                       )}
                       <div className="min-w-0">
-                        <p className="text-sm font-semibold text-ink truncate">
-                          {school?.name}
+                        <p className="text-sm text-muted-foreground truncate">
+                          Posted by{" "}
+                          <Link
+                            to={`/careers/${effectiveSlug}`}
+                            className="font-semibold text-ink hover:text-[#0A52D4] hover:underline"
+                          >
+                            {school?.name}
+                          </Link>
                         </p>
                         {schoolLocation && (
                           <p className="text-xs text-muted-foreground truncate">
@@ -397,6 +405,15 @@ export default function VacancyDetail() {
                         >
                           Apply for this role
                         </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setReportOpen(true)}
+                          className="mt-3 w-full inline-flex items-center justify-center gap-1.5 border border-border px-4 py-2 text-xs font-medium text-muted-foreground hover:border-red-300 hover:text-red-700 transition-colors"
+                        >
+                          <span aria-hidden="true">⚑</span>
+                          <span>Report suspicious listing</span>
+                        </button>
                       </div>
                     </aside>
                   </div>
@@ -407,6 +424,18 @@ export default function VacancyDetail() {
         )}
       </main>
       <LandingFooter />
+      <ReportVacancyModal
+        vacancy={
+          vacancy
+            ? {
+                ...vacancy,
+                school_name: school?.name || "",
+              }
+            : null
+        }
+        open={reportOpen}
+        onClose={() => setReportOpen(false)}
+      />
     </div>
   );
 }
