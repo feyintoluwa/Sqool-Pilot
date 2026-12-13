@@ -1,0 +1,104 @@
+{
+  "name": "VacancyReport",
+  "type": "object",
+  "properties": {
+    "vacancy_id": {
+      "type": "string",
+      "description": "ID of the reported Vacancy"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the School that posted the vacancy"
+    },
+    "vacancy_title": {
+      "type": "string",
+      "description": "Snapshot of the vacancy title when reported"
+    },
+    "school_name": {
+      "type": "string",
+      "description": "Snapshot of the school name when reported"
+    },
+    "school_slug": {
+      "type": "string",
+      "description": "Snapshot of the school slug when reported"
+    },
+    "reason": {
+      "type": "string",
+      "enum": [
+        "scam_or_fraud",
+        "misleading_details",
+        "expired_or_fake",
+        "inappropriate_content",
+        "other"
+      ],
+      "description": "Category of the report"
+    },
+    "details": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Additional explanation provided by the reporter"
+    },
+    "reporter_email": {
+      "type": "string",
+      "maxLength": 200,
+      "description": "Optional email address of the visitor reporting the listing"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "dismissed",
+        "action_taken"
+      ],
+      "default": "pending",
+      "description": "Super admin moderation status"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "Platform admin user ID or email who reviewed the report"
+    },
+    "review_note": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Optional moderation note recorded during review"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when a platform admin reviewed the report"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the report was submitted"
+    }
+  },
+  "required": [
+    "vacancy_id",
+    "school_id",
+    "reason",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
