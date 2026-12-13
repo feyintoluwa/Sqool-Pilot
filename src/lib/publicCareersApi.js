@@ -1,0 +1,83 @@
+import { base44 } from "@/api/base44Client";
+
+const CACHE_TTL_MS = 60_000;
+const responseCache = new Map();
+
+export async function fetchPublicCareers(payload = {}, { force = false } = {}) {
+  const key = JSON.stringify(payload);
+  const now = Date.now();
+  if (!force && responseCache.has(key)) {
+    const cached = responseCache.get(key);
+    if (now - cached.at < CACHE_TTL_MS) {
+      return cached.data;
+    }
+  }
+
+  try {
+    const res = await base44.functions.invoke("getPublicCareers", payload);
+    const data = res?.data ?? res;
+    responseCache.set(key, { at: now, data });
+    return data;
+  } catch (err) {
+    // Axios / SDK error responses may still carry structured 404 payloads
+    const errData = err?.response?.data || err?.data;
+    if (errData && (errData.not_found || err?.response?.status === 404)) {
+      return { ...errData, not_found: true };
+    }
+    throw err;
+  }
+}
+
+export const CONTRACT_LABELS = {
+  "full-time": "Full-time",
+  "part-time": "Part-time",
+  visiting: "Visiting",
+  NYSC: "NYSC",
+  "teaching-practice": "Teaching Practice",
+};
+
+export function formatContractType(value) {
+  if (!value) return "Full-time";
+  return CONTRACT_LABELS[value] || value;
+}
+
+export function formatDeadline(dateStr) {
+  if (!dateStr) return "Open until filled";
+  const d = new Date(`${String(dateStr).slice(0, 10)}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return String(dateStr);
+  return d.toLocaleDateString("en-NG", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+const SCHOOL_TYPE_LABELS = {
+  nursery_primary: "nursery and primary school",
+  secondary: "secondary school",
+  nursery_primary_secondary: "nursery, primary and secondary school",
+};
+
+export function buildSchoolIntro(school) {
+  if (!school) return "";
+  if (school.description && school.description.trim()) {
+    return school.description.trim();
+  }
+  const locationParts = [school.city, school.state].filter(Boolean);
+  const locationStr = locationParts.length > 0 ? ` in ${locationParts.join(", ")}` : "";
+  const typeLabel = SCHOOL_TYPE_LABELS[school.school_type] || "school";
+  if (school.motto && school.motto.trim()) {
+    return `${school.motto.trim()} — Explore current teaching and staff openings at ${school.name}${locationStr}.`;
+  }
+  return `${school.name} is a ${typeLabel}${locationStr}. Explore our current openings and apply directly below.`;
+}
+
+export function getSchoolInitials(name) {
+  const words = String(name || "S")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "S";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
