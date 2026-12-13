@@ -73,6 +73,11 @@
       "default": "draft",
       "description": "Publication status of the vacancy"
     },
+    "show_on_careers_page": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether this published vacancy appears on the school's own public careers page"
+    },
     "show_on_job_board": {
       "type": "boolean",
       "default": false,
