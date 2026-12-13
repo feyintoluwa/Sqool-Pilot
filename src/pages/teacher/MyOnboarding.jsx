@@ -3,9 +3,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import PageHeader from "@/components/shared/PageHeader";
+import { ACCEPTED_DOC_TYPES, MAX_UPLOAD_BYTES, readFileAsBase64 } from "@/lib/publicCareersApi";
 
-const ACCEPTED_TYPES = ".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp";
-const MAX_BYTES = 5 * 1024 * 1024;
+const ALLOWED_EXTS = new Set(["pdf", "docx", "jpg", "jpeg", "png"]);
 
 const STATUS_BADGES = {
   pending: "border-[#C3C6D7] bg-[#F4F7FC] text-[#434654]",
@@ -28,7 +28,27 @@ function formatDate(str) {
 export default function MyOnboarding() {
   const qc = useQueryClient();
   const [submittingId, setSubmittingId] = useState("");
+  const [openingKey, setOpeningKey] = useState("");
   const [notesById, setNotesById] = useState({});
+
+  const handleViewFile = async (fileKeyOrUrl) => {
+    if (!fileKeyOrUrl) return;
+    if (!String(fileKeyOrUrl).startsWith("r2/")) {
+      window.open(fileKeyOrUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setOpeningKey(fileKeyOrUrl);
+    try {
+      const res = await base44.functions.invoke("hrMediaViewUrl", { keys: [fileKeyOrUrl] });
+      const url = res?.data?.urls?.[fileKeyOrUrl] || res?.urls?.[fileKeyOrUrl];
+      if (!url) throw new Error("No URL returned");
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      toast.error("Could not open file from cloud storage.");
+    } finally {
+      setOpeningKey("");
+    }
+  };
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: ["teacher-my-onboarding"],
@@ -45,21 +65,25 @@ export default function MyOnboarding() {
   const handleFileUpload = async (item, e) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (file.size > MAX_BYTES) {
-      toast.error("File is too large. Maximum size is 5MB.");
+    const ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+    if (!ALLOWED_EXTS.has(ext)) {
+      toast.error("Unsupported file type. Only PDF, DOCX, JPG, and PNG files are allowed.");
+      e.target.value = "";
+      return;
+    }
+    if (file.size > MAX_UPLOAD_BYTES) {
+      toast.error("File is too large. Maximum size is 5 MB.");
       e.target.value = "";
       return;
     }
 
     setSubmittingId(item.id);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
-      if (!file_url) throw new Error("Upload failed.");
-
+      const file_base64 = await readFileAsBase64(file);
       await base44.functions.invoke("teacherOnboarding", {
-        action: "submit_item",
+        action: "upload_item_file",
         itemId: item.id,
-        file_url,
+        file_base64,
         file_name: file.name,
         submission_note: notesById[item.id] || item.submission_note || "",
       });
@@ -181,14 +205,14 @@ export default function MyOnboarding() {
                     </div>
 
                     {item.file_url && (
-                      <a
-                        href={item.file_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="shrink-0 px-2.5 py-1 border border-border text-xs font-semibold text-[#0A52D4] hover:border-[#0A52D4]"
+                      <button
+                        type="button"
+                        disabled={openingKey === item.file_url}
+                        onClick={() => handleViewFile(item.file_url)}
+                        className="shrink-0 px-2.5 py-1 border border-border text-xs font-semibold text-[#0A52D4] hover:border-[#0A52D4] disabled:opacity-50"
                       >
-                        View file ↗
-                      </a>
+                        {openingKey === item.file_url ? "Opening..." : "View file ↗"}
+                      </button>
                     )}
                   </div>
 
@@ -226,7 +250,7 @@ export default function MyOnboarding() {
                           </span>
                           <input
                             type="file"
-                            accept={ACCEPTED_TYPES}
+                            accept={ACCEPTED_DOC_TYPES}
                             disabled={isBusy}
                             onChange={(e) => handleFileUpload(item, e)}
                             className="sr-only"
