@@ -36,6 +36,7 @@ const roleNavSections = {
       items: [
         { label: "Hiring & Onboarding", icon: "work", path: "/admin/hr", perm: "can_manage_teachers" },
         { label: "Staff Records & Credentials", icon: "badge", path: "/admin/hr/staff-records", perm: "can_manage_teachers" },
+        { label: "Timetable Management", icon: "calendar_view_week", path: "/admin/hr/timetable", perm: "can_manage_teachers" },
       ],
     },
     {
@@ -112,6 +113,7 @@ const roleNavSections = {
       items: [
         { label: "Attendance", icon: "fact_check", path: "/teacher/attendance" },
         { label: "My Attendance", icon: "schedule", path: "/teacher/my-attendance" },
+        { label: "My Timetable", icon: "calendar_view_week", path: "/teacher/timetable" },
         { label: "My Onboarding", icon: "checklist", path: "/teacher/onboarding" },
         { label: "Grades", icon: "grade", path: "/teacher/grades" },
       ],
@@ -136,6 +138,7 @@ const roleNavSections = {
       items: [
         { label: "Attendance", icon: "fact_check", path: "/parent/attendance" },
         { label: "Grades", icon: "grade", path: "/parent/grades" },
+        { label: "Timetable", icon: "calendar_view_week", path: "/parent/timetable" },
       ],
     },
     {
