@@ -27,9 +27,15 @@ const roleNavSections = {
       items: [
         { label: "Dashboard", icon: "dashboard", path: "/admin" },
         { label: "Teachers", icon: "group", path: "/admin/teachers", perm: "can_manage_teachers" },
-        { label: "School HR", icon: "work", path: "/admin/hr", perm: "can_manage_teachers" },
         { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
         { label: "Classes", icon: "meeting_room", path: "/admin/classes", perm: "can_manage_students" },
+      ],
+    },
+    {
+      section: "School HR",
+      items: [
+        { label: "Hiring & Onboarding", icon: "work", path: "/admin/hr", perm: "can_manage_teachers" },
+        { label: "Staff Records & Credentials", icon: "badge", path: "/admin/hr/staff-records", perm: "can_manage_teachers" },
       ],
     },
     {
