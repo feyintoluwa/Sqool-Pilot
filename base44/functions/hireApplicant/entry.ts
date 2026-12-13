@@ -232,6 +232,17 @@ export default async function (req: Request): Promise<Response> {
       }).catch(() => {});
     }
 
+    await svc.entities.ApplicationAuditLog.create({
+      application_id: app.id,
+      school_id: app.school_id,
+      actor_user_id: user.id,
+      actor_email: user.email || actor,
+      actor_role: isSchoolAdmin && app.school_id === user.school_id ? 'school_admin' : 'super_admin_support',
+      action: 'hired',
+      details: `Marked applicant as Hired and created Teacher record (${teacher.id})`,
+      created_at: nowIso,
+    }).catch(() => {});
+
     return Response.json(
       {
         success: true,
