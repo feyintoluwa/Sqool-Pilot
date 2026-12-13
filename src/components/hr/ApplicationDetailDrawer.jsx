@@ -53,9 +53,38 @@ export default function ApplicationDetailDrawer({
   const [savingNote, setSavingNote] = useState(false);
   const [reqDocName, setReqDocName] = useState("");
   const [requestingDoc, setRequestingDoc] = useState(false);
-  const [previewDoc, setPreviewDoc] = useState(null); // { label, file_name, file_url }
+  const [previewDoc, setPreviewDoc] = useState(null); // { label, file_name, file_url, resolved_url }
+  const [resolvingDocKey, setResolvingDocKey] = useState("");
   const [messageModal, setMessageModal] = useState({ open: false, type: "interview" });
   const loggedViewRef = useRef(null);
+
+  const resolveMediaUrl = async (rawKeyOrUrl) => {
+    if (!rawKeyOrUrl) return "";
+    if (!String(rawKeyOrUrl).startsWith("r2/")) return rawKeyOrUrl;
+    const res = await base44.functions.invoke("hrMediaViewUrl", { keys: [rawKeyOrUrl] });
+    const urls = res?.data?.urls || res?.urls || {};
+    return urls[rawKeyOrUrl] || "";
+  };
+
+  const handleOpenDoc = async (doc, mode = "preview") => {
+    setResolvingDocKey(doc.file_url);
+    try {
+      const resolvedUrl = await resolveMediaUrl(doc.file_url);
+      if (!resolvedUrl) {
+        toast.error("Could not load file link from cloud storage.");
+        return;
+      }
+      if (mode === "newtab") {
+        window.open(resolvedUrl, "_blank", "noopener,noreferrer");
+      } else {
+        setPreviewDoc({ ...doc, resolved_url: resolvedUrl });
+      }
+    } catch {
+      toast.error("Could not load file link.");
+    } finally {
+      setResolvingDocKey("");
+    }
+  };
 
   // Record every view of this application in ApplicationAuditLog
   useEffect(() => {
@@ -439,19 +468,20 @@ export default function ApplicationDetailDrawer({
                       <div className="flex items-center gap-2 shrink-0">
                         <button
                           type="button"
-                          onClick={() => setPreviewDoc(doc)}
-                          className="px-2.5 py-1 border border-[#0A52D4] text-[#0A52D4] text-[11px] font-semibold hover:bg-[#0A52D4] hover:text-white rounded-none"
+                          disabled={resolvingDocKey === doc.file_url}
+                          onClick={() => handleOpenDoc(doc, "preview")}
+                          className="px-2.5 py-1 border border-[#0A52D4] text-[#0A52D4] text-[11px] font-semibold hover:bg-[#0A52D4] hover:text-white disabled:opacity-50 rounded-none"
                         >
-                          View in Browser
+                          {resolvingDocKey === doc.file_url ? "Loading..." : "View in Browser"}
                         </button>
-                        <a
-                          href={doc.file_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] text-[11px] font-semibold hover:border-[#0A52D4] rounded-none"
+                        <button
+                          type="button"
+                          disabled={resolvingDocKey === doc.file_url}
+                          onClick={() => handleOpenDoc(doc, "newtab")}
+                          className="px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] text-[11px] font-semibold hover:border-[#0A52D4] disabled:opacity-50 rounded-none"
                         >
                           Open ↗
-                        </a>
+                        </button>
                       </div>
                     </li>
                   ))}
@@ -693,7 +723,7 @@ export default function ApplicationDetailDrawer({
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
-                  href={previewDoc.file_url}
+                  href={previewDoc.resolved_url || previewDoc.file_url}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="px-3 py-1.5 border border-[#0A52D4] text-[#0A52D4] text-[11px] font-semibold uppercase"
@@ -712,13 +742,13 @@ export default function ApplicationDetailDrawer({
             <div className="flex-1 bg-[#F4F7FC] dark:bg-[#11131B] overflow-auto flex items-center justify-center p-2">
               {isImageUrl(previewDoc.file_url, previewDoc.file_name) ? (
                 <img
-                  src={previewDoc.file_url}
+                  src={previewDoc.resolved_url || previewDoc.file_url}
                   alt={previewDoc.label}
                   className="max-w-full max-h-full object-contain"
                 />
               ) : isPdfUrl(previewDoc.file_url, previewDoc.file_name) ? (
                 <iframe
-                  src={previewDoc.file_url}
+                  src={previewDoc.resolved_url || previewDoc.file_url}
                   title={previewDoc.label}
                   className="w-full h-full border-0 bg-white"
                 />
@@ -731,7 +761,7 @@ export default function ApplicationDetailDrawer({
                     Click below to open or download <strong>{previewDoc.file_name}</strong>.
                   </p>
                   <a
-                    href={previewDoc.file_url}
+                    href={previewDoc.resolved_url || previewDoc.file_url}
                     target="_blank"
                     rel="noopener noreferrer"
                     className="inline-flex items-center px-4 py-2 bg-[#0A52D4] text-white text-xs font-semibold uppercase tracking-wider"
