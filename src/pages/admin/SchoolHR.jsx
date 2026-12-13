@@ -10,6 +10,7 @@ import { useAuth } from "@/lib/AuthContext";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import VacancyFormModal from "@/components/hr/VacancyFormModal";
 import EmbedCareersSection from "@/components/hr/EmbedCareersSection";
+import ApplicationsPipelineTab from "@/components/hr/ApplicationsPipelineTab";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
@@ -726,66 +727,15 @@ export default function SchoolHR() {
 
           {/* ── TAB 2: APPLICATIONS ──────────────────────────────────────────── */}
           {activeTab === "applications" && (
-            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
-              <div className="flex flex-wrap items-end justify-between gap-3">
-                <div className="flex flex-col gap-0.5">
-                  <span className="text-[11px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                    CANDIDATE PIPELINE
-                  </span>
-                  <h2 style={FONT_HEADLINE} className="text-[20px] font-bold">
-                    Applications ({filteredApplications.length})
-                  </h2>
-                </div>
-                {vacancies.length > 0 && (
-                  <select
-                    aria-label="Filter applications by vacancy"
-                    value={selectedVacancyFilter}
-                    onChange={(e) => setSelectedVacancyFilter(e.target.value)}
-                    className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-1.5 text-[12px] font-semibold rounded-none"
-                  >
-                    <option value="all">All Vacancies</option>
-                    {vacancies.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.title}
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              {appsLoading ? (
-                <div className="py-8 text-center text-sm text-muted-foreground">
-                  Loading applications...
-                </div>
-              ) : filteredApplications.length === 0 ? (
-                <div className="border border-[#C3C6D7] dark:border-[#434654] py-10 px-4 text-center">
-                  <p className="text-[15px] font-semibold">No applications received yet</p>
-                  <p className="text-[13px] text-[#434654] dark:text-[#C3C6D7] mt-1">
-                    Publish a vacancy and share its public link to start receiving applications.
-                  </p>
-                </div>
-              ) : (
-                <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border border-[#C3C6D7] dark:border-[#434654]">
-                  {filteredApplications.map((app) => {
-                    const vac = vacancies.find((v) => v.id === app.vacancy_id);
-                    return (
-                      <li key={app.id} className="p-3.5 flex items-center justify-between gap-3">
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[14px] font-semibold truncate">{app.applicant_name}</p>
-                          <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] truncate">
-                            {vac?.title || "Vacancy"} · {app.qualification || "—"} ·{" "}
-                            {app.reference_number}
-                          </p>
-                        </div>
-                        <span className="px-2 py-1 bg-[#DBE1FF] text-[#1B2E5F] text-[11px] font-semibold uppercase">
-                          {app.stage || "applied"}
-                        </span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </section>
+            <ApplicationsPipelineTab
+              school={school}
+              vacancies={vacancies}
+              applications={applications}
+              appsLoading={appsLoading}
+              selectedVacancyFilter={selectedVacancyFilter}
+              setSelectedVacancyFilter={setSelectedVacancyFilter}
+              currentUser={user}
+            />
           )}
 
           {/* ── TAB 3: ONBOARDING ────────────────────────────────────────────── */}
