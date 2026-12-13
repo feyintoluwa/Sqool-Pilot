@@ -1,4 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import {
+  enforceRateLimits,
+  extractClientIp,
+  verifyBotChallenge,
+} from '../../shared/recruitmentSecurity.ts';
 
 function normalizeEmail(value: unknown): string {
   return String(value || '').trim().toLowerCase();
@@ -65,6 +70,34 @@ export default async function (req: Request): Promise<Response> {
     }
     if (!normalizedPhone || normalizedPhone.length < 7) {
       return Response.json({ error: 'Please enter a valid phone number.' }, { status: 400 });
+    }
+
+    // 1. Verify bot protection (honeypot + signed human challenge)
+    const botCheck = await verifyBotChallenge({
+      token: String(body.challenge_token || ''),
+      answer: String(body.challenge_answer || ''),
+      honeypot: String(body.company_website || ''),
+    });
+    if (!botCheck.ok) {
+      return Response.json({ error: botCheck.error, challenge_failed: true }, { status: 400 });
+    }
+
+    // 2. Enforce per-IP, per-email, and per-phone rate limits
+    const clientIp = extractClientIp(req);
+    const rate = await enforceRateLimits(base44, [
+      { scope: 'otp:ip', identifier: clientIp, maxAttempts: 15, windowMinutes: 15, lockMinutes: 15 },
+      { scope: 'otp:email', identifier: normalizedEmail, maxAttempts: 5, windowMinutes: 15, lockMinutes: 15 },
+      { scope: 'otp:phone', identifier: normalizedPhone, maxAttempts: 5, windowMinutes: 15, lockMinutes: 15 },
+    ]);
+    if (rate.blocked) {
+      return Response.json(
+        {
+          error: `Too many verification requests. Please wait ${rate.retryAfterMinutes} minute${
+            rate.retryAfterMinutes === 1 ? '' : 's'
+          } and try again.`,
+        },
+        { status: 429 }
+      );
     }
 
     const svc = base44.asServiceRole;
