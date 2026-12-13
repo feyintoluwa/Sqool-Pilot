@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
-import { useSchool } from "@/hooks/useSchool";
+import { useSchoolContext } from "@/hooks/useSchoolContext";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import AppLoader from "@/components/shared/AppLoader";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -97,7 +97,7 @@ export default function StaffRecordsCredentials() {
   const { staffId } = useParams();
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { school, isLoading: schoolLoading } = useSchool();
+  const { school, schoolLoading } = useSchoolContext();
 
   const [selectedId, setSelectedId] = useState(staffId || "");
   const [searchStaff, setSearchStaff] = useState("");
