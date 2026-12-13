@@ -10,6 +10,10 @@
       "type": "string",
       "description": "Unique school username (lowercase, no spaces)"
     },
+    "slug": {
+      "type": "string",
+      "description": "Unique URL-friendly school slug (lowercase, hyphenated) used in public URLs such as careers and job board"
+    },
     "school_type": {
       "type": "string",
       "enum": [
