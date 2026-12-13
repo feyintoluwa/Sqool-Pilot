@@ -1,4 +1,43 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import {
+  ALLOWED_UPLOAD_EXTENSIONS,
+  MAX_FILE_BYTES,
+  validateFileMagicBytes,
+} from '../../shared/recruitmentSecurity.ts';
+import {
+  buildOnboardingMediaKey,
+  canonicalMimeForExt,
+  deleteObject,
+  isR2Key,
+  presignObject,
+} from '../../shared/r2Storage.ts';
+
+const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+
+function base64ToBytes(input: string): Uint8Array {
+  const clean = input.replace(/[^A-Za-z0-9+/]/g, '');
+  const bytes: number[] = [];
+  let buffer = 0;
+  let bits = 0;
+  for (let i = 0; i < clean.length; i++) {
+    const value = BASE64_ALPHABET.indexOf(clean[i]);
+    if (value < 0) continue;
+    buffer = (buffer << 6) | value;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      bytes.push((buffer >> bits) & 0xff);
+    }
+  }
+  return new Uint8Array(bytes);
+}
+
+function sanitizeFilename(name: string): string {
+  const cleaned = String(name || 'document.pdf')
+    .replace(/[^a-zA-Z0-9._-]+/g, '_')
+    .slice(0, 100);
+  return cleaned || 'document.pdf';
+}
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -39,6 +78,88 @@ export default async function (req: Request): Promise<Response> {
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || 'list').trim().toLowerCase();
+
+    if (action === 'upload_item_file') {
+      const itemId = String(body.itemId || '').trim();
+      const rawBase64 = typeof body.file_base64 === 'string' ? body.file_base64 : '';
+      const fileName = sanitizeFilename(body.file_name || 'document.pdf');
+      const submissionNote = String(body.submission_note || '').trim().slice(0, 1000);
+
+      if (!itemId || !rawBase64) {
+        return Response.json({ error: 'Checklist item ID and file are required.' }, { status: 400 });
+      }
+
+      const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
+      if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+        return Response.json(
+          { error: 'Unsupported file type. Only PDF, DOCX, JPG, and PNG files are allowed.' },
+          { status: 400 }
+        );
+      }
+
+      const found = await svc.entities.OnboardingChecklistItem.filter({ id: itemId });
+      const item = (found || [])[0];
+      if (!item || item.staff_id !== teacher.id) {
+        return Response.json({ error: 'Onboarding item not found.' }, { status: 404 });
+      }
+      if (item.status === 'approved') {
+        return Response.json({ error: 'This item has already been approved.' }, { status: 400 });
+      }
+
+      const base64 = rawBase64.includes(',') ? rawBase64.slice(rawBase64.indexOf(',') + 1) : rawBase64;
+      const bytes = base64ToBytes(base64);
+      if (bytes.length === 0) {
+        return Response.json({ error: 'The uploaded file is empty.' }, { status: 400 });
+      }
+      if (bytes.length > MAX_FILE_BYTES) {
+        return Response.json(
+          { error: 'File is too large. Maximum allowed size is 5 MB per file.' },
+          { status: 400 }
+        );
+      }
+      if (!validateFileMagicBytes(bytes, ext)) {
+        return Response.json(
+          {
+            error:
+              'File content does not match an allowed format. Please upload a valid PDF, DOCX, JPG, or PNG file.',
+          },
+          { status: 400 }
+        );
+      }
+
+      const contentType = canonicalMimeForExt(ext);
+      const key = buildOnboardingMediaKey(teacher.school_id, teacher.id, ext);
+      const uploadUrl = await presignObject(key, 'PUT', 120, contentType);
+      const put = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: bytes,
+        signal: AbortSignal.timeout(25000),
+      });
+      if (!put.ok) {
+        return Response.json(
+          { error: 'Could not save file to cloud storage. Please try again.' },
+          { status: 502 }
+        );
+      }
+
+      // Clean up previous R2 file if teacher is replacing an earlier upload
+      if (item.file_url && isR2Key(item.file_url)) {
+        deleteObject(item.file_url).catch(() => {});
+      }
+
+      const nowIso = new Date().toISOString();
+      const updated = await svc.entities.OnboardingChecklistItem.update(item.id, {
+        status: 'submitted',
+        file_url: key,
+        file_name: fileName,
+        ...(submissionNote ? { submission_note: submissionNote } : {}),
+        submitted_at: nowIso,
+        review_note: '',
+      });
+
+      return Response.json({ success: true, item: updated }, { status: 200 });
+    }
 
     if (action === 'submit_item') {
       const itemId = String(body.itemId || '').trim();
