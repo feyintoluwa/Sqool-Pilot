@@ -26,6 +26,7 @@ const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
 const Teachers = lazy(() => import("./pages/admin/Teachers"));
 const SchoolHR = lazy(() => import("./pages/admin/SchoolHR"));
 const StaffRecordsCredentials = lazy(() => import("./pages/admin/StaffRecordsCredentials"));
+const TimetableManagement = lazy(() => import("./pages/admin/TimetableManagement"));
 const Students = lazy(() => import("./pages/admin/Students"));
 const Classes = lazy(() => import("./pages/admin/Classes"));
 const AdminAttendance = lazy(() => import("./pages/admin/Attendance"));
@@ -88,6 +89,7 @@ const TeacherGrades = lazy(() => import("./pages/teacher/Grades"));
 const TeacherNotices = lazy(() => import("./pages/teacher/Notices"));
 const TeacherSettings = lazy(() => import("./pages/teacher/Settings"));
 const TeacherMyOnboarding = lazy(() => import("./pages/teacher/MyOnboarding"));
+const TeacherTimetable = lazy(() => import("./pages/teacher/Timetable"));
 
 // Parent
 const ParentDashboard = lazy(() => import("./pages/parent/Dashboard"));
@@ -96,6 +98,7 @@ const ParentGrades = lazy(() => import("./pages/parent/Grades"));
 const ParentNotices = lazy(() => import("./pages/parent/Notices"));
 const ParentFees = lazy(() => import("./pages/parent/Fees"));
 const ParentSettings = lazy(() => import("./pages/parent/Settings"));
+const ParentTimetable = lazy(() => import("./pages/parent/Timetable"));
 
 // Student
 const StudentDashboard = lazy(() => import("./pages/student/Dashboard"));
@@ -188,6 +191,7 @@ function AppRoutes() {
           <Route path="/admin/hr" element={<SchoolHR />} />
           <Route path="/admin/hr/staff-records" element={<StaffRecordsCredentials />} />
           <Route path="/admin/hr/staff-records/:staffId" element={<StaffRecordsCredentials />} />
+          <Route path="/admin/hr/timetable" element={<TimetableManagement />} />
           <Route path="/admin/students" element={<Students />} />
           <Route path="/admin/classes" element={<Classes />} />
           <Route path="/admin/attendance" element={<AdminAttendance />} />
@@ -221,6 +225,7 @@ function AppRoutes() {
           <Route path="/teacher/grades" element={<TeacherGrades />} />
           <Route path="/teacher/my-attendance" element={<TeacherAttendancePage />} />
           <Route path="/teacher/onboarding" element={<TeacherMyOnboarding />} />
+          <Route path="/teacher/timetable" element={<TeacherTimetable />} />
           <Route path="/teacher/notices" element={<TeacherNotices />} />
           <Route path="/teacher/settings" element={<TeacherSettings />} />
         </Route>
@@ -230,6 +235,7 @@ function AppRoutes() {
           <Route path="/parent" element={<ParentDashboard />} />
           <Route path="/parent/attendance" element={<ParentAttendance />} />
           <Route path="/parent/grades" element={<ParentGrades />} />
+          <Route path="/parent/timetable" element={<ParentTimetable />} />
           <Route path="/parent/notices" element={<ParentNotices />} />
           <Route path="/parent/fees" element={<ParentFees />} />
           <Route path="/parent/settings" element={<ParentSettings />} />
