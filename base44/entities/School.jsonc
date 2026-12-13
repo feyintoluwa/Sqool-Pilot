@@ -263,6 +263,13 @@
       "type": "string",
       "description": "Optional free-form note",
       "maxLength": 1000
+    },
+    "onboarding_checklist_template": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Default onboarding checklist items created for newly hired staff"
     }
   },
   "required": [
