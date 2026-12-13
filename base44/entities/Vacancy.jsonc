@@ -1,0 +1,181 @@
+{
+  "name": "Vacancy",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school posting this vacancy"
+    },
+    "title": {
+      "type": "string",
+      "description": "Role title e.g. Senior Secondary Mathematics Teacher"
+    },
+    "subject": {
+      "type": "string",
+      "description": "Subject or area of specialization"
+    },
+    "class_level": {
+      "type": "string",
+      "description": "Target level e.g. Nursery, Primary, Junior Secondary, Senior Secondary"
+    },
+    "contract_type": {
+      "type": "string",
+      "enum": [
+        "full-time",
+        "part-time",
+        "visiting",
+        "NYSC",
+        "teaching-practice"
+      ],
+      "default": "full-time",
+      "description": "Employment or engagement contract type"
+    },
+    "location": {
+      "type": "string",
+      "description": "Campus or city/state location"
+    },
+    "description": {
+      "type": "string",
+      "description": "Detailed job description and responsibilities"
+    },
+    "requirements": {
+      "type": "string",
+      "description": "Qualifications, certifications, and experience requirements"
+    },
+    "required_documents": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "List of required documents applicants must upload (e.g. CV, Degree Certificate, TRCN)"
+    },
+    "screening_questions": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "default": [],
+      "description": "List of screening questions for applicants to answer"
+    },
+    "deadline": {
+      "type": "string",
+      "format": "date",
+      "description": "Application closing date"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "published",
+        "closed"
+      ],
+      "default": "draft",
+      "description": "Publication status of the vacancy"
+    },
+    "show_on_job_board": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this published vacancy appears on the public Sqool Pilot job board"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Email or user_id of the school admin who created the vacancy"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the vacancy was created"
+    }
+  },
+  "required": [
+    "school_id",
+    "title"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
