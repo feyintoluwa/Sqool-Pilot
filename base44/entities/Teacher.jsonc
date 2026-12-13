@@ -153,6 +153,115 @@
           },
           "uploaded_at": {
             "type": "string"
+          },
+          "expiry_date": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "reports_to": {
+      "type": "string",
+      "description": "Line manager or supervisor name (e.g. Principal)"
+    },
+    "contract_status": {
+      "type": "string",
+      "description": "Contract category (e.g. Permanent, Fixed-term, Visiting)"
+    },
+    "contract_start_date": {
+      "type": "string",
+      "description": "Contract start date (YYYY-MM-DD)"
+    },
+    "contract_end_date": {
+      "type": "string",
+      "description": "Contract end date (YYYY-MM-DD)"
+    },
+    "weekly_schedule": {
+      "type": "string",
+      "description": "Weekly hours and teaching load (e.g. 40 hrs (24 teaching))"
+    },
+    "probation_status": {
+      "type": "string",
+      "description": "Probation status (e.g. Completed, In progress, N/A)"
+    },
+    "notice_period": {
+      "type": "string",
+      "description": "Contractual notice period (e.g. 60 days, 1 term)"
+    },
+    "credentials": {
+      "type": "array",
+      "description": "Structured qualifications, teaching licenses, and certifications",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "issuer": {
+            "type": "string"
+          },
+          "date_label": {
+            "type": "string"
+          },
+          "expiry_date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "compliance_documents": {
+      "type": "array",
+      "description": "Tracked compliance documents and expiry dates",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "subtitle": {
+            "type": "string"
+          },
+          "expiry_date": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "file_url": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "emergency_contacts": {
+      "type": "array",
+      "description": "List of staff emergency contacts",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "relationship": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "is_primary": {
+            "type": "boolean"
           }
         }
       }
