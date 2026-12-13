@@ -96,6 +96,7 @@ const ROUTE_RULES = [
   { path: "/admin/subscription", ownerOnly: true },
   { path: "/admin/teachers", permission: "can_manage_teachers" },
   { path: "/admin/hr", permission: "can_manage_teachers" },
+  { path: "/admin/hr/staff-records", permission: "can_manage_teachers" },
   { path: "/admin/teacher-attendance", permission: "can_manage_teachers" },
   { path: "/admin/teacher-attendance-config", permission: "can_manage_teachers" },
   { path: "/admin/subjects", permission: "can_manage_teachers" },
