@@ -1,0 +1,222 @@
+{
+  "name": "TimetableVersion",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school"
+    },
+    "academic_year_id": {
+      "type": "string",
+      "description": "AcademicYear ID for term versioning"
+    },
+    "term_name": {
+      "type": "string",
+      "description": "Term name e.g. First Term"
+    },
+    "name": {
+      "type": "string",
+      "description": "Version display name e.g. 2025/2026 First Term - Option A"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "draft",
+        "published",
+        "archived"
+      ],
+      "default": "draft",
+      "description": "Only published versions are visible to teachers and parents"
+    },
+    "quality_score": {
+      "type": "number",
+      "description": "Overall soft-constraint optimization score (0-100)"
+    },
+    "quality_report": {
+      "type": "object",
+      "description": "Breakdown of teacher gaps, load balance, morning heavy placement, and preference satisfaction"
+    },
+    "slot_grid": {
+      "type": "object",
+      "description": "Snapshot of days, period times, breaks, and blocked slots used by this version"
+    },
+    "lessons": {
+      "type": "array",
+      "description": "Scheduled lessons (class, subject, teacher, room, day, period, locked)",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "class_id": {
+            "type": "string"
+          },
+          "class_name": {
+            "type": "string"
+          },
+          "subject_id": {
+            "type": "string"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "teacher_id": {
+            "type": "string"
+          },
+          "teacher_name": {
+            "type": "string"
+          },
+          "room_id": {
+            "type": "string"
+          },
+          "room_name": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "period": {
+            "type": "number"
+          },
+          "is_double": {
+            "type": "boolean"
+          },
+          "locked": {
+            "type": "boolean"
+          },
+          "parallel_group_id": {
+            "type": "string"
+          },
+          "combined_with_class_id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "substitutions": {
+      "type": "array",
+      "description": "Daily teacher absence cover assignments",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "date": {
+            "type": "string"
+          },
+          "day": {
+            "type": "string"
+          },
+          "period": {
+            "type": "number"
+          },
+          "class_id": {
+            "type": "string"
+          },
+          "class_name": {
+            "type": "string"
+          },
+          "subject_name": {
+            "type": "string"
+          },
+          "absent_teacher_id": {
+            "type": "string"
+          },
+          "absent_teacher_name": {
+            "type": "string"
+          },
+          "substitute_teacher_id": {
+            "type": "string"
+          },
+          "substitute_teacher_name": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "school_id",
+    "name"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
