@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { deleteObject, isR2Key } from '../../shared/r2Storage.ts';
 
 const STAGE_LABELS: Record<string, string> = {
   applied: 'Application Received',
@@ -144,6 +145,21 @@ export default async function (req: Request): Promise<Response> {
 
     if (action === 'request_deletion') {
       const nowIso = new Date().toISOString();
+
+      // Delete stored applicant files from Cloudflare R2
+      const keysToDelete = new Set<string>();
+      if (isR2Key(app.cv_file_url)) keysToDelete.add(app.cv_file_url);
+      if (Array.isArray(app.other_documents)) {
+        for (const u of app.other_documents) if (isR2Key(u)) keysToDelete.add(u);
+      }
+      if (Array.isArray(app.document_entries)) {
+        for (const d of app.document_entries) if (isR2Key(d?.file_url)) keysToDelete.add(d.file_url);
+      }
+      if (Array.isArray(app.requested_documents)) {
+        for (const d of app.requested_documents) if (isR2Key(d?.file_url)) keysToDelete.add(d.file_url);
+      }
+      await Promise.all(Array.from(keysToDelete).map((k) => deleteObject(k)));
+
       await svc.entities.Application.update(app.id, {
         applicant_name: 'Deleted by Applicant',
         email: 'deleted@applicant.local',
