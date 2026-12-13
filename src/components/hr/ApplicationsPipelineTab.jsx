@@ -3,6 +3,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import ApplicationDetailDrawer from "./ApplicationDetailDrawer";
+import HireConfirmationModal from "./HireConfirmationModal";
 
 const PIPELINE_STAGES = [
   { key: "applied", label: "Applied", accent: "border-t-[#0A52D4]" },
@@ -34,6 +35,7 @@ export default function ApplicationsPipelineTab({
   const [draggedAppId, setDraggedAppId] = useState(null);
   const [dragOverStage, setDragOverStage] = useState(null);
   const [selectedAppId, setSelectedAppId] = useState(null);
+  const [hireCandidate, setHireCandidate] = useState(null);
 
   const vacancyById = useMemo(() => {
     const map = {};
@@ -147,6 +149,10 @@ export default function ApplicationsPipelineTab({
 
   const handleStageChange = (app, nextStage) => {
     if (!app || !nextStage || (app.stage || "applied") === nextStage) return;
+    if (nextStage === "hired" && !app.hired_teacher_id) {
+      setHireCandidate(app);
+      return;
+    }
     stageChangeMutation.mutate({ app, nextStage });
   };
 
@@ -440,6 +446,23 @@ export default function ApplicationsPipelineTab({
         onStageChange={handleStageChange}
         onUpdated={() => {
           qc.invalidateQueries({ queryKey: ["hr-applications", school?.id] });
+        }}
+      />
+
+      {/* Hire Confirmation Dialog */}
+      <HireConfirmationModal
+        open={Boolean(hireCandidate)}
+        onClose={() => setHireCandidate(null)}
+        application={hireCandidate}
+        vacancy={hireCandidate ? vacancyById[hireCandidate.vacancy_id] : null}
+        school={school}
+        onHired={() => {
+          qc.invalidateQueries({ queryKey: ["hr-applications", school?.id] });
+          qc.invalidateQueries({ queryKey: ["hr-onboarding", school?.id] });
+          qc.invalidateQueries({ queryKey: ["hr-onboarding-teachers", school?.id] });
+          if (hireCandidate?.id) {
+            qc.invalidateQueries({ queryKey: ["hr-application-history", hireCandidate.id] });
+          }
         }}
       />
     </section>
