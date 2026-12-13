@@ -86,6 +86,7 @@ const TeacherAttendance = lazy(() => import("./pages/teacher/Attendance"));
 const TeacherGrades = lazy(() => import("./pages/teacher/Grades"));
 const TeacherNotices = lazy(() => import("./pages/teacher/Notices"));
 const TeacherSettings = lazy(() => import("./pages/teacher/Settings"));
+const TeacherMyOnboarding = lazy(() => import("./pages/teacher/MyOnboarding"));
 
 // Parent
 const ParentDashboard = lazy(() => import("./pages/parent/Dashboard"));
@@ -216,6 +217,7 @@ function AppRoutes() {
           <Route path="/teacher/attendance" element={<TeacherAttendance />} />
           <Route path="/teacher/grades" element={<TeacherGrades />} />
           <Route path="/teacher/my-attendance" element={<TeacherAttendancePage />} />
+          <Route path="/teacher/onboarding" element={<TeacherMyOnboarding />} />
           <Route path="/teacher/notices" element={<TeacherNotices />} />
           <Route path="/teacher/settings" element={<TeacherSettings />} />
         </Route>
