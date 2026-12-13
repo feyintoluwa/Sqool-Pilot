@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -522,19 +522,6 @@ export default function StaffRecordsCredentials() {
           className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-4"
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
         >
-          {/* HR Subsection Bar */}
-          <div className="flex items-center gap-2 border-b border-white/20 pb-3 overflow-x-auto">
-            <Link
-              to="/admin/hr"
-              className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.6px] border border-white/30 text-white/85 hover:bg-white/10 rounded-none shrink-0"
-            >
-              Hiring &amp; Onboarding
-            </Link>
-            <span className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.6px] border border-white bg-white text-[#0A52D4] rounded-none shrink-0">
-              Staff Records &amp; Credentials
-            </span>
-          </div>
-
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <button
