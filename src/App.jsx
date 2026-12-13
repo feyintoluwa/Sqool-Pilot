@@ -25,6 +25,7 @@ const TeacherOnboarding = lazy(() => import("./pages/TeacherOnboarding"));
 const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
 const Teachers = lazy(() => import("./pages/admin/Teachers"));
 const SchoolHR = lazy(() => import("./pages/admin/SchoolHR"));
+const StaffRecordsCredentials = lazy(() => import("./pages/admin/StaffRecordsCredentials"));
 const Students = lazy(() => import("./pages/admin/Students"));
 const Classes = lazy(() => import("./pages/admin/Classes"));
 const AdminAttendance = lazy(() => import("./pages/admin/Attendance"));
@@ -185,6 +186,8 @@ function AppRoutes() {
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/teachers" element={<Teachers />} />
           <Route path="/admin/hr" element={<SchoolHR />} />
+          <Route path="/admin/hr/staff-records" element={<StaffRecordsCredentials />} />
+          <Route path="/admin/hr/staff-records/:staffId" element={<StaffRecordsCredentials />} />
           <Route path="/admin/students" element={<Students />} />
           <Route path="/admin/classes" element={<Classes />} />
           <Route path="/admin/attendance" element={<AdminAttendance />} />
