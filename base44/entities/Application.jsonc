@@ -135,6 +135,71 @@
       "type": "string",
       "description": "Digits-normalized phone number used for duplicate detection"
     },
+    "internal_notes": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "author": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [],
+      "description": "Internal admin-only notes \u2014 never exposed to applicants"
+    },
+    "interview_details": {
+      "type": "object",
+      "properties": {
+        "date": {
+          "type": "string"
+        },
+        "time": {
+          "type": "string"
+        },
+        "location": {
+          "type": "string"
+        },
+        "scheduled_at": {
+          "type": "string"
+        }
+      },
+      "description": "Scheduled interview date, time, and venue or meeting link"
+    },
+    "sent_messages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "template_type": {
+            "type": "string"
+          },
+          "subject": {
+            "type": "string"
+          },
+          "sent_by": {
+            "type": "string"
+          },
+          "sent_at": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [],
+      "description": "Log of recruitment template emails sent to the applicant"
+    },
     "stage": {
       "type": "string",
       "enum": [
