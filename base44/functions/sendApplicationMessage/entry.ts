@@ -132,6 +132,17 @@ export default async function (req: Request): Promise<Response> {
       }).catch(() => {});
     }
 
+    await svc.entities.ApplicationAuditLog.create({
+      application_id: app.id,
+      school_id: app.school_id,
+      actor_user_id: user.id,
+      actor_email: user.email || senderLabel,
+      actor_role: isSchoolAdmin && app.school_id === user.school_id ? 'school_admin' : 'super_admin_support',
+      action: 'message_sent',
+      details: `Sent ${templateType} email: ${subject}`,
+      created_at: nowIso,
+    }).catch(() => {});
+
     return Response.json(
       {
         success: true,
