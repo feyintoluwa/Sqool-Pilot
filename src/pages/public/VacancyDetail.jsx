@@ -4,6 +4,7 @@ import LandingNav from "@/components/landing/LandingNav";
 import LandingFooter from "@/components/landing/LandingFooter";
 import { Container, Eyebrow } from "@/components/landing/primitives";
 import ReportVacancyModal from "@/components/public/ReportVacancyModal";
+import VacancyApplyForm from "@/components/public/VacancyApplyForm";
 import useDocumentMeta from "@/hooks/useDocumentMeta";
 import {
   fetchPublicCareers,
@@ -301,57 +302,24 @@ export default function VacancyDetail() {
                         className="border border-[#0A52D4]/30 bg-[#0A52D4]/[0.03] p-5 sm:p-6"
                       >
                         <h2 className="text-base font-semibold text-ink">
-                          Ready to apply for {vacancy.title}?
+                          Apply for {vacancy.title}
                         </h2>
                         {!showApplyPanel ? (
                           <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-sm text-muted-foreground">
-                              Submit your details before {formatDeadline(vacancy.deadline)}.
+                              Submit your application before {formatDeadline(vacancy.deadline)}. No account needed.
                             </p>
                             <button
                               type="button"
                               onClick={handleApplyClick}
                               className="inline-flex items-center justify-center border border-[#0A52D4] bg-[#0A52D4] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#0842B0] transition-colors shrink-0"
                             >
-                              Apply Now
+                              Start Application
                             </button>
                           </div>
                         ) : (
-                          <div className="mt-3 space-y-3 text-sm text-ink">
-                            <p className="text-muted-foreground leading-relaxed">
-                              Direct online application submission is being enabled for {school?.name}. Please prepare your CV and required documents listed above.
-                            </p>
-                            {(school?.contact_email || school?.contact_phone) && (
-                              <div className="border-t border-border pt-3 space-y-1 text-xs">
-                                <p className="label-mono uppercase text-muted-foreground">
-                                  School Contact
-                                </p>
-                                {school.contact_email && (
-                                  <p>
-                                    Email:{" "}
-                                    <a
-                                      href={`mailto:${school.contact_email}?subject=${encodeURIComponent(
-                                        `Application: ${vacancy.title}`
-                                      )}`}
-                                      className="font-semibold text-[#0A52D4] hover:underline"
-                                    >
-                                      {school.contact_email}
-                                    </a>
-                                  </p>
-                                )}
-                                {school.contact_phone && (
-                                  <p>
-                                    Phone:{" "}
-                                    <a
-                                      href={`tel:${school.contact_phone}`}
-                                      className="font-semibold text-[#0A52D4] hover:underline"
-                                    >
-                                      {school.contact_phone}
-                                    </a>
-                                  </p>
-                                )}
-                              </div>
-                            )}
+                          <div className="mt-4">
+                            <VacancyApplyForm school={school} vacancy={vacancy} />
                           </div>
                         )}
                       </div>
