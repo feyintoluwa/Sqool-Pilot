@@ -70,6 +70,71 @@
       "default": [],
       "description": "List of additional supporting document file URLs"
     },
+    "document_entries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "label": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "file_url": {
+            "type": "string"
+          },
+          "uploaded_at": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [],
+      "description": "Structured metadata for uploaded supporting documents"
+    },
+    "requested_documents": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "uploaded"
+            ]
+          },
+          "requested_at": {
+            "type": "string"
+          },
+          "file_url": {
+            "type": "string"
+          },
+          "file_name": {
+            "type": "string"
+          },
+          "uploaded_at": {
+            "type": "string"
+          }
+        }
+      },
+      "default": [],
+      "description": "Missing documents requested by the school admin for the applicant to upload via their status link"
+    },
+    "normalized_email": {
+      "type": "string",
+      "description": "Lowercase trimmed email used for duplicate detection"
+    },
+    "normalized_phone": {
+      "type": "string",
+      "description": "Digits-normalized phone number used for duplicate detection"
+    },
     "stage": {
       "type": "string",
       "enum": [
