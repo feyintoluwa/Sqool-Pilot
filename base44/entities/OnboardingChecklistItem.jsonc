@@ -1,0 +1,128 @@
+{
+  "name": "OnboardingChecklistItem",
+  "type": "object",
+  "properties": {
+    "staff_id": {
+      "type": "string",
+      "description": "ID of the newly hired staff / Teacher record"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school"
+    },
+    "item_name": {
+      "type": "string",
+      "description": "Onboarding task or required document name (e.g. TRCN Certificate, Signed Offer Letter)"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "submitted",
+        "approved"
+      ],
+      "default": "pending",
+      "description": "Verification status of the onboarding item"
+    },
+    "file_url": {
+      "type": "string",
+      "description": "Uploaded file URL for this onboarding item"
+    },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Target completion due date"
+    }
+  },
+  "required": [
+    "staff_id",
+    "school_id",
+    "item_name"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
