@@ -51,6 +51,34 @@ export const REPORT_REASON_OPTIONS = [
   { value: "other", label: "Other issue" },
 ];
 
+export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB
+export const ACCEPTED_DOC_TYPES = ".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp";
+
+export function readFileAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("Could not read file."));
+    reader.readAsDataURL(file);
+  });
+}
+
+export async function uploadPublicApplicationFile({ file, vacancyId, statusToken }) {
+  if (!file) throw new Error("Please choose a file to upload.");
+  if (file.size > MAX_UPLOAD_BYTES) {
+    throw new Error("File is too large. Maximum allowed size is 5MB.");
+  }
+  const file_base64 = await readFileAsBase64(file);
+  const res = await base44.functions.invoke("uploadPublicApplicationFile", {
+    vacancyId,
+    statusToken,
+    file_base64,
+    file_name: file.name,
+    mime_type: file.type || "application/octet-stream",
+  });
+  return res?.data ?? res;
+}
+
 export const CONTRACT_LABELS = {
   "full-time": "Full-time",
   "part-time": "Part-time",
