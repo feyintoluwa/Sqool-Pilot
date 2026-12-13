@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -55,6 +55,38 @@ export default function ApplicationDetailDrawer({
   const [requestingDoc, setRequestingDoc] = useState(false);
   const [previewDoc, setPreviewDoc] = useState(null); // { label, file_name, file_url }
   const [messageModal, setMessageModal] = useState({ open: false, type: "interview" });
+  const loggedViewRef = useRef(null);
+
+  // Record every view of this application in ApplicationAuditLog
+  useEffect(() => {
+    if (!application?.id || loggedViewRef.current === application.id) return;
+    loggedViewRef.current = application.id;
+    base44.functions
+      .invoke("logApplicationAudit", {
+        applicationId: application.id,
+        action: "viewed",
+        details: `Opened application detail drawer (${application.reference_number || application.id})`,
+      })
+      .then(() => {
+        qc.invalidateQueries({ queryKey: ["hr-application-audit", application.id] });
+      })
+      .catch(() => {});
+  }, [application?.id]);
+
+  const { data: auditLogs = [] } = useQuery({
+    queryKey: ["hr-application-audit", application?.id],
+    enabled: Boolean(application?.id),
+    queryFn: async () => {
+      const list = await base44.entities.ApplicationAuditLog.filter({
+        application_id: application.id,
+      });
+      return (list || []).sort((a, b) =>
+        String(b.created_at || b.created_date || "").localeCompare(
+          String(a.created_at || a.created_date || "")
+        )
+      );
+    },
+  });
 
   const { data: stageHistory = [], isLoading: historyLoading } = useQuery({
     queryKey: ["hr-application-history", application?.id],
@@ -153,6 +185,14 @@ export default function ApplicationDetailDrawer({
       await base44.entities.Application.update(application.id, {
         internal_notes: nextNotes,
       });
+      base44.functions
+        .invoke("logApplicationAudit", {
+          applicationId: application.id,
+          action: "note_added",
+          details: "Added internal evaluation note",
+        })
+        .then(() => qc.invalidateQueries({ queryKey: ["hr-application-audit", application.id] }))
+        .catch(() => {});
       setNoteText("");
       toast.success("Internal note saved");
       if (onUpdated) onUpdated();
@@ -181,6 +221,14 @@ export default function ApplicationDetailDrawer({
       await base44.entities.Application.update(application.id, {
         requested_documents: nextRequested,
       });
+      base44.functions
+        .invoke("logApplicationAudit", {
+          applicationId: application.id,
+          action: "document_requested",
+          details: `Requested missing document: ${name}`,
+        })
+        .then(() => qc.invalidateQueries({ queryKey: ["hr-application-audit", application.id] }))
+        .catch(() => {});
       setReqDocName("");
       toast.success(`Requested "${name}" — applicant can upload it via their status link`);
       if (onUpdated) onUpdated();
@@ -579,6 +627,46 @@ export default function ApplicationDetailDrawer({
                     </li>
                   ))}
                 </ol>
+              )}
+            </section>
+
+            {/* Access & Audit Log */}
+            <section className="space-y-3">
+              <h3 className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#434654] dark:text-[#C3C6D7] border-b border-[#C3C6D7]/70 dark:border-[#434654] pb-1.5">
+                Access &amp; Audit Log ({auditLogs.length})
+              </h3>
+              {auditLogs.length === 0 ? (
+                <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                  No access events recorded yet.
+                </p>
+              ) : (
+                <ul className="divide-y divide-[#C3C6D7]/60 dark:divide-[#434654] border border-[#C3C6D7] dark:border-[#434654] text-[12px]">
+                  {auditLogs.slice(0, 25).map((log) => (
+                    <li key={log.id} className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="min-w-0">
+                        <span className="font-semibold uppercase text-[10px] px-1.5 py-0.5 mr-2 border border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#11131B]">
+                          {log.action?.replace("_", " ")}
+                        </span>
+                        <span className="text-[#191B23] dark:text-[#E1E2ED]">
+                          {log.actor_email || "System"}
+                        </span>
+                        {log.actor_role === "super_admin_support" && (
+                          <span className="ml-1.5 px-1.5 py-0.5 bg-amber-100 text-amber-900 text-[10px] font-semibold uppercase">
+                            Support View
+                          </span>
+                        )}
+                        {log.details && (
+                          <p className="text-[11px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+                            {log.details}
+                          </p>
+                        )}
+                      </div>
+                      <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
+                        {formatDateTime(log.created_at || log.created_date)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
               )}
             </section>
           </div>
