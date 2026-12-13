@@ -7,6 +7,11 @@ import {
   MAX_FILES_PER_APPLICATION,
   validateFileMagicBytes,
 } from '../../shared/recruitmentSecurity.ts';
+import {
+  buildApplicationMediaKey,
+  canonicalMimeForExt,
+  presignObject,
+} from '../../shared/r2Storage.ts';
 
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
@@ -44,7 +49,6 @@ export default async function (req: Request): Promise<Response> {
     const statusToken = String(body.statusToken || '').trim();
     const rawBase64 = typeof body.file_base64 === 'string' ? body.file_base64 : '';
     const fileName = sanitizeFilename(body.file_name || 'document.pdf');
-    const mimeType = String(body.mime_type || 'application/octet-stream').trim();
 
     if (!vacancyId && !statusToken) {
       return Response.json({ error: 'Upload context is required.' }, { status: 400 });
@@ -78,6 +82,8 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const svc = base44.asServiceRole;
+    let schoolId = '';
+    let scopeId = '';
 
     // Validate caller has a legitimate open vacancy OR valid application status token
     if (statusToken) {
@@ -100,12 +106,16 @@ export default async function (req: Request): Promise<Response> {
           { status: 400 }
         );
       }
+      schoolId = app.school_id;
+      scopeId = app.id;
     } else {
       const vacancies = await svc.entities.Vacancy.filter({ id: vacancyId });
       const vacancy = (vacancies || [])[0];
       if (!vacancy || vacancy.status !== 'published') {
         return Response.json({ error: 'This vacancy is not accepting uploads.' }, { status: 404 });
       }
+      schoolId = vacancy.school_id;
+      scopeId = vacancy.id;
     }
 
     const base64 = rawBase64.includes(',') ? rawBase64.slice(rawBase64.indexOf(',') + 1) : rawBase64;
@@ -130,18 +140,29 @@ export default async function (req: Request): Promise<Response> {
       );
     }
 
-    const file = new File([bytes], fileName, { type: mimeType });
-    const uploaded = await svc.integrations.Core.UploadFile({ file });
-    const fileUrl = uploaded?.file_url || uploaded?.url || '';
+    // Store directly in private Cloudflare R2 bucket (no Base44 file storage used)
+    const contentType = canonicalMimeForExt(ext);
+    const key = buildApplicationMediaKey(schoolId, scopeId, ext);
+    const uploadUrl = await presignObject(key, 'PUT', 120, contentType);
+    const put = await fetch(uploadUrl, {
+      method: 'PUT',
+      headers: { 'Content-Type': contentType },
+      body: bytes,
+      signal: AbortSignal.timeout(25000),
+    });
 
-    if (!fileUrl) {
-      return Response.json({ error: 'File upload failed. Please try again.' }, { status: 502 });
+    if (!put.ok) {
+      return Response.json(
+        { error: 'Could not save file to cloud storage. Please try again.' },
+        { status: 502 }
+      );
     }
 
     return Response.json(
       {
-        file_url: fileUrl,
+        file_url: key,
         file_name: fileName,
+        storage: 'cloudflare_r2',
       },
       { status: 200 }
     );
