@@ -35,6 +35,26 @@ export default function OnboardingTab({
   const [rejectingId, setRejectingId] = useState(null);
   const [rejectNote, setRejectNote] = useState("");
   const [expandedStaffId, setExpandedStaffId] = useState(null);
+  const [openingKey, setOpeningKey] = useState("");
+
+  const handleViewFile = async (fileKeyOrUrl) => {
+    if (!fileKeyOrUrl) return;
+    if (!String(fileKeyOrUrl).startsWith("r2/")) {
+      window.open(fileKeyOrUrl, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setOpeningKey(fileKeyOrUrl);
+    try {
+      const res = await base44.functions.invoke("hrMediaViewUrl", { keys: [fileKeyOrUrl] });
+      const url = res?.data?.urls?.[fileKeyOrUrl] || res?.urls?.[fileKeyOrUrl];
+      if (!url) throw new Error("No URL returned");
+      window.open(url, "_blank", "noopener,noreferrer");
+    } catch {
+      toast.error("Could not open file from cloud storage.");
+    } finally {
+      setOpeningKey("");
+    }
+  };
 
   const { data: teachers = [] } = useQuery({
     queryKey: ["hr-onboarding-teachers", school?.id],
@@ -248,14 +268,14 @@ export default function OnboardingTab({
 
                             <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                               {item.file_url && (
-                                <a
-                                  href={item.file_url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="px-2.5 py-1 border border-[#0A52D4] text-[#0A52D4] text-[11px] font-semibold hover:bg-[#0A52D4] hover:text-white rounded-none"
+                                <button
+                                  type="button"
+                                  disabled={openingKey === item.file_url}
+                                  onClick={() => handleViewFile(item.file_url)}
+                                  className="px-2.5 py-1 border border-[#0A52D4] text-[#0A52D4] text-[11px] font-semibold hover:bg-[#0A52D4] hover:text-white disabled:opacity-50 rounded-none"
                                 >
-                                  View File ↗
-                                </a>
+                                  {openingKey === item.file_url ? "Opening..." : "View File ↗"}
+                                </button>
                               )}
 
                               {status !== "approved" && (
