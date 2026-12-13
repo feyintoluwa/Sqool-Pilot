@@ -86,7 +86,10 @@ const roleNavSections = {
     },
     {
       section: "System",
-      items: [{ label: "Activity & Audit Logs", icon: "admin_panel_settings", path: "/platform/audit" }],
+      items: [
+        { label: "Activity & Audit Logs", icon: "admin_panel_settings", path: "/platform/audit" },
+        { label: "Flagged Vacancies", icon: "flag", path: "/platform/flagged-vacancies" },
+      ],
     },
   ],
 
