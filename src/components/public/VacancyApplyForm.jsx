@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import {
   ACCEPTED_DOC_TYPES,
+  fetchApplyChallenge,
+  MAX_FILES_PER_APPLICATION,
   uploadPublicApplicationFile,
 } from "@/lib/publicCareersApi";
 
@@ -14,7 +16,9 @@ function isCvDocLabel(label) {
 export default function VacancyApplyForm({ school, vacancy }) {
   const otherRequiredDocs = useMemo(() => {
     const raw = Array.isArray(vacancy?.required_documents) ? vacancy.required_documents : [];
-    return raw.filter((label) => label && !isCvDocLabel(label));
+    return raw
+      .filter((label) => label && !isCvDocLabel(label))
+      .slice(0, MAX_FILES_PER_APPLICATION - 1);
   }, [vacancy?.required_documents]);
 
   const screeningQuestions = useMemo(() => {
@@ -44,13 +48,32 @@ export default function VacancyApplyForm({ school, vacancy }) {
   const [docUploads, setDocUploads] = useState({}); // { [label]: { file_url, file_name } }
   const [docUploadingKey, setDocUploadingKey] = useState("");
 
-  // OTP + submission state
+  // OTP + bot protection + submission state
+  const [challenge, setChallenge] = useState({ prompt: "", token: "" });
+  const [challengeAnswer, setChallengeAnswer] = useState("");
+  const [honeypot, setHoneypot] = useState("");
   const [otpCode, setOtpCode] = useState("");
   const [sendingOtp, setSendingOtp] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [infoMessage, setInfoMessage] = useState("");
   const [result, setResult] = useState(null); // { reference_number, status_token, status_path }
+
+  const refreshChallenge = async () => {
+    try {
+      const next = await fetchApplyChallenge();
+      if (next?.token) {
+        setChallenge({ prompt: next.prompt || "Security check", token: next.token });
+        setChallengeAnswer("");
+      }
+    } catch {
+      // ignore transient error
+    }
+  };
+
+  useEffect(() => {
+    refreshChallenge();
+  }, [vacancy?.id]);
 
   const handleCvChange = async (e) => {
     const file = e.target.files?.[0];
@@ -136,6 +159,9 @@ export default function VacancyApplyForm({ school, vacancy }) {
     if (!consentGiven) {
       return "You must agree to the NDPR data processing consent before applying.";
     }
+    if (!challenge.token || !challengeAnswer.trim()) {
+      return "Please answer the security check question before continuing.";
+    }
     return "";
   };
 
@@ -157,6 +183,9 @@ export default function VacancyApplyForm({ school, vacancy }) {
         applicantName: applicantName.trim(),
         email: email.trim(),
         phone: phone.trim(),
+        challenge_token: challenge.token,
+        challenge_answer: challengeAnswer.trim(),
+        company_website: honeypot,
       });
       setStep("verify");
       setInfoMessage(`We sent a 6-digit verification code to ${email.trim().toLowerCase()}.`);
@@ -166,6 +195,9 @@ export default function VacancyApplyForm({ school, vacancy }) {
         err?.message ||
         "Could not send verification code. Please try again.";
       setError(msg);
+      if (err?.response?.data?.challenge_failed) {
+        refreshChallenge();
+      }
     } finally {
       setSendingOtp(false);
     }
@@ -481,7 +513,7 @@ export default function VacancyApplyForm({ school, vacancy }) {
       {/* Document Uploads */}
       <div className="border-t border-border pt-4 space-y-4">
         <p className="label-mono text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-          Documents (PDF, DOC, DOCX, JPG, or PNG — max 5MB each)
+          Documents (PDF, DOCX, JPG, or PNG only — max 5 MB per file, up to {MAX_FILES_PER_APPLICATION} files)
         </p>
 
         {/* CV Upload */}
@@ -586,6 +618,28 @@ export default function VacancyApplyForm({ school, vacancy }) {
         />
       </div>
 
+      {/* Plain-Language Privacy Notice */}
+      <div className="border border-border bg-surface p-4 space-y-1.5 text-xs text-muted-foreground leading-relaxed">
+        <p className="label-mono text-[11px] font-semibold uppercase tracking-wider text-ink">
+          Privacy Notice
+        </p>
+        <p>
+          <strong>What we collect:</strong> Your contact details, qualifications, teaching subjects,
+          uploaded documents, and screening answers.
+        </p>
+        <p>
+          <strong>Who can see it:</strong> Only authorized administrators of{" "}
+          <strong>{school?.name || "this school"}</strong>. Sqool Pilot support staff may view an
+          application only when needed for technical support, and every view is logged.
+        </p>
+        <p>
+          <strong>Retention &amp; your rights:</strong> Unsuccessful applications are automatically
+          anonymized after the school&apos;s retention period (default 12 months). You can request
+          immediate deletion of your data at any time using the link on your private application
+          status page.
+        </p>
+      </div>
+
       {/* Required NDPR Consent Checkbox */}
       <div className="border border-border bg-background p-4">
         <label className="flex items-start gap-3 cursor-pointer">
@@ -603,6 +657,47 @@ export default function VacancyApplyForm({ school, vacancy }) {
             Data Protection Act (NDPA).
           </span>
         </label>
+      </div>
+
+      {/* Bot Protection: Honeypot + Server-Signed Human Verification */}
+      <div className="hidden" aria-hidden="true">
+        <label htmlFor="apply-company-website">Company Website</label>
+        <input
+          id="apply-company-website"
+          type="text"
+          tabIndex={-1}
+          autoComplete="off"
+          value={honeypot}
+          onChange={(e) => setHoneypot(e.target.value)}
+        />
+      </div>
+
+      <div className="border border-border bg-background p-4 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <label
+            htmlFor="apply-bot-check"
+            className="text-xs font-semibold uppercase tracking-wider text-ink"
+          >
+            {challenge.prompt || "Security check"} *
+          </label>
+          <button
+            type="button"
+            onClick={refreshChallenge}
+            className="text-[11px] font-semibold text-[#0A52D4] hover:underline"
+          >
+            New question
+          </button>
+        </div>
+        <input
+          id="apply-bot-check"
+          type="text"
+          inputMode="numeric"
+          required
+          value={challengeAnswer}
+          onChange={(e) => setChallengeAnswer(e.target.value.replace(/[^0-9]/g, ""))}
+          placeholder="Enter the number"
+          className="h-10 w-full sm:max-w-[180px] border border-border-strong bg-background px-3 text-sm text-ink focus:outline-none focus:border-[#0A52D4]"
+        />
       </div>
 
       {error && (
