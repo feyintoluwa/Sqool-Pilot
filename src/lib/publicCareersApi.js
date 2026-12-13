@@ -52,7 +52,14 @@ export const REPORT_REASON_OPTIONS = [
 ];
 
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024; // 5MB
-export const ACCEPTED_DOC_TYPES = ".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp";
+export const MAX_FILES_PER_APPLICATION = 6; // 1 CV + up to 5 supporting docs
+export const ACCEPTED_DOC_TYPES = ".pdf,.docx,.jpg,.jpeg,.png";
+const ALLOWED_EXTS = new Set(["pdf", "docx", "jpg", "jpeg", "png"]);
+
+export async function fetchApplyChallenge() {
+  const res = await base44.functions.invoke("getApplyChallenge", {});
+  return res?.data ?? res;
+}
 
 export function readFileAsBase64(file) {
   return new Promise((resolve, reject) => {
@@ -65,8 +72,12 @@ export function readFileAsBase64(file) {
 
 export async function uploadPublicApplicationFile({ file, vacancyId, statusToken }) {
   if (!file) throw new Error("Please choose a file to upload.");
+  const ext = file.name.includes(".") ? file.name.split(".").pop().toLowerCase() : "";
+  if (!ALLOWED_EXTS.has(ext)) {
+    throw new Error("Unsupported file type. Only PDF, DOCX, JPG, and PNG files are allowed.");
+  }
   if (file.size > MAX_UPLOAD_BYTES) {
-    throw new Error("File is too large. Maximum allowed size is 5MB.");
+    throw new Error("File is too large. Maximum allowed size is 5 MB per file.");
   }
   const file_base64 = await readFileAsBase64(file);
   const res = await base44.functions.invoke("uploadPublicApplicationFile", {
