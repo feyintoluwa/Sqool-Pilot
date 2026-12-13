@@ -19,6 +19,32 @@ export function buildPhotoKey(schoolId: string, teacherId: string): string {
   return `${PREFIX}/${schoolId}/${teacherId}/${crypto.randomUUID()}.jpg`;
 }
 
+export function buildApplicationMediaKey(schoolId: string, scopeId: string, ext: string): string {
+  const safeExt = String(ext || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+  return `${PREFIX}/${schoolId}/hr-applications/${scopeId}/${crypto.randomUUID()}.${safeExt}`;
+}
+
+export function buildOnboardingMediaKey(schoolId: string, staffId: string, ext: string): string {
+  const safeExt = String(ext || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
+  return `${PREFIX}/${schoolId}/hr-onboarding/${staffId}/${crypto.randomUUID()}.${safeExt}`;
+}
+
+export function canonicalMimeForExt(ext: string): string {
+  switch (String(ext || '').toLowerCase()) {
+    case 'pdf':
+      return 'application/pdf';
+    case 'docx':
+      return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'jpg':
+    case 'jpeg':
+      return 'image/jpeg';
+    case 'png':
+      return 'image/png';
+    default:
+      return 'application/octet-stream';
+  }
+}
+
 export function keyBelongsTo(key: string, schoolId: string, teacherId: string): boolean {
   return isR2Key(key) && key.startsWith(`${PREFIX}/${schoolId}/${teacherId}/`);
 }
