@@ -9,6 +9,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useAuth } from "@/lib/AuthContext";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import VacancyFormModal from "@/components/hr/VacancyFormModal";
+import EmbedCareersSection from "@/components/hr/EmbedCareersSection";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
@@ -273,7 +274,7 @@ export default function SchoolHR() {
     if (school?.id && !school.slug && schoolSlug) {
       base44.entities.School.update(school.id, { slug: schoolSlug }).catch(() => {});
     }
-    const url = `${window.location.origin}/careers/${schoolSlug}/vacancies/${vacancy.id}`;
+    const url = `${window.location.origin}/careers/${schoolSlug}/${vacancy.id}`;
     try {
       await navigator.clipboard.writeText(url);
       toast.success("Public vacancy link copied to clipboard");
@@ -474,6 +475,7 @@ export default function SchoolHR() {
 
           {/* ── TAB 1: VACANCIES ─────────────────────────────────────────────── */}
           {activeTab === "vacancies" && (
+            <>
             <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
               <div className="flex flex-wrap items-end justify-between gap-3">
                 <div className="flex flex-col gap-0.5">
@@ -718,6 +720,8 @@ export default function SchoolHR() {
                 </ul>
               )}
             </section>
+            <EmbedCareersSection school={school} schoolSlug={schoolSlug} />
+            </>
           )}
 
           {/* ── TAB 2: APPLICATIONS ──────────────────────────────────────────── */}
