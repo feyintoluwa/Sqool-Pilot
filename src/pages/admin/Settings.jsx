@@ -16,6 +16,7 @@ import {
   ChevronRight,
 } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
+import OnboardingChecklistSettingsCard from "@/components/hr/OnboardingChecklistSettingsCard";
 import ProfileCard, { SCHOOL_TYPE_LABELS } from "@/components/settings/ProfileCard";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
 import { useTheme } from "@/lib/ThemeContext";
@@ -115,6 +116,9 @@ export default function AdminSettings() {
             fields={schoolFields}
           />
         )}
+
+        {/* Default Staff Onboarding Checklist */}
+        {school && <OnboardingChecklistSettingsCard school={school} />}
 
         {/* Appearance */}
         <Card className="border shadow-sm p-6">
