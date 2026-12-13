@@ -106,6 +106,7 @@ const roleNavSections = {
       items: [
         { label: "Attendance", icon: "fact_check", path: "/teacher/attendance" },
         { label: "My Attendance", icon: "schedule", path: "/teacher/my-attendance" },
+        { label: "My Onboarding", icon: "checklist", path: "/teacher/onboarding" },
         { label: "Grades", icon: "grade", path: "/teacher/grades" },
       ],
     },
