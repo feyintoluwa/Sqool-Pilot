@@ -68,6 +68,16 @@ async function buildSafeStatusPayload(svc: any, app: any) {
     ? [{ label: 'CV / Resume', file_name: 'Submitted CV', uploaded_at: app.created_at || '' }]
     : [];
 
+  const interviewDetails =
+    app.interview_details &&
+    (app.interview_details.date || app.interview_details.time || app.interview_details.location)
+      ? {
+          date: app.interview_details.date || '',
+          time: app.interview_details.time || '',
+          location: app.interview_details.location || '',
+        }
+      : null;
+
   return {
     reference_number: app.reference_number || '',
     applicant_name: app.applicant_name || '',
@@ -78,6 +88,7 @@ async function buildSafeStatusPayload(svc: any, app: any) {
     school_name: school?.name || 'School',
     school_slug: schoolSlug,
     school_logo_url: school?.logo_url || '',
+    interview_details: interviewDetails,
     timeline,
     requested_documents: requestedDocuments,
     uploaded_documents: uploadedDocuments,
