@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -36,6 +36,22 @@ export default function ApplicationsPipelineTab({
   const [dragOverStage, setDragOverStage] = useState(null);
   const [selectedAppId, setSelectedAppId] = useState(null);
   const [hireCandidate, setHireCandidate] = useState(null);
+  const retentionCheckedRef = useRef(false);
+
+  // Automatically enforce the school's rejected-applicant retention policy once per session
+  useEffect(() => {
+    if (!school?.id || retentionCheckedRef.current) return;
+    retentionCheckedRef.current = true;
+    base44.functions
+      .invoke("enforceRecruitmentRetention", { schoolId: school.id })
+      .then((res) => {
+        const count = res?.data?.anonymized_count || 0;
+        if (count > 0) {
+          qc.invalidateQueries({ queryKey: ["hr-applications", school.id] });
+        }
+      })
+      .catch(() => {});
+  }, [school?.id]);
 
   const vacancyById = useMemo(() => {
     const map = {};
@@ -133,6 +149,13 @@ export default function ApplicationsPipelineTab({
         note: `Moved from ${prevStage} to ${nextStage}`,
         changed_at: nowIso,
       });
+      base44.functions
+        .invoke("logApplicationAudit", {
+          applicationId: app.id,
+          action: "stage_changed",
+          details: `Changed stage from ${prevStage} to ${nextStage}`,
+        })
+        .catch(() => {});
 
       return { appId: app.id, nextStage };
     },
