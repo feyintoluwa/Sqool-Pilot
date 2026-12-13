@@ -1,4 +1,20 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { deleteObject, isR2Key } from '../../shared/r2Storage.ts';
+
+function collectApplicationR2Keys(app: any): string[] {
+  const keys = new Set<string>();
+  if (isR2Key(app.cv_file_url)) keys.add(app.cv_file_url);
+  if (Array.isArray(app.other_documents)) {
+    for (const u of app.other_documents) if (isR2Key(u)) keys.add(u);
+  }
+  if (Array.isArray(app.document_entries)) {
+    for (const d of app.document_entries) if (isR2Key(d?.file_url)) keys.add(d.file_url);
+  }
+  if (Array.isArray(app.requested_documents)) {
+    for (const d of app.requested_documents) if (isR2Key(d?.file_url)) keys.add(d.file_url);
+  }
+  return Array.from(keys);
+}
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -53,6 +69,10 @@ export default async function (req: Request): Promise<Response> {
       const refDateStr = app.updated_date || app.created_at || app.created_date;
       const refMs = refDateStr ? Date.parse(refDateStr) : 0;
       if (!refMs || refMs > cutoffMs) continue;
+
+      // Delete stored applicant files from Cloudflare R2 before clearing references
+      const r2Keys = collectApplicationR2Keys(app);
+      await Promise.all(r2Keys.map((k) => deleteObject(k)));
 
       await svc.entities.Application.update(app.id, {
         applicant_name: 'Anonymized Applicant',
