@@ -28,6 +28,29 @@ export async function fetchPublicCareers(payload = {}, { force = false } = {}) {
   }
 }
 
+export async function submitVacancyReport({
+  vacancyId,
+  reason,
+  details = "",
+  reporterEmail = "",
+}) {
+  const res = await base44.functions.invoke("reportPublicVacancy", {
+    vacancyId,
+    reason,
+    details,
+    reporterEmail,
+  });
+  return res?.data ?? res;
+}
+
+export const REPORT_REASON_OPTIONS = [
+  { value: "scam_or_fraud", label: "Suspected scam or fraudulent job" },
+  { value: "misleading_details", label: "Misleading or inaccurate details" },
+  { value: "expired_or_fake", label: "Fake or already filled position" },
+  { value: "inappropriate_content", label: "Inappropriate or offensive content" },
+  { value: "other", label: "Other issue" },
+];
+
 export const CONTRACT_LABELS = {
   "full-time": "Full-time",
   "part-time": "Part-time",
