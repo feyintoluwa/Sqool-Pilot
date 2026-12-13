@@ -42,6 +42,9 @@ export default function ApplicationStatus() {
   const [uploadingId, setUploadingId] = useState("");
   const [uploadError, setUploadError] = useState("");
   const [uploadSuccess, setUploadSuccess] = useState("");
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingData, setDeletingData] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
 
   useDocumentMeta(
     statusData
@@ -120,6 +123,32 @@ export default function ApplicationStatus() {
     }
   };
 
+  const handleDeleteMyData = async () => {
+    setDeleteError("");
+    setDeletingData(true);
+    try {
+      const res = await base44.functions.invoke("publicApplicationStatus", {
+        action: "request_deletion",
+        token,
+      });
+      const data = res?.data ?? res;
+      setStatusData((prev) => ({
+        ...prev,
+        ...data,
+        anonymized: true,
+      }));
+      setConfirmDeleteOpen(false);
+    } catch (err) {
+      setDeleteError(
+        err?.response?.data?.error ||
+          err?.message ||
+          "Could not process your deletion request. Please try again."
+      );
+    } finally {
+      setDeletingData(false);
+    }
+  };
+
   const currentStageIndex = statusData ? STAGE_ORDER.indexOf(statusData.stage) : -1;
   const requestedDocs = Array.isArray(statusData?.requested_documents)
     ? statusData.requested_documents
@@ -176,6 +205,28 @@ export default function ApplicationStatus() {
                 >
                   Try again
                 </button>
+              </div>
+            </Container>
+          </section>
+        ) : statusData?.anonymized ? (
+          <section className="py-16 sm:py-24">
+            <Container>
+              <div className="max-w-lg mx-auto border border-border bg-surface p-6 sm:p-8 space-y-3">
+                <Eyebrow>Data Erased</Eyebrow>
+                <h1 className="text-xl font-semibold text-ink sm:text-2xl">
+                  Your application data has been deleted
+                </h1>
+                <p className="text-sm leading-relaxed text-muted-foreground">
+                  Personal details, documents, and answers for application{" "}
+                  <strong className="text-ink">{statusData.reference_number}</strong> have been
+                  permanently anonymized and removed.
+                </p>
+                <Link
+                  to="/jobs"
+                  className="mt-2 inline-flex items-center border border-[#0A52D4] bg-[#0A52D4] px-4 py-2.5 text-xs font-semibold uppercase tracking-wider text-white hover:bg-[#0842B0]"
+                >
+                  Browse open jobs
+                </Link>
               </div>
             </Container>
           </section>
@@ -325,7 +376,7 @@ export default function ApplicationStatus() {
                           : "All requested documents uploaded"}
                       </h2>
                       <p className="mt-1 text-xs text-amber-900/90">
-                        Accepted formats: PDF, DOC, DOCX, JPG, or PNG (max 5MB).
+                        Accepted formats: PDF, DOCX, JPG, or PNG only (max 5 MB per file).
                       </p>
                     </div>
 
@@ -457,6 +508,59 @@ export default function ApplicationStatus() {
                     </ul>
                   </div>
                 )}
+                {/* Applicant Data Deletion Request */}
+                <div className="border border-border bg-surface p-5 space-y-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <p className="text-xs font-semibold text-ink">
+                        Your Privacy &amp; Data Rights
+                      </p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        You may withdraw your application and erase your personal data at any time.
+                      </p>
+                    </div>
+                    {!confirmDeleteOpen && (
+                      <button
+                        type="button"
+                        onClick={() => setConfirmDeleteOpen(true)}
+                        className="text-xs font-semibold text-red-700 hover:underline"
+                      >
+                        Request deletion of my data
+                      </button>
+                    )}
+                  </div>
+
+                  {confirmDeleteOpen && (
+                    <div className="border border-red-300 bg-red-50/70 p-4 space-y-3">
+                      <p className="text-xs text-red-950 leading-relaxed">
+                        <strong>Confirm permanent deletion:</strong> This will immediately erase
+                        your name, contact details, CV, uploaded documents, and screening answers
+                        from this application. This cannot be undone.
+                      </p>
+                      {deleteError && (
+                        <p className="text-xs font-medium text-red-700">{deleteError}</p>
+                      )}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={deletingData}
+                          onClick={handleDeleteMyData}
+                          className="border border-red-700 bg-red-700 px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-white hover:bg-red-800 disabled:opacity-60"
+                        >
+                          {deletingData ? "Deleting..." : "Yes, Delete My Data"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deletingData}
+                          onClick={() => setConfirmDeleteOpen(false)}
+                          className="border border-border-strong bg-background px-3.5 py-2 text-xs font-semibold uppercase tracking-wider text-ink"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </Container>
           </section>
