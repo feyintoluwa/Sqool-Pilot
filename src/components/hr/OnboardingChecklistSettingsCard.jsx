@@ -20,6 +20,9 @@ export default function OnboardingChecklistSettingsCard({ school }) {
   const [items, setItems] = useState(DEFAULT_ONBOARDING_CHECKLIST);
   const [newItem, setNewItem] = useState("");
   const [saving, setSaving] = useState(false);
+  const [retentionMonths, setRetentionMonths] = useState(12);
+  const [savingRetention, setSavingRetention] = useState(false);
+  const [runningCleanup, setRunningCleanup] = useState(false);
 
   useEffect(() => {
     if (
@@ -30,7 +33,8 @@ export default function OnboardingChecklistSettingsCard({ school }) {
     } else {
       setItems(DEFAULT_ONBOARDING_CHECKLIST);
     }
-  }, [school?.id, school?.onboarding_checklist_template]);
+    setRetentionMonths(Number(school?.recruitment_retention_months) || 12);
+  }, [school?.id, school?.onboarding_checklist_template, school?.recruitment_retention_months]);
 
   if (!school) return null;
 
@@ -70,7 +74,45 @@ export default function OnboardingChecklistSettingsCard({ school }) {
     }
   };
 
+  const handleSaveRetention = async () => {
+    const months = Math.min(Math.max(Number(retentionMonths) || 12, 1), 60);
+    setSavingRetention(true);
+    try {
+      await base44.entities.School.update(school.id, {
+        recruitment_retention_months: months,
+      });
+      setRetentionMonths(months);
+      toast.success(`Recruitment data retention set to ${months} months`);
+      qc.invalidateQueries({ queryKey: ["school"] });
+    } catch {
+      toast.error("Could not save retention setting.");
+    } finally {
+      setSavingRetention(false);
+    }
+  };
+
+  const handleRunCleanup = async () => {
+    setRunningCleanup(true);
+    try {
+      const res = await base44.functions.invoke("enforceRecruitmentRetention", {
+        schoolId: school.id,
+      });
+      const count = res?.data?.anonymized_count || 0;
+      toast.success(
+        count > 0
+          ? `Anonymized ${count} expired rejected ${count === 1 ? "application" : "applications"}.`
+          : "No rejected applications past the retention period."
+      );
+      qc.invalidateQueries({ queryKey: ["hr-applications", school.id] });
+    } catch {
+      toast.error("Could not run retention cleanup.");
+    } finally {
+      setRunningCleanup(false);
+    }
+  };
+
   return (
+    <div className="space-y-5">
     <Card id="onboarding-checklist" className="border shadow-sm p-6 rounded-none space-y-4">
       <div>
         <h3 className="font-semibold text-foreground">Default Staff Onboarding Checklist</h3>
@@ -135,5 +177,50 @@ export default function OnboardingChecklistSettingsCard({ school }) {
         </button>
       </div>
     </Card>
+
+    <Card id="recruitment-retention" className="border shadow-sm p-6 rounded-none space-y-4">
+      <div>
+        <h3 className="font-semibold text-foreground">Recruitment Data Retention</h3>
+        <p className="text-sm text-muted-foreground mt-0.5">
+          Automatically anonymize rejected applicants&apos; personal data and documents after this period (NDPR compliance).
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label htmlFor="retention-months" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          Retain rejected applications for
+        </label>
+        <input
+          id="retention-months"
+          type="number"
+          min="1"
+          max="60"
+          value={retentionMonths}
+          onChange={(e) => setRetentionMonths(e.target.value)}
+          className="h-9 w-24 border border-border bg-background px-3 text-sm font-semibold rounded-none"
+        />
+        <span className="text-sm text-muted-foreground">months (default: 12)</span>
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border">
+        <button
+          type="button"
+          disabled={runningCleanup}
+          onClick={handleRunCleanup}
+          className="px-3.5 py-2 border border-border bg-background text-xs font-semibold uppercase tracking-wider hover:border-primary hover:text-primary disabled:opacity-60 rounded-none"
+        >
+          {runningCleanup ? "Running..." : "Run Retention Cleanup Now"}
+        </button>
+        <button
+          type="button"
+          disabled={savingRetention}
+          onClick={handleSaveRetention}
+          className="px-4 py-2 bg-[#0A52D4] text-white text-xs font-semibold uppercase tracking-wider hover:bg-[#0842B0] disabled:opacity-60 rounded-none"
+        >
+          {savingRetention ? "Saving..." : "Save Retention Policy"}
+        </button>
+      </div>
+    </Card>
+    </div>
   );
 }
