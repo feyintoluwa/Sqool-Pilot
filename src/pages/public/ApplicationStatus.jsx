@@ -257,6 +257,59 @@ export default function ApplicationStatus() {
                   </dl>
                 </div>
 
+                {/* Scheduled Interview Details */}
+                {statusData.interview_details && (
+                  <div className="border border-[#0A52D4]/40 bg-[#0A52D4]/[0.04] p-5 sm:p-6 space-y-3">
+                    <div>
+                      <p className="label-mono text-[11px] font-semibold uppercase tracking-wider text-[#0A52D4]">
+                        Interview Scheduled
+                      </p>
+                      <h2 className="mt-0.5 text-base font-semibold text-ink">
+                        Your Interview Details
+                      </h2>
+                    </div>
+                    <dl className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-[#0A52D4]/20 pt-3.5 text-xs">
+                      <div>
+                        <dt className="uppercase tracking-wider text-muted-foreground text-[10px]">
+                          Date
+                        </dt>
+                        <dd className="mt-1 font-semibold text-ink">
+                          {statusData.interview_details.date
+                            ? formatDateTime(`${statusData.interview_details.date}T00:00:00`)
+                            : "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="uppercase tracking-wider text-muted-foreground text-[10px]">
+                          Time
+                        </dt>
+                        <dd className="mt-1 font-semibold text-ink">
+                          {statusData.interview_details.time || "—"}
+                        </dd>
+                      </div>
+                      <div>
+                        <dt className="uppercase tracking-wider text-muted-foreground text-[10px]">
+                          Venue / Link
+                        </dt>
+                        <dd className="mt-1 font-semibold text-ink break-words">
+                          {/^https?:\/\//i.test(statusData.interview_details.location || "") ? (
+                            <a
+                              href={statusData.interview_details.location}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-[#0A52D4] hover:underline"
+                            >
+                              Join Interview Link ↗
+                            </a>
+                          ) : (
+                            statusData.interview_details.location || "—"
+                          )}
+                        </dd>
+                      </div>
+                    </dl>
+                  </div>
+                )}
+
                 {/* Missing / Requested Documents Section */}
                 {requestedDocs.length > 0 && (
                   <div className="border border-amber-300 bg-amber-50/60 p-5 sm:p-6 space-y-4">
