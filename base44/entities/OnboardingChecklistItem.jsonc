@@ -19,7 +19,8 @@
       "enum": [
         "pending",
         "submitted",
-        "approved"
+        "approved",
+        "rejected"
       ],
       "default": "pending",
       "description": "Verification status of the onboarding item"
@@ -27,6 +28,34 @@
     "file_url": {
       "type": "string",
       "description": "Uploaded file URL for this onboarding item"
+    },
+    "file_name": {
+      "type": "string",
+      "description": "Original filename of the uploaded onboarding document"
+    },
+    "submission_note": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional text submitted by the new hire (e.g. referee details or N/A note)"
+    },
+    "review_note": {
+      "type": "string",
+      "maxLength": 500,
+      "description": "Feedback from admin when approving or rejecting an item"
+    },
+    "submitted_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the staff member submitted this item"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "Admin who approved or rejected this item"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the admin reviewed this item"
     },
     "due_date": {
       "type": "string",
