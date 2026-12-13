@@ -122,8 +122,69 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (action === 'get') {
+      if (app.anonymized) {
+        const [vacancies, schools] = await Promise.all([
+          svc.entities.Vacancy.filter({ id: app.vacancy_id }).catch(() => []),
+          svc.entities.School.filter({ id: app.school_id }).catch(() => []),
+        ]);
+        return Response.json(
+          {
+            anonymized: true,
+            reference_number: app.reference_number || '',
+            vacancy_title: vacancies?.[0]?.title || 'Vacancy',
+            school_name: schools?.[0]?.name || 'School',
+            anonymized_at: app.anonymized_at || app.deletion_requested_at || '',
+          },
+          { status: 200 }
+        );
+      }
       const payload = await buildSafeStatusPayload(svc, app);
       return Response.json(payload, { status: 200 });
+    }
+
+    if (action === 'request_deletion') {
+      const nowIso = new Date().toISOString();
+      await svc.entities.Application.update(app.id, {
+        applicant_name: 'Deleted by Applicant',
+        email: 'deleted@applicant.local',
+        phone: '',
+        normalized_email: '',
+        normalized_phone: '',
+        qualification: '',
+        subjects_can_teach: [],
+        cover_note: '',
+        screening_answers: [],
+        cv_file_url: '',
+        other_documents: [],
+        document_entries: [],
+        requested_documents: [],
+        internal_notes: [],
+        interview_details: null,
+        anonymized: true,
+        anonymized_at: nowIso,
+        deletion_requested_at: nowIso,
+      });
+
+      await svc.entities.ApplicationAuditLog.create({
+        application_id: app.id,
+        school_id: app.school_id,
+        actor_user_id: 'applicant',
+        actor_email: 'applicant-self-service',
+        actor_role: 'applicant',
+        action: 'deletion_requested',
+        details: 'Applicant requested erasure of their personal data via status link; personal data anonymized immediately',
+        created_at: nowIso,
+      }).catch(() => {});
+
+      return Response.json(
+        {
+          success: true,
+          anonymized: true,
+          reference_number: app.reference_number || '',
+          anonymized_at: nowIso,
+        },
+        { status: 200 }
+      );
     }
 
     if (action === 'attach_document') {
