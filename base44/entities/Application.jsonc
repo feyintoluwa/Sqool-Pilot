@@ -264,6 +264,11 @@
       "type": "string",
       "format": "date-time",
       "description": "ISO timestamp when the applicant requested deletion of their data"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [

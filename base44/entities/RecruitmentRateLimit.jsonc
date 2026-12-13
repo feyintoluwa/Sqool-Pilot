@@ -20,6 +20,11 @@
       "type": "string",
       "format": "date-time",
       "description": "Lockout expiry timestamp if rate limit exceeded"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [

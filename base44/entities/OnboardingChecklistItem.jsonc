@@ -61,6 +61,11 @@
       "type": "string",
       "format": "date",
       "description": "Target completion due date"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [

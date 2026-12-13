@@ -45,6 +45,11 @@
       "type": "string",
       "format": "date-time",
       "description": "ISO timestamp when the OTP was created"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [
