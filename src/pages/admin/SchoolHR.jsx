@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
@@ -367,18 +367,6 @@ export default function SchoolHR() {
                 <Icon name="menu" style={{ fontSize: "20px" }} />
               </button>
             </div>
-          </div>
-
-          <div className="flex items-center gap-2 border-b border-white/20 pb-3 overflow-x-auto">
-            <span className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.6px] border border-white bg-white text-[#0A52D4] rounded-none shrink-0">
-              Hiring &amp; Onboarding
-            </span>
-            <Link
-              to="/admin/hr/staff-records"
-              className="px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.6px] border border-white/30 text-white/85 hover:bg-white/10 rounded-none shrink-0"
-            >
-              Staff Records &amp; Credentials
-            </Link>
           </div>
 
           <div className="flex items-end justify-between gap-3">
