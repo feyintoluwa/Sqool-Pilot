@@ -1,0 +1,117 @@
+{
+  "name": "ApplicationAuditLog",
+  "type": "object",
+  "properties": {
+    "application_id": {
+      "type": "string",
+      "description": "ID of the Application accessed or modified"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the School that owns the application"
+    },
+    "actor_user_id": {
+      "type": "string",
+      "description": "User ID of the person who performed the action"
+    },
+    "actor_email": {
+      "type": "string",
+      "description": "Email or label of the person who performed the action"
+    },
+    "actor_role": {
+      "type": "string",
+      "enum": [
+        "school_admin",
+        "super_admin_support",
+        "applicant",
+        "system"
+      ],
+      "description": "Role under which the access or change occurred"
+    },
+    "action": {
+      "type": "string",
+      "enum": [
+        "viewed",
+        "support_viewed",
+        "stage_changed",
+        "note_added",
+        "message_sent",
+        "document_requested",
+        "hired",
+        "anonymized",
+        "deletion_requested"
+      ],
+      "description": "Type of access or change recorded"
+    },
+    "details": {
+      "type": "string",
+      "maxLength": 600,
+      "description": "Summary of what was viewed or changed (including support reason for super admin views)"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp of the audit event"
+    }
+  },
+  "required": [
+    "application_id",
+    "school_id",
+    "actor_role",
+    "action"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
