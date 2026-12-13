@@ -1,4 +1,9 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import {
+  enforceRateLimits,
+  extractClientIp,
+  MAX_FILES_PER_APPLICATION,
+} from '../../shared/recruitmentSecurity.ts';
 
 function normalizeEmail(value: unknown): string {
   return String(value || '').trim().toLowerCase();
@@ -129,6 +134,37 @@ export default async function (req: Request): Promise<Response> {
       return Response.json(
         { error: 'Please enter the 6-digit verification code sent to your email.' },
         { status: 400 }
+      );
+    }
+
+    // Enforce maximum number of files per application (1 CV + up to 5 supporting docs)
+    const totalFiles = 1 + documentEntries.length;
+    if (totalFiles > MAX_FILES_PER_APPLICATION) {
+      return Response.json(
+        {
+          error: `Maximum of ${MAX_FILES_PER_APPLICATION} files per application allowed (1 CV and up to ${
+            MAX_FILES_PER_APPLICATION - 1
+          } supporting documents).`,
+        },
+        { status: 400 }
+      );
+    }
+
+    // Enforce per-IP, per-email, and per-phone rate limits on submission
+    const clientIp = extractClientIp(req);
+    const rate = await enforceRateLimits(base44, [
+      { scope: 'submit:ip', identifier: clientIp, maxAttempts: 15, windowMinutes: 15, lockMinutes: 15 },
+      { scope: 'submit:email', identifier: normalizedEmail, maxAttempts: 5, windowMinutes: 15, lockMinutes: 15 },
+      { scope: 'submit:phone', identifier: normalizedPhone, maxAttempts: 5, windowMinutes: 15, lockMinutes: 15 },
+    ]);
+    if (rate.blocked) {
+      return Response.json(
+        {
+          error: `Too many submission attempts. Please wait ${rate.retryAfterMinutes} minute${
+            rate.retryAfterMinutes === 1 ? '' : 's'
+          } and try again.`,
+        },
+        { status: 429 }
       );
     }
 
