@@ -249,6 +249,21 @@
       "type": "string",
       "format": "date-time",
       "description": "ISO timestamp when this applicant was hired"
+    },
+    "anonymized": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether personal data has been anonymized/erased due to retention policy or applicant deletion request"
+    },
+    "anonymized_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when personal data was anonymized"
+    },
+    "deletion_requested_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the applicant requested deletion of their data"
     }
   },
   "required": [
@@ -282,23 +297,14 @@
       ]
     },
     "read": {
-      "$or": [
+      "$and": [
         {
           "user_condition": {
-            "role": "admin"
+            "data.app_role": "admin"
           }
         },
         {
-          "$and": [
-            {
-              "user_condition": {
-                "data.app_role": "admin"
-              }
-            },
-            {
-              "data.school_id": "{{user.data.school_id}}"
-            }
-          ]
+          "data.school_id": "{{user.data.school_id}}"
         }
       ]
     },
