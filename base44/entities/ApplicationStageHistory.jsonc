@@ -1,0 +1,143 @@
+{
+  "name": "ApplicationStageHistory",
+  "type": "object",
+  "properties": {
+    "application_id": {
+      "type": "string",
+      "description": "ID of the Application whose stage changed"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school owning this application (for strict RLS scoping)"
+    },
+    "from_stage": {
+      "type": "string",
+      "enum": [
+        "",
+        "applied",
+        "shortlisted",
+        "interview",
+        "offer",
+        "hired",
+        "rejected"
+      ],
+      "description": "Previous recruitment stage"
+    },
+    "to_stage": {
+      "type": "string",
+      "enum": [
+        "applied",
+        "shortlisted",
+        "interview",
+        "offer",
+        "hired",
+        "rejected"
+      ],
+      "description": "New recruitment stage"
+    },
+    "changed_by": {
+      "type": "string",
+      "description": "Email or name of the school admin who changed the stage"
+    },
+    "note": {
+      "type": "string",
+      "description": "Optional recruiter note or reason for the stage transition"
+    },
+    "changed_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the stage change occurred"
+    }
+  },
+  "required": [
+    "application_id",
+    "school_id",
+    "to_stage"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
