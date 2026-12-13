@@ -1,0 +1,79 @@
+{
+  "name": "ApplicationVerification",
+  "type": "object",
+  "properties": {
+    "vacancy_id": {
+      "type": "string",
+      "description": "ID of the Vacancy being applied for"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school owning the vacancy"
+    },
+    "normalized_email": {
+      "type": "string",
+      "description": "Lowercase trimmed applicant email"
+    },
+    "normalized_phone": {
+      "type": "string",
+      "description": "Normalized applicant phone number"
+    },
+    "code_hash": {
+      "type": "string",
+      "description": "SHA-256 hash of salt + 6-digit OTP code"
+    },
+    "salt": {
+      "type": "string",
+      "description": "Random hex salt for the OTP hash"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the OTP expires"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of failed verification attempts"
+    },
+    "used": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this OTP has already been consumed"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when the OTP was created"
+    }
+  },
+  "required": [
+    "vacancy_id",
+    "normalized_email",
+    "code_hash",
+    "salt",
+    "expires_at"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
