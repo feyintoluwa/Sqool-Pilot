@@ -47,20 +47,32 @@ export default async function(req: Request): Promise<Response> {
 
     // 4. Check if teacher record already exists for this email in this school
     const existingTeachers = await base44.asServiceRole.entities.Teacher.filter({ email: user.email, school_id: school.id });
+    let teacher;
     if (existingTeachers.length > 0) {
-      return Response.json({ error: 'You are already registered as a teacher in this school', field: 'inviteCode' }, { status: 400 });
+      const existing = existingTeachers[0];
+      // If pre-created during HR hiring (no user_id linked yet), link this user account to it
+      if (!existing.user_id) {
+        teacher = await base44.asServiceRole.entities.Teacher.update(existing.id, {
+          user_id: user.id,
+          invitation_code: codeRecord.code,
+          status: 'active',
+          ...(phone && !existing.phone ? { phone } : {}),
+        });
+      } else {
+        return Response.json({ error: 'You are already registered as a teacher in this school', field: 'inviteCode' }, { status: 400 });
+      }
+    } else {
+      // 5. Create teacher record
+      teacher = await base44.asServiceRole.entities.Teacher.create({
+        full_name: teacherName,
+        email: user.email,
+        phone: phone || undefined,
+        school_id: school.id,
+        user_id: user.id,
+        invitation_code: codeRecord.code,
+        status: 'active',
+      });
     }
-
-    // 5. Create teacher record
-    const teacher = await base44.asServiceRole.entities.Teacher.create({
-      full_name: teacherName,
-      email: user.email,
-      phone: phone || undefined,
-      school_id: school.id,
-      user_id: user.id,
-      invitation_code: codeRecord.code,
-      status: 'active',
-    });
 
     // 6. Mark invite code as used
     await base44.asServiceRole.entities.InvitationCode.update(codeRecord.id, {
