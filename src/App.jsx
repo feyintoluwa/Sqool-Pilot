@@ -2,7 +2,7 @@ import { Toaster } from "@/components/ui/toaster";
 import { Toaster as SonnerToaster } from "sonner";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { queryClientInstance } from "@/lib/query-client";
-import { BrowserRouter as Router, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter as Router, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import PageNotFound from "./lib/PageNotFound";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import { AuthorizationProvider, useAuthorization } from "@/lib/authorization/AuthorizationContext";
@@ -59,6 +59,10 @@ const About = lazy(() => import("./pages/About"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Terms = lazy(() => import("./pages/Terms"));
 const Privacy = lazy(() => import("./pages/Privacy"));
+const PublicCareersIndex = lazy(() => import("./pages/public/PublicCareersIndex"));
+const SchoolCareers = lazy(() => import("./pages/public/SchoolCareers"));
+const VacancyDetail = lazy(() => import("./pages/public/VacancyDetail"));
+const EmbedCareers = lazy(() => import("./pages/public/EmbedCareers"));
 
 // Auth
 const Login = lazy(() => import("./pages/Login"));
@@ -256,19 +260,65 @@ const AuthenticatedApp = () => {
   );
 };
 
+function EmbedSpinner() {
+  return (
+    <div className="flex items-center justify-center p-8 bg-white">
+      <Loader2 className="h-5 w-5 animate-spin text-slate-400" />
+    </div>
+  );
+}
+
+function AppShellRouter() {
+  const { pathname } = useLocation();
+
+  // Minimal embed route: no auth waterfall, no Sqool Pilot nav, no cookie banner
+  if (pathname.startsWith("/embed/careers/")) {
+    return (
+      <Suspense fallback={<EmbedSpinner />}>
+        <Routes>
+          <Route path="/embed/careers/:schoolSlug" element={<EmbedCareers />} />
+          <Route path="*" element={<PageNotFound />} />
+        </Routes>
+      </Suspense>
+    );
+  }
+
+  // Public careers routes: fast first paint on weak networks without waiting on auth
+  if (pathname === "/careers" || pathname.startsWith("/careers/")) {
+    return (
+      <>
+        <Suspense fallback={<DefaultSpinner />}>
+          <Routes>
+            <Route path="/careers" element={<PublicCareersIndex />} />
+            <Route path="/careers/:schoolSlug" element={<SchoolCareers />} />
+            <Route path="/careers/:schoolSlug/:vacancyId" element={<VacancyDetail />} />
+            <Route path="*" element={<PageNotFound />} />
+          </Routes>
+        </Suspense>
+        <NetworkStatusToast />
+        <CookieConsentBanner />
+      </>
+    );
+  }
+
+  return (
+    <AuthProvider>
+      <QueryClientProvider client={queryClientInstance}>
+        <AuthenticatedApp />
+        <Toaster />
+        <SonnerToaster position="top-right" richColors closeButton />
+        <NetworkStatusToast />
+        <CookieConsentBanner />
+      </QueryClientProvider>
+    </AuthProvider>
+  );
+}
+
 function App() {
   return (
     <ThemeProvider>
       <Router>
-        <AuthProvider>
-          <QueryClientProvider client={queryClientInstance}>
-            <AuthenticatedApp />
-            <Toaster />
-            <SonnerToaster position="top-right" richColors closeButton />
-            <NetworkStatusToast />
-            <CookieConsentBanner />
-          </QueryClientProvider>
-        </AuthProvider>
+        <AppShellRouter />
       </Router>
     </ThemeProvider>
   );
