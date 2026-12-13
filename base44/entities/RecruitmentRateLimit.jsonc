@@ -1,0 +1,50 @@
+{
+  "name": "RecruitmentRateLimit",
+  "type": "object",
+  "properties": {
+    "key": {
+      "type": "string",
+      "description": "Hashed bucket key (action + ip/email/phone)"
+    },
+    "attempts": {
+      "type": "number",
+      "default": 0,
+      "description": "Number of requests in current window"
+    },
+    "window_started_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Start of current sliding window"
+    },
+    "locked_until": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Lockout expiry timestamp if rate limit exceeded"
+    }
+  },
+  "required": [
+    "key"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
