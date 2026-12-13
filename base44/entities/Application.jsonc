@@ -240,6 +240,15 @@
       "type": "string",
       "format": "date-time",
       "description": "ISO timestamp when the application was submitted"
+    },
+    "hired_teacher_id": {
+      "type": "string",
+      "description": "ID of the Teacher record created when this applicant was hired"
+    },
+    "hired_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "ISO timestamp when this applicant was hired"
     }
   },
   "required": [
