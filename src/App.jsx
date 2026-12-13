@@ -65,6 +65,7 @@ const SchoolCareers = lazy(() => import("./pages/public/SchoolCareers"));
 const VacancyDetail = lazy(() => import("./pages/public/VacancyDetail"));
 const EmbedCareers = lazy(() => import("./pages/public/EmbedCareers"));
 const JobBoard = lazy(() => import("./pages/public/JobBoard"));
+const ApplicationStatus = lazy(() => import("./pages/public/ApplicationStatus"));
 
 // Auth
 const Login = lazy(() => import("./pages/Login"));
@@ -286,11 +287,12 @@ function AppShellRouter() {
     );
   }
 
-  // Public careers & job board routes: fast first paint on weak networks without waiting on auth
+  // Public careers, job board & application status routes: fast first paint without waiting on auth
   if (
     pathname === "/jobs" ||
     pathname === "/careers" ||
-    pathname.startsWith("/careers/")
+    pathname.startsWith("/careers/") ||
+    pathname.startsWith("/application-status/")
   ) {
     return (
       <>
@@ -300,6 +302,7 @@ function AppShellRouter() {
             <Route path="/careers" element={<PublicCareersIndex />} />
             <Route path="/careers/:schoolSlug" element={<SchoolCareers />} />
             <Route path="/careers/:schoolSlug/:vacancyId" element={<VacancyDetail />} />
+            <Route path="/application-status/:token" element={<ApplicationStatus />} />
             <Route path="*" element={<PageNotFound />} />
           </Routes>
         </Suspense>
