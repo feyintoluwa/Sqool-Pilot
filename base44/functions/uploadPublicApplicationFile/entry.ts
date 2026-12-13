@@ -1,7 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import {
+  ALLOWED_UPLOAD_EXTENSIONS,
+  enforceRateLimits,
+  extractClientIp,
+  MAX_FILE_BYTES,
+  MAX_FILES_PER_APPLICATION,
+  validateFileMagicBytes,
+} from '../../shared/recruitmentSecurity.ts';
 
-const MAX_FILE_BYTES = 5 * 1024 * 1024; // 5MB
-const ALLOWED_EXTENSIONS = new Set(['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'webp']);
 const BASE64_ALPHABET = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
 
 function base64ToBytes(input: string): Uint8Array {
@@ -48,10 +54,26 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
-    if (!ALLOWED_EXTENSIONS.has(ext)) {
+    if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
       return Response.json(
-        { error: 'Unsupported file type. Please upload PDF, DOC, DOCX, JPG, or PNG.' },
+        { error: 'Unsupported file type. Only PDF, DOCX, JPG, and PNG files are allowed.' },
         { status: 400 }
+      );
+    }
+
+    // Per-IP rate limit on uploads
+    const clientIp = extractClientIp(req);
+    const rate = await enforceRateLimits(base44, [
+      { scope: 'upload:ip', identifier: clientIp, maxAttempts: 30, windowMinutes: 15, lockMinutes: 15 },
+    ]);
+    if (rate.blocked) {
+      return Response.json(
+        {
+          error: `Too many file uploads. Please wait ${rate.retryAfterMinutes} minute${
+            rate.retryAfterMinutes === 1 ? '' : 's'
+          } and try again.`,
+        },
+        { status: 429 }
       );
     }
 
@@ -63,8 +85,20 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Invalid status token.' }, { status: 403 });
       }
       const apps = await svc.entities.Application.filter({ status_token: statusToken });
-      if (!apps || apps.length === 0) {
+      const app = (apps || [])[0];
+      if (!app) {
         return Response.json({ error: 'Application not found.' }, { status: 404 });
+      }
+      const existingCount =
+        (app.cv_file_url ? 1 : 0) +
+        (Array.isArray(app.other_documents) ? app.other_documents.length : 0);
+      if (existingCount >= MAX_FILES_PER_APPLICATION) {
+        return Response.json(
+          {
+            error: `Maximum of ${MAX_FILES_PER_APPLICATION} files per application reached.`,
+          },
+          { status: 400 }
+        );
       }
     } else {
       const vacancies = await svc.entities.Vacancy.filter({ id: vacancyId });
@@ -82,7 +116,16 @@ export default async function (req: Request): Promise<Response> {
     }
     if (bytes.length > MAX_FILE_BYTES) {
       return Response.json(
-        { error: 'File is too large. Maximum allowed size is 5MB.' },
+        { error: 'File is too large. Maximum allowed size is 5 MB per file.' },
+        { status: 400 }
+      );
+    }
+    if (!validateFileMagicBytes(bytes, ext)) {
+      return Response.json(
+        {
+          error:
+            'File content does not match an allowed format. Please upload a valid PDF, DOCX, JPG, or PNG file.',
+        },
         { status: 400 }
       );
     }
