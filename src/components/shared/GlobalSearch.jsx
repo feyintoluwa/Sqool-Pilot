@@ -144,7 +144,7 @@ export default function GlobalSearch({ renderTrigger, disableShortcut = false } 
   return (
     <div className="fixed inset-0 z-50 flex items-start justify-center pt-[10vh] px-4" onClick={() => setOpen(false)}>
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" />
+      <div className="absolute inset-0 bg-[#191B23]/55" />
 
       {/* Panel */}
       <div
