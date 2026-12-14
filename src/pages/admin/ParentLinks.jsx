@@ -56,6 +56,8 @@ export default function ParentLinks() {
   const [statusFilter, setStatusFilter] = useState("all"); // "all" | "linked" | "unlinked"
   const [visibleLimit, setVisibleLimit] = useState(50);
   const [form, setForm] = useState({ parent_email: "", student_id: "", relationship: "Guardian" });
+  const [studentQuery, setStudentQuery] = useState("");
+  const [studentListOpen, setStudentListOpen] = useState(false);
 
   // Bulk / single invite generator state
   const [inviteTargetMode, setInviteTargetMode] = useState("student");
@@ -349,8 +351,28 @@ export default function ParentLinks() {
       student_id: student?.id || "",
       relationship: "Guardian",
     });
+    setStudentQuery(student?.full_name || "");
+    setStudentListOpen(false);
     setShowDialog(true);
   };
+
+  const modalFilteredStudents = useMemo(() => {
+    const q = studentQuery.trim().toLowerCase();
+    if (!q) return activeStudents.slice(0, 40);
+    return activeStudents
+      .filter((s) => {
+        const cls = classMap.get(s.class_id) || "";
+        return `${s.full_name || ""} ${s.admission_number || ""} ${cls}`
+          .toLowerCase()
+          .includes(q);
+      })
+      .slice(0, 40);
+  }, [activeStudents, studentQuery, classMap]);
+
+  const selectedModalStudent = useMemo(
+    () => activeStudents.find((s) => s.id === form.student_id) || null,
+    [activeStudents, form.student_id]
+  );
 
   const isLoading = loadingLinks || loadingStudents;
   const displayedRoster = filteredRoster.slice(0, visibleLimit);
@@ -457,6 +479,8 @@ export default function ParentLinks() {
                 type="button"
                 onClick={() => {
                   setForm({ parent_email: "", student_id: "", relationship: "Guardian" });
+                  setStudentQuery("");
+                  setStudentListOpen(false);
                   setShowDialog(true);
                 }}
                 className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100"
@@ -839,31 +863,108 @@ export default function ParentLinks() {
                   />
                 </div>
 
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col gap-1 relative">
                   <label
-                    htmlFor="link-student-select"
+                    htmlFor="link-student-search"
                     className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
                   >
                     STUDENT
                   </label>
-                  <select
-                    id="link-student-select"
-                    required
-                    value={form.student_id}
-                    onChange={(e) => setForm((f) => ({ ...f, student_id: e.target.value }))}
-                    className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
-                  >
-                    <option value="">Select student...</option>
-                    {activeStudents.map((s) => {
-                      const cls = classMap.get(s.class_id) || "";
-                      const meta = [s.admission_number, cls].filter(Boolean).join(" · ");
-                      return (
-                        <option key={s.id} value={s.id}>
-                          {meta ? `${s.full_name} — ${meta}` : s.full_name}
-                        </option>
-                      );
-                    })}
-                  </select>
+                  <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] focus-within:border-[#0A52D4] rounded-none">
+                    <MatIcon
+                      name="search"
+                      className="text-[#434654] dark:text-[#C3C6D7] pl-2.5 shrink-0"
+                      style={{ fontSize: "18px" }}
+                    />
+                    <input
+                      id="link-student-search"
+                      type="text"
+                      autoComplete="off"
+                      placeholder="Search student by name, ID, or class..."
+                      value={studentQuery}
+                      onFocus={() => setStudentListOpen(true)}
+                      onChange={(e) => {
+                        setStudentQuery(e.target.value);
+                        setStudentListOpen(true);
+                        if (form.student_id) {
+                          setForm((f) => ({ ...f, student_id: "" }));
+                        }
+                      }}
+                      className="w-full bg-transparent border-0 px-2.5 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:outline-none focus:ring-0 rounded-none"
+                    />
+                    {(studentQuery || form.student_id) && (
+                      <button
+                        type="button"
+                        aria-label="Clear student"
+                        onClick={() => {
+                          setStudentQuery("");
+                          setForm((f) => ({ ...f, student_id: "" }));
+                          setStudentListOpen(true);
+                        }}
+                        className="px-2 py-1 text-[#737686] hover:text-[#191B23] dark:hover:text-white shrink-0"
+                      >
+                        <MatIcon name="close" style={{ fontSize: "16px" }} />
+                      </button>
+                    )}
+                  </div>
+
+                  {selectedModalStudent && !studentListOpen && (
+                    <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[#0A52D4]/30 bg-[#DBE1FF]/40 dark:bg-[#0A52D4]/15 text-[12px]">
+                      <span className="font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                        {selectedModalStudent.full_name}
+                      </span>
+                      <span
+                        style={FONT_MONO}
+                        className="text-[11px] text-[#0A52D4] dark:text-[#B4C5FF] shrink-0"
+                      >
+                        {[selectedModalStudent.admission_number, classMap.get(selectedModalStudent.class_id)]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </div>
+                  )}
+
+                  {studentListOpen && (
+                    <div className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] max-h-48 overflow-y-auto divide-y divide-[#C3C6D7] dark:divide-[#434654] rounded-none">
+                      {modalFilteredStudents.length === 0 ? (
+                        <div className="px-3 py-3 text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                          No students match "{studentQuery}".
+                        </div>
+                      ) : (
+                        modalFilteredStudents.map((s) => {
+                          const cls = classMap.get(s.class_id) || "";
+                          const meta = [s.admission_number, cls].filter(Boolean).join(" · ");
+                          const isSelected = form.student_id === s.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => {
+                                setForm((f) => ({ ...f, student_id: s.id }));
+                                setStudentQuery(s.full_name || "");
+                                setStudentListOpen(false);
+                              }}
+                              className={`w-full text-left px-3 py-2 flex items-center justify-between gap-2 transition-colors rounded-none ${
+                                isSelected
+                                  ? "bg-[#DBE1FF]/60 dark:bg-[#0A52D4]/25 text-[#003CA4] dark:text-white"
+                                  : "hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] text-[#191B23] dark:text-[#E1E2ED]"
+                              }`}
+                            >
+                              <span className="text-[13px] font-semibold truncate">{s.full_name}</span>
+                              {meta && (
+                                <span
+                                  style={FONT_MONO}
+                                  className="text-[11px] text-[#434654] dark:text-[#C3C6D7] shrink-0"
+                                >
+                                  {meta}
+                                </span>
+                              )}
+                            </button>
+                          );
+                        })
+                      )}
+                    </div>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-1">
