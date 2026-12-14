@@ -1,29 +1,57 @@
-import { useState, Suspense } from "react";
-import { Outlet, useLocation } from "react-router-dom";
+import { useState, useEffect, useRef, Suspense } from "react";
+import { Outlet, useLocation, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 
-import { Menu, X, Calendar } from "@/lib/icons";
 import PageSkeleton from "@/components/shared/PageSkeleton";
-import { format } from "date-fns";
-import { Button } from "@/components/ui/button";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import Icon from "@/components/ui/icon";
 import Sidebar from "./Sidebar";
 import BottomTabBar from "./BottomTabBar";
 import AccessDenied from "@/components/admin/AccessDenied";
 import GlobalSearch from "@/components/shared/GlobalSearch";
+import NotificationPanel from "@/components/shared/NotificationPanel";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
+import { useNotifications } from "@/hooks/useNotifications";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
-import { useTheme } from "@/lib/ThemeContext";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { resolveRouteAccess, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 
+function getSchoolInitials(name) {
+  const words = String(name || "SP")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (words.length === 0) return "SP";
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return `${words[0][0]}${words[1][0]}`.toUpperCase();
+}
+
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
+  const mainRef = useRef(null);
   useRealtimeSync();
   const location = useLocation();
+  const navigate = useNavigate();
   const { context } = useAuthorization();
-  const { theme } = useTheme();
+  const { totalUnread } = useNotifications();
+
+  // Lock outer html/body scroll while inside the authenticated app shell so iOS
+  // Safari and standalone PWAs never rubber-band or shift the fixed header/bottom nav.
+  useEffect(() => {
+    document.documentElement.classList.add("app-shell-locked");
+    return () => {
+      document.documentElement.classList.remove("app-shell-locked");
+    };
+  }, []);
+
+  // Reset independent scroll container to the top whenever the user switches pages.
+  useEffect(() => {
+    if (mainRef.current) {
+      mainRef.current.scrollTop = 0;
+    }
+  }, [location.pathname]);
 
   // Shell, identity and permissions all come from the resolved context only.
   const role =
@@ -36,11 +64,9 @@ export default function DashboardLayout() {
           : context?.shell === "platform"
             ? "platform"
             : "parent";
-  const displayName = context?.display_name || "";
-  const userName = context?.display_name || "";
-  const userEmail = context?.email || "";
   const schoolName =
     context?.account_type === "platform_admin" ? "Sqool Pilot" : context?.school_name || "School";
+  const schoolInitials = getSchoolInitials(schoolName);
 
   // Sub-admins only reach the areas granted to them — direct links included
   const access = resolveRouteAccess(context, location.pathname);
@@ -68,91 +94,144 @@ export default function DashboardLayout() {
         location.pathname === "/parent/fees" ||
         location.pathname === "/parent/notices"));
 
-  // Synchronize the iOS status bar & safe-area backing surface with the active
-  // mobile header so there is zero visible seam on any authenticated route.
-  const statusBarColor = isAdminDashboard
-    ? "#0A52D4"
-    : theme === "dark"
-      ? "#0c1322"
-      : "#ffffff";
-  useStatusBarTint(statusBarColor);
+  // Always paint the iOS status bar & Dynamic Island solid Sqool Pilot Royal Blue (#0A52D4)
+  // across every authenticated dashboard so it blends seamlessly with the fixed mobile header.
+  useStatusBarTint("#0A52D4");
 
-  const _now = new Date();
-  const _hour = _now.getHours();
-  const greeting = _hour < 5 ? "Good evening" : _hour < 12 ? "Good morning" : _hour < 17 ? "Good afternoon" : "Good evening";
-  const firstName = (displayName || userName || "").trim().split(/\s+/)[0] || "there";
-  const todayStr = format(_now, "MMM d, yyyy");
-  const roleLabel = role === "admin" ?
-  SCHOOL_ROLE_LABELS[context?.role] || "Admin" :
-  role === "teacher" ? "Teacher" : role === "platform" ? "Platform" : "Parent";
-  // Small colored dot identifies the current portal
+  const roleLabel =
+    role === "admin"
+      ? SCHOOL_ROLE_LABELS[context?.role] || "Administration"
+      : role === "teacher"
+        ? "Faculty"
+        : role === "platform"
+          ? "Platform"
+          : "Guardian Portal";
+
+  const portalSubtitle =
+    role === "admin"
+      ? "Administration"
+      : role === "teacher"
+        ? "Faculty"
+        : role === "platform"
+          ? "Platform Admin"
+          : "Guardian Portal";
+
+  // Small colored dot identifies the current portal (hidden for school owner)
   const roleDotClass =
-  role === "admin" ? "bg-blue-500" :
-  role === "teacher" ? "bg-emerald-500" :
-  role === "platform" ? "bg-purple-500" :
-  "bg-amber-500";
+    role === "admin"
+      ? "bg-sky-300"
+      : role === "teacher"
+        ? "bg-emerald-300"
+        : role === "platform"
+          ? "bg-purple-300"
+          : "bg-amber-300";
+
+  const handleHeaderNotifications = () => {
+    if (role === "parent") {
+      navigate("/parent/notices");
+    } else {
+      setNotifOpen(true);
+    }
+  };
 
   return (
-    <div className="h-[100dvh] flex bg-background overflow-hidden">
-      {/* Opaque backing for the iOS status bar / Dynamic Island. It is painted with
-          the same colour as the header directly beneath it, so the app reads as one
-          continuous surface instead of a page sitting inside a separate container. */}
+    <div className="fixed inset-0 flex bg-[#F4F7FC] dark:bg-[#11131B] overflow-hidden">
+      {/* Opaque solid #0A52D4 backing for the iOS status bar / Dynamic Island */}
       <div className="status-bar-surface" aria-hidden="true" />
 
       <Sidebar role={role} isOpen={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
-      
+
       <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
-        {/* Mobile header (suppressed on Stitch Royal Blue pages which render their own full-bleed header) */}
-        {!isAdminDashboard && (
+        {/* Permanently fixed solid Royal Blue mobile top bar across ALL portals (zero blur/transparency) */}
         <header
-          className="lg:hidden sticky top-0 z-30 bg-card border-b border-border"
+          aria-label="Application header"
+          className={`lg:hidden fixed top-0 left-0 right-0 z-40 bg-[#0A52D4] text-white ${
+            isAdminDashboard ? "" : "border-b border-[#003CA4]"
+          }`}
           style={{
-            paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.625rem)",
-            paddingBottom: "0.75rem",
+            backgroundColor: "#0A52D4",
+            paddingTop: "env(safe-area-inset-top, 0px)",
             paddingLeft: "env(safe-area-inset-left, 0px)",
             paddingRight: "env(safe-area-inset-right, 0px)",
+            transform: "translate3d(0, 0, 0)",
+            WebkitTransform: "translate3d(0, 0, 0)",
+            backfaceVisibility: "hidden",
+            fontFamily: '"Instrument Sans", var(--font-inter), sans-serif',
           }}
         >
-          <div className="flex items-center gap-2 px-3">
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={() => setSidebarOpen((prev) => !prev)}
-              className={`transition-colors shrink-0 h-11 w-11 -ml-2 touch-manipulation active:scale-95 ${sidebarOpen ? "text-primary" : "hover:bg-muted"}`}
-              aria-label={sidebarOpen ? "Close menu" : "Open menu"}>
-              
-              {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </Button>
-            <div className="flex-1 min-w-0 flex items-center gap-2">
-              <AppHeaderLogo className="w-[42vw] max-w-56 h-auto shrink-0" />
-              {!(role === "admin" && context?.role === "owner") && (
-              <span
-                className={`shrink-0 h-2 w-2 rounded-full ${roleDotClass}`}
-                title={`${roleLabel} Portal`}
-                aria-label={`${roleLabel} Portal`}
-                role="img" />
-              )}
+          <div className="h-14 px-3.5 flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1">
+              <div className="w-8 h-8 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
+                <span className="text-[13px] leading-[16px] tracking-tight font-bold">
+                  {schoolInitials}
+                </span>
+              </div>
+              <div className="flex flex-col min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+                    {schoolName}
+                  </span>
+                  {!(role === "admin" && context?.role === "owner") && (
+                    <span
+                      className={`shrink-0 h-2 w-2 rounded-full ${roleDotClass}`}
+                      title={`${roleLabel} Portal`}
+                      aria-label={`${roleLabel} Portal`}
+                      role="img"
+                    />
+                  )}
+                </div>
+                <span className="text-[13px] leading-[18px] font-normal text-white truncate">
+                  {portalSubtitle}
+                </span>
+              </div>
             </div>
-            <GlobalSearch />
-            <img src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/9012c0d60_generated_image.png"
 
-            alt="Profile"
-            className="h-7 w-7 rounded-full shrink-0 object-cover" />
-            
-          </div>
-          <div className="px-3 pt-2">
-            <p className="text-2xl font-bold leading-tight text-foreground truncate">
-              {greeting}, <span className="uppercase">{firstName}</span>
-            </p>
-            <div className="flex items-center gap-1.5 mt-1 text-sm text-muted-foreground">
-              <Calendar className="h-3.5 w-3.5 shrink-0" />
-              <span>Today, {todayStr}</span>
+            <div className="flex items-center gap-1.5 shrink-0">
+              <GlobalSearch
+                disableShortcut
+                renderTrigger={({ openSearch }) => (
+                  <button
+                    type="button"
+                    onClick={openSearch}
+                    aria-label="Search"
+                    className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] active:bg-[#003CA4] transition-colors duration-100 touch-manipulation shrink-0"
+                  >
+                    <Icon name="search" style={{ fontSize: "20px" }} />
+                  </button>
+                )}
+              />
+
+              <div className="relative shrink-0">
+                <button
+                  type="button"
+                  onClick={handleHeaderNotifications}
+                  aria-label={totalUnread > 0 ? `Notifications, ${totalUnread} unread` : "Notifications"}
+                  className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] active:bg-[#003CA4] transition-colors duration-100 touch-manipulation shrink-0"
+                >
+                  <Icon name="notifications" style={{ fontSize: "20px" }} />
+                </button>
+                {totalUnread > 0 && (
+                  <span
+                    aria-hidden="true"
+                    className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#D97706] rounded-none pointer-events-none"
+                  />
+                )}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setSidebarOpen((prev) => !prev)}
+                aria-label={sidebarOpen ? "Close menu" : "Open menu"}
+                className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] active:bg-[#003CA4] transition-colors duration-100 touch-manipulation shrink-0"
+              >
+                <Icon name={sidebarOpen ? "close" : "menu"} style={{ fontSize: "20px" }} />
+              </button>
             </div>
           </div>
         </header>
-        )}
-        {/* Desktop header */}
-        <header className="hidden lg:flex items-center px-8 py-3 border-b border-border bg-card gap-4">
+
+        {/* Desktop header (unchanged) */}
+        <header className="hidden lg:flex items-center px-8 py-3 border-b border-border bg-card gap-4 shrink-0">
           <div className="shrink-0">
             <AppHeaderLogo className="w-64 h-auto" />
           </div>
@@ -160,15 +239,25 @@ export default function DashboardLayout() {
             <GlobalSearch />
           </div>
         </header>
-        <main className={`flex-1 overflow-y-auto overflow-x-hidden overscroll-y-none pb-[calc(4rem+env(safe-area-inset-bottom))] lg:pb-8 min-h-0 scrollbar-thin ${isAdminDashboard ? "p-0 lg:p-8 bg-[#F4F7FC] dark:bg-[#11131B]" : "p-4 sm:p-6 lg:p-8"}`}>
-          {/* No exit animation: the next page mounts immediately on navigation instead of
-              waiting for the previous one to fade out. */}
+
+        {/* Independent page scroll container between fixed top header and fixed bottom nav */}
+        <main
+          ref={mainRef}
+          data-mobile-fixed-shell="true"
+          data-standard-page={!isAdminDashboard ? "true" : undefined}
+          className={`flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain lg:pt-8 lg:pb-8 min-h-0 scrollbar-thin ${
+            isAdminDashboard
+              ? "px-0 lg:px-8 bg-[#F4F7FC] dark:bg-[#11131B]"
+              : "px-4 sm:px-6 lg:px-8 bg-background"
+          }`}
+        >
+          {/* No exit animation: the next page mounts immediately on navigation */}
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0.7 }}
             animate={{ opacity: 1 }}
-            transition={{ duration: 0.12, ease: "easeOut" }}>
-
+            transition={{ duration: 0.12, ease: "easeOut" }}
+          >
             <Suspense fallback={<PageSkeleton variant={isAdminDashboard ? "band" : "plain"} />}>
               {access.allowed ? (
                 <Outlet context={{ toggleSidebar: () => setSidebarOpen((prev) => !prev), sidebarOpen }} />
@@ -180,12 +269,16 @@ export default function DashboardLayout() {
         </main>
       </div>
 
-      {/* Bottom tab bar — mobile only */}
+      {/* Permanently fixed bottom tab bar — mobile only */}
       <BottomTabBar role={role} />
+
+      {/* Mobile header notifications drawer */}
+      {role !== "parent" && (
+        <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
+      )}
 
       {/* Teacher swipe-to-clock-in bar */}
       {role === "teacher" && <SwipeToClockInBar />}
-
-    </div>);
-
+    </div>
+  );
 }
