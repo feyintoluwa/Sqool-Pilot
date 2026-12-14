@@ -13,6 +13,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useAuth } from "@/lib/AuthContext";
 import { canUseFeature } from "@/lib/subscriptionConfig";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
+import ParentInviteModal from "@/components/admin/ParentInviteModal";
 import { downloadReportCardPdf } from "@/lib/reportCardPdf";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -186,6 +187,7 @@ export default function StudentProfile() {
   const qc = useQueryClient();
 
   const [editing, setEditing] = useState(false);
+  const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [enrollmentModalOpen, setEnrollmentModalOpen] = useState(false);
   const [reportTerm, setReportTerm] = useState("");
   const [downloadingReport, setDownloadingReport] = useState(false);
@@ -1153,22 +1155,31 @@ export default function StudentProfile() {
                       Guardian contact
                     </h2>
                   </div>
-                  {primaryPhone ? (
-                    <a
-                      href={`tel:${primaryPhone}`}
-                      className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
-                    >
-                      Call
-                    </a>
-                  ) : (
+                  <div className="flex items-center gap-3 shrink-0">
                     <button
                       type="button"
-                      onClick={() => setEditing(true)}
-                      className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
+                      onClick={() => setInviteModalOpen(true)}
+                      className="text-[12px] leading-[16px] tracking-[0.2px] font-semibold px-2.5 py-1 border border-[#0A52D4] text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#D9E2FF]/40 transition-colors duration-100 rounded-none"
                     >
-                      Add contact
+                      Parent invite
                     </button>
-                  )}
+                    {primaryPhone ? (
+                      <a
+                        href={`tel:${primaryPhone}`}
+                        className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
+                      >
+                        Call
+                      </a>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setEditing(true)}
+                        className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4] transition-colors duration-100 shrink-0"
+                      >
+                        Add contact
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
@@ -1430,6 +1441,13 @@ export default function StudentProfile() {
           featureKey="reportCardPdfExport"
           currentPlan={subscription?.current_plan}
           userRole={userRole || "admin"}
+        />
+
+        <ParentInviteModal
+          open={inviteModalOpen}
+          onClose={() => setInviteModalOpen(false)}
+          student={student}
+          schoolId={studentSchoolId}
         />
       </div>
     </PullToRefresh>
