@@ -19,24 +19,12 @@ async function sha256Hex(value: string): Promise<string> {
 // Fail closed: the challenge signing key must come from configuration, never from source.
 // A secret committed in the repository is public, which would let anyone forge challenge
 // tokens and bypass bot protection on the public recruitment endpoints.
-const CHALLENGE_SECRET_ENV_VARS = [
-  'RECRUITMENT_CHALLENGE_SECRET',
-  'PAYSTACK_SECRET_KEY',
-  'R2_SECRET_ACCESS_KEY',
-];
-
 function getChallengeSecret(): string {
   let envSecret = '';
   try {
+    // @ts-ignore Deno runtime
     if (typeof Deno !== 'undefined') {
-      for (const name of CHALLENGE_SECRET_ENV_VARS) {
-        // @ts-ignore Deno runtime
-        const value = Deno.env?.get?.(name);
-        if (value) {
-          envSecret = value;
-          break;
-        }
-      }
+      envSecret = Deno.env?.get?.('RECRUITMENT_CHALLENGE_SECRET') || '';
     }
   } catch {
     // ignore
