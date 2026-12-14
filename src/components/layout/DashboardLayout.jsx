@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, Suspense } from "react";
-import { Outlet, useLocation, useNavigate } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 import { motion } from "framer-motion";
 
 import PageSkeleton from "@/components/shared/PageSkeleton";
@@ -9,9 +9,7 @@ import Sidebar from "./Sidebar";
 import BottomTabBar from "./BottomTabBar";
 import AccessDenied from "@/components/admin/AccessDenied";
 import GlobalSearch from "@/components/shared/GlobalSearch";
-import NotificationPanel from "@/components/shared/NotificationPanel";
 import { useRealtimeSync } from "@/hooks/useRealtimeSync";
-import { useNotifications } from "@/hooks/useNotifications";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
@@ -29,13 +27,10 @@ function getSchoolInitials(name) {
 
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
   const mainRef = useRef(null);
   useRealtimeSync();
   const location = useLocation();
-  const navigate = useNavigate();
   const { context } = useAuthorization();
-  const { totalUnread } = useNotifications();
 
   // Lock outer html/body scroll while inside the authenticated app shell so iOS
   // Safari and standalone PWAs never rubber-band or shift the fixed header/bottom nav.
@@ -126,14 +121,6 @@ export default function DashboardLayout() {
           ? "bg-purple-300"
           : "bg-amber-300";
 
-  const handleHeaderNotifications = () => {
-    if (role === "parent") {
-      navigate("/parent/notices");
-    } else {
-      setNotifOpen(true);
-    }
-  };
-
   return (
     <div className="fixed inset-0 flex bg-[#F4F7FC] dark:bg-[#11131B] overflow-hidden">
       {/* Opaque solid #0A52D4 backing for the iOS status bar / Dynamic Island */}
@@ -186,7 +173,7 @@ export default function DashboardLayout() {
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 shrink-0">
+            <div className="flex items-center gap-2 shrink-0">
               <GlobalSearch
                 disableShortcut
                 renderTrigger={({ openSearch }) => (
@@ -200,23 +187,6 @@ export default function DashboardLayout() {
                   </button>
                 )}
               />
-
-              <div className="relative shrink-0">
-                <button
-                  type="button"
-                  onClick={handleHeaderNotifications}
-                  aria-label={totalUnread > 0 ? `Notifications, ${totalUnread} unread` : "Notifications"}
-                  className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] active:bg-[#003CA4] transition-colors duration-100 touch-manipulation shrink-0"
-                >
-                  <Icon name="notifications" style={{ fontSize: "20px" }} />
-                </button>
-                {totalUnread > 0 && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-1.5 right-1.5 w-2 h-2 bg-[#D97706] rounded-none pointer-events-none"
-                  />
-                )}
-              </div>
 
               <button
                 type="button"
@@ -271,11 +241,6 @@ export default function DashboardLayout() {
 
       {/* Permanently fixed bottom tab bar — mobile only */}
       <BottomTabBar role={role} />
-
-      {/* Mobile header notifications drawer */}
-      {role !== "parent" && (
-        <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
-      )}
 
       {/* Teacher swipe-to-clock-in bar */}
       {role === "teacher" && <SwipeToClockInBar />}
