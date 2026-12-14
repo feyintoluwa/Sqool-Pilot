@@ -1,37 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { syncParentStudentIds } from '../../shared/parentStudentIds.ts';
 
-function normalizePhoneVariants(raw: string): string[] {
-  const trimmed = String(raw || '').trim();
-  if (!trimmed) return [];
-  const digits = trimmed.replace(/\D/g, '');
-  if (digits.length < 10) return [];
-
-  const variants = new Set<string>([trimmed]);
-  let local11 = '';
-  if (digits.startsWith('234') && digits.length === 13) {
-    local11 = '0' + digits.slice(3);
-  } else if (digits.startsWith('0') && digits.length === 11) {
-    local11 = digits;
-  } else if (digits.length === 10 && /^[789]/.test(digits)) {
-    local11 = '0' + digits;
-  }
-
-  if (local11) {
-    const intl = '234' + local11.slice(1);
-    variants.add(local11);
-    variants.add(intl);
-    variants.add('+' + intl);
-    variants.add(`${local11.slice(0, 4)} ${local11.slice(4, 7)} ${local11.slice(7)}`);
-    variants.add(`${local11.slice(0, 4)}-${local11.slice(4, 7)}-${local11.slice(7)}`);
-    variants.add(`+234 ${local11.slice(1, 4)} ${local11.slice(4, 7)} ${local11.slice(7)}`);
-  } else {
-    variants.add(digits);
-    variants.add('+' + digits);
-  }
-  return Array.from(variants);
-}
-
+// Auto-linking may only ever trust an identifier the platform has verified on
+// the signed-in account. The account email is verified at sign-up (email OTP or
+// Google), so an email match is proof of contact. A phone number typed into a
+// request body is not: matching one would let anyone who knows a guardian's
+// number attach an arbitrary child to their own account. Phone-based
+// auto-linking is therefore not supported here — a parent whose child's record
+// only carries a phone number links through the invite-code or school-approved
+// claim flow on /parent-connect, which stays pending until the school approves.
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -43,11 +20,11 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const svc = base44.asServiceRole;
-    const body = await req.json().catch(() => ({}));
 
     const userEmail = String(user.email || '').toLowerCase().trim();
-    const rawPhone = String(body.phone || user.phone || '').trim();
-    const phoneVariants = normalizePhoneVariants(rawPhone);
+    if (!userEmail) {
+      return Response.json({ linked_students: [] });
+    }
 
     const matchedMap = new Map<string, { student: any; matched_by: string }>();
 
@@ -61,23 +38,6 @@ export default async function (req: Request): Promise<Response> {
       for (const s of [...(primaryMatches || []), ...(secondaryMatches || [])]) {
         if (s?.id && s.status !== 'deleted') {
           matchedMap.set(s.id, { student: s, matched_by: 'email' });
-        }
-      }
-    }
-
-    // 2. Match normalized phone variants against Student.parent_phone and Student.guardian2_phone
-    if (phoneVariants.length > 0) {
-      const phonePromises: Promise<any[]>[] = [];
-      for (const variant of phoneVariants) {
-        phonePromises.push(svc.entities.Student.filter({ parent_phone: variant }).catch(() => []));
-        phonePromises.push(svc.entities.Student.filter({ guardian2_phone: variant }).catch(() => []));
-      }
-      const phoneResults = await Promise.all(phonePromises);
-      for (const rows of phoneResults) {
-        for (const s of rows || []) {
-          if (s?.id && s.status !== 'deleted' && !matchedMap.has(s.id)) {
-            matchedMap.set(s.id, { student: s, matched_by: 'phone' });
-          }
         }
       }
     }

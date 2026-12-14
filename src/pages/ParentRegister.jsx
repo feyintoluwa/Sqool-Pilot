@@ -111,7 +111,7 @@ export default function ParentRegister() {
 
   // After account verification (OTP or Google), redeem any invite code and/or
   // auto-link any children whose guardian email or phone matches.
-  const finishParentLinking = async (trimmedPhone) => {
+  const finishParentLinking = async () => {
     const linked = [];
     let inviteNotice = "";
 
@@ -140,9 +140,7 @@ export default function ParentRegister() {
     }
 
     try {
-      const autoRes = await base44.functions.invoke("autoLinkParentStudents", {
-        phone: trimmedPhone,
-      });
+      const autoRes = await base44.functions.invoke("autoLinkParentStudents", {});
       const autoData = autoRes?.data || autoRes;
       const autoList = Array.isArray(autoData?.linked_students) ? autoData.linked_students : [];
       for (const s of autoList) {
@@ -246,7 +244,7 @@ export default function ParentRegister() {
         me = await base44.auth.me();
         attempts++;
       }
-      await finishParentLinking(phone.trim());
+      await finishParentLinking();
     } catch (err) {
       setError(err?.message || "Could not finish your account. Please try again.");
       setLoading(false);
@@ -269,7 +267,7 @@ export default function ParentRegister() {
         me = await base44.auth.me();
         attempts++;
       }
-      await finishParentLinking(phone.trim());
+      await finishParentLinking();
     } catch (err) {
       setError(err?.message || "Invalid or expired verification code.");
       setVerifying(false);

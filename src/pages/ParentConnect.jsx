@@ -181,7 +181,7 @@ export default function ParentConnect() {
         setStep("instant_success");
       } else {
         setAutoNotice(
-          "No student records currently match your email or phone number. Use an invite code or search by student details below."
+          "No student records currently match your verified email address. Use an invite code or search by student details below."
         );
       }
     } catch (err) {
