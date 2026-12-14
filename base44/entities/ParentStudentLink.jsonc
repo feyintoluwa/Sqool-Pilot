@@ -51,6 +51,16 @@
       "type": "string",
       "description": "School administrator email who approved or rejected the request"
     },
+    "link_method": {
+      "type": "string",
+      "enum": [
+        "auto_match",
+        "invite_code",
+        "self_claim",
+        "admin"
+      ],
+      "description": "How this parent-student link was established"
+    },
     "approved_at": {
       "type": "string",
       "format": "date-time",
