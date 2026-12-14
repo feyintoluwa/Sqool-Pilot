@@ -1,43 +1,80 @@
-import React, { useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
-import { motion, AnimatePresence } from "framer-motion";
-import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import { Loader2 } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
-import SearchChildForm from "@/components/parent/connect/SearchChildForm";
-import ConfirmChild from "@/components/parent/connect/ConfirmChild";
-import NoMatchFallback from "@/components/parent/connect/NoMatchFallback";
-import FinalConnect from "@/components/parent/connect/FinalConnect";
-import ConnectSuccess from "@/components/parent/connect/ConnectSuccess";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
 
-const SQOOL_LOGO = "https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg";
+const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
+const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
+const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
 
-const STEPS = [
-  { key: "search", label: "Find your child" },
-  { key: "confirm", label: "Confirm your child" },
-  { key: "final", label: "Connect" },
-];
+function MatIcon({ name, className = "", style = {} }) {
+  return (
+    <span
+      className={`material-symbols-outlined select-none leading-none ${className}`}
+      style={{
+        fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24",
+        ...style,
+      }}
+      aria-hidden="true"
+    >
+      {name}
+    </span>
+  );
+}
 
 export default function ParentConnect() {
+  useStatusBarTint("#0A52D4");
   const navigate = useNavigate();
+  const location = useLocation();
+
+  const urlCode = (() => {
+    try {
+      return (new URLSearchParams(location.search).get("code") || "").trim().toUpperCase();
+    } catch {
+      return "";
+    }
+  })();
+
   const [checking, setChecking] = useState(true);
-  const [step, setStep] = useState("search");
-  const [loading, setLoading] = useState(false);
-  const [connecting, setConnecting] = useState(false);
-  const [error, setError] = useState("");
   const [parentName, setParentName] = useState("");
+  const [parentEmail, setParentEmail] = useState("");
+  const [mode, setMode] = useState(urlCode ? "invite" : "invite"); // "invite" | "lookup"
+  const [step, setStep] = useState("input"); // "input" | "confirm" | "no_match" | "pending_success" | "instant_success"
+
+  // Invite code state
+  const [inviteCode, setInviteCode] = useState(urlCode);
+  const [relationship, setRelationship] = useState("Guardian");
+  const [redeeming, setRedeeming] = useState(false);
+
+  // Auto-match state
+  const [autoMatching, setAutoMatching] = useState(false);
+  const [autoNotice, setAutoNotice] = useState("");
+
+  // Student lookup state
+  const [schoolUsername, setSchoolUsername] = useState("");
+  const [admissionNumber, setAdmissionNumber] = useState("");
+  const [dateOfBirth, setDateOfBirth] = useState("");
+  const [schoolLookup, setSchoolLookup] = useState({ status: "idle", name: "" });
+  const [searching, setSearching] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const [match, setMatch] = useState(null);
   const [credentials, setCredentials] = useState(null);
+
+  // Result state
+  const [linkedResults, setLinkedResults] = useState([]);
+  const [error, setError] = useState("");
 
   useEffect(() => {
     const init = async () => {
       const isAuth = await base44.auth.isAuthenticated();
       if (!isAuth) {
-        navigate("/login?returnTo=/parent-connect");
+        const returnTo = `/parent-connect${location.search || ""}`;
+        navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
         return;
       }
       const user = await base44.auth.me();
-      // A staff account has its own dashboard; only parents connect children.
       if (user?.app_role && user.app_role !== "parent") {
         navigate("/");
         return;
@@ -45,179 +82,720 @@ export default function ParentConnect() {
       if (!user?.app_role) {
         await base44.functions.invoke("claimAppRole", { role: "parent" });
       }
-      const name = (user?.first_name || user?.last_name)
-        ? `${user.first_name || ""} ${user.last_name || ""}`.trim()
-        : (user?.full_name || "");
+      const name =
+        user?.first_name || user?.last_name
+          ? `${user.first_name || ""} ${user.last_name || ""}`.trim()
+          : user?.full_name || "";
       setParentName(name);
+      setParentEmail(user?.email || "");
       setChecking(false);
     };
     init();
-  }, [navigate]);
+  }, [navigate, location.search]);
 
-  const handleSearch = async (data) => {
+  useEffect(() => {
+    if (urlCode) {
+      setInviteCode(urlCode);
+      setMode("invite");
+    }
+  }, [urlCode]);
+
+  // Live school username lookup
+  useEffect(() => {
+    const username = schoolUsername.trim().toLowerCase();
+    if (!username) {
+      setSchoolLookup({ status: "idle", name: "" });
+      return;
+    }
+    setSchoolLookup({ status: "searching", name: "" });
+    const t = setTimeout(async () => {
+      try {
+        const schools = await base44.entities.School.filter({ username });
+        if (schools.length > 0) {
+          setSchoolLookup({ status: "found", name: schools[0].name || "" });
+        } else {
+          setSchoolLookup({ status: "not_found", name: "" });
+        }
+      } catch {
+        setSchoolLookup({ status: "not_found", name: "" });
+      }
+    }, 400);
+    return () => clearTimeout(t);
+  }, [schoolUsername]);
+
+  const handleRedeemInvite = async (e) => {
+    e.preventDefault();
     setError("");
-    setLoading(true);
+    setAutoNotice("");
+    if (!inviteCode.trim()) {
+      setError("Enter the invite code from your child's school (e.g. PAR-7K9M2X).");
+      return;
+    }
+    setRedeeming(true);
     try {
-      const res = await base44.functions.invoke("verifyStudentForParent", data);
-      const result = res.data || res;
-      if (result.error) {
-        setError(result.error);
-        setLoading(false);
+      const res = await base44.functions.invoke("redeemParentInvite", {
+        code: inviteCode.trim(),
+        relationship,
+      });
+      const data = res?.data || res;
+      if (data?.error) {
+        setError(data.error);
+        setRedeeming(false);
         return;
       }
-      setMatch(result);
-      setCredentials(data);
-      setStep("confirm");
-      setLoading(false);
+      setLinkedResults([
+        {
+          id: data?.student?.id || "linked",
+          full_name: data?.student?.full_name || "Student",
+          admission_number: data?.student?.admission_number || "",
+          school_name: data?.school?.name || "",
+          source: "Invite code",
+        },
+      ]);
+      setStep("instant_success");
+      setRedeeming(false);
     } catch (err) {
-      setError(err?.message || "Could not verify child. Try again.");
-      setLoading(false);
+      setError(err?.message || "Could not redeem invite code. Please check and try again.");
+      setRedeeming(false);
     }
   };
 
-  const handleConfirmYes = () => setStep("final");
-  const handleConfirmNo = () => setStep("no_match");
-  const handleTryAgain = () => {
-    setStep("search");
+  const handleAutoMatch = async () => {
     setError("");
-    setMatch(null);
+    setAutoNotice("");
+    setAutoMatching(true);
+    try {
+      const res = await base44.functions.invoke("autoLinkParentStudents", {});
+      const data = res?.data || res;
+      const found = Array.isArray(data?.linked_students) ? data.linked_students : [];
+      if (found.length > 0) {
+        setLinkedResults(
+          found.map((s) => ({
+            id: s.id,
+            full_name: s.full_name,
+            admission_number: s.admission_number || "",
+            school_name: s.school_name || "",
+            source: s.matched_by === "email" ? "Matched by email" : "Matched by phone",
+          }))
+        );
+        setStep("instant_success");
+      } else {
+        setAutoNotice(
+          "No student records currently match your email or phone number. Use an invite code or search by student details below."
+        );
+      }
+    } catch (err) {
+      setError(err?.message || "Could not check school records right now.");
+    } finally {
+      setAutoMatching(false);
+    }
+  };
+
+  const handleSearch = async (e) => {
+    e.preventDefault();
+    setError("");
+    if (!schoolUsername.trim() || !admissionNumber.trim() || !dateOfBirth) {
+      setError("Please fill in the school username, admission number, and date of birth.");
+      return;
+    }
+    setSearching(true);
+    const payload = {
+      schoolUsername: schoolUsername.trim().toLowerCase(),
+      admissionNumber: admissionNumber.trim(),
+      dateOfBirth,
+    };
+    try {
+      const res = await base44.functions.invoke("verifyStudentForParent", payload);
+      const result = res?.data || res;
+      if (result?.error) {
+        setError(result.error);
+        setSearching(false);
+        return;
+      }
+      setMatch(result);
+      setCredentials(payload);
+      setStep("confirm");
+      setSearching(false);
+    } catch (err) {
+      setError(err?.message || "Could not verify student. Please check the details and try again.");
+      setSearching(false);
+    }
   };
 
   const handleConnect = async () => {
     setError("");
     setConnecting(true);
     try {
-      // The link is created from the verified details entered during search — never from a bare student ID
       const res = await base44.functions.invoke("connectParentStudent", {
         schoolUsername: credentials?.schoolUsername,
         admissionNumber: credentials?.admissionNumber,
         dateOfBirth: credentials?.dateOfBirth,
       });
-      const result = res.data || res;
-      if (result.error) {
+      const result = res?.data || res;
+      if (result?.error) {
         setError(result.error);
         setConnecting(false);
         return;
       }
       const me = await base44.auth.me();
-      if (!me.school_id && result.school_id) {
+      if (!me?.school_id && result?.school_id) {
         await base44.functions.invoke("claimAppRole", { role: "parent" });
       }
-      setStep("success");
+      setStep("pending_success");
       setConnecting(false);
     } catch (err) {
-      setError(err?.message || "Could not connect. Try again.");
+      setError(err?.message || "Could not submit connection request. Try again.");
       setConnecting(false);
     }
   };
 
-  const handleViewDashboard = () => {
-    window.location.href = "/parent";
+  const resetForAnother = () => {
+    setStep("input");
+    setInviteCode("");
+    setSchoolUsername("");
+    setAdmissionNumber("");
+    setDateOfBirth("");
+    setMatch(null);
+    setCredentials(null);
+    setLinkedResults([]);
+    setError("");
+    setAutoNotice("");
   };
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center">
+      <div className="min-h-[100dvh] flex items-center justify-center bg-[#F4F7FC] dark:bg-[#11131B]">
         <AppLoader className="h-auto" />
       </div>
     );
   }
 
-  const currentStepIndex = STEPS.findIndex((s) => s.key === step);
-  const showSteps = step !== "success" && step !== "no_match";
+  const headerTitle =
+    step === "instant_success"
+      ? "Child linked"
+      : step === "pending_success"
+      ? "Request submitted"
+      : step === "confirm"
+      ? "Confirm your child"
+      : step === "no_match"
+      ? "Let's sort this out"
+      : "Connect your child";
+
+  const headerSubtitle =
+    step === "instant_success"
+      ? "You now have instant access to attendance, grades, report cards, and tuition."
+      : step === "pending_success"
+      ? "Your child's school administrator will review and approve your link shortly."
+      : step === "confirm"
+      ? "Make sure this is the right student before sending your connection request."
+      : step === "no_match"
+      ? "Contact the school office to confirm the admission number and date of birth."
+      : "Use a school invite code for instant access, or look up your child using school details.";
 
   return (
-    <div className="min-h-screen flex flex-col bg-background">
-      <header className="w-full bg-background border-b border-border">
-        <div className="h-16 flex items-center justify-center px-4">
-          <AppHeaderLogo className="w-[48vw] max-w-64 h-auto" />
-        </div>
-      </header>
+    <div
+      className="min-h-[100dvh] w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] antialiased flex flex-col items-center"
+      style={FONT_BODY}
+    >
+      <div className="min-h-[100dvh] w-full max-w-[480px] bg-[#F4F7FC] dark:bg-[#11131B] lg:border-x lg:border-[#C3C6D7] dark:lg:border-[#434654] flex flex-col">
+        {/* Royal Blue Brand Header */}
+        <header
+          className="bg-[#0A52D4] text-white px-4 sm:px-5 pb-6 flex flex-col gap-6"
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <Link to="/parent" className="flex flex-col min-w-0">
+              <span className="text-[11px] leading-[14px] font-semibold uppercase tracking-[0.6px] text-white">
+                SQOOL PILOT
+              </span>
+              <span className="text-[14px] leading-[20px] text-white/95 truncate">
+                Parent Portal
+              </span>
+            </Link>
+            <Link
+              to="/parent"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+            >
+              <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
+              <span>Dashboard</span>
+            </Link>
+          </div>
 
-      <div className="flex-1 flex items-center justify-center px-4 py-10 sm:py-16">
-        <div className="w-full max-w-[480px]">
-          {showSteps && (
-            <div className="flex items-center justify-center gap-2 mb-8">
-              {STEPS.map((s, i) => (
-                <div key={s.key} className="flex items-center gap-2">
-                  <div
-                    className={`h-1.5 w-10 rounded-full transition-colors ${
-                      i <= currentStepIndex ? "bg-primary" : "bg-border"
-                    }`}
-                  />
+          <div className="flex flex-col gap-1">
+            <h1
+              style={FONT_HEADLINE}
+              className="text-[28px] leading-[34px] tracking-[-0.25px] font-bold text-white text-balance"
+            >
+              {headerTitle}
+            </h1>
+            <p className="text-[14px] leading-[20px] text-white/90 text-pretty">
+              {headerSubtitle}
+            </p>
+          </div>
+        </header>
+
+        <main className="flex-1 flex flex-col gap-3 pb-8">
+          {/* STEP: INPUT (Invite Code or Student Details) */}
+          {step === "input" && (
+            <>
+              {/* Sharp segmented method switcher */}
+              <div className="grid grid-cols-2 border-b border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("invite");
+                    setError("");
+                  }}
+                  className={`py-3 px-3 text-[12px] leading-[16px] tracking-[0.5px] font-semibold uppercase border-b-2 transition-colors rounded-none ${
+                    mode === "invite"
+                      ? "border-[#0A52D4] text-[#0A52D4] bg-[#D9E2FF]/25 dark:bg-[#0A52D4]/15"
+                      : "border-transparent text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                  }`}
+                >
+                  Invite Code
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("lookup");
+                    setError("");
+                  }}
+                  className={`py-3 px-3 text-[12px] leading-[16px] tracking-[0.5px] font-semibold uppercase border-b-2 border-l border-l-[#C3C6D7] dark:border-l-[#434654] transition-colors rounded-none ${
+                    mode === "lookup"
+                      ? "border-b-[#0A52D4] text-[#0A52D4] bg-[#D9E2FF]/25 dark:bg-[#0A52D4]/15"
+                      : "border-b-transparent text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                  }`}
+                >
+                  Student Details
+                </button>
+              </div>
+
+              {mode === "invite" ? (
+                <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4]">
+                      INSTANT ACCESS
+                    </span>
+                    <h2
+                      style={FONT_HEADLINE}
+                      className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold"
+                    >
+                      Enter school invite code
+                    </h2>
+                    <p className="text-[13px] leading-[18px] text-[#434654] dark:text-[#C3C6D7]">
+                      Codes are issued by your child's school (via WhatsApp or printed slip) and link immediately without waiting for approval.
+                    </p>
+                  </div>
+
+                  {error && (
+                    <div className="p-3 border border-[#BA1A1A] bg-[#FFDAD6]/60 text-[#93000A] text-[13px] font-medium rounded-none">
+                      {error}
+                    </div>
+                  )}
+
+                  {autoNotice && (
+                    <div className="p-3 border border-[#C3C6D7] bg-[#F3F3FE] dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] text-[12px] rounded-none">
+                      {autoNotice}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleRedeemInvite} className="flex flex-col gap-3.5">
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="invite-code"
+                        className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                      >
+                        PARENT INVITE CODE
+                      </label>
+                      <input
+                        id="invite-code"
+                        type="text"
+                        required
+                        value={inviteCode}
+                        onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
+                        placeholder="PAR-7K9M2X"
+                        style={FONT_MONO}
+                        className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2.5 text-[16px] tracking-[0.12em] font-bold text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="relationship"
+                        className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                      >
+                        RELATIONSHIP TO STUDENT
+                      </label>
+                      <select
+                        id="relationship"
+                        value={relationship}
+                        onChange={(e) => setRelationship(e.target.value)}
+                        className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2.5 text-[14px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                      >
+                        <option value="Father">Father</option>
+                        <option value="Mother">Mother</option>
+                        <option value="Guardian">Guardian</option>
+                      </select>
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={redeeming}
+                      className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 disabled:opacity-60 mt-1"
+                    >
+                      {redeeming ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Linking child...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Link child now</span>
+                          <MatIcon name="arrow_forward" style={{ fontSize: "18px" }} />
+                        </>
+                      )}
+                    </button>
+                  </form>
+                </section>
+              ) : (
+                <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+                  <div className="flex flex-col gap-1">
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                      MANUAL LOOKUP
+                    </span>
+                    <h2
+                      style={FONT_HEADLINE}
+                      className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold"
+                    >
+                      Find your child
+                    </h2>
+                    <p className="text-[13px] leading-[18px] text-[#434654] dark:text-[#C3C6D7]">
+                      Enter the school username, admission number, and date of birth. Your school admin will approve the request.
+                    </p>
+                  </div>
+
+                  {error && (
+                    <div className="p-3 border border-[#BA1A1A] bg-[#FFDAD6]/60 text-[#93000A] text-[13px] font-medium rounded-none">
+                      {error}
+                    </div>
+                  )}
+
+                  <form onSubmit={handleSearch} className="flex flex-col gap-3.5">
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="schoolUsername"
+                        className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                      >
+                        SCHOOL USERNAME
+                      </label>
+                      <input
+                        id="schoolUsername"
+                        type="text"
+                        required
+                        value={schoolUsername}
+                        onChange={(e) => setSchoolUsername(e.target.value.toLowerCase())}
+                        placeholder="e.g. greenfieldacademy"
+                        style={FONT_MONO}
+                        className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                      />
+                      {schoolLookup.status === "searching" && (
+                        <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7] inline-flex items-center gap-1 mt-0.5">
+                          <Loader2 className="h-3 w-3 animate-spin" /> Checking school...
+                        </span>
+                      )}
+                      {schoolLookup.status === "found" && (
+                        <span className="text-[11px] font-semibold text-[#006D3C] dark:text-[#6EE7B7] inline-flex items-center gap-1 mt-0.5">
+                          <MatIcon name="check_circle" style={{ fontSize: "14px" }} />
+                          Found: {schoolLookup.name}
+                        </span>
+                      )}
+                      {schoolLookup.status === "not_found" && (
+                        <span className="text-[11px] font-semibold text-[#BA1A1A] inline-flex items-center gap-1 mt-0.5">
+                          <MatIcon name="cancel" style={{ fontSize: "14px" }} />
+                          No school found with that username
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="admissionNumber"
+                        className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                      >
+                        ADMISSION NUMBER
+                      </label>
+                      <input
+                        id="admissionNumber"
+                        type="text"
+                        required
+                        value={admissionNumber}
+                        onChange={(e) => setAdmissionNumber(e.target.value)}
+                        placeholder="e.g. GA/2026/0042"
+                        style={FONT_MONO}
+                        className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                      />
+                    </div>
+
+                    <div className="flex flex-col gap-1">
+                      <label
+                        htmlFor="dateOfBirth"
+                        className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                      >
+                        CHILD'S DATE OF BIRTH
+                      </label>
+                      <input
+                        id="dateOfBirth"
+                        type="date"
+                        required
+                        value={dateOfBirth}
+                        onChange={(e) => setDateOfBirth(e.target.value)}
+                        className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                      />
+                    </div>
+
+                    <button
+                      type="submit"
+                      disabled={searching}
+                      className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 disabled:opacity-60 mt-1"
+                    >
+                      {searching ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          <span>Searching...</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>Find my child</span>
+                          <MatIcon name="arrow_forward" style={{ fontSize: "18px" }} />
+                        </>
+                      )}
+                    </button>
+                  </form>
+                </section>
+              )}
+
+              {/* Quick auto-detect strip */}
+              <section className="bg-white dark:bg-[#1D1F27] border-y border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                    School already has your email or phone?
+                  </p>
+                  <p className="text-[11px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                    Check {parentEmail || "your account"} for matching student records.
+                  </p>
                 </div>
-              ))}
-            </div>
+                <button
+                  type="button"
+                  onClick={handleAutoMatch}
+                  disabled={autoMatching}
+                  className="px-3 py-2 border border-[#0A52D4] text-[#0A52D4] dark:text-[#9CB8FF] bg-white dark:bg-[#191B23] text-[11px] uppercase tracking-[0.5px] font-semibold rounded-none hover:bg-[#D9E2FF]/40 transition-colors shrink-0 disabled:opacity-60"
+                >
+                  {autoMatching ? "Checking..." : "Auto-detect"}
+                </button>
+              </section>
+            </>
           )}
 
-          <div className="bg-card rounded-lg border border-border p-6 sm:p-8">
-            <AnimatePresence mode="wait">
-              <motion.div
-                key={step}
-                initial={{ opacity: 0, x: 12 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: -12 }}
-                transition={{ duration: 0.2 }}
+          {/* STEP: CONFIRM CHILD */}
+          {step === "confirm" && match && (
+            <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+              <div className="flex items-center gap-2.5 p-3 border border-[#006D3C]/30 bg-[#006D3C]/5 rounded-none">
+                <MatIcon name="check_circle" className="text-[#006D3C]" style={{ fontSize: "20px" }} />
+                <span className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                  We found a matching student
+                </span>
+              </div>
+
+              {error && (
+                <div className="p-3 border border-[#BA1A1A] bg-[#FFDAD6]/60 text-[#93000A] text-[13px] font-medium rounded-none">
+                  {error}
+                </div>
+              )}
+
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#191B23] divide-y divide-[#C3C6D7] dark:divide-[#434654]">
+                <div className="px-4 py-3.5">
+                  <span className="text-[10px] uppercase tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] block">
+                    STUDENT NAME
+                  </span>
+                  <p style={FONT_HEADLINE} className="text-[18px] font-bold text-[#191B23] dark:text-[#E1E2ED] mt-0.5">
+                    {match.student?.full_name}
+                  </p>
+                  <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                    {match.student?.class_name || "Class not set"}
+                  </p>
+                </div>
+                <div className="px-4 py-3 flex items-center justify-between gap-2">
+                  <span className="text-[11px] uppercase tracking-[0.5px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                    SCHOOL
+                  </span>
+                  <span className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] text-right">
+                    {match.school?.name}
+                  </span>
+                </div>
+                {parentName && (
+                  <div className="px-4 py-3 flex items-center justify-between gap-2">
+                    <span className="text-[11px] uppercase tracking-[0.5px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                      GUARDIAN
+                    </span>
+                    <span className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] text-right">
+                      {parentName}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setStep("no_match")}
+                  disabled={connecting}
+                  className="px-3 py-3 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[13px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors"
+                >
+                  Not my child
+                </button>
+                <button
+                  type="button"
+                  onClick={handleConnect}
+                  disabled={connecting}
+                  className="inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors disabled:opacity-60"
+                >
+                  {connecting ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      <span>Sending...</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Yes, connect</span>
+                      <MatIcon name="arrow_forward" style={{ fontSize: "16px" }} />
+                    </>
+                  )}
+                </button>
+              </div>
+            </section>
+          )}
+
+          {/* STEP: NO MATCH */}
+          {step === "no_match" && (
+            <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+              <p className="text-[14px] leading-[20px] text-[#434654] dark:text-[#C3C6D7]">
+                Ask your child's school administrator for either a <strong className="text-[#191B23] dark:text-white">Parent Invite Code</strong> (for instant linking) or your child's exact admission number and recorded date of birth.
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("input");
+                  setMatch(null);
+                  setError("");
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[14px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors"
               >
-                {step === "search" && (
-                  <div className="space-y-6">
-                    <div>
-                      <h1 className="text-2xl font-bold tracking-tight text-foreground">Find your child</h1>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        Enter the details your child's school uses to identify them.
+                <span>Try again</span>
+              </button>
+            </section>
+          )}
+
+          {/* STEP: INSTANT SUCCESS (Invite Code or Auto-Match) */}
+          {step === "instant_success" && (
+            <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-[#D9E2FF] dark:bg-[#0A52D4]/20 border border-[#0A52D4]/30 flex items-center justify-center shrink-0 rounded-none">
+                  <MatIcon name="verified" className="text-[#0A52D4]" style={{ fontSize: "22px" }} />
+                </div>
+                <div>
+                  <span className="text-[11px] uppercase tracking-[0.6px] font-semibold text-[#0A52D4] block">
+                    APPROVED & CONNECTED
+                  </span>
+                  <h2 style={FONT_HEADLINE} className="text-[20px] leading-[26px] font-bold">
+                    Ready to view records
+                  </h2>
+                </div>
+              </div>
+
+              <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654] bg-[#F4F7FC] dark:bg-[#191B23]">
+                {linkedResults.map((child) => (
+                  <div key={child.id} className="px-3.5 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                        {child.full_name}
+                      </p>
+                      <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                        {[child.school_name, child.admission_number].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-                    <SearchChildForm onSubmit={handleSearch} loading={loading} error={error} />
+                    <span
+                      style={FONT_MONO}
+                      className="text-[10px] font-semibold uppercase tracking-[0.5px] px-2 py-1 border border-[#0A52D4]/30 bg-[#D9E2FF]/60 dark:bg-[#0A52D4]/20 text-[#0A52D4] dark:text-[#9CB8FF] shrink-0 rounded-none"
+                    >
+                      {child.source}
+                    </span>
                   </div>
-                )}
+                ))}
+              </div>
 
-                {step === "confirm" && match && (
-                  <div className="space-y-6">
-                    <div>
-                      <h1 className="text-2xl font-bold tracking-tight text-foreground">Confirm your child</h1>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        Make sure this is the right student before you connect.
-                      </p>
-                    </div>
-                    <ConfirmChild match={match} onYes={handleConfirmYes} onNo={handleConfirmNo} />
-                  </div>
-                )}
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = "/parent";
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[14px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors"
+              >
+                <span>Go to Parent Portal</span>
+                <MatIcon name="arrow_forward" style={{ fontSize: "18px" }} />
+              </button>
 
-                {step === "no_match" && (
-                  <div className="space-y-6">
-                    <div>
-                      <h1 className="text-2xl font-bold tracking-tight text-foreground">Let's sort this out</h1>
-                      <p className="text-muted-foreground mt-1 text-sm">
-                        Your child's school can help confirm the right details.
-                      </p>
-                    </div>
-                    <NoMatchFallback match={match} onTryAgain={handleTryAgain} />
-                  </div>
-                )}
+              <button
+                type="button"
+                onClick={resetForAnother}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[13px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors"
+              >
+                <span>Link another child</span>
+              </button>
+            </section>
+          )}
 
-                {step === "final" && match && (
-                  <div className="space-y-6">
-                    {error && <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">{error}</div>}
-                    <FinalConnect
-                      parentName={parentName}
-                      match={match}
-                      onConnect={handleConnect}
-                      connecting={connecting}
-                    />
-                  </div>
-                )}
+          {/* STEP: PENDING APPROVAL SUCCESS (Manual Lookup) */}
+          {step === "pending_success" && (
+            <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-[#FEF3C7] dark:bg-amber-900/30 border border-amber-500/40 flex items-center justify-center shrink-0 rounded-none">
+                  <MatIcon name="hourglass_top" className="text-amber-700 dark:text-amber-400" style={{ fontSize: "22px" }} />
+                </div>
+                <div>
+                  <span className="text-[11px] uppercase tracking-[0.6px] font-semibold text-amber-700 dark:text-amber-400 block">
+                    AWAITING SCHOOL APPROVAL
+                  </span>
+                  <h2 style={FONT_HEADLINE} className="text-[20px] leading-[26px] font-bold">
+                    Request sent to {match?.school?.name || "the school"}
+                  </h2>
+                </div>
+              </div>
 
-                {step === "success" && (
-                  <ConnectSuccess
-                    studentName={match?.student?.full_name}
-                    schoolName={match?.school?.name}
-                    onViewDashboard={handleViewDashboard}
-                  />
-                )}
-              </motion.div>
-            </AnimatePresence>
-          </div>
-        </div>
+              <p className="text-[13px] leading-[20px] text-[#434654] dark:text-[#C3C6D7]">
+                Your request to link <strong className="text-[#191B23] dark:text-white">{match?.student?.full_name}</strong> is pending verification by the school administrator. As soon as they approve it, your child's records will appear in your Parent Portal.
+              </p>
+
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = "/parent";
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[14px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors"
+              >
+                <span>Go to Parent Portal</span>
+                <MatIcon name="arrow_forward" style={{ fontSize: "18px" }} />
+              </button>
+
+              <button
+                type="button"
+                onClick={resetForAnother}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[13px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors"
+              >
+                <span>Connect another child</span>
+              </button>
+            </section>
+          )}
+        </main>
       </div>
     </div>
   );
