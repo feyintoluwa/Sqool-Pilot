@@ -337,7 +337,7 @@ export default function TimetableManagement() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div
-        className="min-h-screen w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased"
+        className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased"
         style={FONT_BODY}
       >
         {/* Royal Blue Administrative Header */}
