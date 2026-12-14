@@ -34,6 +34,7 @@ function ListRows({ rows }) {
 function BandHeader() {
   return (
     <header
+      data-skeleton-band-header="true"
       className="bg-[#0A52D4] px-4 lg:px-6 pb-6 flex flex-col gap-6"
       style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
     >
