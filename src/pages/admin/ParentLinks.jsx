@@ -389,7 +389,7 @@ export default function ParentLinks() {
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
         >
           <div className="flex items-center justify-between gap-3">
-            <div className="flex flex-col min-w-0">
+            <div className="hidden lg:flex flex-col min-w-0">
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
                 {school?.name || "SQOOL PILOT"}
               </span>
