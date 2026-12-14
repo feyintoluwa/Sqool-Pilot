@@ -59,7 +59,6 @@ function sanitizeSchool(s: any) {
     school_mode: s.school_mode || '',
     city: s.city || '',
     state: s.state || '',
-    contact_email: s.report_email || '',
     contact_phone: s.report_phone || '',
   };
 }
