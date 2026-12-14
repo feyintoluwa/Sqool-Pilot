@@ -328,7 +328,23 @@ function AppShellRouter() {
       <QueryClientProvider client={queryClientInstance}>
         <AuthenticatedApp />
         <Toaster />
-        <SonnerToaster position="top-right" richColors closeButton />
+        <SonnerToaster
+          position="top-right"
+          richColors
+          closeButton
+          offset={16}
+          mobileOffset={{
+            top: "calc(env(safe-area-inset-top, 0px) + 64px)",
+            left: "12px",
+            right: "12px",
+          }}
+          toastOptions={{
+            style: {
+              borderRadius: "0px",
+              zIndex: 120,
+            },
+          }}
+        />
         <NetworkStatusToast />
         <CookieConsentBanner />
       </QueryClientProvider>
