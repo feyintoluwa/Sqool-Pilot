@@ -777,74 +777,134 @@ export default function ParentLinks() {
           schoolId={school?.id}
         />
 
-        {/* Manual Link Parent Dialog */}
-        <Dialog open={showDialog} onOpenChange={setShowDialog}>
-          <DialogContent className="max-w-md rounded-none border-[#C3C6D7] dark:border-[#434654]">
-            <DialogHeader>
-              <DialogTitle>Link Parent to Student</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4 py-2">
-              <div>
-                <Label>Parent Email</Label>
-                <Input
-                  className="mt-1.5 rounded-none"
-                  placeholder="parent@email.com"
-                  value={form.parent_email}
-                  onChange={(e) => setForm((f) => ({ ...f, parent_email: e.target.value }))}
-                />
-                <p className="text-xs text-muted-foreground mt-1">
-                  If the parent hasn't registered yet, they will also be auto-linked when they sign up with this email.
-                </p>
-              </div>
-              <div>
-                <Label>Student</Label>
-                <Select
-                  value={form.student_id}
-                  onValueChange={(v) => setForm((f) => ({ ...f, student_id: v }))}
+        {/* Link Parent to Student Pop-Up Modal (Stitch Royal Blue Sharp-Edge UI) */}
+        {showDialog && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="link-modal-title"
+            className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-[#191B23]/55"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setShowDialog(false);
+            }}
+          >
+            <div className="w-full max-w-[400px] bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] rounded-none flex flex-col shadow-none">
+              {/* Modal Royal Blue Header */}
+              <div className="px-4 py-3 bg-[#0A52D4] text-white flex items-center justify-between gap-3">
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white">
+                    NEW LINK
+                  </span>
+                  <h2
+                    id="link-modal-title"
+                    style={FONT_HEADLINE}
+                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-white truncate"
+                  >
+                    Link parent to student
+                  </h2>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowDialog(false)}
+                  aria-label="Close pop-up"
+                  className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
                 >
-                  <SelectTrigger className="mt-1.5 rounded-none">
-                    <SelectValue placeholder="Select student..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {activeStudents.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.full_name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  <MatIcon name="close" style={{ fontSize: "20px" }} />
+                </button>
               </div>
-              <div>
-                <Label>Relationship</Label>
-                <Select
-                  value={form.relationship}
-                  onValueChange={(v) => setForm((f) => ({ ...f, relationship: v }))}
-                >
-                  <SelectTrigger className="mt-1.5 rounded-none">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="Father">Father</SelectItem>
-                    <SelectItem value="Mother">Mother</SelectItem>
-                    <SelectItem value="Guardian">Guardian</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <DialogFooter>
-              <Button variant="outline" className="rounded-none" onClick={() => setShowDialog(false)}>
-                Cancel
-              </Button>
-              <Button
-                className="rounded-none"
-                onClick={() => createMutation.mutate(form)}
-                disabled={!form.parent_email || !form.student_id || createMutation.isPending || !school}
+
+              {/* Modal Form */}
+              <form
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  createMutation.mutate(form);
+                }}
+                className="p-4 flex flex-col gap-3"
               >
-                {createMutation.isPending ? "Linking…" : "Link"}
-              </Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor="guardian-email"
+                    className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                  >
+                    PARENT / GUARDIAN EMAIL
+                  </label>
+                  <input
+                    id="guardian-email"
+                    type="email"
+                    required
+                    placeholder="parent@email.com"
+                    value={form.parent_email}
+                    onChange={(e) => setForm((f) => ({ ...f, parent_email: e.target.value }))}
+                    className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor="link-student-select"
+                    className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                  >
+                    STUDENT
+                  </label>
+                  <select
+                    id="link-student-select"
+                    required
+                    value={form.student_id}
+                    onChange={(e) => setForm((f) => ({ ...f, student_id: e.target.value }))}
+                    className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                  >
+                    <option value="">Select student...</option>
+                    {activeStudents.map((s) => {
+                      const cls = classMap.get(s.class_id) || "";
+                      const meta = [s.admission_number, cls].filter(Boolean).join(" · ");
+                      return (
+                        <option key={s.id} value={s.id}>
+                          {meta ? `${s.full_name} — ${meta}` : s.full_name}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label
+                    htmlFor="link-relationship-select"
+                    className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                  >
+                    RELATIONSHIP WITH STUDENT
+                  </label>
+                  <select
+                    id="link-relationship-select"
+                    value={form.relationship}
+                    onChange={(e) => setForm((f) => ({ ...f, relationship: e.target.value }))}
+                    className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                  >
+                    <option value="Mother">Mother</option>
+                    <option value="Father">Father</option>
+                    <option value="Guardian">Legal Guardian</option>
+                  </select>
+                </div>
+
+                <div className="pt-2 border-t border-[#C3C6D7] dark:border-[#434654] grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowDialog(false)}
+                    className="inline-flex items-center justify-center px-3 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={!form.parent_email || !form.student_id || createMutation.isPending || !school}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 disabled:opacity-60"
+                  >
+                    {createMutation.isPending ? "Saving…" : "Save link"}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
 
         {/* Generate Parent Invite Codes Dialog (Single Student or Bulk Class) */}
         <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
