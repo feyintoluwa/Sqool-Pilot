@@ -37,7 +37,7 @@ export default function NotificationPanel({ open, onClose, allowDesktop = false 
             exit={{ opacity: 0 }}
             transition={{ duration: 0.15 }}
             className={cn(
-              "fixed inset-0 bg-black/40 backdrop-blur-sm z-[90]",
+              "fixed inset-0 bg-[#191B23]/55 z-[90]",
               !allowDesktop && "lg:hidden"
             )}
             onClick={onClose}
