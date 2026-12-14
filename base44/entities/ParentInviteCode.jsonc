@@ -1,0 +1,168 @@
+{
+  "name": "ParentInviteCode",
+  "type": "object",
+  "properties": {
+    "code": {
+      "type": "string",
+      "description": "Unique single-use parent invite code (e.g. PAR-7K9M2X)",
+      "maxLength": 32
+    },
+    "school_id": {
+      "type": "string",
+      "description": "School that issued this invite code"
+    },
+    "student_id": {
+      "type": "string",
+      "description": "Student record this invite code links to"
+    },
+    "student_name": {
+      "type": "string",
+      "description": "Cached student full name for admin display",
+      "maxLength": 200
+    },
+    "admission_number": {
+      "type": "string",
+      "description": "Cached student admission number",
+      "maxLength": 100
+    },
+    "class_name": {
+      "type": "string",
+      "description": "Cached class name for printable slips",
+      "maxLength": 100
+    },
+    "guardian_name": {
+      "type": "string",
+      "description": "Optional guardian name from student record",
+      "maxLength": 200
+    },
+    "relationship": {
+      "type": "string",
+      "enum": [
+        "Father",
+        "Mother",
+        "Guardian"
+      ],
+      "default": "Guardian"
+    },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Expiration timestamp for this single-use code"
+    },
+    "used": {
+      "type": "boolean",
+      "default": false
+    },
+    "used_by_email": {
+      "type": "string",
+      "description": "Email of the parent who redeemed this code",
+      "maxLength": 200
+    },
+    "used_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when this code was redeemed"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Admin email who generated this invite code",
+      "maxLength": 200
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "required": [
+    "code",
+    "school_id",
+    "student_id",
+    "expires_at"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
