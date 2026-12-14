@@ -2,7 +2,7 @@ import { useState, useEffect } from "react";
 import { base44 } from "@/api/base44Client";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Loader2, Copy, Check, Share2, KeyRound, ExternalLink } from "@/lib/icons";
+import { Loader2, Copy, Check, KeyRound, ExternalLink } from "@/lib/icons";
 import { toast } from "sonner";
 
 export default function ParentInviteModal({ open, onClose, student, schoolId }) {
@@ -150,9 +150,8 @@ export default function ParentInviteModal({ open, onClose, student, schoolId }) 
                 rel="noopener noreferrer"
                 className="flex-1 inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#128C7E] hover:bg-[#075E54] text-white text-xs font-semibold rounded-none transition-colors"
               >
-                <Share2 className="h-3.5 w-3.5" />
+                <ExternalLink className="h-3.5 w-3.5" />
                 Share via WhatsApp
-                <ExternalLink className="h-3 w-3 opacity-80" />
               </a>
               <Button
                 type="button"
