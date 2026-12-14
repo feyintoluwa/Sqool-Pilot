@@ -60,10 +60,13 @@ export default function BottomTabBar({ role }) {
             paddingBottom: "env(safe-area-inset-bottom, 0px)",
             paddingLeft: "env(safe-area-inset-left, 0px)",
             paddingRight: "env(safe-area-inset-right, 0px)",
+            transform: "translate3d(0, 0, 0)",
+            WebkitTransform: "translate3d(0, 0, 0)",
+            backfaceVisibility: "hidden",
             fontFamily: '"Instrument Sans", var(--font-inter), sans-serif',
           }}
         >
-          <ul className="flex items-stretch">
+          <ul className="flex items-stretch min-h-[56px]">
             {tabs.map((tab) => {
               const isActive = ROOT_PATHS.has(tab.path)
                 ? location.pathname === tab.path
@@ -177,11 +180,15 @@ export default function BottomTabBar({ role }) {
   return (
     <>
       <nav
-        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-card border-t border-border flex items-stretch"
+        aria-label="Bottom navigation"
+        className="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white dark:bg-[#11131B] border-t border-border flex items-stretch min-h-[56px]"
         style={{
           paddingBottom: "env(safe-area-inset-bottom, 0px)",
           paddingLeft: "env(safe-area-inset-left, 0px)",
           paddingRight: "env(safe-area-inset-right, 0px)",
+          transform: "translate3d(0, 0, 0)",
+          WebkitTransform: "translate3d(0, 0, 0)",
+          backfaceVisibility: "hidden",
         }}
       >
         {tabs.map((tab) => {
