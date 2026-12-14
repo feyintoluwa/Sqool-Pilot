@@ -1,54 +1,76 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
+import { Link } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import PageHeader from "@/components/shared/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Users, Search, Link2, KeyRound, Copy, Printer, ExternalLink, Loader2 } from "@/lib/icons";
+import { Trash2, KeyRound, Copy, Printer, ExternalLink, Loader2 } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
-import EmptyState from "@/components/shared/EmptyState";
 import ParentFeedbackInbox from "@/components/admin/ParentFeedbackInbox";
+import ParentInviteModal from "@/components/admin/ParentInviteModal";
+import PullToRefresh from "@/components/shared/PullToRefresh";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
+
+const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
+const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
+const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
+
+function MatIcon({ name, className = "", style = {} }) {
+  return (
+    <span
+      className={`material-symbols-outlined select-none leading-none ${className}`}
+      style={{
+        fontVariationSettings: "'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24",
+        ...style,
+      }}
+      aria-hidden="true"
+    >
+      {name}
+    </span>
+  );
+}
 
 function linkMethodLabel(link) {
   if (link.link_method === "auto_match") return "Auto-matched";
   if (link.link_method === "invite_code") return "Invite code";
   if (link.link_method === "self_claim" || link.claimed_self) return "Self-claim";
-  return null;
+  return "Primary Guardian";
 }
 
 export default function ParentLinks() {
   const { school } = useSchoolContext();
   const { user } = useAuth();
   const qc = useQueryClient();
+
   const [showDialog, setShowDialog] = useState(false);
   const [showInviteDialog, setShowInviteDialog] = useState(false);
+  const [quickInviteStudent, setQuickInviteStudent] = useState(null);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState("all"); // "all" | "linked" | "unlinked"
+  const [visibleLimit, setVisibleLimit] = useState(50);
   const [form, setForm] = useState({ parent_email: "", student_id: "", relationship: "Guardian" });
 
-  // Invite generator state
-  const [inviteTargetMode, setInviteTargetMode] = useState("student"); // "student" | "class"
+  // Bulk / single invite generator state
+  const [inviteTargetMode, setInviteTargetMode] = useState("student");
   const [inviteStudentId, setInviteStudentId] = useState("");
   const [inviteClassId, setInviteClassId] = useState("");
   const [generatedInvites, setGeneratedInvites] = useState([]);
   const [generatingInvites, setGeneratingInvites] = useState(false);
 
-  const { data: links = [], isLoading } = useQuery({
+  const { data: links = [], isLoading: loadingLinks } = useQuery({
     queryKey: ["parent-links", school?.id],
     queryFn: () => base44.entities.ParentStudentLink.filter({ school_id: school.id }),
     enabled: !!school,
   });
 
-  const { data: students = [] } = useQuery({
+  const { data: students = [], isLoading: loadingStudents } = useQuery({
     queryKey: ["students", school?.id],
     queryFn: () => base44.entities.Student.filter({ school_id: school.id }),
     enabled: !!school,
@@ -67,13 +89,23 @@ export default function ParentLinks() {
     enabled: !!school,
   });
 
+  const handleRefresh = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["parent-links", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["students", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["parent-invite-codes", school?.id] }),
+    ]);
+  };
+
   const createMutation = useMutation({
     mutationFn: async (data) => {
       if (!school?.id) throw new Error("School not loaded. Please refresh and try again.");
       if (!data.parent_email || !data.student_id) throw new Error("Please fill in all fields.");
 
       const existing = links.find(
-        (l) => l.parent_email === data.parent_email && l.student_id === data.student_id
+        (l) =>
+          l.parent_email?.toLowerCase().trim() === data.parent_email.toLowerCase().trim() &&
+          l.student_id === data.student_id
       );
       if (existing) throw new Error("This parent is already linked to this student.");
 
@@ -81,18 +113,19 @@ export default function ParentLinks() {
 
       const link = await base44.entities.ParentStudentLink.create({
         school_id: school.id,
-        parent_id: data.parent_email,
-        parent_email: data.parent_email,
+        parent_id: data.parent_email.trim().toLowerCase(),
+        parent_email: data.parent_email.trim().toLowerCase(),
         student_id: data.student_id,
         student_name: student?.full_name || "",
         relationship: data.relationship,
+        status: "approved",
         link_method: "admin",
       });
 
       try {
         await base44.functions.invoke("claimAppRole", {
           role: "assign_parent",
-          email: data.parent_email,
+          email: data.parent_email.trim().toLowerCase(),
           school_id: school.id,
         });
       } catch (_) {}
@@ -231,428 +264,743 @@ export default function ParentLinks() {
     win.document.close();
   };
 
-  const pendingLinks = links.filter((l) => l.status === "pending");
-  const activeInviteCodes = inviteCodes.filter(
-    (c) => !c.used && (!c.expires_at || new Date(c.expires_at).getTime() > Date.now())
+  const classMap = useMemo(() => {
+    const map = new Map();
+    for (const c of classes) {
+      if (c?.id) map.set(c.id, c.name || "");
+    }
+    return map;
+  }, [classes]);
+
+  const activeStudents = useMemo(
+    () =>
+      students
+        .filter((s) => s && s.status !== "deleted")
+        .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "")),
+    [students]
+  );
+
+  // Build student-centric roster matching the Stitch UI
+  const roster = useMemo(() => {
+    const linksByStudent = new Map();
+    for (const l of links) {
+      if (!l?.student_id) continue;
+      if (!linksByStudent.has(l.student_id)) linksByStudent.set(l.student_id, []);
+      linksByStudent.get(l.student_id).push(l);
+    }
+
+    return activeStudents.map((student) => {
+      const studentLinks = (linksByStudent.get(student.id) || []).filter((l) => l.status !== "rejected");
+      const approvedCount = studentLinks.filter((l) => !l.status || l.status === "approved").length;
+      const isLinked = studentLinks.length > 0;
+      const className = classMap.get(student.class_id) || "";
+      return {
+        student,
+        className,
+        links: studentLinks,
+        approvedCount,
+        isLinked,
+      };
+    });
+  }, [activeStudents, links, classMap]);
+
+  const totalCount = roster.length;
+  const linkedCount = useMemo(() => roster.filter((r) => r.isLinked).length, [roster]);
+  const unlinkedCount = totalCount - linkedCount;
+
+  const filteredRoster = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return roster.filter((entry) => {
+      if (statusFilter === "linked" && !entry.isLinked) return false;
+      if (statusFilter === "unlinked" && entry.isLinked) return false;
+      if (!q) return true;
+      const hay = [
+        entry.student.full_name,
+        entry.student.admission_number,
+        entry.className,
+        entry.student.parent_name,
+        entry.student.parent_email,
+        entry.student.parent_phone,
+        entry.student.guardian2_name,
+        entry.student.guardian2_email,
+        ...entry.links.map((l) => `${l.parent_email || ""} ${l.relationship || ""}`),
+      ]
+        .filter(Boolean)
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [roster, statusFilter, search]);
+
+  const pendingLinks = useMemo(() => links.filter((l) => l.status === "pending"), [links]);
+  const activeInviteCodes = useMemo(
+    () =>
+      inviteCodes.filter(
+        (c) => !c.used && (!c.expires_at || new Date(c.expires_at).getTime() > Date.now())
+      ),
+    [inviteCodes]
   );
 
   const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
 
-  const filtered = links.filter(
-    (l) =>
-      !search ||
-      l.parent_email?.toLowerCase().includes(search.toLowerCase()) ||
-      getStudentName(l.student_id).toLowerCase().includes(search.toLowerCase())
-  );
+  const openAssignForStudent = (student) => {
+    setForm({
+      parent_email: student?.parent_email || "",
+      student_id: student?.id || "",
+      relationship: "Guardian",
+    });
+    setShowDialog(true);
+  };
 
-  const grouped = filtered.reduce((acc, link) => {
-    const key = link.parent_email;
-    if (!acc[key]) acc[key] = [];
-    acc[key].push(link);
-    return acc;
-  }, {});
+  const isLoading = loadingLinks || loadingStudents;
+  const displayedRoster = filteredRoster.slice(0, visibleLimit);
 
   return (
-    <div>
-      <PageHeader
-        title="Parent–Student Links"
-        description="Link parent accounts to their children via invite codes, auto-matching, or manual links"
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Button
-              variant="outline"
-              onClick={() => {
-                setGeneratedInvites([]);
-                setShowInviteDialog(true);
-              }}
-            >
-              <KeyRound className="h-4 w-4 mr-1.5" /> Generate Invite Codes
-            </Button>
-            <Button onClick={() => setShowDialog(true)}>
-              <Plus className="h-4 w-4 mr-1.5" /> Link Parent
-            </Button>
-          </div>
-        }
-      />
-
-      <div className="relative max-w-sm mb-5">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-        <Input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search by parent email or student..."
-          className="pl-9"
-        />
-      </div>
-
-      {pendingLinks.length > 0 && (
-        <Card className="border border-warning/40 shadow-sm p-5 mb-5">
-          <div className="flex items-center gap-2 mb-1">
-            <Link2 className="h-4 w-4 text-warning" />
-            <h3 className="font-semibold text-sm">
-              {pendingLinks.length} link request{pendingLinks.length !== 1 ? "s" : ""} awaiting approval
-            </h3>
-          </div>
-          <p className="text-xs text-muted-foreground mb-4">
-            These parents matched a child with the admission number and date of birth. Approve only people you know are the child's guardian.
-          </p>
-          <div className="space-y-2">
-            {pendingLinks.map((link) => (
-              <div key={link.id} className="flex flex-wrap items-center justify-between gap-3 bg-muted/40 px-4 py-2.5">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium">{getStudentName(link.student_id)}</p>
-                  <p className="text-xs text-muted-foreground truncate">
-                    {link.parent_email} · {link.relationship || "Guardian"}
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <Button
-                    size="sm"
-                    disabled={reviewMutation.isPending}
-                    onClick={() => reviewMutation.mutate({ link, action: "approve" })}
-                  >
-                    Approve
-                  </Button>
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    disabled={reviewMutation.isPending}
-                    onClick={() => reviewMutation.mutate({ link, action: "reject" })}
-                  >
-                    Reject
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </Card>
-      )}
-
-      {activeInviteCodes.length > 0 && (
-        <Card className="border shadow-sm p-5 mb-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-            <div className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-primary" />
-              <h3 className="font-semibold text-sm">
-                Active Parent Invite Codes ({activeInviteCodes.length})
-              </h3>
+    <PullToRefresh onRefresh={handleRefresh}>
+      <div
+        className="w-full min-h-[100dvh] bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased pb-8"
+        style={FONT_BODY}
+      >
+        {/* Top Royal Blue Administrative Header */}
+        <header
+          className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-6"
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col min-w-0">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+                {school?.name || "SQOOL PILOT"}
+              </span>
+              <span className="text-[14px] leading-[20px] font-normal text-white/95 truncate">
+                Administration
+              </span>
             </div>
-            <span className="text-xs text-muted-foreground">
-              Single-use codes waiting for parents to redeem
-            </span>
+            <Link
+              to="/admin/students"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+            >
+              <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
+              <span>Students</span>
+            </Link>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-            {activeInviteCodes.slice(0, 8).map((inv) => {
-              const inviteUrl = `${window.location.origin}/parent-register?code=${encodeURIComponent(inv.code)}`;
-              return (
-                <div
-                  key={inv.id}
-                  className="flex items-center justify-between gap-2 border border-border bg-muted/30 px-3 py-2"
-                >
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium truncate">{inv.student_name || getStudentName(inv.student_id)}</p>
-                    <p className="text-xs font-mono text-primary font-semibold">{inv.code}</p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      className="h-7 px-2 text-xs"
-                      onClick={() => {
-                        navigator.clipboard.writeText(inviteUrl);
-                        toast.success("Invite link copied");
-                      }}
-                    >
-                      <Copy className="h-3.5 w-3.5 mr-1" /> Link
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      )}
 
-      {isLoading ? (
-        <div className="text-muted-foreground text-sm">Loading…</div>
-      ) : Object.keys(grouped).length === 0 ? (
-        <EmptyState
-          icon={Link2}
-          title="No parent links yet"
-          description="Generate parent invite codes or link parent accounts to students so parents can view their children's data."
-          actionLabel="Generate Invite Codes"
-          onAction={() => {
-            setGeneratedInvites([]);
-            setShowInviteDialog(true);
-          }}
-        />
-      ) : (
-        <div className="space-y-4">
-          {Object.entries(grouped).map(([email, parentLinks]) => (
-            <Card key={email} className="border shadow-sm p-5">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="h-9 w-9 bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
-                  {email.charAt(0).toUpperCase()}
-                </div>
-                <div>
-                  <p className="font-medium text-sm">{email}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {parentLinks.length} child{parentLinks.length !== 1 ? "ren" : ""} linked
-                  </p>
+          <div className="flex flex-col gap-1">
+            <span className="text-[12px] leading-[16px] text-white/90 tabular-nums">
+              {linkedCount.toLocaleString()} linked · {unlinkedCount.toLocaleString()} unlinked
+            </span>
+            <h1
+              style={FONT_HEADLINE}
+              className="text-[28px] lg:text-[32px] leading-[34px] lg:leading-[38px] tracking-[-0.25px] font-bold text-white text-balance"
+            >
+              Parent–student links
+            </h1>
+          </div>
+        </header>
+
+        <main className="flex-1 flex flex-col gap-3 lg:px-6 lg:pt-4">
+          {/* Search, Status Filter & Primary Actions */}
+          <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] rounded-none focus-within:border-[#0A52D4]">
+              <MatIcon
+                name="search"
+                className="text-[#434654] dark:text-[#C3C6D7] pl-3 shrink-0"
+                style={{ fontSize: "20px" }}
+              />
+              <input
+                type="search"
+                aria-label="Search students or linked parents"
+                placeholder="Search student, ID, or guardian..."
+                value={search}
+                onChange={(e) => {
+                  setSearch(e.target.value);
+                  setVisibleLimit(50);
+                }}
+                className="w-full bg-transparent border-0 px-2.5 py-2.5 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:outline-none focus:ring-0 rounded-none"
+              />
+            </div>
+
+            <div
+              className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+              role="tablist"
+              aria-label="Filter by link status"
+            >
+              {[
+                { key: "all", label: `All (${totalCount})` },
+                { key: "linked", label: `Linked (${linkedCount})` },
+                { key: "unlinked", label: `Unlinked (${unlinkedCount})` },
+              ].map((tab) => {
+                const active = statusFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => {
+                      setStatusFilter(tab.key);
+                      setVisibleLimit(50);
+                    }}
+                    className={`py-2 text-center text-[11px] leading-[14px] tracking-[0.6px] font-semibold transition-colors duration-100 rounded-none ${
+                      active
+                        ? "bg-[#0A52D4] text-white"
+                        : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ parent_email: "", student_id: "", relationship: "Guardian" });
+                  setShowDialog(true);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100"
+              >
+                <MatIcon name="add_link" style={{ fontSize: "18px" }} />
+                <span>Link parent to student</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setGeneratedInvites([]);
+                  setShowInviteDialog(true);
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border border-[#0A52D4] bg-white dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#D9E2FF]/35 dark:hover:bg-[#0A52D4]/15 transition-colors duration-100"
+              >
+                <MatIcon name="vpn_key" style={{ fontSize: "18px" }} />
+                <span>Generate invite codes</span>
+              </button>
+            </div>
+          </section>
+
+          {/* Pending Approval Queue */}
+          {pendingLinks.length > 0 && (
+            <section className="bg-[#FEF3C7]/60 dark:bg-amber-950/30 border-t border-b lg:border border-[#D97706]/50 px-4 lg:px-5 py-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <MatIcon name="hourglass_top" className="text-[#78350F] dark:text-amber-300" style={{ fontSize: "18px" }} />
+                  <h2
+                    style={FONT_HEADLINE}
+                    className="text-[16px] leading-[22px] font-bold text-[#78350F] dark:text-amber-200"
+                  >
+                    {pendingLinks.length} link request{pendingLinks.length !== 1 ? "s" : ""} awaiting approval
+                  </h2>
                 </div>
               </div>
-              <div className="space-y-2">
-                {parentLinks.map((link) => {
-                  const methodLabel = linkMethodLabel(link);
-                  return (
-                    <div key={link.id} className="flex items-center justify-between bg-muted/40 px-4 py-2.5">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <Users className="h-4 w-4 text-muted-foreground" />
-                        <span className="text-sm font-medium">{getStudentName(link.student_id)}</span>
-                        <Badge variant="outline" className="text-xs">{link.relationship}</Badge>
-                        {methodLabel && (
-                          <Badge variant="secondary" className="text-[10px] uppercase tracking-wide">
-                            {methodLabel}
-                          </Badge>
-                        )}
-                        {link.status === "pending" && (
-                          <Badge variant="outline" className="text-xs border-warning/50 text-warning">Pending</Badge>
-                        )}
-                        {link.status === "rejected" && (
-                          <Badge variant="outline" className="text-xs text-muted-foreground">Rejected</Badge>
-                        )}
-                      </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                        onClick={() => setConfirmDelete(link.id)}
+              <p className="text-[12px] leading-[16px] text-[#78350F]/90 dark:text-amber-200/80">
+                These parents matched a child via admission number and date of birth. Approve only verified guardians.
+              </p>
+              <div className="divide-y divide-[#D97706]/30 border border-[#D97706]/40 bg-white dark:bg-[#1D1F27]">
+                {pendingLinks.map((link) => (
+                  <div
+                    key={link.id}
+                    className="px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                        {getStudentName(link.student_id)}
+                      </p>
+                      <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                        {link.parent_email} · {link.relationship || "Guardian"}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        disabled={reviewMutation.isPending}
+                        onClick={() => reviewMutation.mutate({ link, action: "approve" })}
+                        className="px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
+                        Approve
+                      </button>
+                      <button
+                        type="button"
+                        disabled={reviewMutation.isPending}
+                        onClick={() => reviewMutation.mutate({ link, action: "reject" })}
+                        className="px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[12px] font-semibold rounded-none hover:bg-[#F3F3FE] disabled:opacity-60"
+                      >
+                        Reject
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+
+          {/* Active Unused Invite Codes */}
+          {activeInviteCodes.length > 0 && (
+            <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  style={FONT_HEADLINE}
+                  className="text-[16px] leading-[22px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                >
+                  Active invite codes
+                </h2>
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                  {activeInviteCodes.length} active
+                </span>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2">
+                {activeInviteCodes.slice(0, 6).map((inv) => {
+                  const inviteUrl = `${window.location.origin}/parent-register?code=${encodeURIComponent(inv.code)}`;
+                  return (
+                    <div
+                      key={inv.id}
+                      className="flex items-center justify-between gap-2 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 rounded-none"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                          {inv.student_name || getStudentName(inv.student_id)}
+                        </p>
+                        <p
+                          style={FONT_MONO}
+                          className="text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF]"
+                        >
+                          {inv.code}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard.writeText(inviteUrl);
+                          toast.success("Invite link copied");
+                        }}
+                        className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[11px] font-semibold text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#EDEDF8] rounded-none shrink-0"
+                      >
+                        <Copy className="h-3 w-3" /> Link
+                      </button>
                     </div>
                   );
                 })}
               </div>
-            </Card>
-          ))}
-        </div>
-      )}
+            </section>
+          )}
 
-      <ParentFeedbackInbox schoolId={school?.id} />
-
-      <ConfirmDeleteDialog
-        open={!!confirmDelete}
-        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
-        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
-        loading={deleteMutation.isPending}
-      />
-
-      {/* Manual Link Parent Dialog */}
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Link Parent to Student</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div>
-              <Label>Parent Email</Label>
-              <Input
-                className="mt-1.5"
-                placeholder="parent@email.com"
-                value={form.parent_email}
-                onChange={(e) => setForm((f) => ({ ...f, parent_email: e.target.value }))}
-              />
-              <p className="text-xs text-muted-foreground mt-1">
-                If the parent hasn't registered yet, they will also be auto-linked when they sign up with this email.
-              </p>
-            </div>
-            <div>
-              <Label>Student</Label>
-              <Select value={form.student_id} onValueChange={(v) => setForm((f) => ({ ...f, student_id: v }))}>
-                <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select student..." /></SelectTrigger>
-                <SelectContent>
-                  {students.map((s) => (
-                    <SelectItem key={s.id} value={s.id}>{s.full_name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <Label>Relationship</Label>
-              <Select value={form.relationship} onValueChange={(v) => setForm((f) => ({ ...f, relationship: v }))}>
-                <SelectTrigger className="mt-1.5"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="Father">Father</SelectItem>
-                  <SelectItem value="Mother">Mother</SelectItem>
-                  <SelectItem value="Guardian">Guardian</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
-            <Button
-              onClick={() => createMutation.mutate(form)}
-              disabled={!form.parent_email || !form.student_id || createMutation.isPending || !school}
-            >
-              {createMutation.isPending ? "Linking…" : "Link"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Generate Parent Invite Codes Dialog (Single Student or Bulk Class) */}
-      <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
-        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-2">
-              <KeyRound className="h-4 w-4 text-primary" />
-              Generate Parent Invite Codes
-            </DialogTitle>
-            <DialogDescription className="text-xs">
-              Issue single-use, 14-day invite codes &amp; WhatsApp links for instant parent-student linking.
-            </DialogDescription>
-          </DialogHeader>
-
-          <div className="space-y-4 py-2">
-            <div className="grid grid-cols-2 border border-border">
-              <button
-                type="button"
-                onClick={() => {
-                  setInviteTargetMode("student");
-                  setGeneratedInvites([]);
-                }}
-                className={`py-2 text-xs font-semibold uppercase tracking-wide ${
-                  inviteTargetMode === "student"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/30 text-muted-foreground hover:bg-muted"
-                }`}
+          {/* Student & Linked Parents Roster */}
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                style={FONT_HEADLINE}
+                className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
               >
-                Single Student
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setInviteTargetMode("class");
-                  setGeneratedInvites([]);
-                }}
-                className={`py-2 text-xs font-semibold uppercase tracking-wide border-l border-border ${
-                  inviteTargetMode === "class"
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-muted/30 text-muted-foreground hover:bg-muted"
-                }`}
-              >
-                Whole Class (Bulk)
-              </button>
+                Students &amp; guardians
+              </h2>
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                {filteredRoster.length} shown
+              </span>
             </div>
 
-            {inviteTargetMode === "student" ? (
-              <div>
-                <Label>Select Student</Label>
-                <Select value={inviteStudentId} onValueChange={setInviteStudentId}>
-                  <SelectTrigger className="mt-1.5">
-                    <SelectValue placeholder="Choose a student..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {students.map((s) => (
-                      <SelectItem key={s.id} value={s.id}>
-                        {s.full_name} {s.admission_number ? `(${s.admission_number})` : ""}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            {isLoading ? (
+              <div className="py-8 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                Loading student &amp; guardian roster…
               </div>
-            ) : (
-              <div>
-                <Label>Select Class</Label>
-                <Select value={inviteClassId} onValueChange={setInviteClassId}>
-                  <SelectTrigger className="mt-1.5">
-                    <SelectValue placeholder="Choose a class..." />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {classes.map((c) => (
-                      <SelectItem key={c.id} value={c.id}>
-                        {c.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                <p className="text-xs text-muted-foreground mt-1">
-                  Generates a unique invite code for every active student in the selected class, ready to print as cut-out slips.
+            ) : displayedRoster.length === 0 ? (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-4 py-8 text-center flex flex-col items-center gap-2">
+                <p className="text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                  No matching students found
+                </p>
+                <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                  Try clearing your search or switching the status filter above.
                 </p>
               </div>
-            )}
+            ) : (
+              <>
+                <ul className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+                  {displayedRoster.map(({ student, className, links: studentLinks, isLinked }) => (
+                    <li
+                      key={student.id}
+                      className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] rounded-none flex flex-col"
+                    >
+                      {/* Student Card Header */}
+                      <div className="p-3 bg-[#F3F3FE] dark:bg-[#191B23] flex items-start justify-between gap-2">
+                        <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                          <Link
+                            to={`/admin/students/${student.id}`}
+                            style={FONT_HEADLINE}
+                            className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4] dark:hover:text-[#B4C5FF] truncate"
+                          >
+                            {student.full_name}
+                          </Link>
+                          <span
+                            style={FONT_MONO}
+                            className="text-[13px] leading-[18px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums truncate"
+                          >
+                            {[student.admission_number || "No ID", className || "Unassigned"].join(" · ")}
+                          </span>
+                        </div>
 
-            <Button
-              type="button"
-              onClick={handleGenerateInvites}
-              disabled={generatingInvites}
-              className="w-full"
-            >
-              {generatingInvites ? (
-                <>
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />
-                  Generating...
-                </>
-              ) : (
-                "Generate Invite Code(s)"
-              )}
-            </Button>
-
-            {generatedInvites.length > 0 && (
-              <div className="space-y-3 pt-2 border-t border-border">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    Generated ({generatedInvites.length})
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => handlePrintSlips(generatedInvites)}
-                  >
-                    <Printer className="h-3.5 w-3.5 mr-1.5" /> Print Invite Slips
-                  </Button>
-                </div>
-
-                <div className="max-h-60 overflow-y-auto divide-y divide-border border border-border">
-                  {generatedInvites.map((inv) => (
-                    <div key={inv.code} className="p-3 flex items-center justify-between gap-2 bg-muted/20">
-                      <div className="min-w-0">
-                        <p className="text-sm font-medium truncate">{inv.student_name}</p>
-                        <p className="text-xs font-mono font-bold text-primary">{inv.code}</p>
+                        {isLinked ? (
+                          <span className="px-2 py-1 bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none shrink-0">
+                            {studentLinks.length} linked
+                          </span>
+                        ) : (
+                          <span className="px-2 py-1 bg-[#FEF3C7] dark:bg-amber-900/40 text-[#78350F] dark:text-amber-200 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none shrink-0">
+                            Unlinked
+                          </span>
+                        )}
                       </div>
-                      <div className="flex items-center gap-1.5 shrink-0">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          className="h-7 px-2 text-xs"
-                          onClick={() => {
-                            navigator.clipboard.writeText(inv.invite_url);
-                            toast.success(`Link copied for ${inv.student_name}`);
-                          }}
-                        >
-                          <Copy className="h-3 w-3 mr-1" /> Link
-                        </Button>
-                        <a
-                          href={inv.whatsapp_url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 h-7 px-2 bg-[#128C7E] hover:bg-[#075E54] text-white text-xs font-medium"
-                        >
-                          <ExternalLink className="h-3 w-3" /> WhatsApp
-                        </a>
-                      </div>
-                    </div>
+
+                      {/* Linked Guardians List OR Unlinked Action Row */}
+                      {isLinked ? (
+                        <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-[#C3C6D7] dark:border-[#434654] flex-1">
+                          {studentLinks.map((link) => {
+                            const matchesPrimary =
+                              student.parent_email &&
+                              link.parent_email &&
+                              student.parent_email.toLowerCase().trim() ===
+                                link.parent_email.toLowerCase().trim();
+                            const matchesSecondary =
+                              student.guardian2_email &&
+                              link.parent_email &&
+                              student.guardian2_email.toLowerCase().trim() ===
+                                link.parent_email.toLowerCase().trim();
+                            const displayName = matchesPrimary
+                              ? student.parent_name || link.parent_email
+                              : matchesSecondary
+                              ? student.guardian2_name || link.parent_email
+                              : link.parent_email;
+                            const contactRight = matchesPrimary
+                              ? student.parent_phone || link.parent_email
+                              : matchesSecondary
+                              ? student.guardian2_phone || link.parent_email
+                              : link.parent_email;
+
+                            return (
+                              <li
+                                key={link.id}
+                                className="px-3 py-2.5 flex items-center justify-between gap-2"
+                              >
+                                <div className="flex flex-col min-w-0 flex-1">
+                                  <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                                    {displayName}
+                                  </span>
+                                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                                    {link.relationship || "Guardian"} ·{" "}
+                                    {link.status === "pending"
+                                      ? "Pending approval"
+                                      : linkMethodLabel(link)}
+                                  </span>
+                                </div>
+
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <span
+                                    style={FONT_MONO}
+                                    className="text-[12px] leading-[18px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums max-w-[140px] sm:max-w-[180px] truncate"
+                                    title={contactRight}
+                                  >
+                                    {contactRight}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label={`Unlink ${displayName}`}
+                                    onClick={() => setConfirmDelete(link.id)}
+                                    className="p-1 text-[#737686] hover:text-[#BA1A1A] transition-colors rounded-none"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      ) : (
+                        <div className="px-3 py-2.5 border-t border-[#C3C6D7] dark:border-[#434654] flex items-center justify-between gap-2">
+                          <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                            No parent or guardian linked
+                          </span>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setQuickInviteStudent(student)}
+                              className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4] uppercase"
+                            >
+                              Invite
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openAssignForStudent(student)}
+                              className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:text-[#003CA4]"
+                            >
+                              Assign guardian
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </li>
                   ))}
-                </div>
-              </div>
+                </ul>
+
+                {filteredRoster.length > visibleLimit && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleLimit((n) => n + 50)}
+                    className="w-full py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#EDEDF8] rounded-none"
+                  >
+                    Load more ({filteredRoster.length - visibleLimit} remaining)
+                  </button>
+                )}
+              </>
             )}
+          </section>
+
+          {/* Parent Feedback Inbox */}
+          <div className="px-4 lg:px-0">
+            <ParentFeedbackInbox schoolId={school?.id} />
           </div>
-        </DialogContent>
-      </Dialog>
-    </div>
+        </main>
+
+        <ConfirmDeleteDialog
+          open={!!confirmDelete}
+          onOpenChange={(o) => {
+            if (!o) setConfirmDelete(null);
+          }}
+          onConfirm={() => {
+            deleteMutation.mutate(confirmDelete);
+            setConfirmDelete(null);
+          }}
+          loading={deleteMutation.isPending}
+        />
+
+        {/* Quick Single-Student Parent Invite Modal */}
+        <ParentInviteModal
+          open={!!quickInviteStudent}
+          onClose={() => setQuickInviteStudent(null)}
+          student={quickInviteStudent}
+          schoolId={school?.id}
+        />
+
+        {/* Manual Link Parent Dialog */}
+        <Dialog open={showDialog} onOpenChange={setShowDialog}>
+          <DialogContent className="max-w-md rounded-none border-[#C3C6D7] dark:border-[#434654]">
+            <DialogHeader>
+              <DialogTitle>Link Parent to Student</DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div>
+                <Label>Parent Email</Label>
+                <Input
+                  className="mt-1.5 rounded-none"
+                  placeholder="parent@email.com"
+                  value={form.parent_email}
+                  onChange={(e) => setForm((f) => ({ ...f, parent_email: e.target.value }))}
+                />
+                <p className="text-xs text-muted-foreground mt-1">
+                  If the parent hasn't registered yet, they will also be auto-linked when they sign up with this email.
+                </p>
+              </div>
+              <div>
+                <Label>Student</Label>
+                <Select
+                  value={form.student_id}
+                  onValueChange={(v) => setForm((f) => ({ ...f, student_id: v }))}
+                >
+                  <SelectTrigger className="mt-1.5 rounded-none">
+                    <SelectValue placeholder="Select student..." />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {activeStudents.map((s) => (
+                      <SelectItem key={s.id} value={s.id}>
+                        {s.full_name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label>Relationship</Label>
+                <Select
+                  value={form.relationship}
+                  onValueChange={(v) => setForm((f) => ({ ...f, relationship: v }))}
+                >
+                  <SelectTrigger className="mt-1.5 rounded-none">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="Father">Father</SelectItem>
+                    <SelectItem value="Mother">Mother</SelectItem>
+                    <SelectItem value="Guardian">Guardian</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" className="rounded-none" onClick={() => setShowDialog(false)}>
+                Cancel
+              </Button>
+              <Button
+                className="rounded-none"
+                onClick={() => createMutation.mutate(form)}
+                disabled={!form.parent_email || !form.student_id || createMutation.isPending || !school}
+              >
+                {createMutation.isPending ? "Linking…" : "Link"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* Generate Parent Invite Codes Dialog (Single Student or Bulk Class) */}
+        <Dialog open={showInviteDialog} onOpenChange={setShowInviteDialog}>
+          <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto rounded-none border-[#C3C6D7] dark:border-[#434654]">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <KeyRound className="h-4 w-4 text-[#0A52D4]" />
+                Generate Parent Invite Codes
+              </DialogTitle>
+              <DialogDescription className="text-xs">
+                Issue single-use, 14-day invite codes &amp; WhatsApp links for instant parent-student linking.
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInviteTargetMode("student");
+                    setGeneratedInvites([]);
+                  }}
+                  className={`py-2 text-xs font-semibold uppercase tracking-wide rounded-none ${
+                    inviteTargetMode === "student"
+                      ? "bg-[#0A52D4] text-white"
+                      : "bg-[#F3F3FE] dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7]"
+                  }`}
+                >
+                  Single Student
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setInviteTargetMode("class");
+                    setGeneratedInvites([]);
+                  }}
+                  className={`py-2 text-xs font-semibold uppercase tracking-wide border-l border-[#C3C6D7] dark:border-[#434654] rounded-none ${
+                    inviteTargetMode === "class"
+                      ? "bg-[#0A52D4] text-white"
+                      : "bg-[#F3F3FE] dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7]"
+                  }`}
+                >
+                  Whole Class (Bulk)
+                </button>
+              </div>
+
+              {inviteTargetMode === "student" ? (
+                <div>
+                  <Label>Select Student</Label>
+                  <Select value={inviteStudentId} onValueChange={setInviteStudentId}>
+                    <SelectTrigger className="mt-1.5 rounded-none">
+                      <SelectValue placeholder="Choose a student..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {activeStudents.map((s) => (
+                        <SelectItem key={s.id} value={s.id}>
+                          {s.full_name} {s.admission_number ? `(${s.admission_number})` : ""}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              ) : (
+                <div>
+                  <Label>Select Class</Label>
+                  <Select value={inviteClassId} onValueChange={setInviteClassId}>
+                    <SelectTrigger className="mt-1.5 rounded-none">
+                      <SelectValue placeholder="Choose a class..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {classes.map((c) => (
+                        <SelectItem key={c.id} value={c.id}>
+                          {c.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Generates a unique invite code for every active student in the selected class, ready to print as cut-out slips.
+                  </p>
+                </div>
+              )}
+
+              <Button
+                type="button"
+                onClick={handleGenerateInvites}
+                disabled={generatingInvites}
+                className="w-full rounded-none bg-[#0A52D4] hover:bg-[#003CA4]"
+              >
+                {generatingInvites ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    Generating...
+                  </>
+                ) : (
+                  "Generate Invite Code(s)"
+                )}
+              </Button>
+
+              {generatedInvites.length > 0 && (
+                <div className="space-y-3 pt-2 border-t border-[#C3C6D7] dark:border-[#434654]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                      Generated ({generatedInvites.length})
+                    </span>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="rounded-none"
+                      onClick={() => handlePrintSlips(generatedInvites)}
+                    >
+                      <Printer className="h-3.5 w-3.5 mr-1.5" /> Print Invite Slips
+                    </Button>
+                  </div>
+
+                  <div className="max-h-60 overflow-y-auto divide-y divide-[#C3C6D7] dark:divide-[#434654] border border-[#C3C6D7] dark:border-[#434654]">
+                    {generatedInvites.map((inv) => (
+                      <div key={inv.code} className="p-3 flex items-center justify-between gap-2 bg-[#F3F3FE] dark:bg-[#191B23]">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium truncate">{inv.student_name}</p>
+                          <p style={FONT_MONO} className="text-xs font-bold text-[#0A52D4]">
+                            {inv.code}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            className="h-7 px-2 text-xs rounded-none"
+                            onClick={() => {
+                              navigator.clipboard.writeText(inv.invite_url);
+                              toast.success(`Link copied for ${inv.student_name}`);
+                            }}
+                          >
+                            <Copy className="h-3 w-3 mr-1" /> Link
+                          </Button>
+                          <a
+                            href={inv.whatsapp_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 h-7 px-2 bg-[#128C7E] hover:bg-[#075E54] text-white text-xs font-medium rounded-none"
+                          >
+                            <ExternalLink className="h-3 w-3" /> WhatsApp
+                          </a>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
+    </PullToRefresh>
   );
 }
