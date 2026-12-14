@@ -64,7 +64,13 @@ export default async function (req: Request): Promise<Response> {
     const body = await req.json().catch(() => ({}));
 
     const vacancyId = String(body.vacancyId || '').trim();
-    const applicantName = String(body.applicant_name || '').trim();
+    // Cap length and strip control characters so a caller-supplied name can never carry
+    // markup, newlines or injected lines into stored records or outgoing emails.
+    const applicantName = String(body.applicant_name || '')
+      .replace(/[\u0000-\u001f\u007f]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 100);
     const rawPhone = String(body.phone || '').trim();
     const normalizedEmail = normalizeEmail(body.email);
     const normalizedPhone = normalizePhone(rawPhone);

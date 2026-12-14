@@ -58,7 +58,6 @@ export default async function (req: Request): Promise<Response> {
     const body = await req.json().catch(() => ({}));
 
     const vacancyId = String(body.vacancyId || '').trim();
-    const applicantName = String(body.applicantName || '').trim();
     const normalizedEmail = normalizeEmail(body.email);
     const normalizedPhone = normalizePhone(body.phone);
 
@@ -161,11 +160,13 @@ export default async function (req: Request): Promise<Response> {
       created_at: new Date(now).toISOString(),
     });
 
-    const greeting = applicantName ? `Hello ${applicantName},` : 'Hello,';
+    // Fixed greeting: the recipient is the only personalisation. The caller-supplied name is
+    // never interpolated into this email, so this public endpoint cannot be used to send
+    // attacker-chosen content to an arbitrary address.
     await svc.integrations.Core.SendEmail({
       to: normalizedEmail,
       subject: `Your Verification Code for ${vacancy.title} at ${school.name}`,
-      body: `${greeting}\n\nTo complete your application for ${vacancy.title} at ${school.name}, please enter the 6-digit verification code below:\n\n${code}\n\nThis code expires in 15 minutes. Your application will only be submitted once you verify your email.\n\nIf you did not start this application, you can safely ignore this email.\n\nRegards,\n${school.name} via Sqool Pilot`,
+      body: `Hello,\n\nTo complete your application for ${vacancy.title} at ${school.name}, please enter the 6-digit verification code below:\n\n${code}\n\nThis code expires in 15 minutes. Your application will only be submitted once you verify your email.\n\nIf you did not start this application, you can safely ignore this email.\n\nRegards,\n${school.name} via Sqool Pilot`,
     });
 
     return Response.json(
