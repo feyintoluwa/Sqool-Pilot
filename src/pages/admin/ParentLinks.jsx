@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogDescription } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Plus, Trash2, Users, Search, Link2, KeyRound, Copy, Printer, Share2, Loader2 } from "@/lib/icons";
+import { Plus, Trash2, Users, Search, Link2, KeyRound, Copy, Printer, ExternalLink, Loader2 } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import EmptyState from "@/components/shared/EmptyState";
 import ParentFeedbackInbox from "@/components/admin/ParentFeedbackInbox";
@@ -642,7 +642,7 @@ export default function ParentLinks() {
                           rel="noopener noreferrer"
                           className="inline-flex items-center gap-1 h-7 px-2 bg-[#128C7E] hover:bg-[#075E54] text-white text-xs font-medium"
                         >
-                          <Share2 className="h-3 w-3" /> WhatsApp
+                          <ExternalLink className="h-3 w-3" /> WhatsApp
                         </a>
                       </div>
                     </div>
