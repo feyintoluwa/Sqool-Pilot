@@ -157,7 +157,33 @@
     "report_phone": {
       "type": "string",
       "maxLength": 160,
-      "description": "School telephone number(s) printed on student report cards"
+      "description": "School telephone number(s) printed on student report cards",
+      "rls": {
+        "read": {
+          "$or": [
+            {
+              "created_by_id": "{{user.id}}"
+            },
+            {
+              "user_condition": {
+                "role": "admin"
+              }
+            },
+            {
+              "$and": [
+                {
+                  "user_condition": {
+                    "data.app_role": "admin"
+                  }
+                },
+                {
+                  "id": "{{user.data.school_id}}"
+                }
+              ]
+            }
+          ]
+        }
+      }
     },
     "report_email": {
       "type": "string",
