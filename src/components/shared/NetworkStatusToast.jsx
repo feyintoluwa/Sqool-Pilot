@@ -94,7 +94,7 @@ export default function NetworkStatusToast() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-emerald-600 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-lg shadow-xl"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-1/2 -translate-x-1/2 z-[115] bg-emerald-600 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-none shadow-xl"
         >
           <Wifi className="h-3.5 w-3.5 shrink-0" />
           <span>Back online — syncing…</span>
@@ -110,7 +110,7 @@ export default function NetworkStatusToast() {
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: "spring", stiffness: 300, damping: 30 }}
           onClick={() => setStatus(null)}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] bg-amber-500 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-lg shadow-xl cursor-pointer touch-manipulation"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-1/2 -translate-x-1/2 z-[115] bg-amber-600 text-white text-xs font-semibold flex items-center gap-2 px-4 py-2 rounded-none shadow-xl cursor-pointer touch-manipulation"
         >
           <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
           <span>Slow connection detected</span>
@@ -124,7 +124,7 @@ export default function NetworkStatusToast() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 80, opacity: 0 }}
           transition={{ type: "spring", stiffness: 280, damping: 28 }}
-          className="fixed bottom-5 left-1/2 -translate-x-1/2 z-[9999] shadow-2xl rounded-2xl overflow-hidden min-w-[280px] max-w-[90vw]"
+          className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom,0px))] lg:bottom-5 left-1/2 -translate-x-1/2 z-[115] shadow-2xl rounded-none overflow-hidden min-w-[280px] max-w-[90vw]"
         >
           {/* Queue detail rows — shown above the pill when expanded */}
           <AnimatePresence>
