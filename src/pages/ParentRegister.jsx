@@ -12,6 +12,7 @@ import useStatusBarTint from "@/hooks/useStatusBarTint";
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
 const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
+const INVITE_STORAGE_KEY = "sqoolpilot_parent_invite_code";
 
 function MatIcon({ name, className = "", style = {} }) {
   return (
@@ -28,6 +29,20 @@ function MatIcon({ name, className = "", style = {} }) {
   );
 }
 
+function readInitialInviteCode(search) {
+  try {
+    const params = new URLSearchParams(search || "");
+    const fromUrl = (params.get("code") || "").trim().toUpperCase();
+    if (fromUrl) {
+      sessionStorage.setItem(INVITE_STORAGE_KEY, fromUrl);
+      return fromUrl;
+    }
+    return (sessionStorage.getItem(INVITE_STORAGE_KEY) || "").trim().toUpperCase();
+  } catch {
+    return "";
+  }
+}
+
 export default function ParentRegister() {
   useStatusBarTint("#0A52D4");
   const location = useLocation();
@@ -39,6 +54,7 @@ export default function ParentRegister() {
     .split(/\s+/)
     .filter(Boolean);
 
+  const [inviteCode, setInviteCode] = useState(() => readInitialInviteCode(location.search));
   const [firstName, setFirstName] = useState(upperName(initialNameParts[0] || ""));
   const [surname, setSurname] = useState(upperName(initialNameParts.slice(1).join(" ") || ""));
   const [phone, setPhone] = useState("");
@@ -54,13 +70,24 @@ export default function ParentRegister() {
   const [otp, setOtp] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [googleUser, setGoogleUser] = useState(false);
+  const [linkedChildren, setLinkedChildren] = useState([]);
+  const [linkWarning, setLinkWarning] = useState("");
+
+  useEffect(() => {
+    const fromUrl = readInitialInviteCode(location.search);
+    if (fromUrl && fromUrl !== inviteCode) setInviteCode(fromUrl);
+  }, [location.search]);
 
   // Returning from Google sign-up: the name and email come from the Google
   // account, so the parent only has to confirm their phone number.
   useEffect(() => {
     if (!isAuthenticated || !user) return;
     if (user.app_role === "parent") {
-      window.location.href = "/parent-connect";
+      if (linkedChildren.length > 0) return;
+      const target = inviteCode
+        ? `/parent-connect?code=${encodeURIComponent(inviteCode)}`
+        : "/parent-connect";
+      window.location.href = target;
       return;
     }
     if (user.app_role) {
@@ -73,7 +100,76 @@ export default function ParentRegister() {
     setSurname(upperName(parts.slice(1).join(" ") || ""));
     setEmail(user.email || "");
     setGoogleUser(true);
-  }, [isAuthenticated, user]);
+  }, [isAuthenticated, user, inviteCode, linkedChildren.length]);
+
+  const clearInviteCode = () => {
+    setInviteCode("");
+    try {
+      sessionStorage.removeItem(INVITE_STORAGE_KEY);
+    } catch (_) {}
+  };
+
+  // After account verification (OTP or Google), redeem any invite code and/or
+  // auto-link any children whose guardian email or phone matches.
+  const finishParentLinking = async (trimmedPhone) => {
+    const linked = [];
+    let inviteNotice = "";
+
+    if (inviteCode) {
+      try {
+        const res = await base44.functions.invoke("redeemParentInvite", { code: inviteCode });
+        const data = res?.data || res;
+        if (data?.success && data?.student) {
+          linked.push({
+            id: data.student.id,
+            full_name: data.student.full_name,
+            admission_number: data.student.admission_number || "",
+            school_name: data.school?.name || "",
+            source: "Invite code",
+          });
+        } else if (data?.error) {
+          inviteNotice = data.error;
+        }
+      } catch (err) {
+        inviteNotice = err?.message || "Invite code could not be redeemed.";
+      } finally {
+        try {
+          sessionStorage.removeItem(INVITE_STORAGE_KEY);
+        } catch (_) {}
+      }
+    }
+
+    try {
+      const autoRes = await base44.functions.invoke("autoLinkParentStudents", {
+        phone: trimmedPhone,
+      });
+      const autoData = autoRes?.data || autoRes;
+      const autoList = Array.isArray(autoData?.linked_students) ? autoData.linked_students : [];
+      for (const s of autoList) {
+        if (!linked.some((item) => item.id === s.id)) {
+          linked.push({
+            id: s.id,
+            full_name: s.full_name,
+            admission_number: s.admission_number || "",
+            school_name: s.school_name || "",
+            source: s.matched_by === "email" ? "Matched by email" : "Matched by phone",
+          });
+        }
+      }
+    } catch (_) {
+      // Non-fatal: parent can still link manually on /parent-connect
+    }
+
+    if (linked.length > 0) {
+      setLinkedChildren(linked);
+      if (inviteNotice) setLinkWarning(inviteNotice);
+      setLoading(false);
+      setVerifying(false);
+      return;
+    }
+
+    window.location.href = "/parent-connect";
+  };
 
   const handleRegister = async (e) => {
     e.preventDefault();
@@ -123,7 +219,10 @@ export default function ParentRegister() {
     setError("");
     setGooglePending(true);
     try {
-      await base44.auth.loginWithProvider("google", "/parent-register");
+      const returnPath = inviteCode
+        ? `/parent-register?code=${encodeURIComponent(inviteCode)}`
+        : "/parent-register";
+      await base44.auth.loginWithProvider("google", returnPath);
     } catch {
       setGooglePending(false);
     }
@@ -147,7 +246,7 @@ export default function ParentRegister() {
         me = await base44.auth.me();
         attempts++;
       }
-      window.location.href = "/parent-connect";
+      await finishParentLinking(phone.trim());
     } catch (err) {
       setError(err?.message || "Could not finish your account. Please try again.");
       setLoading(false);
@@ -170,7 +269,7 @@ export default function ParentRegister() {
         me = await base44.auth.me();
         attempts++;
       }
-      window.location.href = "/parent-connect";
+      await finishParentLinking(phone.trim());
     } catch (err) {
       setError(err?.message || "Invalid or expired verification code.");
       setVerifying(false);
@@ -211,14 +310,18 @@ export default function ParentRegister() {
               style={FONT_HEADLINE}
               className="text-[28px] leading-[34px] tracking-[-0.25px] font-bold text-white text-balance"
             >
-              {otpSent && !googleUser
+              {linkedChildren.length > 0
+                ? "You're all set"
+                : otpSent && !googleUser
                 ? "Verify your email"
                 : googleUser
                 ? "Finish your account"
                 : "Join as a parent"}
             </h1>
             <p className="text-[14px] leading-[20px] text-white/90 text-pretty">
-              {otpSent && !googleUser
+              {linkedChildren.length > 0
+                ? `We automatically linked ${linkedChildren.length} child${linkedChildren.length !== 1 ? "ren" : ""} to your account.`
+                : otpSent && !googleUser
                 ? `We sent a 6-digit verification code to ${email}.`
                 : googleUser
                 ? "Your name and email come from Google. Add your phone number to continue."
@@ -228,7 +331,71 @@ export default function ParentRegister() {
         </header>
 
         <main className="flex-1 flex flex-col gap-3 pb-8">
-          {otpSent && !googleUser ? (
+          {linkedChildren.length > 0 ? (
+            <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 bg-[#D9E2FF] dark:bg-[#0A52D4]/20 border border-[#0A52D4]/30 flex items-center justify-center shrink-0 rounded-none">
+                  <MatIcon name="verified" className="text-[#0A52D4]" style={{ fontSize: "22px" }} />
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4]">
+                    LINKED AUTOMATICALLY
+                  </span>
+                  <h2
+                    style={FONT_HEADLINE}
+                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold"
+                  >
+                    Your linked child{linkedChildren.length !== 1 ? "ren" : ""}
+                  </h2>
+                </div>
+              </div>
+
+              {linkWarning && (
+                <div className="p-3 border border-[#C3C6D7] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] text-[#434654] dark:text-[#C3C6D7] rounded-none">
+                  {linkWarning}
+                </div>
+              )}
+
+              <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654] bg-[#F4F7FC] dark:bg-[#191B23]">
+                {linkedChildren.map((child) => (
+                  <div key={child.id} className="px-3.5 py-3 flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <p className="text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                        {child.full_name}
+                      </p>
+                      <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                        {[child.school_name, child.admission_number].filter(Boolean).join(" · ") || "Student"}
+                      </p>
+                    </div>
+                    <span
+                      style={FONT_MONO}
+                      className="text-[10px] font-semibold uppercase tracking-[0.5px] px-2 py-1 border border-[#0A52D4]/30 bg-[#D9E2FF]/60 dark:bg-[#0A52D4]/20 text-[#0A52D4] dark:text-[#9CB8FF] shrink-0 rounded-none"
+                    >
+                      {child.source}
+                    </span>
+                  </div>
+                ))}
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  window.location.href = "/parent";
+                }}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100"
+              >
+                <span>Go to Parent Portal</span>
+                <MatIcon name="arrow_forward" style={{ fontSize: "18px" }} />
+              </button>
+
+              <Link
+                to="/parent-connect"
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[13px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100"
+              >
+                <span>Link another child</span>
+              </Link>
+            </section>
+          ) : otpSent && !googleUser ? (
             <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
               <div className="flex flex-col gap-1">
                 <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
@@ -278,7 +445,7 @@ export default function ParentRegister() {
                   {verifying ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      <span>Verifying...</span>
+                      <span>Verifying & linking...</span>
                     </>
                   ) : (
                     <>
@@ -293,6 +460,32 @@ export default function ParentRegister() {
             </section>
           ) : (
             <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
+              {inviteCode && (
+                <div className="border border-[#0A52D4]/40 bg-[#D9E2FF]/45 dark:bg-[#0A52D4]/15 px-3.5 py-2.5 flex items-center justify-between gap-2 rounded-none">
+                  <div className="min-w-0">
+                    <span className="text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#9CB8FF] block">
+                      SCHOOL INVITE CODE APPLIED
+                    </span>
+                    <span
+                      style={FONT_MONO}
+                      className="text-[13px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                    >
+                      {inviteCode}
+                    </span>
+                    <span className="text-[12px] text-[#434654] dark:text-[#C3C6D7] block">
+                      Your child will be linked instantly once you verify your account.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearInviteCode}
+                    className="text-[11px] font-semibold text-[#434654] hover:text-[#191B23] dark:text-[#C3C6D7] shrink-0 underline"
+                  >
+                    Remove
+                  </button>
+                </div>
+              )}
+
               <div className="flex flex-col gap-1">
                 <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
                   GUARDIAN DETAILS
@@ -373,6 +566,9 @@ export default function ParentRegister() {
                     style={FONT_MONO}
                     className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
                   />
+                  <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
+                    Use the email or phone registered with your child's school for instant auto-linking.
+                  </span>
                 </div>
 
                 <div className="flex flex-col gap-1">
@@ -533,7 +729,7 @@ export default function ParentRegister() {
                   Already registered?
                 </span>
                 <Link
-                  to="/login"
+                  to={inviteCode ? `/login?returnTo=${encodeURIComponent(`/parent-connect?code=${inviteCode}`)}` : "/login"}
                   className="text-[14px] leading-[18px] font-semibold text-[#0A52D4] hover:text-[#003CA4]"
                 >
                   Sign in
