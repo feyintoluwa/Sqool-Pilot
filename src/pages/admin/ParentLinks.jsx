@@ -380,7 +380,7 @@ export default function ParentLinks() {
   return (
     <PullToRefresh onRefresh={handleRefresh}>
       <div
-        className="w-full min-h-[100dvh] bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased pb-8"
+        className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased pb-8"
         style={FONT_BODY}
       >
         {/* Top Royal Blue Administrative Header */}
