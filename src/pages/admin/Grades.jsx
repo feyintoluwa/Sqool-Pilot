@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { bulkUpdateGrades } from "@/lib/bulkWrites";
@@ -13,7 +13,6 @@ import {
 import { DEFAULT_GRADING_KEY } from "@/lib/reportCardPdf";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -24,18 +23,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  Lock,
-  Unlock,
   Send,
-  Settings,
   AlertTriangle,
-  Search,
   Eye,
   EyeOff,
-  ArrowDown,
   Pencil,
   BookOpen,
 } from "@/lib/icons";
+import Icon from "@/components/ui/icon";
+import PullToRefresh from "@/components/shared/PullToRefresh";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import AppLoader from "@/components/shared/AppLoader";
 import {
@@ -45,18 +41,31 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import DataTable from "@/components/shared/DataTable";
-import PageHeader from "@/components/shared/PageHeader";
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
-import AcademicSessionTermFilter from "@/components/grades/AcademicSessionTermFilter";
 import StudentGradeEditor from "@/components/grades/StudentGradeEditor";
 import StudentSubjectEnrollmentModal from "@/components/students/StudentSubjectEnrollmentModal";
 import { toast } from "sonner";
+
+const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
+const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
+const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
+
+const LABEL_CLS =
+  "text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]";
+const SELECT_CLS =
+  "w-full min-w-0 max-w-full min-h-[40px] border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-2.5 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none";
+
+const TERM_OPTIONS = [
+  { value: "term_1", label: "Term 1" },
+  { value: "term_2", label: "Term 2" },
+  { value: "term_3", label: "Term 3" },
+];
 
 const toArray = (res) => (Array.isArray(res) ? res : res?.items || []);
 
 export default function AdminGrades() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const outletCtx = useOutletContext() || {};
   const { subscription } = useSubscription(school?.id);
   const { departments } = useSchoolDepartments(school?.id);
 
@@ -67,6 +76,8 @@ export default function AdminGrades() {
   const [showConfig, setShowConfig] = useState(false);
   const [showPublishDialog, setShowPublishDialog] = useState(false);
   const [studentSearch, setStudentSearch] = useState("");
+  const [visibleScoreCount, setVisibleScoreCount] = useState(40);
+  const [lastPublishMessage, setLastPublishMessage] = useState("");
   const [editStudent, setEditStudent] = useState(null);
   const [enrollModalStudent, setEnrollModalStudent] = useState(null);
   const qc = useQueryClient();
@@ -364,6 +375,10 @@ export default function AdminGrades() {
       qc.invalidateQueries({ queryKey: ["grade-entries"] });
       setShowPublishDialog(false);
       if (publishedStudentsCount > 0) {
+        const termLbl = TERM_OPTIONS.find((t) => t.value === termFilter)?.label || termFilter;
+        setLastPublishMessage(
+          `${termLbl} grades published for ${publishedStudentsCount} student${publishedStudentsCount === 1 ? "" : "s"} to Parent and Student portals.`
+        );
         toast.success(
           `Published report cards for ${publishedStudentsCount} student${publishedStudentsCount === 1 ? "" : "s"} and notified parents`
         );
@@ -378,15 +393,47 @@ export default function AdminGrades() {
     },
   });
 
+  // Toggle lock for a single grade row
+  const rowLockMutation = useMutation({
+    mutationFn: async ({ id, locked }) => {
+      await base44.entities.GradeEntry.update(id, { is_locked: locked });
+      return { id, locked };
+    },
+    onSuccess: ({ locked }) => {
+      qc.invalidateQueries({ queryKey: ["grade-entries"] });
+      toast.success(locked ? "Grade record locked" : "Grade record unlocked");
+    },
+    onError: () => toast.error("Could not update grade lock."),
+  });
+
+  // Auto-select current academic year on load
+  useEffect(() => {
+    if (!academicYearId && academicYears.length > 0) {
+      const current = academicYears.find((y) => y.is_current) || academicYears[0];
+      if (current?.id) setAcademicYearId(current.id);
+    }
+  }, [academicYears, academicYearId]);
+
+  const studentById = useMemo(
+    () => new Map(students.map((s) => [s.id, s])),
+    [students]
+  );
+
   const uniqueSubjects = useMemo(
     () => [...new Set(enrolledOnlyGrades.map((g) => g.subject).filter(Boolean))].sort(),
     [enrolledOnlyGrades]
   );
-  const filtered =
-    selectedSubject === "all"
-      ? enrolledOnlyGrades
-      : enrolledOnlyGrades.filter((g) => g.subject === selectedSubject);
-  const getStudentName = (id) => students.find((s) => s.id === id)?.full_name || "Unknown";
+  const filtered = useMemo(() => {
+    const q = studentSearch.trim().toLowerCase();
+    return enrolledOnlyGrades.filter((g) => {
+      if (selectedSubject !== "all" && g.subject !== selectedSubject) return false;
+      if (!q) return true;
+      const st = studentById.get(g.student_id);
+      const hay = `${st?.full_name || ""} ${st?.admission_number || ""} ${g.subject || ""}`.toLowerCase();
+      return hay.includes(q);
+    });
+  }, [enrolledOnlyGrades, selectedSubject, studentSearch, studentById]);
+  const getStudentName = (id) => studentById.get(id)?.full_name || "Unknown";
 
   // Per-student publish toggle — validates enrolled subject completeness before publishing
   const studentPublishMutation = useMutation({
