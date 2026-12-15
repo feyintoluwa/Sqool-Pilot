@@ -704,404 +704,653 @@ export default function AdminGrades() {
   ];
 
   if (schoolLoading)
-    return <PageSkeleton variant="plain" rows={5} label="Loading grades" />;
+    return <PageSkeleton variant="band" rows={5} label="Loading grades" />;
 
   const enrollModalClass = enrollModalStudent
     ? classes.find((c) => c.id === enrollModalStudent.class_id) || null
     : null;
 
+  const activeSessionName =
+    academicYears.find((y) => y.id === academicYearId)?.name ||
+    academicYears.find((y) => y.is_current)?.name ||
+    String(new Date().getFullYear());
+  const activeTermLabel = TERM_OPTIONS.find((t) => t.value === termFilter)?.label || "Term 1";
+
+  const allFilteredLocked =
+    filtered.length > 0 && filtered.every((g) => Boolean(g.is_locked));
+  const anyFilteredPublished = filtered.some((g) => Boolean(g.report_published));
+  const allFilteredPublished =
+    filtered.length > 0 && filtered.every((g) => Boolean(g.report_published));
+
+  const governanceLabel = `${allFilteredPublished ? "Published" : anyFilteredPublished ? "Partial" : "Draft"} · ${
+    allFilteredLocked ? "Locked" : "Unlocked"
+  }`;
+
+  const caMax = (schoolConfig.ca1_weight ?? 20) + (schoolConfig.ca2_weight ?? 20);
+  const examMax = schoolConfig.exam_weight ?? 60;
+  const visibleGrades = filtered.slice(0, visibleScoreCount);
+
+  const handleRefresh = async () => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["grade-entries"] }),
+      qc.invalidateQueries({ queryKey: ["students", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["subject-enrollments"] }),
+    ]);
+  };
+
   return (
-    <div ref={rootRef}>
-      <PageHeader
-        title="Grades & Assessments"
-        description="Manage enrolled subject results, locking, ranking policy, and report card publishing"
-        actions={
-          <Button variant="outline" onClick={openConfig} className="rounded-none">
-            <Settings className="h-4 w-4 mr-2" />
-            Grading Config
-          </Button>
-        }
-      />
-
-      {/* Alert banner for Senior Secondary students without an assigned department */}
-      {unassignedSssStudents.length > 0 && (
-        <div className="mb-5 border border-amber-500 bg-amber-50 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="h-4 w-4 text-amber-700 shrink-0 mt-0.5" />
-            <div className="text-xs text-amber-900">
-              <p className="font-semibold">
-                {unassignedSssStudents.length} senior secondary student
-                {unassignedSssStudents.length === 1 ? " is" : "s are"} missing an academic department
-                assignment.
-              </p>
-              <p className="mt-0.5 text-amber-800">
-                Students without an assigned department are flagged for admin review and cannot have
-                report cards published until their department and enrolled subjects are confirmed.
-              </p>
+    <PullToRefresh onRefresh={handleRefresh}>
+      <div
+        ref={rootRef}
+        className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased pb-8"
+        style={FONT_BODY}
+      >
+        {/* Top Royal Blue Administrative Header */}
+        <header
+          className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-6"
+          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+        >
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex flex-col min-w-0">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+                {school?.name || "SQOOL PILOT"}
+              </span>
+              <span className="text-[14px] leading-[20px] font-normal text-white/95 truncate">
+                Administration
+              </span>
             </div>
-          </div>
-          <Link
-            to="/admin/subjects"
-            className="inline-flex items-center px-3 py-1.5 bg-amber-700 text-white text-xs font-semibold hover:bg-amber-800 shrink-0"
-          >
-            Assign Departments
-          </Link>
-        </div>
-      )}
-
-      {/* Grading Config Panel */}
-      {showConfig && configForm && (
-        <Card className="border shadow-sm p-6 mb-6 rounded-none">
-          <h3 className="font-semibold mb-4">Grading &amp; Ranking Settings</h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 mb-5">
-            {[
-              ["CA1 Max Marks", "ca1_weight"],
-              ["CA2 Max Marks", "ca2_weight"],
-              ["Exam Max Marks", "exam_weight"],
-            ].map(([label, field]) => (
-              <div key={field}>
-                <Label className="text-xs">{label}</Label>
-                <Input
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={configForm[field] ?? 0}
-                  onChange={(e) =>
-                    setConfigForm((f) => ({ ...f, [field]: parseInt(e.target.value, 10) || 0 }))
-                  }
-                  className="mt-1 h-9 rounded-none"
-                />
-              </div>
-            ))}
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
-            <div>
-              <Label className="text-xs">Class Position Ranking Policy</Label>
-              <Select
-                value={configForm.ranking_policy || "department_average"}
-                onValueChange={(v) => setConfigForm((f) => ({ ...f, ranking_policy: v }))}
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={openConfig}
+                aria-label="Grading settings"
+                className="inline-flex items-center gap-1.5 px-2.5 h-10 border border-white/40 text-white bg-[#0A52D4] text-[12px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
               >
-                <SelectTrigger className="mt-1 h-9 rounded-none">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="department_average">
-                    Department Cohort (Rank SSS peers within same department)
-                  </SelectItem>
-                  <SelectItem value="cohort_exact_subjects">
-                    Exact Subject Combination (Rank peers with identical subjects)
-                  </SelectItem>
-                  <SelectItem value="class_average">
-                    Whole Class by Enrolled Average
-                  </SelectItem>
-                  <SelectItem value="disabled">
-                    Disable Class Position on Report Cards
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-              <p className="text-[11px] text-muted-foreground mt-1">
-                Averages and positions use only each student&apos;s enrolled subjects. Unoffered
-                subjects never penalize totals or class positions.
-              </p>
+                <Icon name="tune" style={{ fontSize: "18px" }} />
+                <span className="hidden sm:inline">Grading config</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => outletCtx.toggleSidebar?.()}
+                aria-label="Open navigation menu"
+                className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+              >
+                <Icon name="menu" style={{ fontSize: "20px" }} />
+              </button>
             </div>
-            <div>
-              <Label className="text-xs">Low Attendance Threshold (%)</Label>
-              <Input
-                type="number"
-                min={0}
-                max={100}
-                value={configForm.attendance_threshold || 75}
-                onChange={(e) =>
-                  setConfigForm((f) => ({
-                    ...f,
-                    attendance_threshold: parseInt(e.target.value, 10) || 75,
-                  }))
-                }
-                className="mt-1 h-9 rounded-none"
+          </div>
+
+          <div className="flex items-end justify-between gap-3">
+            <div className="flex flex-col gap-1 min-w-0">
+              <span className="text-[12px] leading-[16px] text-white/90 tabular-nums">
+                {activeSessionName} · {activeTermLabel}
+              </span>
+              <h1
+                style={FONT_HEADLINE}
+                className="text-[28px] lg:text-[34px] leading-[34px] lg:leading-[40px] tracking-[-0.25px] font-bold text-white text-balance"
+              >
+                Grades &amp; assessment
+              </h1>
+            </div>
+            <button
+              type="button"
+              onClick={openConfig}
+              aria-label="Grading settings"
+              className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+            >
+              <Icon name="tune" style={{ fontSize: "20px" }} />
+            </button>
+          </div>
+        </header>
+
+        <main className="flex-1 flex flex-col gap-3 lg:px-6 lg:pt-4">
+          {/* Alert banner for Senior Secondary students without an assigned department */}
+          {unassignedSssStudents.length > 0 && (
+            <div className="border-y lg:border border-[#D97706] bg-[#FEF3C7] dark:bg-amber-950/40 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <AlertTriangle className="h-4 w-4 text-[#78350F] dark:text-amber-300 shrink-0 mt-0.5" />
+                <div className="text-[12px] text-[#78350F] dark:text-amber-200">
+                  <p className="font-semibold">
+                    {unassignedSssStudents.length} senior secondary student
+                    {unassignedSssStudents.length === 1 ? " is" : "s are"} missing an academic department.
+                  </p>
+                  <p className="mt-0.5 opacity-90">
+                    Assign departments before publishing their report cards.
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/admin/subjects"
+                className="inline-flex items-center px-3 py-1.5 bg-[#78350F] text-white text-[11px] uppercase tracking-[0.6px] font-semibold hover:bg-[#5C280B] shrink-0 rounded-none"
+              >
+                Assign Departments
+              </Link>
+            </div>
+          )}
+
+          {/* Grading Config Panel */}
+          {showConfig && configForm && (
+            <section className="bg-white dark:bg-[#1D1F27] border-y lg:border border-[#0A52D4] px-4 lg:px-6 py-4 flex flex-col gap-4 rounded-none">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <span className={LABEL_CLS}>ASSESSMENT WEIGHTS &amp; RANKING</span>
+                  <h3 style={FONT_HEADLINE} className="text-[18px] font-bold">
+                    Grading &amp; ranking settings
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowConfig(false)}
+                  aria-label="Close config"
+                  className="w-8 h-8 border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center rounded-none"
+                >
+                  <Icon name="close" style={{ fontSize: "18px" }} />
+                </button>
+              </div>
+              <div className="grid grid-cols-3 gap-2.5">
+                {[
+                  ["CA1 Max", "ca1_weight"],
+                  ["CA2 Max", "ca2_weight"],
+                  ["Exam Max", "exam_weight"],
+                ].map(([label, field]) => (
+                  <div key={field} className="flex flex-col gap-1">
+                    <Label className={LABEL_CLS}>{label}</Label>
+                    <Input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={configForm[field] ?? 0}
+                      onChange={(e) =>
+                        setConfigForm((f) => ({ ...f, [field]: parseInt(e.target.value, 10) || 0 }))
+                      }
+                      className="h-10 rounded-none font-mono"
+                    />
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="flex flex-col gap-1">
+                  <Label className={LABEL_CLS}>Class Position Ranking Policy</Label>
+                  <Select
+                    value={configForm.ranking_policy || "department_average"}
+                    onValueChange={(v) => setConfigForm((f) => ({ ...f, ranking_policy: v }))}
+                  >
+                    <SelectTrigger className="h-10 rounded-none">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="department_average">
+                        Department Cohort (Rank SSS peers within same department)
+                      </SelectItem>
+                      <SelectItem value="cohort_exact_subjects">
+                        Exact Subject Combination (Rank peers with identical subjects)
+                      </SelectItem>
+                      <SelectItem value="class_average">Whole Class by Enrolled Average</SelectItem>
+                      <SelectItem value="disabled">Disable Class Position on Report Cards</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <Label className={LABEL_CLS}>Low Attendance Threshold (%)</Label>
+                  <Input
+                    type="number"
+                    min={0}
+                    max={100}
+                    value={configForm.attendance_threshold || 75}
+                    onChange={(e) =>
+                      setConfigForm((f) => ({
+                        ...f,
+                        attendance_threshold: parseInt(e.target.value, 10) || 75,
+                      }))
+                    }
+                    className="h-10 rounded-none font-mono"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-2 pt-2 border-t border-[#C3C6D7] dark:border-[#434654]">
+                <Button variant="outline" onClick={() => setShowConfig(false)} className="rounded-none">
+                  Cancel
+                </Button>
+                <Button
+                  onClick={() => saveConfigMutation.mutate(configForm)}
+                  disabled={saveConfigMutation.isPending}
+                  className="rounded-none bg-[#0A52D4] hover:bg-[#003CA4]"
+                >
+                  {saveConfigMutation.isPending ? "Saving..." : "Save config"}
+                </Button>
+              </div>
+            </section>
+          )}
+
+          {/* Section 1: Student Search & Academic Filters */}
+          <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] rounded-none focus-within:border-[#0A52D4]">
+              <Icon
+                name="search"
+                className="text-[#434654] dark:text-[#C3C6D7] pl-3 shrink-0"
+                style={{ fontSize: "20px" }}
+              />
+              <input
+                type="search"
+                aria-label="Search student name or admission number"
+                placeholder="Search student or admission no..."
+                value={studentSearch}
+                onChange={(e) => {
+                  setStudentSearch(e.target.value);
+                  setVisibleScoreCount(40);
+                }}
+                className="w-full bg-transparent border-0 px-2.5 py-2.5 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:outline-none focus:ring-0 rounded-none"
               />
             </div>
-          </div>
-          <div className="flex gap-2">
-            <Button
-              onClick={() => saveConfigMutation.mutate(configForm)}
-              disabled={saveConfigMutation.isPending}
-              className="rounded-none"
-            >
-              {saveConfigMutation.isPending ? "Saving..." : "Save Config"}
-            </Button>
-            <Button
-              variant="outline"
-              onClick={() => setShowConfig(false)}
-              className="rounded-none"
-            >
-              Cancel
-            </Button>
-          </div>
-        </Card>
-      )}
 
-      {/* Filters & Actions */}
-      <div className="flex flex-col gap-3 mb-5">
-        <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
-          <AcademicSessionTermFilter
-            schoolId={school?.id}
-            academicYearId={academicYearId}
-            onAcademicYearChange={setAcademicYearId}
-            term={termFilter}
-            onTermChange={setTermFilter}
-          />
-          <Select value={selectedClass} onValueChange={setSelectedClass}>
-            <SelectTrigger className="w-full sm:w-48 h-10 rounded-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Classes</SelectItem>
-              {classes.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select value={selectedSubject} onValueChange={setSelectedSubject}>
-            <SelectTrigger className="w-full sm:w-48 h-10 rounded-none">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Enrolled Subjects</SelectItem>
-              {uniqueSubjects.map((s) => (
-                <SelectItem key={s} value={s}>
-                  {s}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <Button
-            variant="outline"
-            onClick={() => lockMutation.mutate({ locked: true })}
-            disabled={lockMutation.isPending || enrolledOnlyGrades.length === 0}
-            className="rounded-none flex-1 sm:flex-none"
-          >
-            <Lock className="h-4 w-4 mr-2" />
-            Lock
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => lockMutation.mutate({ locked: false })}
-            disabled={lockMutation.isPending || enrolledOnlyGrades.length === 0}
-            className="rounded-none flex-1 sm:flex-none"
-          >
-            <Unlock className="h-4 w-4 mr-2" />
-            Unlock
-          </Button>
-          <Button
-            onClick={() => setShowPublishDialog(true)}
-            disabled={enrolledOnlyGrades.length === 0}
-            className="rounded-none flex-1 sm:flex-none"
-          >
-            <Send className="h-4 w-4 mr-2" />
-            Publish &amp; Notify
-          </Button>
-        </div>
-      </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="filter-session" className={LABEL_CLS}>
+                  SESSION
+                </label>
+                <select
+                  id="filter-session"
+                  value={academicYearId}
+                  onChange={(e) => setAcademicYearId(e.target.value)}
+                  style={FONT_MONO}
+                  className={`${SELECT_CLS} text-[13px] font-semibold`}
+                >
+                  {academicYears.length === 0 ? (
+                    <option value="">Current session</option>
+                  ) : (
+                    academicYears.map((y) => (
+                      <option key={y.id} value={y.id}>
+                        {y.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="filter-term" className={LABEL_CLS}>
+                  TERM
+                </label>
+                <select
+                  id="filter-term"
+                  value={termFilter}
+                  onChange={(e) => setTermFilter(e.target.value)}
+                  className={SELECT_CLS}
+                >
+                  {TERM_OPTIONS.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
 
-      <DataTable
-        columns={columns}
-        data={filtered}
-        isLoading={isLoading}
-        paginate
-        emptyMessage="No enrolled subject grades recorded for this term"
-      />
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="filter-class" className={LABEL_CLS}>
+                  CLASS
+                </label>
+                <select
+                  id="filter-class"
+                  value={selectedClass}
+                  onChange={(e) => {
+                    setSelectedClass(e.target.value);
+                    setVisibleScoreCount(40);
+                  }}
+                  className={SELECT_CLS}
+                >
+                  <option value="all">All classes</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="filter-subject" className={LABEL_CLS}>
+                  SUBJECT
+                </label>
+                <select
+                  id="filter-subject"
+                  value={selectedSubject}
+                  onChange={(e) => {
+                    setSelectedSubject(e.target.value);
+                    setVisibleScoreCount(40);
+                  }}
+                  className={SELECT_CLS}
+                >
+                  <option value="all">All subjects</option>
+                  {uniqueSubjects.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+          </section>
 
-      {/* Per-Student Enrollment Completeness & Publish / Unpublish */}
-      <Card ref={publishSectionRef} className="border shadow-sm p-5 mt-6 rounded-none">
-        <h3 className="font-semibold mb-1">Student Result Completeness &amp; Publishing</h3>
-        <p className="text-sm text-muted-foreground mb-4">
-          {selectedClass === "all"
-            ? "Search for any student (or select a class above) to review enrolled subjects, check incomplete scores, and publish report cards."
-            : "Review enrolled subject completeness and publish report cards for students in this class."}
-        </p>
-        <div className="relative mb-4">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-          <Input
-            className="pl-9 h-10 rounded-none"
-            placeholder="Search student name or admission number..."
-            value={studentSearch}
-            onChange={(e) => setStudentSearch(e.target.value)}
-          />
-        </div>
-        {(studentSearch.trim().length > 0 || selectedClass !== "all") &&
-          (searchedStudents.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-4">
-              No active students found matching your filter.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {searchedStudents.map((studentId) => {
-                const status = studentStatusMap.get(studentId);
-                const student = status?.student || students.find((s) => s.id === studentId);
-                const cls = status?.cls || classes.find((c) => c.id === student?.class_id);
-                const enrolledGrades = status?.enrolledGrades || [];
-                const enrolledCount = status?.legacyNoCatalog
-                  ? enrolledGrades.length
-                  : status?.resolved?.subjects?.length || 0;
-                const gradedCount = enrolledGrades.length;
-                const missingSubjects = status?.missingSubjects || [];
-                const needsDept = Boolean(status?.resolved?.needsDepartmentReview);
-                const isPublished = enrolledGrades.some((g) => g.report_published);
-                const isPending =
-                  studentPublishMutation.isPending &&
-                  studentPublishMutation.variables?.studentId === studentId;
-                const deptName = student?.department
-                  ? departmentLabel(student.department, departments)
-                  : "";
+          {/* Section 2: Grade Governance (Lock / Unlock & Publish) */}
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className={LABEL_CLS}>GRADE GOVERNANCE</span>
+              <span
+                className={`px-2 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none shrink-0 ${
+                  allFilteredPublished
+                    ? "bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF]"
+                    : "bg-[#FEF3C7] dark:bg-amber-900/40 text-[#78350F] dark:text-amber-200"
+                }`}
+              >
+                {governanceLabel}
+              </span>
+            </div>
 
-                return (
-                  <div
-                    key={studentId}
-                    className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border border-border bg-muted/20"
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                type="button"
+                disabled={lockMutation.isPending || enrolledOnlyGrades.length === 0}
+                onClick={() => lockMutation.mutate({ locked: !allFilteredLocked })}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100 disabled:opacity-50"
+              >
+                <Icon name={allFilteredLocked ? "lock_open" : "lock"} style={{ fontSize: "18px" }} />
+                <span>{allFilteredLocked ? "Unlock grades" : "Lock grades"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={enrolledOnlyGrades.length === 0}
+                onClick={() => setShowPublishDialog(true)}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 disabled:opacity-50"
+              >
+                <Icon name="publish" style={{ fontSize: "18px" }} />
+                <span>Publish grades</span>
+              </button>
+            </div>
+
+            {lastPublishMessage && (
+              <div className="border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex items-start gap-2 rounded-none">
+                <Icon name="check_circle" className="text-[#0A52D4] shrink-0" style={{ fontSize: "18px" }} />
+                <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                  {lastPublishMessage}
+                </p>
+              </div>
+            )}
+          </section>
+
+          {/* Section 3: Student Assessment Records */}
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <div className="flex items-end justify-between gap-3">
+              <h2
+                style={FONT_HEADLINE}
+                className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+              >
+                Student scores
+              </h2>
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                {filtered.length} {filtered.length === 1 ? "record" : "records"}
+              </span>
+            </div>
+
+            {isLoading ? (
+              <div className="py-8 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                Loading assessment records…
+              </div>
+            ) : visibleGrades.length === 0 ? (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-4 py-8 text-center flex flex-col items-center gap-1">
+                <p className="text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                  No enrolled subject grades recorded for this term
+                </p>
+                <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                  Adjust your session, term, class, or subject filters above.
+                </p>
+              </div>
+            ) : (
+              <>
+                <ul className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                  {visibleGrades.map((row) => {
+                    const st = studentById.get(row.student_id);
+                    const total = row.total ?? 0;
+                    const caSum = (Number(row.ca1) || 0) + (Number(row.ca2) || 0);
+                    const examScore = row.exam ?? 0;
+                    const scoreBadgeCls =
+                      total >= 75
+                        ? "bg-[#0A52D4] text-white"
+                        : total >= 50
+                          ? "bg-[#FEF3C7] text-[#78350F]"
+                          : "bg-[#FFDAD6] text-[#93000A]";
+                    const isLocked = Boolean(row.is_locked);
+                    const isRowLocking =
+                      rowLockMutation.isPending && rowLockMutation.variables?.id === row.id;
+
+                    return (
+                      <li
+                        key={row.id}
+                        className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] p-3 flex flex-col gap-2.5 rounded-none"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex flex-col gap-0.5 min-w-0 flex-1">
+                            <Link
+                              to={`/admin/students/${row.student_id}`}
+                              style={FONT_HEADLINE}
+                              className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4] dark:hover:text-[#B4C5FF] truncate"
+                            >
+                              {st?.full_name || "Unknown"}
+                            </Link>
+                            <span
+                              style={FONT_MONO}
+                              className="text-[12px] leading-[18px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums truncate"
+                            >
+                              {[st?.admission_number || "No ID", getClassName(row.class_id)]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </div>
+
+                          <span
+                            style={FONT_MONO}
+                            className={`px-2 py-1 text-[13px] leading-[18px] font-semibold tabular-nums rounded-none shrink-0 ${scoreBadgeCls}`}
+                          >
+                            {row.total != null ? `${row.total}%` : "—"}
+                            {row.grade ? ` · ${row.grade}` : ""}
+                          </span>
+                        </div>
+
+                        <div className="pt-2 border-t border-[#C3C6D7] dark:border-[#434654] flex items-center justify-between gap-2">
+                          <div className="flex flex-col min-w-0">
+                            <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                              {row.subject || "Subject"}
+                            </span>
+                            <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                              CA {caSum}/{caMax} · Exam {examScore}/{examMax}
+                              {row.report_published ? " · Published" : ""}
+                            </span>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isRowLocking}
+                            onClick={() =>
+                              rowLockMutation.mutate({ id: row.id, locked: !isLocked })
+                            }
+                            className={`inline-flex items-center gap-1 px-2 py-1 border text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none shrink-0 transition-colors ${
+                              isLocked
+                                ? "border-[#0A52D4] bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF]"
+                                : "border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED]"
+                            }`}
+                          >
+                            <Icon name={isLocked ? "lock" : "lock_open"} style={{ fontSize: "15px" }} />
+                            <span>{isLocked ? "Locked" : "Unlocked"}</span>
+                          </button>
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+
+                {filtered.length > visibleScoreCount && (
+                  <button
+                    type="button"
+                    onClick={() => setVisibleScoreCount((n) => n + 40)}
+                    className="w-full py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#EDEDF8] rounded-none"
                   >
-                    <div className="flex items-start gap-3 min-w-0">
-                      <div className="h-8 w-8 bg-primary/10 flex items-center justify-center text-xs font-bold text-primary shrink-0 mt-0.5">
-                        {getStudentName(studentId).charAt(0)}
-                      </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <p className="font-medium text-sm truncate">
-                            {getStudentName(studentId)}
+                    Load more ({filtered.length - visibleScoreCount} remaining)
+                  </button>
+                )}
+              </>
+            )}
+          </section>
+
+          {/* Section 4: Per-Student Enrollment Completeness & Individual Publish / Report Card */}
+          {(studentSearch.trim().length > 0 || selectedClass !== "all") && (
+            <section
+              ref={publishSectionRef}
+              className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3"
+            >
+              <div className="flex items-end justify-between gap-2">
+                <div>
+                  <span className={LABEL_CLS}>INDIVIDUAL REPORT CARDS</span>
+                  <h2
+                    style={FONT_HEADLINE}
+                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                  >
+                    Student completeness &amp; publishing
+                  </h2>
+                </div>
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                  {searchedStudents.length} shown
+                </span>
+              </div>
+
+              {searchedStudents.length === 0 ? (
+                <p className="text-[13px] text-[#434654] dark:text-[#C3C6D7] py-3">
+                  No active students found matching your filter.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {searchedStudents.map((studentId) => {
+                    const status = studentStatusMap.get(studentId);
+                    const student = status?.student || studentById.get(studentId);
+                    const cls = status?.cls || classes.find((c) => c.id === student?.class_id);
+                    const enrolledGrades = status?.enrolledGrades || [];
+                    const enrolledCount = status?.legacyNoCatalog
+                      ? enrolledGrades.length
+                      : status?.resolved?.subjects?.length || 0;
+                    const gradedCount = enrolledGrades.length;
+                    const missingSubjects = status?.missingSubjects || [];
+                    const needsDept = Boolean(status?.resolved?.needsDepartmentReview);
+                    const isPublished = enrolledGrades.some((g) => g.report_published);
+                    const isPending =
+                      studentPublishMutation.isPending &&
+                      studentPublishMutation.variables?.studentId === studentId;
+                    const deptName = student?.department
+                      ? departmentLabel(student.department, departments)
+                      : "";
+
+                    return (
+                      <div
+                        key={studentId}
+                        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE]/60 dark:bg-[#191B23] rounded-none"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="font-semibold text-[14px] truncate">
+                              {getStudentName(studentId)}
+                            </p>
+                            {deptName && (
+                              <Badge variant="outline" className="text-[10px] rounded-none">
+                                {deptName}
+                              </Badge>
+                            )}
+                            {needsDept && (
+                              <Badge className="bg-[#FEF3C7] text-[#78350F] border border-[#D97706] text-[10px] rounded-none">
+                                Needs Department
+                              </Badge>
+                            )}
+                          </div>
+                          <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-0.5 tabular-nums">
+                            {cls?.name || "—"} · {gradedCount}/{enrolledCount} enrolled subject(s) graded
                           </p>
-                          {deptName && (
-                            <Badge variant="outline" className="text-[10px]">
-                              {deptName}
-                            </Badge>
-                          )}
-                          {needsDept && (
-                            <Badge className="bg-amber-100 text-amber-900 border border-amber-400 text-[10px]">
-                              Needs Department
-                            </Badge>
+                          {!needsDept && missingSubjects.length > 0 && (
+                            <p className="text-[11px] text-[#78350F] dark:text-amber-300 font-medium mt-0.5">
+                              Missing:{" "}
+                              {missingSubjects
+                                .slice(0, 4)
+                                .map((s) => s.subject_name)
+                                .join(", ")}
+                              {missingSubjects.length > 4
+                                ? ` (+${missingSubjects.length - 4} more)`
+                                : ""}
+                            </p>
                           )}
                         </div>
-                        <p className="text-xs text-muted-foreground mt-0.5">
-                          {cls?.name || "—"} · {gradedCount}/{enrolledCount} enrolled subject(s)
-                          graded
-                        </p>
-                        {!needsDept && missingSubjects.length > 0 && (
-                          <p className="text-[11px] text-amber-700 font-medium mt-0.5">
-                            Incomplete — missing:{" "}
-                            {missingSubjects
-                              .slice(0, 4)
-                              .map((s) => s.subject_name)
-                              .join(", ")}
-                            {missingSubjects.length > 4
-                              ? ` (+${missingSubjects.length - 4} more)`
-                              : ""}
-                          </p>
-                        )}
+
+                        <div className="flex items-center gap-1.5 shrink-0 flex-wrap justify-end">
+                          <StudentReportCardButton
+                            studentId={studentId}
+                            classId={student?.class_id}
+                            schoolId={school?.id}
+                            term={termFilter}
+                            academicYearId={academicYearId}
+                            label="Preview"
+                            subscription={subscription}
+                          />
+                          {student && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="rounded-none h-8 text-xs"
+                              onClick={() => setEnrollModalStudent(student)}
+                            >
+                              <BookOpen className="h-3.5 w-3.5 mr-1" />
+                              Subjects
+                            </Button>
+                          )}
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="rounded-none h-8 text-xs"
+                            onClick={() =>
+                              setEditStudent(
+                                student || { id: studentId, full_name: getStudentName(studentId) }
+                              )
+                            }
+                          >
+                            <Pencil className="h-3.5 w-3.5 mr-1" />
+                            Edit
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={isPublished ? "outline" : "default"}
+                            className={`rounded-none h-8 text-xs ${!isPublished ? "bg-[#0A52D4] hover:bg-[#003CA4]" : ""}`}
+                            disabled={isPending}
+                            onClick={() =>
+                              studentPublishMutation.mutate({ studentId, publish: !isPublished })
+                            }
+                          >
+                            {isPending ? (
+                              <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
+                            ) : isPublished ? (
+                              <>
+                                <EyeOff className="h-3.5 w-3.5 mr-1" />
+                                Unpublish
+                              </>
+                            ) : (
+                              <>
+                                <Eye className="h-3.5 w-3.5 mr-1" />
+                                Publish
+                              </>
+                            )}
+                          </Button>
+                        </div>
                       </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 shrink-0 flex-wrap justify-end">
-                      {!needsDept && enrolledCount > 0 && (
-                        <Badge
-                          className={
-                            missingSubjects.length === 0
-                              ? "bg-emerald-50 text-emerald-700"
-                              : "bg-amber-50 text-amber-800"
-                          }
-                        >
-                          {missingSubjects.length === 0 ? "Complete" : "Incomplete"}
-                        </Badge>
-                      )}
-                      <Badge
-                        className={
-                          isPublished
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-muted text-muted-foreground"
-                        }
-                      >
-                        {isPublished ? "Published" : "Unpublished"}
-                      </Badge>
-                      <StudentReportCardButton
-                        studentId={studentId}
-                        classId={student?.class_id}
-                        schoolId={school?.id}
-                        term={termFilter}
-                        academicYearId={academicYearId}
-                        label="Preview"
-                        subscription={subscription}
-                      />
-                      {student && (
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="rounded-none"
-                          onClick={() => setEnrollModalStudent(student)}
-                        >
-                          <BookOpen className="h-3.5 w-3.5 mr-1.5" />
-                          Subjects
-                        </Button>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="rounded-none"
-                        onClick={() =>
-                          setEditStudent(
-                            student || { id: studentId, full_name: getStudentName(studentId) }
-                          )
-                        }
-                      >
-                        <Pencil className="h-3.5 w-3.5 mr-1.5" />
-                        Edit grades
-                      </Button>
-                      <Button
-                        size="sm"
-                        variant={isPublished ? "outline" : "default"}
-                        className="rounded-none"
-                        disabled={isPending}
-                        onClick={() =>
-                          studentPublishMutation.mutate({ studentId, publish: !isPublished })
-                        }
-                      >
-                        {isPending ? (
-                          <div className="w-3.5 h-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
-                        ) : isPublished ? (
-                          <>
-                            <EyeOff className="h-3.5 w-3.5 mr-1.5" />
-                            Unpublish
-                          </>
-                        ) : (
-                          <>
-                            <Eye className="h-3.5 w-3.5 mr-1.5" />
-                            Publish
-                          </>
-                        )}
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
-      </Card>
-
-      {/* Floating scroll-to-publish button */}
-      <button
-        onClick={() =>
-          publishSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" })
-        }
-        className={`fixed bottom-6 right-6 z-50 flex items-center gap-2 px-4 py-2.5 rounded-none bg-primary text-primary-foreground shadow-lg hover:bg-primary/90 transition-all duration-300 text-sm font-medium ${
-          showFab
-            ? "opacity-100 translate-y-0 pointer-events-auto"
-            : "opacity-0 translate-y-4 pointer-events-none"
-        }`}
-        title="Jump to Publish / Unpublish"
-      >
-        <ArrowDown className="h-4 w-4" />
-        Publish Students
-      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+        </main>
 
       {/* Publish Dialog */}
       <Dialog open={showPublishDialog} onOpenChange={setShowPublishDialog}>
@@ -1212,6 +1461,7 @@ export default function AdminGrades() {
         defaultAcademicYearId={academicYearId}
         defaultTerm={termFilter}
       />
-    </div>
+      </div>
+    </PullToRefresh>
   );
 }
