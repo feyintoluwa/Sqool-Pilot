@@ -577,7 +577,7 @@ export default function AdminDashboard() {
             <div className="relative shrink-0">
               <button
                 type="button"
-                onClick={() => setNotifOpen(true)}
+                onClick={() => navigate("/admin/alerts")}
                 aria-label={hasAlertDot ? "Notifications, unread alerts" : "Notifications"}
                 className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
