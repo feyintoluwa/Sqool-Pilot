@@ -73,6 +73,7 @@ export default function AdminDashboard() {
       base44.entities.Student.count({
         school_id: school.id,
         status: { $nin: ["inactive", "transferred", "graduated"] },
+        is_archived: { $ne: true },
       }),
     enabled: !!school,
   });
@@ -84,7 +85,7 @@ export default function AdminDashboard() {
     // reads ["teachers", schoolId] — one request serves the whole admin area.
     queryFn: () =>
       base44.entities.Teacher.filter({ school_id: school.id }).then((r) =>
-        Array.isArray(r) ? r : r?.items || []
+        (Array.isArray(r) ? r : r?.items || []).filter((t) => !t.is_archived)
       ),
     enabled: !!school,
   });
