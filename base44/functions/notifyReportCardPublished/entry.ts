@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { canManageReports } from '../../shared/schoolAdminAccess.ts';
+import { sendPushToRecipients } from '../../shared/webPush.ts';
 
 // Called from the admin Grades page when report cards are published.
 // Creates in-app notifications for parents via the service role (no email).
@@ -88,6 +89,18 @@ export default async function (req) {
 
     for (let i = 0; i < notifications.length; i += BULK_LIMIT) {
       await base44.asServiceRole.entities.Notification.bulkCreate(notifications.slice(i, i + BULK_LIMIT));
+    }
+
+    const pushEmails = [...new Set(notifications.map((n) => n.recipient_email).filter(Boolean))];
+    if (pushEmails.length > 0) {
+      await sendPushToRecipients(base44.asServiceRole, {
+        schoolId: school_id,
+        emails: pushEmails,
+        title: `Report Card Published`,
+        body: `${termLabel} results are now available to view.`,
+        url: '/parent/grades',
+        tag: `report-card-${school_id}-${term}`,
+      }).catch(() => {});
     }
 
     return Response.json({ success: true, notified: notifications.length });
