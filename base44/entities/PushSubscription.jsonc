@@ -1,0 +1,115 @@
+{
+  "name": "PushSubscription",
+  "type": "object",
+  "properties": {
+    "user_id": {
+      "type": "string",
+      "description": "Authenticated Base44 user ID that owns this device subscription"
+    },
+    "email": {
+      "type": "string",
+      "description": "Lowercased email of the subscribed user"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "School ID associated with this user's active school context"
+    },
+    "app_role": {
+      "type": "string",
+      "description": "Coarse role of the subscribed user (admin, teacher, parent, student)"
+    },
+    "endpoint": {
+      "type": "string",
+      "description": "Browser Web Push endpoint URL"
+    },
+    "p256dh": {
+      "type": "string",
+      "description": "Client P-256 public key for Web Push payload encryption"
+    },
+    "auth": {
+      "type": "string",
+      "description": "Client authentication secret for Web Push payload encryption"
+    },
+    "platform": {
+      "type": "string",
+      "enum": [
+        "ios_pwa",
+        "android",
+        "desktop",
+        "other"
+      ],
+      "default": "other",
+      "description": "Client platform where the subscription was created"
+    },
+    "user_agent": {
+      "type": "string",
+      "description": "Truncated user agent string for troubleshooting"
+    },
+    "is_active": {
+      "type": "boolean",
+      "default": true,
+      "description": "False when unsubscribed, expired (404/410), or revoked on staff departure"
+    },
+    "last_used_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Last time a push was sent or subscription was refreshed"
+    }
+  },
+  "required": [
+    "user_id",
+    "endpoint",
+    "p256dh",
+    "auth"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.user_id": "{{user.id}}"
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.user_id": "{{user.id}}"
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.user_id": "{{user.id}}"
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.user_id": "{{user.id}}"
+        }
+      ]
+    }
+  }
+}
