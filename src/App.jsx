@@ -7,7 +7,8 @@ import PageNotFound from "./lib/PageNotFound";
 import { AuthProvider, useAuth } from "@/lib/AuthContext";
 import { AuthorizationProvider, useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import UserNotRegisteredError from "@/components/UserNotRegisteredError";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
+import { registerPushServiceWorker } from "@/lib/webPush";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
 import CookieConsentBanner from "@/components/shared/CookieConsentBanner";
 import { ThemeProvider } from "@/lib/ThemeContext";
@@ -343,6 +344,10 @@ function AppShellRouter() {
 }
 
 function App() {
+  useEffect(() => {
+    registerPushServiceWorker().catch(() => {});
+  }, []);
+
   return (
     <ThemeProvider>
       <Router>
