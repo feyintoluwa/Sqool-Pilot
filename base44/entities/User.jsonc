@@ -172,6 +172,10 @@
     "_delete_code_expires": {
       "type": "string",
       "description": "Temporary deletion code expiry"
+    },
+    "_delete_code_attempts": {
+      "type": "number",
+      "description": "Failed verification attempts for the current deletion code. Reset when a new code is issued; the account-deletion flow refuses further attempts at the limit."
     }
   },
   "required": []

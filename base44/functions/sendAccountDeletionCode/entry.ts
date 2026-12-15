@@ -9,14 +9,17 @@ export default async function(req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    // Generate a 6-digit code
-    const code = Math.floor(100000 + Math.random() * 900000).toString();
+    // Generate a 6-digit code from a cryptographically secure source
+    const random = new Uint32Array(1);
+    crypto.getRandomValues(random);
+    const code = (100000 + (random[0] % 900000)).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString(); // 10 minutes
 
-    // Store code on the user record
+    // Store code on the user record and reset the failed-attempt counter
     await base44.asServiceRole.entities.User.update(user.id, {
       _delete_code: code,
       _delete_code_expires: expiresAt,
+      _delete_code_attempts: 0,
     });
 
     // Send the code via email

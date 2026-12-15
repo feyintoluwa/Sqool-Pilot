@@ -14,8 +14,32 @@ export default async function(req: Request): Promise<Response> {
 
     const users = await base44.asServiceRole.entities.User.filter({ id: user.id });
     const fullUser = users[0];
-    if (!fullUser?._delete_code || fullUser._delete_code !== code) {
-      return Response.json({ error: 'Invalid verification code' }, { status: 400 });
+
+    // Limit guesses so the 6-digit code cannot be brute-forced inside its 10-minute window.
+    const MAX_ATTEMPTS = 5;
+    const attempts = Number(fullUser?._delete_code_attempts) || 0;
+    if (attempts >= MAX_ATTEMPTS) {
+      return Response.json(
+        { error: 'Too many incorrect attempts. Please request a new verification code.' },
+        { status: 429 }
+      );
+    }
+
+    if (!fullUser?._delete_code || fullUser._delete_code !== String(code)) {
+      const nextAttempts = attempts + 1;
+      const lockedOut = nextAttempts >= MAX_ATTEMPTS;
+      await base44.asServiceRole.entities.User.update(user.id, {
+        _delete_code_attempts: nextAttempts,
+        ...(lockedOut ? { _delete_code: null, _delete_code_expires: null } : {}),
+      });
+      return Response.json(
+        {
+          error: lockedOut
+            ? 'Too many incorrect attempts. Please request a new verification code.'
+            : 'Invalid verification code',
+        },
+        { status: lockedOut ? 429 : 400 }
+      );
     }
     if (!fullUser._delete_code_expires || new Date() > new Date(fullUser._delete_code_expires)) {
       return Response.json({ error: 'Verification code has expired. Please request a new code.' }, { status: 400 });
@@ -25,6 +49,7 @@ export default async function(req: Request): Promise<Response> {
     await base44.asServiceRole.entities.User.update(user.id, {
       _delete_code: null,
       _delete_code_expires: null,
+      _delete_code_attempts: 0,
     });
 
     const appRole = user?.app_role || user?.data?.app_role;
