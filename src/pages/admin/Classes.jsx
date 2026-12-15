@@ -123,7 +123,9 @@ export default function Classes() {
     queryKey: ["teachers", school?.id],
     queryFn: () =>
       school
-        ? base44.entities.Teacher.filter({ school_id: school.id }).then(toArray)
+        ? base44.entities.Teacher.filter({ school_id: school.id })
+            .then(toArray)
+            .then((arr) => arr.filter((t) => !t.is_archived))
         : [],
     enabled: !!school,
   });
@@ -137,8 +139,10 @@ export default function Classes() {
             undefined,
             1000,
             undefined,
-            ["full_name", "class_id", "status"]
-          ).then(toArray)
+            ["full_name", "class_id", "status", "is_archived"]
+          )
+            .then(toArray)
+            .then((arr) => arr.filter((s) => !s.is_archived))
         : [],
     enabled: !!school,
   });
