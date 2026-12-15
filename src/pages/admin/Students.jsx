@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { Link, useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -136,6 +136,7 @@ function getStudentBadge(student, todayStatus) {
 
 export default function Students() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const navigate = useNavigate();
   // The royal blue band runs behind the phone's status bar.
   useStatusBarTint("#0A52D4");
   const { subscription, userRole } = useSubscription(school?.id);
