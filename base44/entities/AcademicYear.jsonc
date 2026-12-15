@@ -40,6 +40,22 @@
       "type": "string",
       "description": "Optional free-form note",
       "maxLength": 1000
+    },
+    "is_archived": {
+      "type": "boolean",
+      "default": false
+    },
+    "archived_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "archived_by": {
+      "type": "string",
+      "maxLength": 200
+    },
+    "archived_reason": {
+      "type": "string",
+      "maxLength": 500
     }
   },
   "required": [
@@ -69,7 +85,37 @@
       ]
     },
     "read": {
-      "data.school_id": "{{user.data.school_id}}"
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.is_archived": {
+                "$ne": true
+              }
+            }
+          ]
+        }
+      ]
     },
     "update": {
       "$or": [
