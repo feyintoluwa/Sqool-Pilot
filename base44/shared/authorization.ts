@@ -201,8 +201,14 @@ async function deriveSchoolContext(base44, user) {
   const adminRecords = dedupe([...asList(adminByUserRaw), ...asList(adminByEmailRaw)]).filter(
     (record) => record?.school_id && lower(record.email) === email
   );
-  const teacherRecords = dedupe([...asList(teacherByUserRaw), ...asList(teacherByEmailRaw)]).filter(
-    (record) => record?.school_id && record.status !== 'inactive'
+  const allTeacherRecords = dedupe([...asList(teacherByUserRaw), ...asList(teacherByEmailRaw)]).filter(
+    (record) => record?.school_id
+  );
+  const teacherRecords = allTeacherRecords.filter(
+    (record) => record.status !== 'inactive' && record.is_archived !== true
+  );
+  const archivedTeacherRecords = allTeacherRecords.filter(
+    (record) => record.is_archived === true
   );
   const parentLinks = asList(parentLinkRaw);
   const ownedSchools = asList(ownedRaw);
@@ -331,6 +337,10 @@ async function deriveSchoolContext(base44, user) {
     };
   }
 
+  if (archivedTeacherRecords.length) {
+    return { state: 'needs_owner_review', reason: 'staff_archived' };
+  }
+
   if (suspended.length) {
     return { state: 'needs_owner_review', reason: 'access_suspended' };
   }
@@ -386,6 +396,17 @@ async function resolvedFromStored(base44, user) {
       role: user.school_role,
       auth_state: 'platform_suspended',
     });
+  }
+
+  // If this session is linked to a teacher record, verify it has not been archived or deactivated.
+  if (user.teacher_id || user.school_role === 'teacher') {
+    const tRows = user.teacher_id
+      ? asList(await svc.entities.Teacher.filter({ id: user.teacher_id }, { limit: 1 }))
+      : asList(await svc.entities.Teacher.filter({ user_id: user.id, school_id: user.school_id }, { limit: 1 }));
+    const linkedTeacher = tRows[0] || null;
+    if (!linkedTeacher || linkedTeacher.is_archived === true || linkedTeacher.status === 'inactive') {
+      return null;
+    }
   }
 
   const isParentRole = user.school_role === 'parent';
