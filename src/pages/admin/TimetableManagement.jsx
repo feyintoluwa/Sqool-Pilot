@@ -61,7 +61,10 @@ export default function TimetableManagement() {
   const { data: teachers = [] } = useQuery({
     queryKey: ["tt-teachers", school?.id],
     enabled: Boolean(school?.id),
-    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }),
+    queryFn: () =>
+      base44.entities.Teacher.filter({ school_id: school.id }).then((r) =>
+        (Array.isArray(r) ? r : r?.items || []).filter((t) => !t.is_archived)
+      ),
   });
 
   const { data: academicYears = [] } = useQuery({
