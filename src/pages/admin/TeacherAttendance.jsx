@@ -627,13 +627,6 @@ export default function AdminTeacherAttendance() {
                 ATTENDANCE VIEW
               </span>
               <div className="flex items-center gap-2">
-                <Link
-                  to="/admin/teacher-attendance-config"
-                  className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] text-[#0A52D4] dark:text-[#B4C5FF] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
-                >
-                  <Icon name="tune" style={{ fontSize: "14px" }} />
-                  <span>Set up</span>
-                </Link>
                 <span className="inline-flex items-center gap-1 px-2 py-1 bg-[#DCFCE7] text-[#14532D] rounded-none shrink-0">
                   <span className="w-2 h-2 bg-[#15803D] inline-block" aria-hidden="true" />
                   <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold tabular-nums">
