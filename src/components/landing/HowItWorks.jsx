@@ -18,7 +18,7 @@ export default function HowItWorks() {
             className="relative border-b border-border pb-8 pt-7 sm:px-6 sm:first:pl-0 lg:border-b-0 lg:border-l lg:pb-0 lg:first:border-l-0 lg:first:pl-0"
           >
             <div className="flex items-center gap-3">
-              <span className="font-mono text-[1.5rem] font-medium leading-none text-primary-tint-strong">
+              <span className="font-mono text-[1.5rem] font-medium leading-none text-primary">
                 {s.n}
               </span>
               <span className="h-px flex-1 bg-border" />
