@@ -14,6 +14,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "
 import PageHeader from "@/components/shared/PageHeader";
 import EmptyState from "@/components/shared/EmptyState";
 import TermEditorCard from "@/components/academic/TermEditorCard";
+import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
@@ -30,13 +31,19 @@ export default function AcademicYears() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
+  const [archiveYear, setArchiveYear] = useState(null);
   const [expandedId, setExpandedId] = useState(null);
   const [savingTermsId, setSavingTermsId] = useState(null);
   const [form, setForm] = useState({ name: "", terms: DEFAULT_TERMS.map((t) => ({ ...t })) });
 
   const { data: years = [], isLoading } = useQuery({
     queryKey: ["academic-years", school?.id],
-    queryFn: () => school ? base44.entities.AcademicYear.filter({ school_id: school.id }) : [],
+    queryFn: () =>
+      school
+        ? base44.entities.AcademicYear.filter({ school_id: school.id }).then((r) =>
+            (Array.isArray(r) ? r : r?.items || []).filter((y) => !y.is_archived)
+          )
+        : [],
     enabled: !!school,
   });
 
@@ -126,9 +133,14 @@ export default function AcademicYears() {
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
                     {!year.is_current && (
-                      <Button variant="outline" size="sm" className="rounded-lg" onClick={() => setCurrentMutation.mutate(year.id)} disabled={setCurrentMutation.isPending}>
-                        <CheckCircle2 className="h-4 w-4 mr-1" />Set as current
-                      </Button>
+                      <>
+                        <Button variant="outline" size="sm" className="rounded-none" onClick={() => setCurrentMutation.mutate(year.id)} disabled={setCurrentMutation.isPending}>
+                          <CheckCircle2 className="h-4 w-4 mr-1" />Set as current
+                        </Button>
+                        <Button variant="outline" size="sm" className="rounded-none" onClick={() => setArchiveYear(year)}>
+                          Archive
+                        </Button>
+                      </>
                     )}
                     <Button variant="ghost" size="icon" onClick={() => setExpandedId(expandedId === year.id ? null : year.id)}>
                       {expandedId === year.id ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -175,6 +187,19 @@ export default function AcademicYears() {
         onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
         onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
         loading={deleteMutation.isPending}
+      />
+
+      <ArchiveRecordDialog
+        open={!!archiveYear}
+        onClose={() => setArchiveYear(null)}
+        schoolId={school?.id}
+        recordType="academic_year"
+        recordIds={archiveYear ? [archiveYear.id] : []}
+        recordLabel={archiveYear?.name}
+        onArchived={() => {
+          qc.invalidateQueries({ queryKey: ["academic-years"] });
+          qc.invalidateQueries({ queryKey: ["school-archive"] });
+        }}
       />
 
       {/* Create Year Dialog */}
