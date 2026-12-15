@@ -122,7 +122,7 @@ export default function DashboardLayout() {
           : "bg-amber-300";
 
   return (
-    <div className="fixed inset-0 flex bg-[#F4F7FC] dark:bg-[#11131B] overflow-hidden">
+    <div className="app-shell-root flex bg-[#F4F7FC] dark:bg-[#11131B] overflow-hidden">
       {/* Opaque solid #0A52D4 backing for the iOS status bar / Dynamic Island */}
       <div className="status-bar-surface" aria-hidden="true" />
 
@@ -137,12 +137,9 @@ export default function DashboardLayout() {
           }`}
           style={{
             backgroundColor: "#0A52D4",
-            paddingTop: "env(safe-area-inset-top, 0px)",
+            paddingTop: "var(--mobile-header-top-pad)",
             paddingLeft: "env(safe-area-inset-left, 0px)",
             paddingRight: "env(safe-area-inset-right, 0px)",
-            transform: "translate3d(0, 0, 0)",
-            WebkitTransform: "translate3d(0, 0, 0)",
-            backfaceVisibility: "hidden",
             fontFamily: '"Instrument Sans", var(--font-inter), sans-serif',
           }}
         >
