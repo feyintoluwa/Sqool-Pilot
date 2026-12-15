@@ -20,6 +20,7 @@ import PageSkeleton from "@/components/shared/PageSkeleton";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import TeacherForm from "@/components/teachers/TeacherForm";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
+import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
 import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
 import { Button } from "@/components/ui/button";
@@ -129,6 +130,7 @@ export default function TeacherProfile() {
   const [photoOpen, setPhotoOpen] = useState(false);
   const [photoUploading, setPhotoUploading] = useState(false);
   const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [promoteOpen, setPromoteOpen] = useState(false);
   const [promoting, setPromoting] = useState(false);
 
@@ -1472,6 +1474,18 @@ export default function TeacherProfile() {
                   <Icon name="edit" style={{ fontSize: "16px" }} />
                   <span>Edit</span>
                 </button>
+                {!teacher.is_archived && (
+                  <button
+                    type="button"
+                    onClick={() => setArchiveOpen(true)}
+                    aria-label="Archive staff member"
+                    title="Move staff member to School Archive"
+                    className="inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[12px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100"
+                  >
+                    <Icon name="inventory_2" style={{ fontSize: "16px" }} />
+                    <span className="hidden sm:inline">Archive</span>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setConfirmDeleteOpen(true)}
@@ -1613,6 +1627,20 @@ export default function TeacherProfile() {
           title={`Remove ${teacher.full_name || "this staff member"}?`}
           description="This removes the staff member from your active directory and moves the record to the Recycle Bin. Their linked user account stays active."
           confirmLabel="Remove staff"
+        />
+
+        <ArchiveRecordDialog
+          open={archiveOpen}
+          onOpenChange={setArchiveOpen}
+          schoolId={school?.id}
+          recordType="teacher"
+          recordIds={teacher?.id ? [teacher.id] : []}
+          recordLabel={teacher?.full_name || "Staff member"}
+          onArchived={() => {
+            qc.invalidateQueries({ queryKey: ["teachers", school?.id] });
+            qc.invalidateQueries({ queryKey: ["teacher", id] });
+            navigate("/admin/teachers");
+          }}
         />
 
         <PromoteTeacherDialog
