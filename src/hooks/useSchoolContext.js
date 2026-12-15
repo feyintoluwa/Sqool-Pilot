@@ -60,8 +60,8 @@ async function resolveContext(user) {
         window.location.reload();
         return { school: s, teacher: null, teacherLevel: null };
       }
-      // For hybrid admins: load their teacher record if they also teach
-      const myTeacher = myTeachers[0] || null;
+      // For hybrid admins: load their active teacher record if they also teach
+      const myTeacher = (myTeachers || []).find((t) => !t.is_archived && t.status !== "inactive") || null;
       if (myTeacher) {
         teacher = myTeacher;
         teacherLevel = myTeacher.level || deriveTeacherLevel(allClasses, myTeacher.id);
@@ -72,10 +72,14 @@ async function resolveContext(user) {
   }
 
   if (user.app_role === "teacher") {
-    // Find teacher record by user_id first, fallback to email
-    let teachers = await base44.entities.Teacher.filter({ user_id: user.id });
+    // Find active, non-archived teacher record by user_id first, fallback to email
+    let teachers = ((await base44.entities.Teacher.filter({ user_id: user.id })) || []).filter(
+      (t) => !t.is_archived && t.status !== "inactive"
+    );
     if (teachers.length === 0) {
-      teachers = await base44.entities.Teacher.filter({ email: user.email });
+      teachers = ((await base44.entities.Teacher.filter({ email: user.email })) || []).filter(
+        (t) => !t.is_archived && t.status !== "inactive"
+      );
     }
     const t = teachers[0] || null;
     if (!t?.school_id) return { school: null, teacher: t, teacherLevel: null };
