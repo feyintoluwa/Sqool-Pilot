@@ -1,11 +1,5 @@
 import { useState } from "react";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { DialogFooter } from "@/components/ui/dialog";
 import { formatNigerianPhone } from "@/lib/phone";
 import EmailInput from "@/components/shared/EmailInput";
 import { findSimilarStudents } from "@/lib/smartChecks";
@@ -14,23 +8,64 @@ import { DEPARTMENTS, useSchoolDepartments } from "@/lib/departments";
 import { isSeniorSecondaryClass } from "@/lib/subjectEnrollment";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
+import Icon from "@/components/ui/icon";
+import { Loader2 } from "@/lib/icons";
 
-const BLOOD_GROUPS = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
+const BLOOD_GROUPS = ["O+", "O-", "A+", "A-", "B+", "B-", "AB+", "AB-"];
 
-export default function StudentForm({ classes, onSubmit, onCancel, isPending, initial = {}, submitLabel, existingAdmissionNumbers = [], existingStudents = [] }) {
+const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
+const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
+const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
+
+const LABEL_CLS =
+  "text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]";
+const INPUT_CLS =
+  "w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none";
+const INPUT_SURFACE_CLS =
+  "w-full border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none";
+const INPUT_MONO_CLS =
+  "w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none";
+const INPUT_SURFACE_MONO_CLS =
+  "w-full border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] px-3 py-2 text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none";
+
+export default function StudentForm({
+  classes = [],
+  onSubmit,
+  onCancel,
+  isPending,
+  initial = {},
+  submitLabel,
+  existingAdmissionNumbers = [],
+  existingStudents = [],
+  enrolledConfirmation = null,
+  variant = "dialog", // "page" | "dialog"
+}) {
   const { school } = useSchoolContext();
   const { departments: schoolDepartments } = useSchoolDepartments(school?.id);
   const availableDepartments = schoolDepartments?.length ? schoolDepartments : DEPARTMENTS;
   const existingParts = (initial.full_name || "").trim().split(/\s+/);
+
   const [form, setForm] = useState({
     full_name: "",
     first_name: existingParts[0] || "",
     surname: existingParts.slice(1).join(" ") || "",
-    admission_number: "", admission_date: "", date_of_birth: "",
-    gender: "male", address: "", blood_group: "", medical_notes: "", special_needs: false,
-    student_id: "", class_id: "", previous_school: "",
-    parent_name: "", parent_email: "", parent_phone: "",
-    guardian2_name: "", guardian2_email: "", guardian2_phone: "",
+    admission_number: "",
+    admission_date: "",
+    date_of_birth: "",
+    gender: "male",
+    address: "",
+    blood_group: "",
+    medical_notes: "",
+    special_needs: false,
+    student_id: "",
+    class_id: "",
+    previous_school: "",
+    parent_name: "",
+    parent_email: "",
+    parent_phone: "",
+    guardian2_name: "",
+    guardian2_email: "",
+    guardian2_phone: "",
     religion: "",
     department: "",
     ...initial,
@@ -48,10 +83,11 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
   const selectedCls = classes.find((c) => c.id === form.class_id) || null;
   const showDepartmentField = Boolean(!selectedCls || isSeniorSecondaryClass(selectedCls));
 
-  const handleSubmit = () => {
+  const handleSubmit = (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    if (!form.first_name.trim() || !form.surname.trim() || isDuplicateAdm || isPending) return;
     const fullName = upperName(`${form.first_name} ${form.surname}`.trim());
-    const cleanedDept = selectedCls && !isSeniorSecondaryClass(selectedCls) ? "" : (form.department || "");
-    // first_name and surname are form helpers only — the record stores full_name
+    const cleanedDept = selectedCls && !isSeniorSecondaryClass(selectedCls) ? "" : form.department || "";
     const matches = findSimilarStudents(form, existingStudents, initial?.id);
     const { first_name: _firstName, surname: _surname, ...recordFields } = form;
     const data = { ...recordFields, full_name: fullName, department: cleanedDept };
@@ -74,108 +110,450 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
     setPendingData(null);
   };
 
+  const sectionCls =
+    variant === "page"
+      ? "bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col gap-3"
+      : "bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-4 flex flex-col gap-3";
+
   return (
-    <div className="space-y-6 py-2">
-      {/* Personal Info */}
-      <section>
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Personal Information</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div><Label>First Name *</Label><Input value={form.first_name} onChange={(e) => set("first_name", upperName(e.target.value))} placeholder="CHUKWU" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Surname *</Label><Input value={form.surname} onChange={(e) => set("surname", upperName(e.target.value))} placeholder="EZE" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div>
-            <Label>Gender</Label>
-            <Select value={form.gender} onValueChange={(v) => set("gender", v)}>
-              <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-              <SelectContent><SelectItem value="male">Male</SelectItem><SelectItem value="female">Female</SelectItem></SelectContent>
-            </Select>
+    <form
+      onSubmit={handleSubmit}
+      className={variant === "page" ? "flex-1 flex flex-col gap-3" : "flex flex-col gap-3 py-1"}
+      style={FONT_BODY}
+    >
+      {/* Section 1: Personal Details */}
+      <section className={variant === "page" ? sectionCls.replace("border-t ", "") : sectionCls}>
+        <div className="flex flex-col gap-0.5">
+          <span className={LABEL_CLS}>PERSONAL DETAILS</span>
+          <h2
+            style={FONT_HEADLINE}
+            className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+          >
+            Student identity
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="student-first-name" className={LABEL_CLS}>
+              FIRST NAME *
+            </label>
+            <input
+              id="student-first-name"
+              type="text"
+              required
+              value={form.first_name}
+              onChange={(e) => set("first_name", upperName(e.target.value))}
+              placeholder="e.g. CHUKWU"
+              className={INPUT_CLS}
+            />
           </div>
-          <div>
-            <Label>Religion</Label>
-            <Select value={form.religion} onValueChange={(v) => set("religion", v)}>
-              <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
-              <SelectContent><SelectItem value="muslim">Muslim</SelectItem><SelectItem value="christian">Christian</SelectItem></SelectContent>
-            </Select>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="student-surname" className={LABEL_CLS}>
+              SURNAME *
+            </label>
+            <input
+              id="student-surname"
+              type="text"
+              required
+              value={form.surname}
+              onChange={(e) => set("surname", upperName(e.target.value))}
+              placeholder="e.g. EZE"
+              className={INPUT_CLS}
+            />
           </div>
-          {showDepartmentField ? (
-            <div>
-              <Label>Academic Department {selectedCls ? "(Senior Secondary)" : "(Senior Secondary only)"}</Label>
-              <Select value={form.department || "__none__"} onValueChange={(v) => set("department", v === "__none__" ? "" : v)}>
-                <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select department" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">Unassigned (flag for review)</SelectItem>
-                  {availableDepartments.map((d) => <SelectItem key={d.value} value={d.value}>{d.label}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          ) : (
-            <div>
-              <Label>Academic Department</Label>
-              <div className="mt-1.5 h-10 px-3 border border-input bg-muted/40 flex items-center text-xs text-muted-foreground">
-                Not required for {selectedCls?.name || "this class"}
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="student-dob" className={LABEL_CLS}>
+              DATE OF BIRTH
+            </label>
+            <input
+              id="student-dob"
+              type="date"
+              value={form.date_of_birth}
+              onChange={(e) => set("date_of_birth", e.target.value)}
+              style={FONT_MONO}
+              className={INPUT_MONO_CLS}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="student-gender" className={LABEL_CLS}>
+              GENDER
+            </label>
+            <select
+              id="student-gender"
+              value={form.gender}
+              onChange={(e) => set("gender", e.target.value)}
+              className={INPUT_CLS}
+            >
+              <option value="male">Male</option>
+              <option value="female">Female</option>
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="student-religion" className={LABEL_CLS}>
+              RELIGION
+            </label>
+            <select
+              id="student-religion"
+              value={form.religion}
+              onChange={(e) => set("religion", e.target.value)}
+              className={INPUT_CLS}
+            >
+              <option value="">Select</option>
+              <option value="christian">Christianity</option>
+              <option value="muslim">Islam</option>
+              <option value="other">Other</option>
+            </select>
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="student-blood-group" className={LABEL_CLS}>
+              BLOOD GROUP
+            </label>
+            <select
+              id="student-blood-group"
+              value={form.blood_group}
+              onChange={(e) => set("blood_group", e.target.value)}
+              style={FONT_MONO}
+              className={INPUT_MONO_CLS}
+            >
+              <option value="">Select</option>
+              {BLOOD_GROUPS.map((bg) => (
+                <option key={bg} value={bg}>
+                  {bg}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="student-address" className={LABEL_CLS}>
+            HOME ADDRESS
+          </label>
+          <textarea
+            id="student-address"
+            rows={2}
+            value={form.address}
+            onChange={(e) => set("address", e.target.value)}
+            placeholder="Street address, area, city"
+            className={`${INPUT_CLS} resize-none`}
+          />
+        </div>
+      </section>
+
+      {/* Section 2: Academic & Admission */}
+      <section className={sectionCls}>
+        <div className="flex flex-col gap-0.5">
+          <span className={LABEL_CLS}>ACADEMIC PLACEMENT</span>
+          <h2
+            style={FONT_HEADLINE}
+            className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+          >
+            Department &amp; admission
+          </h2>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="admission-number" className={LABEL_CLS}>
+              ADMISSION NUMBER
+            </label>
+            <input
+              id="admission-number"
+              type="text"
+              value={form.admission_number}
+              onChange={(e) => set("admission_number", e.target.value)}
+              placeholder="ADM-2026-001"
+              style={FONT_MONO}
+              className={`${INPUT_MONO_CLS} ${isDuplicateAdm ? "border-[#BA1A1A] focus:border-[#BA1A1A]" : ""}`}
+            />
+            {isDuplicateAdm && (
+              <span className="text-[11px] font-semibold text-[#BA1A1A]">
+                This admission number is already in use.
+              </span>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="lin-student-id" className={LABEL_CLS}>
+              LIN / STUDENT ID
+            </label>
+            <input
+              id="lin-student-id"
+              type="text"
+              value={form.student_id}
+              onChange={(e) => set("student_id", e.target.value)}
+              placeholder="Optional LIN"
+              style={FONT_MONO}
+              className={INPUT_MONO_CLS}
+            />
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="academic-department" className={LABEL_CLS}>
+              ACADEMIC DEPARTMENT
+            </label>
+            {showDepartmentField ? (
+              <select
+                id="academic-department"
+                value={form.department || ""}
+                onChange={(e) => set("department", e.target.value)}
+                className={INPUT_CLS}
+              >
+                <option value="">Unassigned (Senior Sec.)</option>
+                {availableDepartments.map((d) => (
+                  <option key={d.value} value={d.value}>
+                    {d.label}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#EDEDF8] dark:bg-[#191B23] px-3 py-2 text-[12px] leading-[20px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                Not required ({selectedCls?.name})
               </div>
+            )}
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="student-class" className={LABEL_CLS}>
+              CLASS *
+            </label>
+            <select
+              id="student-class"
+              value={form.class_id}
+              onChange={(e) => set("class_id", e.target.value)}
+              className={INPUT_CLS}
+            >
+              <option value="">Select class</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-3">
+          <div className="flex flex-col gap-1">
+            <label htmlFor="admission-date" className={LABEL_CLS}>
+              ADMISSION DATE
+            </label>
+            <input
+              id="admission-date"
+              type="date"
+              value={form.admission_date}
+              onChange={(e) => set("admission_date", e.target.value)}
+              style={FONT_MONO}
+              className={INPUT_MONO_CLS}
+            />
+          </div>
+          <div className="flex flex-col gap-1">
+            <label htmlFor="previous-school" className={LABEL_CLS}>
+              PREVIOUS SCHOOL
+            </label>
+            <input
+              id="previous-school"
+              type="text"
+              value={form.previous_school}
+              onChange={(e) => set("previous_school", upperName(e.target.value))}
+              placeholder="Previous school name"
+              className={INPUT_CLS}
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* Section 3: Health & Safety */}
+      <section className={sectionCls}>
+        <div className="flex flex-col gap-0.5">
+          <span className={LABEL_CLS}>HEALTH &amp; SAFETY</span>
+          <h2
+            style={FONT_HEADLINE}
+            className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+          >
+            Medical notes
+          </h2>
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <label htmlFor="medical-notes" className={LABEL_CLS}>
+            MEDICAL NOTES
+          </label>
+          <textarea
+            id="medical-notes"
+            rows={3}
+            value={form.medical_notes}
+            onChange={(e) => set("medical_notes", e.target.value)}
+            placeholder="Allergies, asthma inhaler, dietary restrictions, or chronic conditions..."
+            className={`${INPUT_CLS} resize-none`}
+          />
+        </div>
+      </section>
+
+      {/* Section 4: Family Contacts (Guardian 1 & Guardian 2) */}
+      <section className={`${sectionCls} gap-4`}>
+        <div className="flex flex-col gap-0.5">
+          <span className={LABEL_CLS}>FAMILY CONTACTS</span>
+          <h2
+            style={FONT_HEADLINE}
+            className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+          >
+            Parent / guardian details
+          </h2>
+        </div>
+
+        {/* Guardian 1 (Primary) */}
+        <div className="p-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] flex flex-col gap-3 rounded-none">
+          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+            GUARDIAN 1 (PRIMARY)
+          </span>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="guardian-1-name" className={LABEL_CLS}>
+              PARENT / GUARDIAN NAME
+            </label>
+            <input
+              id="guardian-1-name"
+              type="text"
+              value={form.parent_name}
+              onChange={(e) => set("parent_name", upperName(e.target.value))}
+              placeholder="e.g. ADAEZE EZE"
+              className={INPUT_SURFACE_CLS}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="guardian-1-email" className={LABEL_CLS}>
+              EMAIL ADDRESS
+            </label>
+            <EmailInput
+              id="guardian-1-email"
+              value={form.parent_email}
+              onChange={(v) => set("parent_email", v)}
+              placeholder="parent@email.com"
+              className={INPUT_SURFACE_CLS}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="guardian-1-phone" className={LABEL_CLS}>
+              PHONE NUMBER
+            </label>
+            <input
+              id="guardian-1-phone"
+              type="tel"
+              inputMode="tel"
+              value={form.parent_phone}
+              onChange={(e) => set("parent_phone", formatNigerianPhone(e.target.value))}
+              placeholder="+2348012345678"
+              style={FONT_MONO}
+              className={INPUT_SURFACE_MONO_CLS}
+            />
+          </div>
+        </div>
+
+        {/* Guardian 2 (Optional) */}
+        <div className="p-3 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] flex flex-col gap-3 rounded-none">
+          <span className={LABEL_CLS}>GUARDIAN 2 (OPTIONAL)</span>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="guardian-2-name" className={LABEL_CLS}>
+              PARENT / GUARDIAN NAME
+            </label>
+            <input
+              id="guardian-2-name"
+              type="text"
+              value={form.guardian2_name}
+              onChange={(e) => set("guardian2_name", upperName(e.target.value))}
+              placeholder="e.g. CHIDI EZE"
+              className={INPUT_CLS}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="guardian-2-email" className={LABEL_CLS}>
+              EMAIL ADDRESS
+            </label>
+            <EmailInput
+              id="guardian-2-email"
+              value={form.guardian2_email}
+              onChange={(v) => set("guardian2_email", v)}
+              placeholder="guardian@email.com"
+              className={INPUT_CLS}
+            />
+          </div>
+
+          <div className="flex flex-col gap-1">
+            <label htmlFor="guardian-2-phone" className={LABEL_CLS}>
+              PHONE NUMBER
+            </label>
+            <input
+              id="guardian-2-phone"
+              type="tel"
+              inputMode="tel"
+              value={form.guardian2_phone}
+              onChange={(e) => set("guardian2_phone", formatNigerianPhone(e.target.value))}
+              placeholder="+2348098765432"
+              style={FONT_MONO}
+              className={INPUT_MONO_CLS}
+            />
+          </div>
+        </div>
+
+        {/* Optional inline confirmation banner */}
+        {enrolledConfirmation && (
+          <div className="border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-1 rounded-none">
+            <div className="flex items-center gap-2">
+              <Icon name="check_circle" className="text-[#0A52D4] shrink-0" style={{ fontSize: "20px" }} />
+              <span
+                style={FONT_HEADLINE}
+                className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED]"
+              >
+                Student enrolled
+              </span>
             </div>
-          )}
-          <div><Label>Date of Birth</Label><Input type="date" value={form.date_of_birth} onChange={(e) => set("date_of_birth", e.target.value)} className="mt-1.5 h-10 rounded-xl" /></div>
-          <div>
-            <Label>Blood Group</Label>
-            <Select value={form.blood_group} onValueChange={(v) => set("blood_group", v)}>
-              <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select" /></SelectTrigger>
-              <SelectContent>{BLOOD_GROUPS.map((bg) => <SelectItem key={bg} value={bg}>{bg}</SelectItem>)}</SelectContent>
-            </Select>
+            <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+              <span className="font-semibold text-[#191B23] dark:text-white">
+                {enrolledConfirmation.full_name}
+              </span>{" "}
+              has been registered and added to the active directory.
+            </p>
           </div>
-          <div><Label>Address</Label><Input value={form.address} onChange={(e) => set("address", e.target.value)} placeholder="Home address" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div className="sm:col-span-2"><Label>Medical Notes</Label><Textarea value={form.medical_notes} onChange={(e) => set("medical_notes", e.target.value)} placeholder="Any medical conditions or accommodations..." className="mt-1.5 rounded-xl resize-none" rows={2} /></div>
+        )}
+
+        {/* Form Actions */}
+        <div className="pt-3 border-t border-[#C3C6D7] dark:border-[#434654] grid grid-cols-2 gap-2.5">
+          <button
+            type="button"
+            onClick={onCancel}
+            className="inline-flex items-center justify-center px-3 py-3 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100"
+          >
+            Cancel
+          </button>
+          <button
+            type="submit"
+            disabled={!form.first_name.trim() || !form.surname.trim() || isDuplicateAdm || isPending}
+            className="inline-flex items-center justify-center gap-1.5 px-3 py-3 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 disabled:opacity-60"
+          >
+            {isPending ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                <span>Saving...</span>
+              </>
+            ) : (
+              <span>{submitLabel || "Enroll student"}</span>
+            )}
+          </button>
         </div>
       </section>
-
-      {/* Admission */}
-      <section>
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Admission Details</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <Label>Admission Number</Label>
-            <Input value={form.admission_number} onChange={(e) => set("admission_number", e.target.value)} placeholder="e.g. ADM-2025-001" className={`mt-1.5 h-10 rounded-xl ${isDuplicateAdm ? "border-destructive focus-visible:ring-destructive" : ""}`} />
-            {isDuplicateAdm && <p className="text-xs text-destructive mt-1">This admission number is already in use.</p>}
-          </div>
-          <div><Label>Admission Date</Label><Input type="date" value={form.admission_date} onChange={(e) => set("admission_date", e.target.value)} className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>LIN Number</Label><Input value={form.student_id} onChange={(e) => set("student_id", e.target.value)} placeholder="Optional LIN number" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div>
-            <Label>Class *</Label>
-            <Select value={form.class_id} onValueChange={(v) => set("class_id", v)}>
-              <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue placeholder="Select class" /></SelectTrigger>
-              <SelectContent>{classes.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-            </Select>
-          </div>
-          <div className="sm:col-span-2"><Label>Previous School</Label><Input value={form.previous_school} onChange={(e) => set("previous_school", upperName(e.target.value))} placeholder="NAME OF PREVIOUS SCHOOL" className="mt-1.5 h-10 rounded-xl" /></div>
-        </div>
-      </section>
-
-      {/* Parent / Guardian 1 */}
-      <section>
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Parent / Guardian 1</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div><Label>Name</Label><Input value={form.parent_name} onChange={(e) => set("parent_name", upperName(e.target.value))} placeholder="PARENT NAME" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Email</Label><EmailInput value={form.parent_email} onChange={(v) => set("parent_email", v)} placeholder="parent@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Phone</Label><Input value={form.parent_phone} onChange={(e) => set("parent_phone", formatNigerianPhone(e.target.value))} placeholder="+234..." inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
-        </div>
-      </section>
-
-      {/* Guardian 2 */}
-      <section>
-        <h3 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider mb-3">Guardian 2 (Optional)</h3>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div><Label>Name</Label><Input value={form.guardian2_name} onChange={(e) => set("guardian2_name", upperName(e.target.value))} placeholder="GUARDIAN NAME" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Email</Label><EmailInput value={form.guardian2_email} onChange={(v) => set("guardian2_email", v)} placeholder="guardian@email.com" className="mt-1.5 h-10 rounded-xl" /></div>
-          <div><Label>Phone</Label><Input value={form.guardian2_phone} onChange={(e) => set("guardian2_phone", formatNigerianPhone(e.target.value))} placeholder="+234..." inputMode="tel" className="mt-1.5 h-10 rounded-xl" /></div>
-        </div>
-      </section>
-
-      <DialogFooter>
-        <Button variant="outline" onClick={onCancel} className="rounded-xl">Cancel</Button>
-        <Button onClick={handleSubmit} loading={isPending} disabled={!form.first_name || !form.surname || isDuplicateAdm} className="rounded-xl">
-          {isPending ? "Saving..." : submitLabel || "Enroll student"}
-        </Button>
-      </DialogFooter>
 
       <SmartConfirmDialog
         open={!!reviewMatches}
@@ -186,19 +564,30 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
         continueLabel="Continue and save"
       >
         {reviewMatches?.map(({ student, reasons }) => (
-          <div key={student.id} className="border rounded-lg p-3 space-y-2">
+          <div key={student.id} className="border rounded-none p-3 space-y-2">
             <div className="flex items-center justify-between gap-2">
               <p className="font-medium text-sm">{student.full_name}</p>
-              <Badge variant="secondary" className="text-xs shrink-0">{getClassName(student.class_id)}</Badge>
+              <Badge variant="secondary" className="text-xs shrink-0">
+                {getClassName(student.class_id)}
+              </Badge>
             </div>
             <div className="flex flex-wrap gap-1">
               {reasons.map((r) => (
-                <span key={r} className="text-xs px-2 py-0.5 rounded-md bg-warning/10 text-warning border border-warning/20">{r}</span>
+                <span
+                  key={r}
+                  className="text-xs px-2 py-0.5 rounded-none bg-warning/10 text-warning border border-warning/20"
+                >
+                  {r}
+                </span>
               ))}
             </div>
             {(student.admission_number || student.parent_name || student.parent_email) && (
               <div className="text-xs text-muted-foreground space-y-0.5 pt-1 border-t">
-                {student.admission_number && <p>Adm No: <span className="font-mono">{student.admission_number}</span></p>}
+                {student.admission_number && (
+                  <p>
+                    Adm No: <span className="font-mono">{student.admission_number}</span>
+                  </p>
+                )}
                 {student.parent_name && <p>Parent: {student.parent_name}</p>}
                 {student.parent_email && <p>{student.parent_email}</p>}
               </div>
@@ -206,6 +595,6 @@ export default function StudentForm({ classes, onSubmit, onCancel, isPending, in
           </div>
         ))}
       </SmartConfirmDialog>
-    </div>
+    </form>
   );
 }
