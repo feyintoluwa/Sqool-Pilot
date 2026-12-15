@@ -36,6 +36,16 @@ function MatIcon({ name, className = "", style = {} }) {
   );
 }
 
+// Escape untrusted values before interpolating them into the print window's HTML.
+function escapeHtml(value) {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
 function linkMethodLabel(link) {
   if (link.link_method === "auto_match") return "Auto-matched";
   if (link.link_method === "invite_code") return "Invite code";
@@ -216,19 +226,19 @@ export default function ParentLinks() {
 
   const handlePrintSlips = (invitesToPrint) => {
     if (!invitesToPrint?.length) return;
-    const schoolName = school?.name || "Sqool Pilot School";
+    const schoolName = escapeHtml(school?.name || "Sqool Pilot School");
     const cardsHtml = invitesToPrint
       .map(
         (inv) => `
         <div class="slip">
           <div class="slip-header">${schoolName} — Parent Portal Invite</div>
-          <div class="student-name">${inv.student_name || "Student"}</div>
-          <div class="meta">${[inv.class_name, inv.admission_number].filter(Boolean).join(" · ")}</div>
+          <div class="student-name">${escapeHtml(inv.student_name || "Student")}</div>
+          <div class="meta">${escapeHtml([inv.class_name, inv.admission_number].filter(Boolean).join(" · "))}</div>
           <div class="code-box">
             <span class="label">INVITE CODE</span>
-            <span class="code">${inv.code}</span>
+            <span class="code">${escapeHtml(inv.code)}</span>
           </div>
-          <div class="url">Register directly: <strong>${inv.invite_url}</strong></div>
+          <div class="url">Register directly: <strong>${escapeHtml(inv.invite_url)}</strong></div>
           <div class="footer">Single-use code · Valid for 14 days · Sign up or sign in at sqoolpilot.com</div>
         </div>`
       )

@@ -29,6 +29,7 @@ import {
   EyeOff,
   Pencil,
   BookOpen,
+  Lock,
 } from "@/lib/icons";
 import Icon from "@/components/ui/icon";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -591,7 +592,7 @@ export default function AdminGrades() {
     if (!root) return;
     let scroller = root.parentElement;
     while (scroller && scroller !== document.body) {
-      const style = getComputedStyle(scroller);
+      const style = window.getComputedStyle(scroller);
       if (/(auto|scroll)/.test(style.overflowY)) break;
       scroller = scroller.parentElement;
     }
