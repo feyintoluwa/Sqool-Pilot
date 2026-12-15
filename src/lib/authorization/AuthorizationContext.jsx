@@ -67,19 +67,32 @@ export function AuthorizationProvider({ children }) {
     const matchesMe = (record) =>
       record?.user_id === user.id || (email && (record?.email || "").toLowerCase() === email);
 
-    let unsubscribe = null;
+    let unsubscribeAdmin = null;
+    let unsubscribeTeacher = null;
     try {
-      unsubscribe = base44.entities.SchoolAdmin.subscribe((event) => {
+      unsubscribeAdmin = base44.entities.SchoolAdmin.subscribe((event) => {
         if (matchesMe(event.data)) schedule();
       });
     } catch {
-      unsubscribe = null;
+      unsubscribeAdmin = null;
+    }
+    try {
+      unsubscribeTeacher = base44.entities.Teacher.subscribe((event) => {
+        if (matchesMe(event.data)) schedule();
+      });
+    } catch {
+      unsubscribeTeacher = null;
     }
 
     return () => {
       clearTimeout(timer);
       try {
-        unsubscribe?.();
+        unsubscribeAdmin?.();
+      } catch {
+        /* noop */
+      }
+      try {
+        unsubscribeTeacher?.();
       } catch {
         /* noop */
       }
