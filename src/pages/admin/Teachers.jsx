@@ -14,6 +14,7 @@ import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
+import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import { Button } from "@/components/ui/button";
@@ -84,6 +85,15 @@ export default function Teachers() {
   const [importOpen, setImportOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
+  const [selectMode, setSelectMode] = useState(false);
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+
+  const toggleSelectTeacher = (id) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
+    );
+  };
 
   const today = format(new Date(), "yyyy-MM-dd");
 
@@ -96,7 +106,7 @@ export default function Teachers() {
     queryFn: () =>
       school
         ? base44.entities.Teacher.filter({ school_id: school.id }).then((r) =>
-            Array.isArray(r) ? r : r?.items || []
+            (Array.isArray(r) ? r : r?.items || []).filter((t) => !t.is_archived)
           )
         : [],
     enabled: !!school,
@@ -549,6 +559,30 @@ export default function Teachers() {
               </div>
             ) : (
               <>
+                <div className="flex flex-wrap items-center justify-between gap-2 pb-1">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectMode((v) => !v);
+                      setSelectedIds([]);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[11px] uppercase tracking-[0.6px] font-semibold text-[#191B23] dark:text-[#E1E2ED] hover:border-[#0A52D4] rounded-none"
+                  >
+                    <Icon name={selectMode ? "close" : "inventory_2"} style={{ fontSize: "15px" }} />
+                    <span>{selectMode ? "Cancel selection" : "Select to archive"}</span>
+                  </button>
+                  {selectMode && selectedIds.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setArchiveOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[11px] uppercase tracking-[0.6px] font-semibold hover:bg-[#003CA4] rounded-none"
+                    >
+                      <Icon name="inventory_2" style={{ fontSize: "15px" }} />
+                      <span>Archive selected ({selectedIds.length})</span>
+                    </button>
+                  )}
+                </div>
+
                 <ul className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border-t border-b border-[#C3C6D7] dark:border-[#434654]">
                   {shownStaff.map(({ teacher, clockIn, category, assignedClassNames, roleLabel }) => {
                     const badge = getStaffBadge(category);
@@ -569,12 +603,22 @@ export default function Teachers() {
                           : "Not checked in today";
 
                     const subtitle = `${locationOrClass} · ${statusNote}`;
+                    const isChecked = selectedIds.includes(teacher.id);
 
                     return (
-                      <li key={teacher.id}>
+                      <li key={teacher.id} className="flex items-center gap-2">
+                        {selectMode && (
+                          <input
+                            type="checkbox"
+                            aria-label={`Select ${teacher.full_name}`}
+                            checked={isChecked}
+                            onChange={() => toggleSelectTeacher(teacher.id)}
+                            className="w-4 h-4 accent-[#0A52D4] rounded-none shrink-0"
+                          />
+                        )}
                         <Link
                           to={`/admin/teachers/${teacher.id}`}
-                          className="py-3 flex items-center justify-between gap-3 hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100 ease-out"
+                          className="flex-1 min-w-0 py-3 flex items-center justify-between gap-3 hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100 ease-out"
                         >
                           <div className="flex items-center gap-3 min-w-0 flex-1">
                             <div className="w-10 h-10 bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF] flex items-center justify-center rounded-none shrink-0">
@@ -756,6 +800,20 @@ export default function Teachers() {
             </DialogFooter>
           </DialogContent>
         </Dialog>
+
+        <ArchiveRecordDialog
+          open={archiveOpen}
+          onClose={() => setArchiveOpen(false)}
+          schoolId={school?.id}
+          recordType="teacher"
+          recordIds={selectedIds}
+          onArchived={() => {
+            setSelectedIds([]);
+            setSelectMode(false);
+            qc.invalidateQueries({ queryKey: ["teachers"] });
+            qc.invalidateQueries({ queryKey: ["school-archive"] });
+          }}
+        />
 
         <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} allowDesktop />
       </div>
