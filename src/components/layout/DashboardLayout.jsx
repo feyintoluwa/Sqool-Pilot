@@ -122,6 +122,7 @@ export default function DashboardLayout() {
           : "bg-amber-300";
 
   return (
+    <>
     <div className="app-shell-root flex bg-[#F4F7FC] dark:bg-[#11131B] overflow-hidden">
       {/* Opaque solid #0A52D4 backing for the iOS status bar / Dynamic Island */}
       <div className="status-bar-surface" aria-hidden="true" />
@@ -235,12 +236,13 @@ export default function DashboardLayout() {
           </motion.div>
         </main>
       </div>
-
-      {/* Permanently fixed bottom tab bar — mobile only */}
-      <BottomTabBar role={role} />
-
-      {/* Teacher swipe-to-clock-in bar */}
-      {role === "teacher" && <SwipeToClockInBar />}
     </div>
+
+    {/* Permanently fixed bottom tab bar — mounted outside overflow-hidden shell for iOS PWA */}
+    <BottomTabBar role={role} />
+
+    {/* Teacher swipe-to-clock-in bar */}
+    {role === "teacher" && <SwipeToClockInBar />}
+    </>
   );
 }
