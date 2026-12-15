@@ -37,6 +37,7 @@ const roleNavSections = {
         { label: "Hiring & Onboarding", icon: "work", path: "/admin/hr", perm: "can_manage_teachers" },
         { label: "Staff Records & Credentials", icon: "badge", path: "/admin/hr/staff-records", perm: "can_manage_teachers" },
         { label: "Timetable Management", icon: "calendar_view_week", path: "/admin/hr/timetable", perm: "can_manage_teachers" },
+        { label: "Staff Attendance Setup", icon: "tune", path: "/admin/teacher-attendance-config", perm: "can_manage_teachers" },
       ],
     },
     {
