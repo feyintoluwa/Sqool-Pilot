@@ -152,7 +152,9 @@ export default function AdminAttendance() {
     queryKey: ["students", school?.id],
     queryFn: () =>
       school
-        ? base44.entities.Student.filter({ school_id: school.id }, undefined, 2000).then(toArray)
+        ? base44.entities.Student.filter({ school_id: school.id }, undefined, 2000)
+            .then(toArray)
+            .then((rows) => rows.filter((s) => !s.is_archived))
         : [],
     enabled: !!school,
   });
