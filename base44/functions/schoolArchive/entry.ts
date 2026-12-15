@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { resolveAuthorizationContext } from '../../shared/authorization.ts';
+import { deactivateUserSchoolPush } from '../../shared/webPush.ts';
 
 const toArray = (res: any) => (Array.isArray(res) ? res : res?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -114,6 +115,11 @@ async function offboardTeacherOnArchive(base44: any, svc: any, schoolId: string,
   //    - Multi-school account -> remove access only to this school, keep access to other schools
   let accountAction = 'no_linked_login';
   const targetUser = await findLinkedUser(svc, teacher);
+  await deactivateUserSchoolPush(svc, {
+    schoolId,
+    userId: targetUser?.id || teacher.user_id,
+    email: targetUser?.email || teacher.email,
+  }).catch(() => {});
   if (targetUser) {
     const uEmail = lower(targetUser.email);
     const [otherOwned, otherAdminsById, otherAdminsByEmail, otherTeachersById, otherTeachersByEmail, otherParentLinks] =
