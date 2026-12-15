@@ -16,7 +16,7 @@ const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
 
 export default function EnrollStudent() {
-  const { school, isLoading: schoolLoading } = useSchoolContext();
+  const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription } = useSubscription(school?.id);
   const navigate = useNavigate();
   const qc = useQueryClient();
