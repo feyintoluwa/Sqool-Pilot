@@ -98,7 +98,10 @@ export default function AdminAlerts() {
 
   const { data: students = [] } = useQuery({
     queryKey: ["students-alerts", school?.id],
-    queryFn: () => base44.entities.Student.filter({ school_id: school.id }).catch(() => []),
+    queryFn: () =>
+      base44.entities.Student.filter({ school_id: school.id })
+        .then((r) => (Array.isArray(r) ? r : r?.items || []).filter((s) => !s.is_archived))
+        .catch(() => []),
     enabled: !!school?.id,
   });
 
@@ -110,7 +113,10 @@ export default function AdminAlerts() {
 
   const { data: teachers = [] } = useQuery({
     queryKey: ["teachers-alerts", school?.id],
-    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }).catch(() => []),
+    queryFn: () =>
+      base44.entities.Teacher.filter({ school_id: school.id })
+        .then((r) => (Array.isArray(r) ? r : r?.items || []).filter((t) => !t.is_archived))
+        .catch(() => []),
     enabled: !!school?.id,
   });
 
