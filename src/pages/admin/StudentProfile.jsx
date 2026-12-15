@@ -761,8 +761,8 @@ export default function StudentProfile() {
         >
           <div className="flex items-center justify-between gap-3">
             <Link
-              to="/admin/students"
-              aria-label="Back to Student Directory"
+              to={student.is_archived ? "/admin/archive" : "/admin/students"}
+              aria-label={student.is_archived ? "Back to School Archive" : "Back to Student Directory"}
               className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
             >
               <Icon name="arrow_back" style={{ fontSize: "20px" }} />
@@ -818,9 +818,15 @@ export default function StudentProfile() {
                 >
                   {student.full_name}
                 </h1>
-                <span className={`px-2 py-1 rounded-none shrink-0 ${statusBadge.className}`}>
+                <span
+                  className={`px-2 py-1 rounded-none shrink-0 ${
+                    student.is_archived
+                      ? "bg-[#E7E7F2] text-[#191B23]"
+                      : statusBadge.className
+                  }`}
+                >
                   <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
-                    {statusBadge.label}
+                    {student.is_archived ? "Archived" : statusBadge.label}
                   </span>
                 </span>
               </div>
@@ -832,6 +838,32 @@ export default function StudentProfile() {
         </header>
 
         <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {student.is_archived && (
+            <section className="bg-[#F3F3FE] dark:bg-[#191B23] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 bg-[#DBE1FF] text-[#1B2E5F] border border-[#0A52D4]/30 flex items-center justify-center rounded-none shrink-0">
+                  <Icon name="inventory_2" style={{ fontSize: "18px" }} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                    Archived student record
+                  </p>
+                  <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                    Archived{student.archived_at ? ` on ${formatDateSafe(student.archived_at)}` : ""}
+                    {student.archived_by ? ` by ${student.archived_by}` : ""}
+                    {student.archived_reason ? ` · Reason: ${student.archived_reason}` : ""}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/admin/archive"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#EDEDF8] dark:hover:bg-[#282A32] rounded-none shrink-0"
+              >
+                <Icon name="unarchive" style={{ fontSize: "16px" }} />
+                <span>Manage in School Archive</span>
+              </Link>
+            </section>
+          )}
           {/* Flagged Senior Secondary Student Without Department */}
           {resolvedEnrollment.needsDepartmentReview && (
             <section className="bg-[#FEF3C7] border-b lg:border border-[#D97706] px-4 lg:px-6 py-3.5 flex flex-wrap items-center justify-between gap-3">
