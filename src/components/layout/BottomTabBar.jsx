@@ -101,13 +101,17 @@ export default function BottomTabBar({ role }) {
             })}
 
             <li className="flex-1">
-              {role === "parent" ? (
+              {role === "parent" || role === "admin" ? (
                 <Link
-                  to="/parent/notices"
-                  aria-current={location.pathname === "/parent/notices" ? "page" : undefined}
+                  to={role === "admin" ? "/admin/alerts" : "/parent/notices"}
+                  aria-current={
+                    location.pathname === (role === "admin" ? "/admin/alerts" : "/parent/notices")
+                      ? "page"
+                      : undefined
+                  }
                   className={cn(
                     "w-full flex flex-col items-center justify-center gap-0.5 py-2 px-1 border-t-2 transition-colors duration-100",
-                    location.pathname === "/parent/notices"
+                    location.pathname === (role === "admin" ? "/admin/alerts" : "/parent/notices")
                       ? "border-[#0A52D4] text-[#0A52D4] dark:border-[#B4C5FF] dark:text-[#B4C5FF]"
                       : "border-transparent text-[#434654] hover:text-[#191B23] dark:text-[#C3C6D7] dark:hover:text-[#E1E2ED]"
                   )}
@@ -123,7 +127,7 @@ export default function BottomTabBar({ role }) {
                   </div>
                   <span
                     className={cn(
-                      location.pathname === "/parent/notices"
+                      location.pathname === (role === "admin" ? "/admin/alerts" : "/parent/notices")
                         ? "text-[11px] leading-[14px] tracking-[0.6px] font-semibold"
                         : "text-[12px] leading-[16px] font-normal"
                     )}
