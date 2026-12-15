@@ -32,6 +32,7 @@ const Classes = lazy(() => import("./pages/admin/Classes"));
 const AdminAttendance = lazy(() => import("./pages/admin/Attendance"));
 const AdminGrades = lazy(() => import("./pages/admin/Grades"));
 const AdminNotices = lazy(() => import("./pages/admin/Notices"));
+const AdminAlerts = lazy(() => import("./pages/admin/Alerts"));
 const AdminSettings = lazy(() => import("./pages/admin/Settings"));
 const InviteCodes = lazy(() => import("./pages/admin/InviteCodes"));
 const AcademicYears = lazy(() => import("./pages/admin/AcademicYears"));
@@ -197,6 +198,7 @@ function AppRoutes() {
           <Route path="/admin/attendance" element={<AdminAttendance />} />
           <Route path="/admin/grades" element={<AdminGrades />} />
           <Route path="/admin/notices" element={<AdminNotices />} />
+          <Route path="/admin/alerts" element={<AdminAlerts />} />
           <Route path="/admin/settings" element={<AdminSettings />} />
           <Route path="/admin/report-card-settings" element={<ReportCardSettings />} />
           <Route path="/admin/invite-codes" element={<InviteCodes />} />
