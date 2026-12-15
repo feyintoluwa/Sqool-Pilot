@@ -551,7 +551,7 @@ export default function Students() {
       setLimitModal(check.message);
       return;
     }
-    setOpen(true);
+    navigate("/admin/students/enroll");
   };
 
   const handleRefresh = () =>
