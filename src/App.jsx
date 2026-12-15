@@ -55,6 +55,7 @@ const PlatformFlaggedVacancies = lazy(() => import("./pages/platform/FlaggedVaca
 const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
 const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
+const SchoolArchive = lazy(() => import("./pages/admin/SchoolArchive"));
 const StudentProfile = lazy(() => import("./pages/admin/StudentProfile"));
 const TeacherProfile = lazy(() => import("./pages/admin/TeacherProfile"));
 const ReportCardSettings = lazy(() => import("./pages/admin/ReportCardSettings"));
@@ -216,6 +217,7 @@ function AppRoutes() {
           <Route path="/admin/subscription" element={<AdminSubscription />} />
           <Route path="/admin/refer" element={<ReferSchool />} />
           <Route path="/admin/recycle-bin" element={<RecycleBin />} />
+          <Route path="/admin/archive" element={<SchoolArchive />} />
           <Route path="/admin/students/enroll" element={<EnrollStudent />} />
           <Route path="/admin/students/:id" element={<StudentProfile />} />
           <Route path="/admin/teachers/:id" element={<TeacherProfile />} />
