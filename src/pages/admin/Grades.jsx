@@ -97,7 +97,11 @@ export default function AdminGrades() {
   const { data: students = [] } = useQuery({
     queryKey: ["students", school?.id],
     queryFn: () =>
-      school ? base44.entities.Student.filter({ school_id: school.id }).then(toArray) : [],
+      school
+        ? base44.entities.Student.filter({ school_id: school.id })
+            .then(toArray)
+            .then((rows) => rows.filter((s) => !s.is_archived))
+        : [],
     enabled: !!school,
   });
 
