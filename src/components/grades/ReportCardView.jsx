@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { useRef, useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import { Printer, Download, X, Loader2 } from "@/lib/icons";
 import {
   downloadReportCardPdf,
@@ -22,7 +22,7 @@ const escapeHtml = (value) =>
   );
 
 const REPORT_STYLES = `
-  .rc-sheet { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #191B23; background: #fff; max-width: 794px; margin: 0 auto; }
+  .rc-sheet { font-family: Arial, Helvetica, sans-serif; font-size: 11px; color: #191B23; background: #fff; width: 794px; max-width: 794px; margin: 0 auto; padding: 20px 24px; box-sizing: border-box; }
   .rc-letterhead { display: flex; align-items: center; gap: 16px; margin-bottom: 10px; }
   .rc-logo-box { width: 76px; height: 76px; border: 1px solid #949FB7; display: flex; align-items: center; justify-content: center; flex-shrink: 0; background: #fff; }
   .rc-logo-box img { width: 70px; height: 70px; object-fit: contain; }
@@ -36,21 +36,46 @@ const REPORT_STYLES = `
   .rc-checkbox { display: inline-flex; align-items: center; justify-content: center; width: 13px; height: 13px; border: 1px solid #191B23; background: #fff; font-size: 10px; font-weight: 700; color: #1E52E8; margin-right: 4px; vertical-align: middle; }
   .rc-sec-bar { background: #1E52E8; color: #fff; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; padding: 5px 8px; }
   .rc-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-  .rc-table th, .rc-table td { border: 1px solid #949FB7; padding: 4px 7px; font-size: 11px; vertical-align: middle; }
+  .rc-table th, .rc-table td { border: 1px solid #949FB7; padding: 4px 7px; font-size: 11px; vertical-align: middle; word-wrap: break-word; }
   .rc-shaded { background: #E1E8FD; font-weight: 700; color: #191B23; }
   .rc-col-head { background: #E1E8FD; font-weight: 700; color: #1E52E8; text-transform: uppercase; text-align: center; font-size: 10px; line-height: 1.25; }
   .rc-alt { background: #F4F7FE; }
   .rc-split { display: grid; grid-template-columns: 1.72fr 1fr; gap: 12px; margin: 10px 0; align-items: start; }
   .rc-rating-note { font-size: 10px; color: #4B5563; margin-top: 4px; }
-  @media (max-width: 640px) {
-    .rc-split { grid-template-columns: 1fr; }
-    .rc-school-info { padding-right: 0; }
-  }
 `;
 
+const SHEET_WIDTH = 794;
+
 export default function ReportCardView({ reportCard, onClose }) {
-  const printRef = useRef();
+  const printRef = useRef(null);
+  const viewportRef = useRef(null);
   const [downloading, setDownloading] = useState(false);
+  const [zoomMode, setZoomMode] = useState("fit"); // "fit" | "full"
+  const [fitScale, setFitScale] = useState(1);
+  const [sheetHeight, setSheetHeight] = useState(1123);
+
+  useEffect(() => {
+    const updateScale = () => {
+      const vw = viewportRef.current?.clientWidth || window.innerWidth;
+      const available = Math.max(vw - 24, 280);
+      setFitScale(Math.min(1, available / SHEET_WIDTH));
+      if (printRef.current) {
+        const h = printRef.current.scrollHeight;
+        if (h > 200) setSheetHeight(h);
+      }
+    };
+    updateScale();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(updateScale) : null;
+    if (ro && viewportRef.current) ro.observe(viewportRef.current);
+    if (ro && printRef.current) ro.observe(printRef.current);
+    window.addEventListener("resize", updateScale);
+    return () => {
+      ro?.disconnect();
+      window.removeEventListener("resize", updateScale);
+    };
+  }, [reportCard]);
+
+  const activeScale = zoomMode === "fit" ? fitScale : 1;
 
   const {
     student = {},
@@ -125,38 +150,99 @@ export default function ReportCardView({ reportCard, onClose }) {
     }
   };
 
-  return (
-    <div className="fixed inset-0 bg-black/60 z-50 flex items-start justify-center overflow-auto py-4 px-3 sm:py-6 sm:px-4">
-      <div className="bg-white rounded-none border border-[#C3C6D7] shadow-2xl w-full max-w-4xl">
-        {/* Toolbar */}
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-[#C3C6D7] print:hidden">
-          <h2 className="font-semibold text-base text-[#191B23]">Student Termly Report Card</h2>
-          <div className="flex items-center gap-2">
-            <Button
-              onClick={handleDownloadPdf}
-              disabled={downloading}
-              className="rounded-none bg-[#0A52D4] hover:bg-[#003CA4] text-white gap-1.5"
-            >
-              {downloading ? (
-                <Loader2 className="h-4 w-4 animate-spin" />
-              ) : (
-                <Download className="h-4 w-4" />
-              )}
-              Download PDF
-            </Button>
-            <Button variant="outline" onClick={handlePrint} className="rounded-none gap-1.5">
-              <Printer className="h-4 w-4" /> Print
-            </Button>
-            <Button variant="outline" onClick={onClose} className="rounded-none px-2.5" aria-label="Close">
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+  const modalNode = (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Student Termly Report Card Preview"
+      className="fixed inset-0 z-[105] flex flex-col bg-[#191B23]/90"
+    >
+      {/* Fixed Safe-Area-Aware Royal Blue Toolbar */}
+      <div
+        className="shrink-0 bg-[#0A52D4] text-white border-b border-[#003CA4] px-3 sm:px-6 pb-3 flex items-center justify-between gap-2 print:hidden"
+        style={{
+          paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)",
+          paddingLeft: "max(0.75rem, env(safe-area-inset-left, 0px))",
+          paddingRight: "max(0.75rem, env(safe-area-inset-right, 0px))",
+        }}
+      >
+        <div className="min-w-0">
+          <p className="text-[10px] uppercase tracking-[0.6px] font-semibold text-white/80 leading-tight">
+            REPORT CARD PREVIEW
+          </p>
+          <h2 className="font-bold text-sm sm:text-base text-white truncate">
+            {student.full_name || "Student Termly Report Card"}
+          </h2>
         </div>
 
-        {/* Report Content */}
-        <div className="p-4 sm:p-6 overflow-x-auto bg-white">
-          <style>{REPORT_STYLES}</style>
-          <div ref={printRef}>
+        <div className="flex items-center gap-1.5 shrink-0">
+          {fitScale < 0.98 && (
+            <button
+              type="button"
+              onClick={() => setZoomMode((m) => (m === "fit" ? "full" : "fit"))}
+              className="px-2.5 h-9 border border-white/40 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-xs font-semibold rounded-none transition-colors"
+            >
+              {zoomMode === "fit" ? "100%" : "Fit"}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleDownloadPdf}
+            disabled={downloading}
+            className="inline-flex items-center gap-1.5 px-3 h-9 bg-white text-[#0A52D4] hover:bg-[#F3F3FE] text-xs font-bold rounded-none transition-colors disabled:opacity-60"
+          >
+            {downloading ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Download className="h-3.5 w-3.5" />
+            )}
+            <span>PDF</span>
+          </button>
+          <button
+            type="button"
+            onClick={handlePrint}
+            aria-label="Print report card"
+            className="hidden sm:inline-flex items-center gap-1.5 px-3 h-9 border border-white/40 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-xs font-semibold rounded-none transition-colors"
+          >
+            <Printer className="h-3.5 w-3.5" />
+            <span>Print</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close preview"
+            className="inline-flex items-center justify-center w-9 h-9 border border-white/40 bg-[#0A52D4] hover:bg-[#003CA4] text-white rounded-none transition-colors"
+          >
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable Auto-Fit A4 Sheet Viewport */}
+      <div
+        ref={viewportRef}
+        className="flex-1 min-h-0 overflow-auto p-3 sm:p-6 bg-[#E7E7F2] dark:bg-[#11131B]"
+        style={{
+          paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 1.5rem)",
+          WebkitOverflowScrolling: "touch",
+        }}
+      >
+        <style>{REPORT_STYLES}</style>
+        <div
+          className="mx-auto bg-white border border-[#C3C6D7] shadow-lg overflow-hidden"
+          style={{
+            width: `${Math.round(SHEET_WIDTH * activeScale)}px`,
+            height: `${Math.round(sheetHeight * activeScale)}px`,
+          }}
+        >
+          <div
+            ref={printRef}
+            style={{
+              width: `${SHEET_WIDTH}px`,
+              transform: `scale(${activeScale})`,
+              transformOrigin: "top left",
+            }}
+          >
             <div className="rc-sheet">
               {/* 1. Top Letterhead */}
               <div className="rc-letterhead">
