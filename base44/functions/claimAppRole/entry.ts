@@ -158,14 +158,18 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ app_role: 'admin', school_id: schoolId });
       }
 
-      const teachers = await svc.entities.Teacher.filter({ user_id: user.id });
+      const teachers = (await svc.entities.Teacher.filter({ user_id: user.id }) || []).filter(
+        (t) => t.is_archived !== true && t.status !== 'inactive'
+      );
       let teacher = teachers[0] || null;
       if (!teacher) {
-        const byEmail = await svc.entities.Teacher.filter({ email: user.email });
+        const byEmail = (await svc.entities.Teacher.filter({ email: user.email }) || []).filter(
+          (t) => t.is_archived !== true && t.status !== 'inactive'
+        );
         teacher = byEmail[0] || null;
       }
       if (!teacher) {
-        return Response.json({ error: 'No teacher record is linked to your account' }, { status: 403 });
+        return Response.json({ error: 'No active teacher record is linked to your account' }, { status: 403 });
       }
 
       await svc.entities.User.update(
