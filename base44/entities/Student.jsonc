@@ -258,6 +258,11 @@
             },
             {
               "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.is_archived": {
+                "$ne": true
+              }
             }
           ]
         }
@@ -291,6 +296,11 @@
             },
             {
               "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.is_archived": {
+                "$ne": true
+              }
             }
           ]
         }
