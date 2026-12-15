@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
+import { sendPushToRecipients } from '../../shared/webPush.ts';
 
 // Called from the teacher attendance page after a submission is saved.
 // The caller cannot state who was absent: absences are re-read from the saved
@@ -134,6 +135,15 @@ Deno.serve(async (req) => {
           link: '/parent/attendance',
           is_read: false,
         });
+
+        await sendPushToRecipients(base44.asServiceRole, {
+          schoolId,
+          emails: [email],
+          title: `Absence Notice · ${student.full_name}`,
+          body: `${student.full_name} was marked absent on ${formattedDate}.`,
+          url: '/parent/attendance',
+          tag: `attendance-${student.id}-${date}`,
+        }).catch(() => {});
 
         notified++;
       }
