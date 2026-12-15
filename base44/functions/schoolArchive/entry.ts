@@ -1,6 +1,181 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { resolveAuthorizationContext } from '../../shared/authorization.ts';
 
 const toArray = (res: any) => (Array.isArray(res) ? res : res?.items || []);
+const lower = (v: any) => String(v || '').trim().toLowerCase();
+
+async function findLinkedUser(svc: any, teacher: any) {
+  if (teacher?.user_id) {
+    const byId = toArray(await svc.entities.User.filter({ id: teacher.user_id }).catch(() => []));
+    if (byId[0]) return byId[0];
+  }
+  const email = lower(teacher?.email);
+  if (email) {
+    const byEmail = toArray(await svc.entities.User.filter({ email }).catch(() => []));
+    if (byEmail[0]) return byEmail[0];
+  }
+  return null;
+}
+
+async function offboardTeacherOnArchive(base44: any, svc: any, schoolId: string, teacher: any) {
+  const teacherId = teacher.id;
+  const teacherEmail = lower(teacher.email);
+
+  // 1. Remove from active classes (preserving all students, grades, and attendance in those classes)
+  const allClasses = toArray(await svc.entities.Class.filter({ school_id: schoolId }).catch(() => []));
+  const removedClasses: { id: string; name: string }[] = [];
+  for (const cls of allClasses) {
+    const ids = Array.isArray(cls.teacher_ids) ? cls.teacher_ids.filter(Boolean) : [];
+    const isPrimary = cls.teacher_id === teacherId;
+    const isInList = ids.includes(teacherId);
+    if (!isPrimary && !isInList) continue;
+
+    const nextIds = ids.filter((id: string) => id !== teacherId);
+    const nextPrimary = isPrimary ? (nextIds[0] || '') : (cls.teacher_id || '');
+    await svc.entities.Class.update(cls.id, {
+      teacher_id: nextPrimary,
+      teacher_ids: nextIds,
+    }).catch(() => {});
+    removedClasses.push({ id: cls.id, name: cls.name || cls.id });
+  }
+
+  // 2. Remove from active timetable configs & non-archived timetable versions (preserve archived history)
+  let removedTimetableSlots = 0;
+  const [configs, versions] = await Promise.all([
+    svc.entities.TimetableConfig.filter({ school_id: schoolId }).then(toArray).catch(() => []),
+    svc.entities.TimetableVersion.filter({ school_id: schoolId }).then(toArray).catch(() => []),
+  ]);
+
+  for (const cfg of configs) {
+    let changed = false;
+    const nextCurriculum = Array.isArray(cfg.curriculum)
+      ? cfg.curriculum.map((row: any) => {
+          if (row?.teacher_id === teacherId) {
+            changed = true;
+            removedTimetableSlots += 1;
+            return { ...row, teacher_id: '' };
+          }
+          return row;
+        })
+      : cfg.curriculum;
+    const nextPinned = Array.isArray(cfg.pinned_lessons)
+      ? cfg.pinned_lessons.map((p: any) => {
+          if (p?.teacher_id === teacherId) {
+            changed = true;
+            removedTimetableSlots += 1;
+            return { ...p, teacher_id: '' };
+          }
+          return p;
+        })
+      : cfg.pinned_lessons;
+    if (changed) {
+      await svc.entities.TimetableConfig.update(cfg.id, {
+        curriculum: nextCurriculum,
+        pinned_lessons: nextPinned,
+      }).catch(() => {});
+    }
+  }
+
+  for (const ver of versions) {
+    if (ver.status === 'archived') continue; // Keep historical archived timetables untouched
+    let changed = false;
+    const nextLessons = Array.isArray(ver.lessons)
+      ? ver.lessons.map((lesson: any) => {
+          if (lesson?.teacher_id === teacherId) {
+            changed = true;
+            removedTimetableSlots += 1;
+            return { ...lesson, teacher_id: '', teacher_name: 'Unassigned' };
+          }
+          return lesson;
+        })
+      : ver.lessons;
+    if (changed) {
+      await svc.entities.TimetableVersion.update(ver.id, { lessons: nextLessons }).catch(() => {});
+    }
+  }
+
+  // 3. Suspend any school-specific SchoolAdmin grant for this departing staff member
+  const adminGrants = toArray(
+    await svc.entities.SchoolAdmin.filter({ school_id: schoolId, status: 'active' }).catch(() => [])
+  );
+  const suspendedAdminGrantIds: string[] = [];
+  for (const grant of adminGrants) {
+    if (grant.is_owner) continue;
+    const matchesUser = teacher.user_id && grant.user_id === teacher.user_id;
+    const matchesEmail = teacherEmail && lower(grant.email) === teacherEmail;
+    if (matchesUser || matchesEmail) {
+      await svc.entities.SchoolAdmin.update(grant.id, { status: 'suspended' }).catch(() => {});
+      suspendedAdminGrantIds.push(grant.id);
+    }
+  }
+
+  // 4. Multi-school-safe account handling:
+  //    - Single-school account -> deactivate school access immediately
+  //    - Multi-school account -> remove access only to this school, keep access to other schools
+  let accountAction = 'no_linked_login';
+  const targetUser = await findLinkedUser(svc, teacher);
+  if (targetUser) {
+    const uEmail = lower(targetUser.email);
+    const [otherOwned, otherAdminsById, otherAdminsByEmail, otherTeachersById, otherTeachersByEmail, otherParentLinks] =
+      await Promise.all([
+        svc.entities.School.filter({ created_by_id: targetUser.id }).then(toArray).catch(() => []),
+        svc.entities.SchoolAdmin.filter({ user_id: targetUser.id, status: 'active' }).then(toArray).catch(() => []),
+        uEmail ? svc.entities.SchoolAdmin.filter({ email: uEmail, status: 'active' }).then(toArray).catch(() => []) : Promise.resolve([]),
+        svc.entities.Teacher.filter({ user_id: targetUser.id }).then(toArray).catch(() => []),
+        uEmail ? svc.entities.Teacher.filter({ email: uEmail }).then(toArray).catch(() => []) : Promise.resolve([]),
+        uEmail ? svc.entities.ParentStudentLink.filter({ parent_email: uEmail }).then(toArray).catch(() => []) : Promise.resolve([]),
+      ]);
+
+    const hasOtherSchool =
+      otherOwned.some((s: any) => s?.id && s.id !== schoolId) ||
+      [...otherAdminsById, ...otherAdminsByEmail].some((a: any) => a?.school_id && a.school_id !== schoolId && a.status === 'active') ||
+      [...otherTeachersById, ...otherTeachersByEmail].some(
+        (t: any) => t?.id !== teacherId && t?.school_id && t.school_id !== schoolId && t.is_archived !== true && t.status !== 'inactive'
+      ) ||
+      otherParentLinks.some((p: any) => p?.school_id && p.school_id !== schoolId);
+
+    if (hasOtherSchool) {
+      accountAction = 'removed_school_access_multi_school';
+      if (targetUser.school_id === schoolId || targetUser.teacher_id === teacherId) {
+        const clearedUser = {
+          ...targetUser,
+          school_id: '',
+          teacher_id: '',
+          my_class_ids: [],
+          auth_resolved_at: '',
+        };
+        const { patch } = await resolveAuthorizationContext(base44, clearedUser, { force: true }).catch(() => ({ patch: {} }));
+        await svc.entities.User.update(targetUser.id, {
+          school_id: '',
+          teacher_id: '',
+          my_class_ids: [],
+          auth_resolved_at: '',
+          ...(patch || {}),
+        }).catch(() => {});
+      }
+    } else {
+      accountAction = 'deactivated_single_school';
+      await svc.entities.User.update(targetUser.id, {
+        school_id: '',
+        teacher_id: '',
+        my_class_ids: [],
+        auth_permissions: [],
+        auth_state: 'needs_owner_review',
+        auth_review_reason: 'staff_archived',
+        auth_resolved_at: '',
+      }).catch(() => {});
+    }
+  }
+
+  return {
+    accountAction,
+    removedAssignments: {
+      classes: removedClasses,
+      timetable_slots_cleared: removedTimetableSlots,
+      suspended_admin_grant_ids: suspendedAdminGrantIds,
+    },
+  };
+}
 
 async function verifySchoolAdmin(svc: any, user: any, requestedSchoolId?: string) {
   if (!user) return { ok: false, status: 401, error: 'Unauthorized' };
@@ -128,6 +303,41 @@ async function computeRestoreConflicts(svc: any, schoolId: string, recordType: s
           message: `An active staff member (${dupId.full_name}) already uses Staff ID ${record.staff_id}.`,
         });
       }
+    }
+
+    const linkedUser = await findLinkedUser(svc, record);
+    if (linkedUser && linkedUser.school_id && linkedUser.school_id !== schoolId && linkedUser.auth_state === 'active') {
+      conflicts.push({
+        code: 'active_other_school',
+        severity: 'warning',
+        message: 'This staff member’s login account is currently active at another school. Restoring will re-enable their staff record here.',
+      });
+    }
+
+    const prevClasses = record.archived_removed_assignments?.classes || [];
+    const prevSlots = Number(record.archived_removed_assignments?.timetable_slots_cleared || 0);
+    if (prevClasses.length > 0 || prevSlots > 0) {
+      const parts = [];
+      if (prevClasses.length > 0) {
+        parts.push(`${prevClasses.length} class assignment(s): ${prevClasses.map((c: any) => c.name).join(', ')}`);
+      }
+      if (prevSlots > 0) {
+        parts.push(`${prevSlots} timetable slot(s)`);
+      }
+      conflicts.push({
+        code: 'assignments_need_review',
+        severity: 'warning',
+        message: `Active assignments were cleared on departure (${parts.join(' and ')}). Reassign classes and timetable slots manually after restoring.`,
+      });
+    }
+
+    const prevGrants = record.archived_removed_assignments?.suspended_admin_grant_ids || [];
+    if (prevGrants.length > 0) {
+      conflicts.push({
+        code: 'admin_grant_remains_suspended',
+        severity: 'warning',
+        message: 'Previous sub-admin permissions remain suspended for security. Re-grant them in Admin Management if needed.',
+      });
     }
     return { conflicts };
   }
@@ -259,8 +469,11 @@ export default async function (req: Request): Promise<Response> {
           subtitle: [t.staff_id, t.subject || t.department, t.email].filter(Boolean).join(' · '),
           previous_status: t.archived_previous_status || t.status || 'active',
           archived_at: t.archived_at || t.updated_date || t.created_date || '',
+          departure_date: t.departure_date || '',
           archived_by: t.archived_by || 'School Admin',
           archived_reason: t.archived_reason || '',
+          archived_account_action: t.archived_account_action || '',
+          archived_removed_assignments: t.archived_removed_assignments || null,
           academic_year: t.archived_academic_year || '',
           related_summary: [t.qualification, t.employment_type].filter(Boolean).join(' · ') || 'Staff record preserved',
           raw: {
@@ -369,8 +582,10 @@ export default async function (req: Request): Promise<Response> {
       }
 
       const now = new Date().toISOString();
+      const departureDate = String(body.departure_date || '').trim() || now.slice(0, 10);
       let archivedCount = 0;
       const skipped: { id: string; reason: string }[] = [];
+      const offboardingSummaries: any[] = [];
 
       for (const id of recordIds) {
         const rows = toArray(await entity.filter({ id, school_id: schoolId }).catch(() => []));
@@ -401,21 +616,50 @@ export default async function (req: Request): Promise<Response> {
           patch.archived_previous_status = rec.status;
         }
 
-        await entity.update(rec.id, patch);
+        if (recordType === 'teacher') {
+          patch.status = 'inactive';
+          patch.departure_date = departureDate;
+          // Mark archived first so any concurrent auth re-derivation immediately sees it
+          await entity.update(rec.id, patch);
+          const offboarding = await offboardTeacherOnArchive(base44, svc, schoolId, rec);
+          await entity.update(rec.id, {
+            archived_account_action: offboarding.accountAction,
+            archived_removed_assignments: offboarding.removedAssignments,
+          });
+          offboardingSummaries.push({
+            id: rec.id,
+            name: rec.full_name || rec.email || rec.id,
+            departure_date: departureDate,
+            account_action: offboarding.accountAction,
+            removed_classes: offboarding.removedAssignments.classes.length,
+            removed_timetable_slots: offboarding.removedAssignments.timetable_slots_cleared,
+          });
+        } else {
+          await entity.update(rec.id, patch);
+        }
         archivedCount += 1;
       }
 
       if (archivedCount > 0) {
+        const extra =
+          recordType === 'teacher' && offboardingSummaries.length > 0
+            ? ` (Departure: ${departureDate}; removed from ${offboardingSummaries.reduce((s, x) => s + x.removed_classes, 0)} class(es) and ${offboardingSummaries.reduce((s, x) => s + x.removed_timetable_slots, 0)} timetable slot(s))`
+            : '';
         await svc.entities.AuditLog.create({
           school_id: schoolId,
           actor_email: user.email || '',
           action: `archive_${recordType}`,
           entity_type: recordType,
-          details: `Archived ${archivedCount} ${recordType} record(s)${reason ? ` — Reason: ${reason}` : ''}`,
+          details: `Archived ${archivedCount} ${recordType} record(s)${extra}${reason ? ` — Reason: ${reason}` : ''}`,
         }).catch(() => {});
       }
 
-      return Response.json({ success: true, archived_count: archivedCount, skipped });
+      return Response.json({
+        success: true,
+        archived_count: archivedCount,
+        skipped,
+        offboarding: offboardingSummaries,
+      });
     }
 
     if (action === 'check_restore') {
@@ -472,7 +716,11 @@ export default async function (req: Request): Promise<Response> {
         archived_by: '',
         archived_reason: '',
       };
-      if (record.archived_previous_status && recordType !== 'academic_year' && recordType !== 'notice') {
+      if (recordType === 'teacher') {
+        const prev = record.archived_previous_status;
+        patch.status = prev && prev !== 'inactive' ? prev : 'active';
+        patch.archived_account_action = '';
+      } else if (record.archived_previous_status && recordType !== 'academic_year' && recordType !== 'notice') {
         patch.status = record.archived_previous_status;
       }
       if (recordType === 'student' && targetClassId) {
@@ -480,6 +728,27 @@ export default async function (req: Request): Promise<Response> {
       }
 
       await entity.update(record.id, patch);
+
+      // Re-enable school access for a returning teacher whose login was deactivated or unlinked
+      if (recordType === 'teacher') {
+        const targetUser = await findLinkedUser(svc, record);
+        if (targetUser) {
+          const shouldReenable =
+            targetUser.auth_review_reason === 'staff_archived' ||
+            targetUser.auth_state !== 'active' ||
+            !targetUser.school_id;
+          if (shouldReenable) {
+            const { patch: authPatch } = await resolveAuthorizationContext(
+              base44,
+              { ...targetUser, auth_resolved_at: '' },
+              { force: true }
+            ).catch(() => ({ patch: null }));
+            if (authPatch && Object.keys(authPatch).length > 0) {
+              await svc.entities.User.update(targetUser.id, authPatch).catch(() => {});
+            }
+          }
+        }
+      }
 
       await svc.entities.AuditLog.create({
         school_id: schoolId,
