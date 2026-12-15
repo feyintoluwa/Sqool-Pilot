@@ -238,9 +238,11 @@ export default function AdminTeacherAttendance() {
             { school_id: school.id },
             {
               limit: 500,
-              fields: ["full_name", "email", "subject", "department", "level", "status", "leave_notes"],
+              fields: ["full_name", "email", "subject", "department", "level", "status", "leave_notes", "is_archived"],
             }
-          ).then(toArray)
+          )
+            .then(toArray)
+            .then((arr) => arr.filter((t) => !t.is_archived))
         : [],
     enabled: !!school,
   });
