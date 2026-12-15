@@ -33,7 +33,7 @@ export default function SchoolOwnersSection() {
                 </li>
               ))}
             </ul>
-            <p className="mt-8 font-mono text-[0.75rem] leading-relaxed text-band-foreground/45">
+            <p className="mt-8 font-mono text-[0.75rem] leading-relaxed text-band-foreground/75">
               SQOOL PILOT GIVES YOU VISIBILITY AND ACCESS. IT DOES NOT REPLACE THE
               PEOPLE RUNNING YOUR SCHOOL DAY TO DAY.
             </p>
