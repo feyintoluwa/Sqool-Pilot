@@ -289,6 +289,18 @@
           }
         }
       }
+    },
+    "departure_date": {
+      "type": "string",
+      "description": "Effective departure date (YYYY-MM-DD) recorded when the staff member leaves and is archived"
+    },
+    "archived_account_action": {
+      "type": "string",
+      "description": "How the linked login account was handled on departure: deactivated_single_school, removed_school_access_multi_school, or no_linked_login"
+    },
+    "archived_removed_assignments": {
+      "type": "object",
+      "description": "Snapshot of active class, timetable, and admin assignments cleared upon archiving for audit and controlled restoration"
     }
   },
   "required": [
