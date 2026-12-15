@@ -48,9 +48,13 @@ export default function LandingFooter() {
           <div className="col-span-2">
             <div className="flex items-center gap-2.5 mb-3">
               <img
-                src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/ed5e87d34_FullSPLogoSVG.svg"
+                src="https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png"
                 alt="Sqool Pilot"
-                className="h-9 w-9 shrink-0"
+                width="36"
+                height="36"
+                loading="lazy"
+                decoding="async"
+                className="h-9 w-9 shrink-0 object-contain"
               />
               <span className="font-bold text-lg tracking-tight text-primary">SQOOL PILOT</span>
             </div>
@@ -83,7 +87,7 @@ export default function LandingFooter() {
           </div>
           {cols.map((c) => (
             <div key={c.title}>
-              <h4 className="label-mono mb-3 text-muted-foreground">{c.title}</h4>
+              <p className="label-mono mb-3 text-muted-foreground">{c.title}</p>
               <ul className="space-y-2">
                 {c.links.map((l) => (
                   <li key={l.label}>
