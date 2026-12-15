@@ -13,6 +13,7 @@ import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import PageSkeleton from "@/components/shared/PageSkeleton";
+import PushNotificationCard from "@/components/shared/PushNotificationCard";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -384,6 +385,10 @@ export default function ParentNotices() {
               <span>Mark all as read</span>
             </button>
           </section>
+
+          <div className="px-4 lg:px-0">
+            <PushNotificationCard schoolId={schoolId} />
+          </div>
 
           {/* Section 2: Unread & Today's Alerts */}
           <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
