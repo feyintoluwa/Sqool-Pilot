@@ -334,7 +334,7 @@ function AppShellRouter() {
           closeButton
           offset={16}
           mobileOffset={{
-            top: "calc(env(safe-area-inset-top, 0px) + 64px)",
+            top: "calc(var(--mobile-header-total) + 8px)",
             left: "12px",
             right: "12px",
           }}
