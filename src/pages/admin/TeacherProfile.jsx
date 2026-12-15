@@ -1310,8 +1310,8 @@ export default function TeacherProfile() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
               <Link
-                to="/admin/teachers"
-                aria-label="Back to Staff Directory"
+                to={teacher.is_archived ? "/admin/archive" : "/admin/teachers"}
+                aria-label={teacher.is_archived ? "Back to School Archive" : "Back to Staff Directory"}
                 className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
               >
                 <Icon name="arrow_back" style={{ fontSize: "20px" }} />
@@ -1326,11 +1326,15 @@ export default function TeacherProfile() {
 
             <span
               className={`px-2 py-1 rounded-none shrink-0 ${
-                isInactive ? "bg-[#FEF3C7] text-[#78350F]" : "bg-[#DCFCE7] text-[#14532D]"
+                teacher.is_archived
+                  ? "bg-[#E7E7F2] text-[#191B23]"
+                  : isInactive
+                    ? "bg-[#FEF3C7] text-[#78350F]"
+                    : "bg-[#DCFCE7] text-[#14532D]"
               }`}
             >
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
-                {isInactive ? "On leave" : "Active"}
+                {teacher.is_archived ? "Archived" : isInactive ? "On leave" : "Active"}
               </span>
             </span>
           </div>
@@ -1391,6 +1395,33 @@ export default function TeacherProfile() {
         </header>
 
         <div className="flex-1 flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          {teacher.is_archived && (
+            <section className="bg-[#F3F3FE] dark:bg-[#191B23] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <div className="w-8 h-8 bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/30 flex items-center justify-center rounded-none shrink-0">
+                  <Icon name="inventory_2" style={{ fontSize: "18px" }} />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                    Archived staff record
+                  </p>
+                  <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                    Archived{teacher.archived_at ? ` on ${formatDateSafe(teacher.archived_at)}` : ""}
+                    {teacher.archived_by ? ` by ${teacher.archived_by}` : ""}
+                    {teacher.archived_reason ? ` · Reason: ${teacher.archived_reason}` : ""}
+                  </p>
+                </div>
+              </div>
+              <Link
+                to="/admin/archive"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#EDEDF8] dark:hover:bg-[#282A32] rounded-none shrink-0"
+              >
+                <Icon name="unarchive" style={{ fontSize: "16px" }} />
+                <span>Manage in School Archive</span>
+              </Link>
+            </section>
+          )}
+
           {/* 3-Column Sharp Hairline Metric Strip */}
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4">
             <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#1D1F27]">
