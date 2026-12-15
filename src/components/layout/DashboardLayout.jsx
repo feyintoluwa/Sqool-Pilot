@@ -78,6 +78,7 @@ export default function DashboardLayout() {
         location.pathname === "/admin/hr" ||
         location.pathname.startsWith("/admin/hr/") ||
         location.pathname === "/admin/teacher-attendance" ||
+        location.pathname === "/admin/teacher-attendance-config" ||
         location.pathname.startsWith("/admin/teachers/") ||
         location.pathname === "/admin/subjects" ||
         location.pathname === "/admin/departments" ||
