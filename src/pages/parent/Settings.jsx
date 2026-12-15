@@ -5,6 +5,7 @@ import { useParentContext } from "@/hooks/useParentContext";
 import { User, School, Sun, Moon } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import ProfileCard, { SCHOOL_TYPE_LABELS } from "@/components/settings/ProfileCard";
+import PushNotificationCard from "@/components/shared/PushNotificationCard";
 import { Card } from "@/components/ui/card";
 import { useTheme } from "@/lib/ThemeContext";
 import { cn } from "@/lib/utils";
@@ -55,6 +56,8 @@ export default function ParentSettings() {
           icon={User}
           fields={personalFields}
         />
+
+        <PushNotificationCard schoolId={schoolId} />
 
         {school && (
           <ProfileCard
