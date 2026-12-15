@@ -567,4 +567,6 @@ export default function ReportCardView({ reportCard, onClose }) {
       </div>
     </div>
   );
+
+  return typeof document !== "undefined" ? createPortal(modalNode, document.body) : modalNode;
 }
