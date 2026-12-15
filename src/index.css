@@ -339,6 +339,36 @@
     max-width: 100%;
     height: auto;
   }
+
+  /* Prevent iOS Safari / WebKit native date, time, datetime-local, month, and
+     week inputs from overflowing 2-column mobile grids or collapsing height. */
+  .grid > * {
+    min-width: 0;
+  }
+  input[type="date"],
+  input[type="time"],
+  input[type="datetime-local"],
+  input[type="month"],
+  input[type="week"] {
+    -webkit-appearance: none;
+    appearance: none;
+    display: block;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0 !important;
+    box-sizing: border-box;
+    min-height: 2.5rem;
+    line-height: 1.25rem;
+    text-align: left;
+  }
+  input[type="date"]::-webkit-date-and-time-value,
+  input[type="time"]::-webkit-date-and-time-value,
+  input[type="datetime-local"]::-webkit-date-and-time-value,
+  input[type="month"]::-webkit-date-and-time-value,
+  input[type="week"]::-webkit-date-and-time-value {
+    text-align: left;
+    min-height: 1.25rem;
+  }
 }
 
 @keyframes face-scan {
