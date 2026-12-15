@@ -14,6 +14,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { canUseFeature } from "@/lib/subscriptionConfig";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import ParentInviteModal from "@/components/admin/ParentInviteModal";
+import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
 import { downloadReportCardPdf } from "@/lib/reportCardPdf";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -188,6 +189,7 @@ export default function StudentProfile() {
 
   const [editing, setEditing] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
+  const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [enrollmentModalOpen, setEnrollmentModalOpen] = useState(false);
   const [reportTerm, setReportTerm] = useState("");
   const [downloadingReport, setDownloadingReport] = useState(false);
@@ -1155,7 +1157,14 @@ export default function StudentProfile() {
                       Guardian contact
                     </h2>
                   </div>
-                  <div className="flex items-center gap-3 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setArchiveModalOpen(true)}
+                      className="text-[12px] leading-[16px] tracking-[0.2px] font-semibold px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4] hover:text-[#0A52D4] transition-colors duration-100 rounded-none"
+                    >
+                      Archive
+                    </button>
                     <button
                       type="button"
                       onClick={() => setInviteModalOpen(true)}
@@ -1448,6 +1457,20 @@ export default function StudentProfile() {
           onClose={() => setInviteModalOpen(false)}
           student={student}
           schoolId={studentSchoolId}
+        />
+
+        <ArchiveRecordDialog
+          open={archiveModalOpen}
+          onClose={() => setArchiveModalOpen(false)}
+          schoolId={studentSchoolId}
+          recordType="student"
+          recordIds={student ? [student.id] : []}
+          recordLabel={student?.full_name}
+          onArchived={() => {
+            qc.invalidateQueries({ queryKey: ["students"] });
+            qc.invalidateQueries({ queryKey: ["school-archive"] });
+            navigate("/admin/students");
+          }}
         />
       </div>
     </PullToRefresh>
