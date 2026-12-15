@@ -498,10 +498,14 @@ export default function SchoolArchive() {
                         <div className="grid grid-cols-2 gap-2">
                           <div>
                             <span className="text-[10px] uppercase tracking-[0.5px] font-semibold text-[#737686] block">
-                              ARCHIVED DATE
+                              {rec.record_type === "teacher" && rec.departure_date ? "DEPARTURE DATE" : "ARCHIVED DATE"}
                             </span>
                             <span style={FONT_MONO} className="text-[12px] font-semibold tabular-nums">
-                              {formatArchiveDate(rec.archived_at)}
+                              {formatArchiveDate(
+                                rec.record_type === "teacher" && rec.departure_date
+                                  ? rec.departure_date
+                                  : rec.archived_at
+                              )}
                             </span>
                           </div>
                           <div>
@@ -513,6 +517,23 @@ export default function SchoolArchive() {
                             </span>
                           </div>
                         </div>
+
+                        {rec.record_type === "teacher" && rec.archived_account_action && (
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="px-2 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[10px] uppercase tracking-[0.4px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                              {rec.archived_account_action === "removed_school_access_multi_school"
+                                ? "School access removed (multi-school kept)"
+                                : rec.archived_account_action === "deactivated_single_school"
+                                  ? "School sign-in deactivated"
+                                  : "No portal login"}
+                            </span>
+                            {(rec.archived_removed_assignments?.classes?.length || 0) > 0 && (
+                              <span className="px-2 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[10px] font-medium text-[#434654] dark:text-[#C3C6D7]">
+                                {rec.archived_removed_assignments.classes.length} class(es) unassigned
+                              </span>
+                            )}
+                          </div>
+                        )}
 
                         <div>
                           <span className="text-[10px] uppercase tracking-[0.5px] font-semibold text-[#737686] block">
