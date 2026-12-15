@@ -8,6 +8,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import Icon from "@/components/ui/icon";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import PullToRefresh from "@/components/shared/PullToRefresh";
+import PushNotificationCard from "@/components/shared/PushNotificationCard";
 
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
@@ -347,6 +348,10 @@ export default function AdminAlerts() {
         </header>
 
         <main className="flex-1 flex flex-col gap-3 lg:px-6 lg:pt-4">
+          <div className="px-4 lg:px-0 pt-3 lg:pt-0">
+            <PushNotificationCard schoolId={school?.id} />
+          </div>
+
           {/* Section 1: Inbox Filter & Mark Read */}
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
             <div className="flex items-center justify-between gap-2">
