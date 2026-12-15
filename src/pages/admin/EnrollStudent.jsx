@@ -5,10 +5,10 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
-import { checkStudentLimit } from "@/lib/subscriptionConfig";
+import { checkStudentLimit } from "@/components/subscription/LimitGuard";
 import { syncStudentTermEnrollments } from "@/lib/subjectEnrollment";
 import StudentForm from "@/components/students/StudentForm";
-import UpgradeModal from "@/components/subscription/UpgradeModal";
+import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import Icon from "@/components/ui/icon";
 
@@ -254,10 +254,9 @@ export default function EnrollStudent() {
         />
       </div>
 
-      <UpgradeModal
+      <LimitReachedModal
         open={!!limitModal}
         onClose={() => setLimitModal(null)}
-        title="Student limit reached"
         message={limitModal || ""}
         currentPlan={subscription?.current_plan}
       />
