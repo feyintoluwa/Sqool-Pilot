@@ -1406,6 +1406,7 @@ export default function TeacherProfile() {
                     Archived staff record
                   </p>
                   <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                    {teacher.departure_date ? `Departed ${formatDateSafe(teacher.departure_date)} · ` : ""}
                     Archived{teacher.archived_at ? ` on ${formatDateSafe(teacher.archived_at)}` : ""}
                     {teacher.archived_by ? ` by ${teacher.archived_by}` : ""}
                     {teacher.archived_reason ? ` · Reason: ${teacher.archived_reason}` : ""}
@@ -1656,7 +1657,7 @@ export default function TeacherProfile() {
           }}
           loading={deleteMutation.isPending}
           title={`Remove ${teacher.full_name || "this staff member"}?`}
-          description="This removes the staff member from your active directory and moves the record to the Recycle Bin. Their linked user account stays active."
+          description="When a staff member leaves, use Archive instead to end access while preserving their teaching history. Only move to Recycle Bin / permanently delete when required by your retention policy."
           confirmLabel="Remove staff"
         />
 
