@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useNavigate, useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
@@ -45,6 +45,7 @@ export default function SchoolArchive() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { context } = useAuthorization();
   const outletCtx = useOutletContext() || {};
+  const navigate = useNavigate();
   const qc = useQueryClient();
 
   const [typeFilter, setTypeFilter] = useState("all"); // all | student | teacher | document | academic_year
@@ -423,17 +424,48 @@ export default function SchoolArchive() {
                   const meta = TYPE_META[rec.record_type] || TYPE_META.document;
                   const canRestore =
                     rec.record_type !== "academic_year" || rec.is_explicitly_archived;
+                  const profilePath =
+                    rec.record_type === "student"
+                      ? `/admin/students/${rec.id}`
+                      : rec.record_type === "teacher"
+                        ? `/admin/teachers/${rec.id}`
+                        : null;
 
                   return (
                     <li
                       key={`${rec.record_type}-${rec.id}`}
                       className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] flex flex-col rounded-none"
                     >
-                      <div className="p-3 bg-[#F3F3FE] dark:bg-[#191B23] flex items-start justify-between gap-2">
+                      <div
+                        role={profilePath ? "button" : undefined}
+                        tabIndex={profilePath ? 0 : undefined}
+                        onClick={
+                          profilePath
+                            ? () => navigate(profilePath, { state: { fromArchive: true } })
+                            : undefined
+                        }
+                        onKeyDown={
+                          profilePath
+                            ? (e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  navigate(profilePath, { state: { fromArchive: true } });
+                                }
+                              }
+                            : undefined
+                        }
+                        className={`p-3 bg-[#F3F3FE] dark:bg-[#191B23] flex items-start justify-between gap-2 ${
+                          profilePath
+                            ? "cursor-pointer hover:bg-[#E7E7F2] dark:hover:bg-[#282A32] transition-colors duration-100"
+                            : ""
+                        }`}
+                      >
                         <div className="flex flex-col gap-0.5 min-w-0 flex-1">
                           <span
                             style={FONT_HEADLINE}
-                            className="text-[16px] leading-[22px] font-semibold truncate"
+                            className={`text-[16px] leading-[22px] font-semibold truncate ${
+                              profilePath ? "text-[#0A52D4] dark:text-[#B4C5FF]" : ""
+                            }`}
                           >
                             {rec.title}
                           </span>
@@ -446,11 +478,20 @@ export default function SchoolArchive() {
                             </span>
                           )}
                         </div>
-                        <span
-                          className={`px-2 py-1 text-[10px] leading-[14px] uppercase tracking-[0.5px] font-semibold rounded-none shrink-0 ${meta.badge}`}
-                        >
-                          {meta.label}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            className={`px-2 py-1 text-[10px] leading-[14px] uppercase tracking-[0.5px] font-semibold rounded-none shrink-0 ${meta.badge}`}
+                          >
+                            {meta.label}
+                          </span>
+                          {profilePath && (
+                            <Icon
+                              name="chevron_right"
+                              className="text-[#434654] dark:text-[#C3C6D7]"
+                              style={{ fontSize: "18px" }}
+                            />
+                          )}
+                        </div>
                       </div>
 
                       <div className="p-3 border-t border-[#C3C6D7] dark:border-[#434654] flex flex-col gap-2 text-[12px]">
@@ -498,6 +539,16 @@ export default function SchoolArchive() {
                             {rec.related_summary}
                           </span>
                           <div className="flex items-center gap-2 shrink-0">
+                            {profilePath && (
+                              <Link
+                                to={profilePath}
+                                state={{ fromArchive: true }}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[11px] uppercase tracking-[0.5px] font-semibold text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] rounded-none"
+                              >
+                                <Icon name="visibility" style={{ fontSize: "14px" }} />
+                                <span>View profile</span>
+                              </Link>
+                            )}
                             {rec.file_url && (
                               <a
                                 href={rec.file_url}
