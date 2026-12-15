@@ -277,7 +277,7 @@ export default function ParentLinks() {
   const activeStudents = useMemo(
     () =>
       students
-        .filter((s) => s && s.status !== "deleted")
+        .filter((s) => s && s.status !== "deleted" && !s.is_archived)
         .sort((a, b) => (a.full_name || "").localeCompare(b.full_name || "")),
     [students]
   );
