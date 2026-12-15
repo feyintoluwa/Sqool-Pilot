@@ -1,19 +1,28 @@
-const LOGO_URL = "https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/44da6c7fd_FullSPLogoSVG.svg";
+const LOGO_MARK_URL = "https://media.base44.com/images/public/69ed7d348e58964da2e6ee34/2e517e689_pILOOT.png";
 
-export default function AppHeaderLogo({ className }) {
+export default function AppHeaderLogo({ className = "" }) {
   return (
-    <svg
-      viewBox="70 525 1280 310"
-      width="1280"
-      height="310"
+    <span
       role="img"
       aria-label="Sqool Pilot"
       data-testid="app-header-logo"
-      className={className}
-      preserveAspectRatio="xMidYMid meet"
+      className={`inline-flex items-center gap-2.5 select-none ${className}`}
     >
-      {/* Crop only the empty export canvas, keeping the uploaded artwork intact. */}
-      <image href={LOGO_URL} x="0" y="0" width="1500" height="1500" />
-    </svg>
+      <img
+        src={LOGO_MARK_URL}
+        alt=""
+        width="36"
+        height="36"
+        decoding="async"
+        fetchPriority="high"
+        className="h-9 w-9 shrink-0 object-contain"
+      />
+      <span
+        style={{ fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' }}
+        className="text-[1.15rem] sm:text-[1.3rem] font-bold tracking-[-0.02em] leading-none text-[#0A52D4] dark:text-[#B4C5FF] whitespace-nowrap"
+      >
+        SQOOL PILOT
+      </span>
+    </span>
   );
 }
