@@ -28,6 +28,7 @@ const SchoolHR = lazy(() => import("./pages/admin/SchoolHR"));
 const StaffRecordsCredentials = lazy(() => import("./pages/admin/StaffRecordsCredentials"));
 const TimetableManagement = lazy(() => import("./pages/admin/TimetableManagement"));
 const Students = lazy(() => import("./pages/admin/Students"));
+const EnrollStudent = lazy(() => import("./pages/admin/EnrollStudent"));
 const Classes = lazy(() => import("./pages/admin/Classes"));
 const AdminAttendance = lazy(() => import("./pages/admin/Attendance"));
 const AdminGrades = lazy(() => import("./pages/admin/Grades"));
@@ -215,6 +216,7 @@ function AppRoutes() {
           <Route path="/admin/subscription" element={<AdminSubscription />} />
           <Route path="/admin/refer" element={<ReferSchool />} />
           <Route path="/admin/recycle-bin" element={<RecycleBin />} />
+          <Route path="/admin/students/enroll" element={<EnrollStudent />} />
           <Route path="/admin/students/:id" element={<StudentProfile />} />
           <Route path="/admin/teachers/:id" element={<TeacherProfile />} />
         </Route>
