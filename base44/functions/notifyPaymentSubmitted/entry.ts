@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { requireSchoolBillingAccess, PaymentError } from '../../shared/subscriptionPayments.ts';
+import { sendPushToRecipients } from '../../shared/webPush.ts';
 
 // Emails the platform admins when a school submits a payment receipt.
 // Only a school administrator of that subscription's school may trigger it,
@@ -79,6 +80,14 @@ Please log in to the Sqool Pilot platform dashboard to review and approve this s
         )
       );
     }
+
+    await sendPushToRecipients(base44.asServiceRole, {
+      emails: recipients.map((a) => a.email).filter(Boolean),
+      title: `Payment Submitted · ${schoolName}`,
+      body: `${schoolName} submitted payment proof for ${(subscription.requested_plan || 'plan').toUpperCase()} verification.`,
+      url: '/platform',
+      tag: `payment-${subscription.id}`,
+    }).catch(() => {});
 
     return Response.json({ success: true, notified: recipients.length });
   } catch (error) {
