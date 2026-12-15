@@ -71,6 +71,7 @@ const roleNavSections = {
       items: [
         { label: "Admin Management", icon: "admin_panel_settings", path: "/admin/admin-management", perm: "can_manage_admins" },
         { label: "Invite Codes", icon: "vpn_key", path: "/admin/invite-codes", perm: "can_manage_teachers" },
+        { label: "School Archive", icon: "inventory_2", path: "/admin/archive" },
         { label: "Recycle Bin", icon: "delete_sweep", path: "/admin/recycle-bin", perm: "can_delete_records" },
         { label: "Refer a School", icon: "person_add", path: "/admin/refer" },
         { label: "Settings", icon: "tune", path: "/admin/settings" },
