@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
 import { base44 } from "@/api/base44Client";
 
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
@@ -36,6 +37,7 @@ export default function OnboardingTab({
   const [rejectNote, setRejectNote] = useState("");
   const [expandedStaffId, setExpandedStaffId] = useState(null);
   const [openingKey, setOpeningKey] = useState("");
+  const [archiveDoc, setArchiveDoc] = useState(null);
 
   const handleViewFile = async (fileKeyOrUrl) => {
     if (!fileKeyOrUrl) return;
@@ -70,7 +72,7 @@ export default function OnboardingTab({
 
   const groupedByStaff = useMemo(() => {
     const groups = new Map();
-    for (const item of checklistItems || []) {
+    for (const item of (checklistItems || []).filter((i) => !i.is_archived)) {
       const staffId = item.staff_id || "unknown";
       if (!groups.has(staffId)) {
         groups.set(staffId, {
@@ -278,6 +280,14 @@ export default function OnboardingTab({
                                 </button>
                               )}
 
+                              <button
+                                type="button"
+                                onClick={() => setArchiveDoc(item)}
+                                className="px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] text-[#434654] dark:text-[#C3C6D7] text-[11px] font-semibold hover:border-[#0A52D4] hover:text-[#0A52D4] rounded-none"
+                              >
+                                Archive
+                              </button>
+
                               {status !== "approved" && (
                                 <button
                                   type="button"
@@ -359,6 +369,19 @@ export default function OnboardingTab({
           })}
         </div>
       )}
+      <ArchiveRecordDialog
+        open={!!archiveDoc}
+        onClose={() => setArchiveDoc(null)}
+        schoolId={school?.id}
+        recordType="document"
+        recordIds={archiveDoc ? [archiveDoc.id] : []}
+        recordLabel={archiveDoc?.item_name}
+        onArchived={() => {
+          qc.invalidateQueries({ queryKey: ["hr-onboarding-items"] });
+          qc.invalidateQueries({ queryKey: ["onboarding-items"] });
+          qc.invalidateQueries({ queryKey: ["school-archive"] });
+        }}
+      />
     </section>
   );
 }
