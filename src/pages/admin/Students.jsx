@@ -23,6 +23,7 @@ import StudentProfileModal from "@/components/students/StudentProfileModal";
 import { upperName } from "@/lib/nameCase";
 import { useSchoolDepartments, departmentLabel, normalizeDepartmentCode } from "@/lib/departments";
 import { isSeniorSecondaryClass, syncStudentTermEnrollments } from "@/lib/subjectEnrollment";
+import { resolveAdmissionNumberOnSave } from "@/lib/admissionNumber";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -280,14 +281,20 @@ export default function Students() {
   };
 
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (rawData) => {
+      const { _adm_auto_suggested, ...data } = rawData;
       if (data.admission_number?.trim()) {
-        const existingRaw = await base44.entities.Student.filter({
-          school_id: school.id,
-          admission_number: data.admission_number.trim(),
+        const resolved = await resolveAdmissionNumberOnSave({
+          schoolId: school.id,
+          admissionNumber: data.admission_number.trim(),
+          autoSuggested: Boolean(_adm_auto_suggested),
         });
-        const existing = Array.isArray(existingRaw) ? existingRaw : existingRaw?.items || [];
-        if (existing.length > 0) throw new Error("A student with this admission number already exists.");
+        data.admission_number = resolved.admission_number;
+        if (resolved.adjusted) {
+          toast.info(`Admission number updated to ${resolved.admission_number}`, {
+            description: `${resolved.previous} was just assigned by another staff member.`,
+          });
+        }
       }
       const student = await base44.entities.Student.create({
         ...data,
@@ -338,16 +345,16 @@ export default function Students() {
   });
 
   const updateMutation = useMutation({
-    mutationFn: async ({ id, data }) => {
+    mutationFn: async ({ id, data: rawData }) => {
+      const { _adm_auto_suggested: _unused, ...data } = rawData;
       if (data.admission_number?.trim()) {
-        const existingRaw = await base44.entities.Student.filter({
-          school_id: school.id,
-          admission_number: data.admission_number.trim(),
+        const resolved = await resolveAdmissionNumberOnSave({
+          schoolId: school.id,
+          admissionNumber: data.admission_number.trim(),
+          autoSuggested: false,
+          excludeStudentId: id,
         });
-        const existing = Array.isArray(existingRaw) ? existingRaw : existingRaw?.items || [];
-        if (existing.length > 0 && existing[0].id !== id) {
-          throw new Error("A student with this admission number already exists.");
-        }
+        data.admission_number = resolved.admission_number;
       }
       await base44.entities.Student.update(id, data);
       await ensureParentLink(id, data.full_name, data.parent_email, data.parent_name);
