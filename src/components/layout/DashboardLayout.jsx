@@ -84,6 +84,7 @@ export default function DashboardLayout() {
         location.pathname === "/admin/subjects" ||
         location.pathname === "/admin/departments" ||
         location.pathname === "/admin/report-card-settings" ||
+        location.pathname === "/admin/settings" ||
         location.pathname === "/admin/archive")) ||
     (role === "teacher" && location.pathname === "/teacher") ||
     (role === "parent" &&
