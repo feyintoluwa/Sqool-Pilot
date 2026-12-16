@@ -5,6 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { User, School, Sun, Moon } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import ProfileCard, { SCHOOL_TYPE_LABELS } from "@/components/settings/ProfileCard";
+import TeacherProfileEditCard from "@/components/teacher/TeacherProfileEditCard";
 import AccountSessionCard from "@/components/settings/AccountSessionCard";
 import { Card } from "@/components/ui/card";
 import { useTheme } from "@/lib/ThemeContext";
@@ -50,12 +51,20 @@ export default function TeacherSettings() {
     <div>
       <PageHeader title="Settings" description="View your profile and school information" />
       <div className="space-y-5 max-w-lg">
-        <ProfileCard
-          title="My Profile"
-          description="Your account details from registration"
-          icon={User}
-          fields={personalFields}
-        />
+        {teacher?.id ? (
+          <TeacherProfileEditCard
+            teacherId={teacher.id}
+            subject={teacher.subject}
+            status={teacher.status === "inactive" ? "Inactive" : "Active"}
+          />
+        ) : (
+          <ProfileCard
+            title="My Profile"
+            description="Your account details from registration"
+            icon={User}
+            fields={personalFields}
+          />
+        )}
 
         {school && (
           <ProfileCard
