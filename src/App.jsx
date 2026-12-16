@@ -10,6 +10,7 @@ import UserNotRegisteredError from "@/components/UserNotRegisteredError";
 import { lazy, Suspense, useEffect } from "react";
 import { registerPushServiceWorker } from "@/lib/webPush";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
+import AddToHomeScreenPrompt from "@/components/shared/AddToHomeScreenPrompt";
 import CookieConsentBanner from "@/components/shared/CookieConsentBanner";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
@@ -278,6 +279,7 @@ const AuthenticatedApp = () => {
   return (
     <AuthorizationProvider>
       <AppRoutes />
+      <AddToHomeScreenPrompt />
     </AuthorizationProvider>
   );
 };
