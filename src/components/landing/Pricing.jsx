@@ -15,6 +15,15 @@ const PLANS = [
       { label: "Sub-admin accounts", value: "1" },
       { label: "File storage", value: "0.5GB" },
     ],
+    includes: [
+      "Student records and enrolment",
+      "Student attendance",
+      "Grades and report cards",
+      "Fee records and balances",
+      "Parent portal",
+      "Notices and notifications",
+      "Pilot AI assistant",
+    ],
   },
   {
     name: "Pro",
@@ -27,6 +36,13 @@ const PLANS = [
       { label: "Sub-admin accounts", value: "2" },
       { label: "File storage", value: "5GB" },
     ],
+    includes: [
+      "Everything in Basic",
+      "Report card and fee statement PDFs",
+      "Fee installment tracking",
+      "School calendar",
+      "Geofenced staff clock-in",
+    ],
   },
 ];
 
@@ -37,7 +53,7 @@ export default function Pricing() {
         <SectionHead
           eyebrow="Pricing"
           title="One flat monthly price, not per student."
-          lede="Your bill is the same whether you have 50 students or 500, within your plan's limits. Prices are in Naira."
+          lede="Your bill is the same whether you have 50 students or 500, within your plan's limits. Prices are in Naira, billed monthly."
         />
         <div className="grid gap-5 sm:grid-cols-2">
           {PLANS.map((plan) => (
@@ -72,6 +88,17 @@ export default function Pricing() {
                   </div>
                 ))}
               </dl>
+              <ul className="mt-5 space-y-2 border-t border-border pt-4">
+                {plan.includes.map((item) => (
+                  <li
+                    key={item}
+                    className="flex items-start gap-2.5 text-[0.875rem] leading-relaxed text-muted-foreground"
+                  >
+                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-primary" />
+                    {item}
+                  </li>
+                ))}
+              </ul>
             </div>
           ))}
         </div>

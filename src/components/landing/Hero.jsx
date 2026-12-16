@@ -9,14 +9,18 @@ export default function Hero() {
       <Container className="relative">
         <div className="grid gap-12 py-16 sm:py-20 lg:grid-cols-[1fr_1.05fr] lg:items-center lg:gap-14 lg:py-24">
           <div>
-            <Eyebrow>School management software</Eyebrow>
+            <Eyebrow>Sqool Pilot · School management software</Eyebrow>
             <h1 className="mt-5 text-[2.25rem] leading-[1.06] font-semibold tracking-[-0.03em] text-ink sm:text-[3rem] lg:text-[3.375rem]">
-              Run your school with less paperwork and more control.
+              School management software for Nigerian private schools.
             </h1>
             <p className="mt-6 max-w-xl text-[1.0625rem] leading-relaxed text-muted-foreground sm:text-[1.125rem]">
-              Sqool Pilot brings students, teachers, attendance, results, fees and
-              everyday school operations into one connected platform built for modern
-              schools.
+              Sqool Pilot holds student records, attendance, results, fees, staff
+              information and parent access in one school account. The same information
+              stops living in notebooks, spreadsheets and chat groups.
+            </p>
+            <p className="mt-4 max-w-xl text-[0.9375rem] leading-relaxed text-muted-foreground">
+              Built for nursery and primary schools, secondary schools and combined
+              schools, whether day or boarding.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-2.5">
               <AppButton {...authLinkProps("/create-account")}>Create an account</AppButton>

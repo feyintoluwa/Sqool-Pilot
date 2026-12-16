@@ -13,10 +13,11 @@ const cols = [
   {
     title: "Product",
     links: [
-      { label: "Student Management", href: "#product" },
-      { label: "Attendance", href: "#product" },
-      { label: "Results & Report Cards", href: "#product" },
-      { label: "School Fees", href: "#product" },
+      { label: "Student records", href: "#product" },
+      { label: "Student attendance", href: "#product" },
+      { label: "Results & report cards", href: "#product" },
+      { label: "Fees & balances", href: "#product" },
+      { label: "Parent portal", href: "#product" },
     ],
   },
   {
