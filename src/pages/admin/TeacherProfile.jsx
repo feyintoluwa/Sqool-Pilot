@@ -1424,6 +1424,9 @@ export default function TeacherProfile() {
             </section>
           )}
 
+          {/* Pending Profile Edit Approval for this staff member */}
+          <PendingProfileApprovals schoolId={effectiveSchoolId} teacherId={teacher.id} />
+
           {/* 3-Column Sharp Hairline Metric Strip */}
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4">
             <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-white dark:bg-[#1D1F27]">
