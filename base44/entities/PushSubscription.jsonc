@@ -54,6 +54,11 @@
       "type": "string",
       "format": "date-time",
       "description": "Last time a push was sent or subscription was refreshed"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [

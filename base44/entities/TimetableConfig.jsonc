@@ -193,6 +193,11 @@
     "soft_weights": {
       "type": "object",
       "description": "Adjustable weights (0-10) for soft optimization rules"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [
