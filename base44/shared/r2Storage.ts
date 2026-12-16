@@ -19,6 +19,10 @@ export function buildPhotoKey(schoolId: string, teacherId: string): string {
   return `${PREFIX}/${schoolId}/${teacherId}/${crypto.randomUUID()}.jpg`;
 }
 
+export function buildStudentPhotoKey(schoolId: string, studentId: string): string {
+  return `${PREFIX}/${schoolId}/students/${studentId}/${crypto.randomUUID()}.jpg`;
+}
+
 export function buildApplicationMediaKey(schoolId: string, scopeId: string, ext: string): string {
   const safeExt = String(ext || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
   return `${PREFIX}/${schoolId}/hr-applications/${scopeId}/${crypto.randomUUID()}.${safeExt}`;
