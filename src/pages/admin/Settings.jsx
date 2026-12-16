@@ -105,7 +105,7 @@ export default function AdminSettings() {
           <button
             type="button"
             onClick={() => outletCtx.openSidebar?.()}
-            aria-label="Open admin menu"
+            aria-label="Open navigation menu"
             className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
           >
             <Icon name="menu" style={{ fontSize: "20px" }} />
