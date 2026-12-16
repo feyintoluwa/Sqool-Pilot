@@ -142,7 +142,7 @@ export default function StudentForm({
       ...recordFields,
       full_name: fullName,
       department: cleanedDept,
-      _adm_auto_suggested: isUsingAutoSuggestion,
+      ...(!isEditMode ? { _adm_auto_suggested: isUsingAutoSuggestion } : {}),
     };
     if (matches.length > 0) {
       setPendingData(data);
