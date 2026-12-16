@@ -14,6 +14,7 @@ import EmptyState from "@/components/shared/EmptyState";
 import { BookOpen, Plus, Trash2, Pencil } from "@/lib/icons";
 import { DEPARTMENTS, departmentLabel, useSchoolDepartments } from "@/lib/departments";
 import { isSeniorSecondaryClass } from "@/lib/subjectEnrollment";
+import { fetchAdmissionNumberSuggestion, resolveAdmissionNumberOnSave } from "@/lib/admissionNumber";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import NoClassAssigned from "@/components/teacher/NoClassAssigned";
 import { archiveAndDelete } from "@/lib/recycleBin";
@@ -30,7 +31,30 @@ export default function MyClass() {
   const [editForm, setEditForm] = useState({});
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [form, setForm] = useState({ first_name: "", surname: "", class_id: "", gender: "male", date_of_birth: "", admission_number: "", student_id: "", department: "" });
+  const [admSuggestion, setAdmSuggestion] = useState(null);
+  const [autoSuggestedAdm, setAutoSuggestedAdm] = useState("");
   const qc = useQueryClient();
+
+  const openAddDialog = async () => {
+    const initialClassId = effectiveClasses.length === 1 ? effectiveClasses[0].id : "";
+    setForm({ first_name: "", surname: "", class_id: initialClassId, gender: "male", date_of_birth: "", admission_number: "", student_id: "", department: "" });
+    setAutoSuggestedAdm("");
+    setOpen(true);
+    if (schoolId) {
+      try {
+        const res = await fetchAdmissionNumberSuggestion(schoolId);
+        if (res) {
+          setAdmSuggestion(res);
+          if (res.has_clear_pattern && res.suggested) {
+            setForm((prev) => (prev.admission_number?.trim() ? prev : { ...prev, admission_number: res.suggested }));
+            setAutoSuggestedAdm(res.suggested);
+          }
+        }
+      } catch {
+        /* ignore */
+      }
+    }
+  };
 
   const schoolId = school?.id || teacher?.school_id;
   const { departments: schoolDepartments } = useSchoolDepartments(schoolId);
@@ -62,7 +86,21 @@ export default function MyClass() {
         status: "active",
       };
       if (data.date_of_birth) payload.date_of_birth = data.date_of_birth;
-      if (data.admission_number) payload.admission_number = data.admission_number.trim();
+      if (data.admission_number?.trim()) {
+        const trimmed = data.admission_number.trim();
+        const isAuto = Boolean(autoSuggestedAdm && trimmed.toLowerCase() === autoSuggestedAdm.toLowerCase());
+        const resolved = await resolveAdmissionNumberOnSave({
+          schoolId,
+          admissionNumber: trimmed,
+          autoSuggested: isAuto,
+        });
+        payload.admission_number = resolved.admission_number;
+        if (resolved.adjusted) {
+          toast.info(`Admission number updated to ${resolved.admission_number}`, {
+            description: `${resolved.previous} was just assigned by another staff member.`,
+          });
+        }
+      }
       if (data.student_id) payload.student_id = data.student_id;
       if (data.department) payload.department = data.department;
       return base44.entities.Student.create(payload);
@@ -159,7 +197,7 @@ export default function MyClass() {
         description={`${myStudents.length} student(s) across ${effectiveClasses.length} class(es)`}
         actions={
           effectiveClasses.length > 0 && (
-            <Button onClick={() => { setForm({ first_name: "", surname: "", class_id: effectiveClasses.length === 1 ? effectiveClasses[0].id : "", gender: "male", date_of_birth: "", admission_number: "", student_id: "", department: "" }); setOpen(true); }} className="rounded-xl">
+            <Button onClick={openAddDialog} className="rounded-xl">
               <Plus className="h-4 w-4 mr-2" />Add Student
             </Button>
           )
@@ -242,7 +280,48 @@ export default function MyClass() {
               </div>
               <div><Label>Date of Birth</Label><Input type="date" value={form.date_of_birth} onChange={(e) => setForm({ ...form, date_of_birth: e.target.value })} className="mt-1.5 h-10 rounded-xl" /></div>
             </div>
-            <div><Label>Admission Number</Label><Input value={form.admission_number} onChange={(e) => setForm({ ...form, admission_number: e.target.value })} placeholder="e.g. ADM-2025-001" className="mt-1.5 h-10 rounded-xl" /></div>
+            <div>
+              <Label>Admission Number</Label>
+              <Input
+                value={form.admission_number}
+                onChange={(e) => setForm({ ...form, admission_number: e.target.value })}
+                placeholder={admSuggestion?.prefixes?.[0]?.next || "e.g. ADM-2026-001"}
+                className="mt-1.5 h-10 rounded-none font-mono"
+              />
+              {admSuggestion?.has_clear_pattern && admSuggestion?.suggested ? (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Suggested next for <span className="font-mono font-semibold text-primary">{admSuggestion.suggested_prefix}</span> (editable)
+                </p>
+              ) : admSuggestion?.prefixes?.length > 0 ? (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Choose a prefix below or enter one manually
+                </p>
+              ) : null}
+              {admSuggestion?.prefixes?.length > 0 && (
+                <div className="flex flex-wrap gap-1 mt-1.5">
+                  {admSuggestion.prefixes.slice(0, 4).map((p) => {
+                    const selected = (form.admission_number || "").trim().toLowerCase() === p.next.toLowerCase();
+                    return (
+                      <button
+                        key={p.prefix}
+                        type="button"
+                        onClick={() => {
+                          setForm((prev) => ({ ...prev, admission_number: p.next }));
+                          setAutoSuggestedAdm(p.next);
+                        }}
+                        className={`px-2 py-0.5 text-[11px] font-mono font-semibold border rounded-none transition-colors ${
+                          selected
+                            ? "border-[#0A52D4] bg-[#DBE1FF] text-[#1B2E5F]"
+                            : "border-[#C3C6D7] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4]"
+                        }`}
+                      >
+                        {p.next}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
             {isSeniorSecondaryClass(classes.find((c) => c.id === form.class_id)) && (
               <div>
                 <Label>Department</Label>
