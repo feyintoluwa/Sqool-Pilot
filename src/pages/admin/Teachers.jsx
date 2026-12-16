@@ -15,6 +15,7 @@ import BulkImportDialog from "@/components/shared/BulkImportDialog";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
+import PendingProfileApprovals from "@/components/admin/PendingProfileApprovals";
 import PullToRefresh from "@/components/shared/PullToRefresh";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import { Button } from "@/components/ui/button";
@@ -427,6 +428,8 @@ export default function Teachers() {
         </header>
 
         <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+          <PendingProfileApprovals schoolId={school?.id} />
+
           {/* Search, Attendance Filter & Actions Strip */}
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
             <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] rounded-none focus-within:border-[#0A52D4]">
