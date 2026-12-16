@@ -1,18 +1,27 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { getTeacherDescriptor } from '../../shared/faceDescriptors.ts';
-import { compareDescriptor, euclideanDistance, isValidDescriptor } from '../../shared/faceVerification.ts';
+import { compareDescriptor, euclideanDistance, isValidDescriptor, validateImageUrl } from '../../shared/faceVerification.ts';
+import { isR2Key, keyBelongsTo, headObject, presignObject, deleteObject } from '../../shared/r2Storage.ts';
 
-// Records a teacher's clock-in only after the server has matched the live face
-// capture against that teacher's own stored template.
+// Records a teacher's clock-in only after the server has verified the capture itself.
 //
-// The client sends { teacher_id, embedding, clock_in_lat, clock_in_lng } and
-// nothing it sends is trusted:
-//   - the teacher is resolved from the signed-in account, so a teacher can only
-//     ever clock in as themselves;
-//   - the template is read here and never returned to the client;
-//   - name, school, date, timing and status are rebuilt from server state.
-// A face that does not match the signed-in teacher is rejected, which is what
-// stops one teacher clocking in with another teacher's face.
+// A descriptor is computed in the browser, so a bare vector proves nothing: whoever
+// holds one can send it again from anywhere. Three server-side controls stand in
+// front of it now, and none of them can be produced by the caller alone:
+//   1. IDENTITY — the teacher is resolved from the signed-in account, so a teacher
+//      can only ever clock in as themselves. The stored template is read here and
+//      never returned to the client.
+//   2. FRESHNESS — the request must carry a single-use challenge this server issued
+//      moments earlier for this teacher (requestClockInChallenge). It is consumed on
+//      first use, so a captured request cannot be replayed.
+//   3. THE PHOTO ITSELF — the captured frame is uploaded to the teacher's own private
+//      folder, and the server compares that frame with the reference photo the school
+//      approved, using a vision model. This is the decisive check: a replayed vector
+//      is worthless unless the image submitted alongside it really shows the teacher.
+//
+// Coordinates remain declared by the device — a browser's GPS reading cannot be
+// derived server-side — so the campus fence is a deterrent rather than proof, and the
+// address the request came from is kept in the audit trail for admins to review.
 
 const LAGOS_TZ = 'Africa/Lagos';
 const DEFAULT_RADIUS_METERS = 200;
@@ -54,6 +63,59 @@ const haversineMeters = (lat1: number, lon1: number, lat2: number, lon2: number)
   return 2 * R * Math.asin(Math.sqrt(a));
 };
 
+const sha256Hex = async (value: string) => {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+};
+
+const sha256BytesHex = async (bytes: Uint8Array) => {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+};
+
+// Consumes the single-use challenge this teacher's device was given. The record is
+// marked used and read back, so two requests racing on one nonce cannot both win.
+const consumeChallenge = async (base44: any, teacherId: string, nonce: unknown): Promise<any> => {
+  if (typeof nonce !== 'string' || nonce.length < 32) return { error: 'invalid_challenge' };
+
+  const records = await base44.asServiceRole.entities.ClockInChallenge.filter({
+    teacher_id: teacherId,
+    nonce_hash: await sha256Hex(nonce),
+  });
+  const challenge = records?.[0];
+  if (!challenge) return { error: 'invalid_challenge' };
+  if (challenge.used_at) return { error: 'challenge_replayed' };
+  if (!challenge.expires_at || new Date(challenge.expires_at).getTime() < Date.now()) {
+    return { error: 'challenge_expired' };
+  }
+
+  const consumedAt = new Date().toISOString();
+  const updated = await base44.asServiceRole.entities.ClockInChallenge.update(challenge.id, { used_at: consumedAt });
+  // The write is the authority: once used_at is set, this nonce never works again.
+  if (updated?.used_at !== consumedAt) return { error: 'challenge_replayed' };
+
+  return { challenge: updated };
+};
+
+const CHALLENGE_ERRORS: Record<string, { error: string; code: string }> = {
+  invalid_challenge: {
+    error: 'This clock-in was not started on your device. Please take the photo again.',
+    code: 'invalid_challenge',
+  },
+  challenge_replayed: {
+    error: 'This verification has already been used. Please take the photo again.',
+    code: 'challenge_replayed',
+  },
+  challenge_expired: {
+    error: 'Verification took too long. Please take the photo again.',
+    code: 'challenge_expired',
+  },
+};
+
 // Mirrors the client's campus fence resolution: only the fence configured for the
 // teacher's own level counts, and there is no general fallback.
 const resolveFence = (config: any, level: string | null) => {
@@ -84,13 +146,28 @@ const resolveLevel = async (base44: any, teacher: any) => {
   return mine?.level || null;
 };
 
+const VISION_PROMPT = `You are a biometric verification service for a school staff attendance system.
+You will be shown two photographs:
+  PHOTO A: the frame captured on the staff member's device at the moment of clock-in.
+  PHOTO B: the reference photograph the school approved for that staff member.
+
+Decide whether both photographs show the same individual. Judge only from the face:
+ignore lighting, background, clothing, hairstyle, image quality and camera angle. Never guess.
+
+Rules:
+- If either photo does not contain one clearly visible human face, same_person must be false.
+- If the two faces could belong to different people, same_person must be false.
+- confidence is your certainty that your answer is correct, from 0 to 1.
+- reason is one short sentence.`;
+
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { teacher_id, embedding, clock_in_lat, clock_in_lng } = await req.json().catch(() => ({}));
+    const { teacher_id, challenge, capture_key, embedding, clock_in_lat, clock_in_lng } =
+      await req.json().catch(() => ({}));
     if (!teacher_id) return Response.json({ error: 'Missing teacher' }, { status: 400 });
 
     const teachers = await base44.asServiceRole.entities.Teacher.filter({ id: teacher_id });
@@ -137,38 +214,13 @@ export default async function (req: Request): Promise<Response> {
       );
     }
 
-    // The decisive check: does this live capture match this teacher's own face?
-    const result = compareDescriptor(descriptor.embedding, embedding);
-    if (!result.matched) {
+    // The capture must be a photo this teacher's own folder holds — a key outside it
+    // could point at somebody else's picture.
+    if (!isR2Key(capture_key) || !keyBelongsTo(capture_key, teacher.school_id, teacher.id)) {
       return Response.json(
-        {
-          error: 'This face does not match the account you are signed in as. Clock-in denied.',
-          code: 'face_mismatch',
-        },
-        { status: 403 },
+        { error: 'Your captured photo was not received. Please take the photo again.', code: 'bad_capture' },
+        { status: 400 },
       );
-    }
-
-    // …and it must not be a better match for a colleague. A face that sits closer
-    // to another teacher's template is that teacher's face, so it is refused even
-    // when it is also close to this one.
-    const schoolDescriptors = await base44.asServiceRole.entities.TeacherFaceDescriptor.filter({
-      school_id: teacher.school_id,
-    });
-    for (const other of schoolDescriptors || []) {
-      if (other.teacher_id === teacher.id) continue;
-      if (!isValidDescriptor(other.embedding)) continue;
-      if (other.model && other.model !== 'facenet-v1') continue;
-      const otherDistance = euclideanDistance(other.embedding, embedding);
-      if (otherDistance < result.distance) {
-        return Response.json(
-          {
-            error: 'This face matches a different teacher on this account list. Clock-in denied — ask your admin to check your face setup.',
-            code: 'other_teacher_face',
-          },
-          { status: 403 },
-        );
-      }
     }
 
     const now = lagosNow();
@@ -221,6 +273,166 @@ export default async function (req: Request): Promise<Response> {
       );
     }
 
+    // Freshness: the single-use challenge is spent here, immediately before the
+    // verification it authorises, so it cannot be reused by a later request.
+    const consumed = await consumeChallenge(base44, teacher.id, challenge);
+    if (consumed.error) {
+      const failure = CHALLENGE_ERRORS[consumed.error];
+      return Response.json(failure, { status: 409 });
+    }
+
+    // The captured frame must actually exist in storage before it is judged.
+    const head = await headObject(capture_key).catch(() => null);
+    if (!head?.exists || head.size === 0) {
+      return Response.json(
+        { error: 'Your captured photo did not upload. Please take the photo again.', code: 'bad_capture' },
+        { status: 400 },
+      );
+    }
+
+    // …and it must be a photo that has not been used before. A selfie kept on a phone
+    // cannot be sent again on another day, so every accepted clock-in needs a new frame.
+    const captureUrl = await presignObject(capture_key, 'GET', 300);
+    let captureHash = '';
+    try {
+      const captureRes = await fetch(captureUrl, { signal: AbortSignal.timeout(8000) });
+      if (!captureRes.ok) throw new Error(`capture read failed (${captureRes.status})`);
+      captureHash = await sha256BytesHex(new Uint8Array(await captureRes.arrayBuffer()));
+    } catch {
+      return Response.json(
+        { error: 'Your captured photo could not be read. Please take the photo again.', code: 'bad_capture' },
+        { status: 400 },
+      );
+    }
+    const reused = await base44.asServiceRole.entities.ClockInChallenge.filter({
+      teacher_id: teacher.id,
+      capture_hash: captureHash,
+    });
+    if (reused?.length) {
+      await deleteObject(capture_key);
+      return Response.json(
+        {
+          error: 'This photo has already been used to clock in. Please take a new photo now.',
+          code: 'capture_replayed',
+        },
+        { status: 403 },
+      );
+    }
+
+    // Does this live capture match this teacher's own face template?
+    const result = compareDescriptor(descriptor.embedding, embedding);
+    if (!result.matched) {
+      await deleteObject(capture_key);
+      return Response.json(
+        {
+          error: 'This face does not match the account you are signed in as. Clock-in denied.',
+          code: 'face_mismatch',
+        },
+        { status: 403 },
+      );
+    }
+
+    // …and it must not be a better match for a colleague. A face that sits closer
+    // to another teacher's template is that teacher's face, so it is refused even
+    // when it is also close to this one.
+    const schoolDescriptors = await base44.asServiceRole.entities.TeacherFaceDescriptor.filter({
+      school_id: teacher.school_id,
+    });
+    for (const other of schoolDescriptors || []) {
+      if (other.teacher_id === teacher.id) continue;
+      if (!isValidDescriptor(other.embedding)) continue;
+      if (other.model && other.model !== 'facenet-v1') continue;
+      const otherDistance = euclideanDistance(other.embedding, embedding);
+      if (otherDistance < result.distance) {
+        await deleteObject(capture_key);
+        return Response.json(
+          {
+            error: 'This face matches a different teacher on this account list. Clock-in denied — ask your admin to check your face setup.',
+            code: 'other_teacher_face',
+          },
+          { status: 403 },
+        );
+      }
+    }
+
+    // The decisive check, made on the server from the photo itself: is the person in
+    // the frame captured now the person in the photo the school approved?
+    let referenceUrl: string;
+    try {
+      if (isR2Key(teacher.reference_photo_url)) {
+        referenceUrl = await presignObject(teacher.reference_photo_url, 'GET', 300);
+      } else {
+        validateImageUrl(teacher.reference_photo_url);
+        referenceUrl = teacher.reference_photo_url;
+      }
+    } catch {
+      await deleteObject(capture_key);
+      return Response.json(
+        {
+          error: 'Your approved photo could not be read. Ask your admin to check your face setup.',
+          code: 'template_unreadable',
+        },
+        { status: 409 },
+      );
+    }
+
+    let verdict: any;
+    try {
+      verdict = await base44.asServiceRole.integrations.Core.InvokeLLM({
+        prompt: VISION_PROMPT,
+        file_urls: [captureUrl, referenceUrl],
+        response_json_schema: {
+          type: 'object',
+          properties: {
+            same_person: { type: 'boolean' },
+            confidence: { type: 'number' },
+            reason: { type: 'string' },
+          },
+          required: ['same_person', 'confidence', 'reason'],
+        },
+      });
+    } catch {
+      // No unverified vector is ever accepted in place of this check: the capture is
+      // kept, so it can be handed to an administrator for review exactly as a
+      // face-verification timeout is.
+      return Response.json(
+        {
+          error: 'Face verification could not be completed right now. Your capture can be sent to an admin for approval.',
+          code: 'verification_unavailable',
+        },
+        { status: 503 },
+      );
+    }
+
+    // Some models hand the object back as a JSON string; read either shape.
+    let answer = verdict;
+    if (typeof answer === 'string') {
+      try {
+        answer = JSON.parse(answer);
+      } catch {
+        answer = null;
+      }
+    }
+    const samePerson = answer?.same_person === true;
+    const confidence = Number(answer?.confidence ?? 0);
+    if (!samePerson) {
+      await deleteObject(capture_key);
+      return Response.json(
+        {
+          error: 'The photo taken now does not match the photo on file for your account. Clock-in denied.',
+          code: 'capture_mismatch',
+        },
+        { status: 403 },
+      );
+    }
+
+    // Remember which image this challenge was spent on, so it can never be reused.
+    if (consumed.challenge?.id) {
+      await base44.asServiceRole.entities.ClockInChallenge
+        .update(consumed.challenge.id, { capture_hash: captureHash })
+        .catch((e: any) => console.warn(`Challenge capture hash not stored: ${e.message}`));
+    }
+
     const lateAfter = minutesOf(config.late_after);
     const attendanceStatus = lateAfter !== null && now.minutes > lateAfter ? 'late' : 'on_time';
 
@@ -235,6 +447,29 @@ export default async function (req: Request): Promise<Response> {
       status: attendanceStatus,
       verification_method: 'face_verified',
     });
+
+    const forwarded = req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || '';
+    await base44.asServiceRole.entities.AuditLog.create({
+      school_id: teacher.school_id,
+      actor_id: user.id,
+      actor_name: user.full_name || user.email,
+      actor_email: user.email,
+      action: 'TEACHER_CLOCK_IN_FACE',
+      target_type: 'TeacherAttendance',
+      target_id: record.id,
+      target_name: teacher.full_name,
+      details: JSON.stringify({
+        date: now.date,
+        time: now.time,
+        challenge_id: consumed.challenge?.id,
+        capture_key,
+        descriptor_distance: result.distance,
+        photo_match_confidence: confidence,
+        photo_match_reason: answer?.reason,
+        declared_location: { lat, lng, distance_meters: Math.round(distance) },
+        request_ip: forwarded.split(',')[0].trim(),
+      }),
+    }).catch((e: any) => console.warn(`Clock-in audit log failed: ${e.message}`));
 
     return Response.json({
       status: 'clocked_in',

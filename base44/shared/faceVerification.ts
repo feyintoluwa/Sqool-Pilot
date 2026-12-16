@@ -1,11 +1,13 @@
 // Shared face-matching helpers.
 //
-// A descriptor sent by a browser can always be chosen by its sender, so a bare
-// vector comparison proves nothing. It only means something together with an
-// identity binding the server controls: clockInWithFace resolves the teacher from
-// the signed-in account, loads that teacher's stored template itself, and compares
-// the live capture against it. The stored template is never sent to the client, so
-// one teacher can never compare against, or submit, another teacher's face.
+// A descriptor computed in a browser is only ever a supporting signal: on its own it
+// can be replayed by whoever holds it. clockInWithFace therefore requires three
+// things the caller cannot manufacture alone — the teacher is resolved from the
+// signed-in account, the request must carry a single-use challenge this server issued
+// for that teacher moments earlier, and the captured frame itself is uploaded and
+// compared on the server against the photo the school approved. The stored template
+// is never sent to the client, so one teacher can never compare against, or submit,
+// another teacher's face.
 
 // These 128-value descriptors are compared by Euclidean distance, the metric the
 // model is built for: the same person lands below ~0.6, different people above it.

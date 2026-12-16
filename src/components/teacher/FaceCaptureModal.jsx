@@ -112,7 +112,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
   // Called only when local recognition could not finish (models unavailable or
   // analysis timed out). Uploads the captured selfie privately and submits a
   // pending clock-in approval request to admins. Never used for a normal match.
-  const submitForAdminApproval = async () => {
+  const submitForAdminApproval = async (existingPhotoKey = null) => {
     try {
       const today = new Date().toISOString().split("T")[0];
       const nowTime = new Date().toTimeString().slice(0, 8);
@@ -132,11 +132,15 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         return;
       }
 
-      setStatusText("Uploading photo for admin review…");
-      const canvas = canvasRef.current;
-      const blob = await canvasToBlob(canvas);
-      // Uploaded straight to private photo storage — returns the stored object key.
-      const photoKey = await uploadTeacherPhoto(teacher.id, blob);
+      // A capture already uploaded for verification is reused, so a retry never
+      // leaves a second copy of the same selfie in storage.
+      let photoKey = existingPhotoKey;
+      if (!photoKey) {
+        setStatusText("Uploading photo for admin review…");
+        const blob = await canvasToBlob(canvasRef.current);
+        // Uploaded straight to private photo storage — returns the stored object key.
+        photoKey = await uploadTeacherPhoto(teacher.id, blob);
+      }
 
       setStatusText("Submitting for admin approval…");
 
@@ -190,9 +194,9 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         return;
       }
 
-      // 3. Generate the descriptor locally and compare it locally. Only a genuinely
-      //    stalled analysis falls back to admin approval — the image itself is
-      //    never sent anywhere for face comparison.
+      // 3. Generate the descriptor locally. Only a genuinely stalled analysis falls
+      //    back to admin approval; the capture is uploaded in step 4 so the server
+      //    can judge the photo itself rather than trusting this vector.
       setStatusText("Analyzing your photo…");
       const analysis = await Promise.race([
         getFaceEmbedding(canvas)
@@ -221,16 +225,48 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         return;
       }
 
-      // 4. The comparison and the clock-in happen together on the server. It reads
-      //    this teacher's own template, matches the live capture against it, and
-      //    only records attendance when they match — so the face in front of the
-      //    camera has to belong to the signed-in teacher. The template itself is
-      //    never sent to this device.
+      // 4. The server issues a single-use challenge for this teacher, the captured
+      //    frame is uploaded to private storage, and the server itself compares that
+      //    frame with the photo the school approved. A descriptor captured earlier is
+      //    useless: the challenge is spent on first use and the image judged is the
+      //    one taken now. The template is never sent to this device.
+      setStatusText("Preparing secure verification…");
+      let challenge;
+      try {
+        const res = await base44.functions.invoke("requestClockInChallenge", { teacher_id: teacher.id });
+        challenge = res.data?.nonce;
+      } catch (err) {
+        const data = err?.response?.data || err?.data || {};
+        setError(data.error || "Verification could not start. Please try again.");
+        setStep("preview");
+        setStatusText("");
+        return;
+      }
+      if (!challenge) {
+        setError("Verification could not start. Please try again.");
+        setStep("preview");
+        setStatusText("");
+        return;
+      }
+
+      setStatusText("Uploading your capture…");
+      let captureKey;
+      try {
+        captureKey = await uploadTeacherPhoto(teacher.id, await canvasToBlob(canvas));
+      } catch (err) {
+        setError(err?.message || "Your photo could not be uploaded. Please try again.");
+        setStep("preview");
+        setStatusText("");
+        return;
+      }
+
       setStatusText("Verifying identity…");
       let result;
       try {
         const res = await base44.functions.invoke("clockInWithFace", {
           teacher_id: teacher.id,
+          challenge,
+          capture_key: captureKey,
           embedding: selfieEmbedding,
           clock_in_lat: clockInLat ?? null,
           clock_in_lng: clockInLng ?? null,
@@ -238,6 +274,12 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         result = res.data;
       } catch (err) {
         const data = err?.response?.data || err?.data || {};
+        // The server could not finish its own photo check. Rather than accept an
+        // unverified vector, the capture goes to an admin exactly as a timeout does.
+        if (data.code === "verification_unavailable") {
+          await submitForAdminApproval(captureKey);
+          return;
+        }
         setError(data.error || "Verification failed. Please try again.");
         setStep("preview");
         setStatusText("");
