@@ -7,6 +7,7 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStudentLimit } from "@/components/subscription/LimitGuard";
 import { syncStudentTermEnrollments } from "@/lib/subjectEnrollment";
+import { resolveAdmissionNumberOnSave } from "@/lib/admissionNumber";
 import StudentForm from "@/components/students/StudentForm";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import PageSkeleton from "@/components/shared/PageSkeleton";
@@ -102,20 +103,24 @@ export default function EnrollStudent() {
   };
 
   const createMutation = useMutation({
-    mutationFn: async (data) => {
+    mutationFn: async (rawData) => {
       const check = checkStudentLimit(subscription, students.length);
       if (check) {
         setLimitModal(check.message);
         throw new Error(check.message);
       }
+      const { _adm_auto_suggested, ...data } = rawData;
       if (data.admission_number?.trim()) {
-        const existingRaw = await base44.entities.Student.filter({
-          school_id: school.id,
-          admission_number: data.admission_number.trim(),
+        const resolved = await resolveAdmissionNumberOnSave({
+          schoolId: school.id,
+          admissionNumber: data.admission_number.trim(),
+          autoSuggested: Boolean(_adm_auto_suggested),
         });
-        const existing = Array.isArray(existingRaw) ? existingRaw : existingRaw?.items || [];
-        if (existing.length > 0) {
-          throw new Error("A student with this admission number already exists.");
+        data.admission_number = resolved.admission_number;
+        if (resolved.adjusted) {
+          toast.info(`Admission number updated to ${resolved.admission_number}`, {
+            description: `${resolved.previous} was just assigned by another staff member.`,
+          });
         }
       }
       const student = await base44.entities.Student.create({
