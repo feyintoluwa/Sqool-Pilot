@@ -19,6 +19,7 @@ import PageHeader from "@/components/shared/PageHeader";
 import OnboardingChecklistSettingsCard from "@/components/hr/OnboardingChecklistSettingsCard";
 import ProfileCard, { SCHOOL_TYPE_LABELS } from "@/components/settings/ProfileCard";
 import DeleteSchoolDialog from "@/components/settings/DeleteSchoolDialog";
+import AccountSessionCard from "@/components/settings/AccountSessionCard";
 import { useTheme } from "@/lib/ThemeContext";
 import { cn } from "@/lib/utils";
 import { upperName } from "@/lib/nameCase";
@@ -156,6 +157,9 @@ export default function AdminSettings() {
             ))}
           </div>
         </Card>
+
+        {/* Account & Session (Logout & Delete My Account) */}
+        <AccountSessionCard />
 
         {/* Danger Zone — owner only */}
         {isOwner && (
