@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Badge } from "@/components/ui/badge";
 import { formatNigerianPhone } from "@/lib/phone";
 import EmailInput from "@/components/shared/EmailInput";
@@ -6,6 +6,7 @@ import { findSimilarStudents } from "@/lib/smartChecks";
 import { upperName } from "@/lib/nameCase";
 import { DEPARTMENTS, useSchoolDepartments } from "@/lib/departments";
 import { isSeniorSecondaryClass } from "@/lib/subjectEnrollment";
+import { fetchAdmissionNumberSuggestion } from "@/lib/admissionNumber";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import SmartConfirmDialog from "@/components/shared/SmartConfirmDialog";
 import Icon from "@/components/ui/icon";
@@ -71,10 +72,51 @@ export default function StudentForm({
     ...initial,
   });
 
-  const set = (field, val) => setForm((f) => ({ ...f, [field]: val }));
+  const isEditMode = Boolean(initial?.id);
+  const [admSuggestion, setAdmSuggestion] = useState(null);
+  const [autoSuggestedValue, setAutoSuggestedValue] = useState("");
+  const userTouchedAdmRef = useRef(false);
+
+  useEffect(() => {
+    if (isEditMode || !school?.id) return;
+    let cancelled = false;
+    fetchAdmissionNumberSuggestion(school.id)
+      .then((res) => {
+        if (cancelled || !res) return;
+        setAdmSuggestion(res);
+        if (res.has_clear_pattern && res.suggested && !userTouchedAdmRef.current) {
+          setForm((prev) => {
+            if ((prev.admission_number || "").trim()) return prev;
+            return { ...prev, admission_number: res.suggested };
+          });
+          setAutoSuggestedValue(res.suggested);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isEditMode, school?.id]);
+
+  const set = (field, val) => {
+    if (field === "admission_number") {
+      userTouchedAdmRef.current = true;
+    }
+    setForm((f) => ({ ...f, [field]: val }));
+  };
+
+  const applySuggestedPrefix = (nextValue) => {
+    userTouchedAdmRef.current = true;
+    setForm((f) => ({ ...f, admission_number: nextValue }));
+    setAutoSuggestedValue(nextValue);
+  };
 
   const trimmedAdm = (form.admission_number || "").trim();
-  const isDuplicateAdm = !!trimmedAdm && existingAdmissionNumbers.includes(trimmedAdm);
+  const isDuplicateAdm =
+    !!trimmedAdm &&
+    existingAdmissionNumbers.some(
+      (a) => String(a || "").trim().toLowerCase() === trimmedAdm.toLowerCase()
+    );
 
   const [reviewMatches, setReviewMatches] = useState(null);
   const [pendingData, setPendingData] = useState(null);
@@ -90,7 +132,18 @@ export default function StudentForm({
     const cleanedDept = selectedCls && !isSeniorSecondaryClass(selectedCls) ? "" : form.department || "";
     const matches = findSimilarStudents(form, existingStudents, initial?.id);
     const { first_name: _firstName, surname: _surname, ...recordFields } = form;
-    const data = { ...recordFields, full_name: fullName, department: cleanedDept };
+    const isUsingAutoSuggestion = Boolean(
+      !isEditMode &&
+        trimmedAdm &&
+        autoSuggestedValue &&
+        trimmedAdm.toLowerCase() === autoSuggestedValue.toLowerCase()
+    );
+    const data = {
+      ...recordFields,
+      full_name: fullName,
+      department: cleanedDept,
+      _adm_auto_suggested: isUsingAutoSuggestion,
+    };
     if (matches.length > 0) {
       setPendingData(data);
       setReviewMatches(matches);
@@ -269,14 +322,49 @@ export default function StudentForm({
               type="text"
               value={form.admission_number}
               onChange={(e) => set("admission_number", e.target.value)}
-              placeholder="ADM-2026-001"
+              placeholder={admSuggestion?.prefixes?.[0]?.next || "ADM-2026-001"}
               style={FONT_MONO}
               className={`${INPUT_MONO_CLS} ${isDuplicateAdm ? "border-[#BA1A1A] focus:border-[#BA1A1A]" : ""}`}
             />
-            {isDuplicateAdm && (
+            {isDuplicateAdm ? (
               <span className="text-[11px] font-semibold text-[#BA1A1A]">
                 This admission number is already in use.
               </span>
+            ) : !isEditMode && admSuggestion?.has_clear_pattern && admSuggestion?.suggested ? (
+              <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
+                Suggested next for{" "}
+                <span style={FONT_MONO} className="font-semibold text-[#0A52D4] dark:text-[#B4C5FF]">
+                  {admSuggestion.suggested_prefix}
+                </span>{" "}
+                (editable)
+              </span>
+            ) : !isEditMode && admSuggestion?.prefixes?.length > 0 ? (
+              <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
+                Choose a prefix below or enter one manually
+              </span>
+            ) : null}
+            {!isEditMode && admSuggestion?.prefixes?.length > 0 && (
+              <div className="flex flex-wrap gap-1 pt-0.5">
+                {admSuggestion.prefixes.slice(0, 4).map((p) => {
+                  const selected = trimmedAdm.toLowerCase() === p.next.toLowerCase();
+                  return (
+                    <button
+                      key={p.prefix}
+                      type="button"
+                      onClick={() => applySuggestedPrefix(p.next)}
+                      style={FONT_MONO}
+                      className={`px-2 py-0.5 text-[11px] font-semibold border rounded-none transition-colors duration-100 ${
+                        selected
+                          ? "border-[#0A52D4] bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF]"
+                          : "border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4] hover:text-[#0A52D4]"
+                      }`}
+                      title={`Use next available for ${p.prefix} (${p.count} existing)`}
+                    >
+                      {p.next}
+                    </button>
+                  );
+                })}
+              </div>
             )}
           </div>
           <div className="flex flex-col gap-1">
