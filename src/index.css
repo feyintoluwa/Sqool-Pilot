@@ -288,6 +288,7 @@
       -webkit-backdrop-filter: none !important;
     }
     main[data-mobile-fixed-shell="true"] header[class*="bg-[#0A52D4]"] > div:first-child:has(button[aria-label="Open navigation menu"]),
+    main[data-mobile-fixed-shell="true"] header[class*="bg-[#0A52D4]"] > div:first-child:has(button[aria-label="Open admin menu"]),
     main[data-mobile-fixed-shell="true"] header[data-skeleton-band-header="true"] > div:first-child {
       display: none !important;
     }
