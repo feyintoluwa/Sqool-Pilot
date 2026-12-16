@@ -208,13 +208,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
   }
 
   const { countByType, markRead } = useNotifications();
-  const { theme, toggleTheme } = useTheme();
-  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
   const { count: pendingPhotoCount } = usePendingPhotoApprovals(role === "admin");
-
-  const handleLogout = () => {
-    base44.auth.logout("/");
-  };
 
   const schoolInitials = getInitials(schoolName, "SP");
   const userInitials = getInitials(displayName || userEmail, "U");
@@ -225,7 +219,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
       {isOpen && (
         <div
           aria-label="Close navigation drawer"
-          className="fixed inset-0 bg-[#191B23]/55 z-[45] lg:hidden"
+          className="fixed inset-0 bg-[#191B23]/55 z-[65] lg:hidden"
           onClick={onToggle}
         />
       )}
@@ -235,7 +229,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         aria-label="Navigation drawer"
         style={FONT_BODY}
         className={cn(
-          "fixed inset-y-0 left-0 z-50 w-[318px] max-w-[86vw] lg:w-[272px] bg-white dark:bg-[#11131B] border-r border-[#C3C6D7] dark:border-[#434654] rounded-none flex flex-col transition-transform duration-200 ease-out antialiased",
+          "fixed inset-y-0 left-0 z-[70] w-[318px] max-w-[86vw] lg:w-[272px] bg-white dark:bg-[#11131B] border-r border-[#C3C6D7] dark:border-[#434654] rounded-none flex flex-col transition-transform duration-200 ease-out antialiased",
           "lg:translate-x-0 lg:static lg:z-auto",
           isOpen ? "translate-x-0" : "-translate-x-full"
         )}
@@ -355,9 +349,9 @@ export default function Sidebar({ role, isOpen, onToggle }) {
           ))}
         </nav>
 
-        {/* Bottom Account & Session Footer */}
+        {/* Bottom Account Identity Footer */}
         <footer
-          className="mt-auto border-t border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-4 py-3 flex flex-col gap-3 shrink-0"
+          className="mt-auto border-t border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-4 py-3 shrink-0"
           style={{ paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 0.75rem)" }}
         >
           <div className="flex items-center gap-3 min-w-0">
@@ -373,53 +367,8 @@ export default function Sidebar({ role, isOpen, onToggle }) {
               </span>
             </div>
           </div>
-
-          <ul className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2 flex flex-col">
-            <li>
-              <button
-                type="button"
-                onClick={toggleTheme}
-                className="w-full py-2 text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4] dark:hover:text-[#B4C5FF] flex items-center gap-3 transition-colors duration-100 text-left rounded-none"
-              >
-                <Icon
-                  name={theme === "dark" ? "light_mode" : "dark_mode"}
-                  style={{ fontSize: "18px" }}
-                  className="text-[#434654] dark:text-[#C3C6D7] shrink-0"
-                />
-                <span className="text-[14px] leading-[20px] font-normal">
-                  {theme === "dark" ? "Light Mode" : "Dark Mode"}
-                </span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                onClick={() => setDeleteAccountOpen(true)}
-                className="w-full py-2 text-[#BA1A1A] dark:text-[#FFB4AB] hover:text-[#93000A] flex items-center gap-3 transition-colors duration-100 text-left rounded-none"
-              >
-                <Icon name="person_remove" style={{ fontSize: "18px" }} className="shrink-0" />
-                <span className="text-[14px] leading-[20px] font-normal">Delete My Account</span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                onClick={handleLogout}
-                className="w-full py-2 text-[#191B23] dark:text-[#E1E2ED] hover:text-[#0A52D4] dark:hover:text-[#B4C5FF] flex items-center gap-3 transition-colors duration-100 text-left rounded-none"
-              >
-                <Icon
-                  name="logout"
-                  style={{ fontSize: "18px" }}
-                  className="text-[#434654] dark:text-[#C3C6D7] shrink-0"
-                />
-                <span className="text-[14px] leading-[20px] font-normal">Logout</span>
-              </button>
-            </li>
-          </ul>
         </footer>
       </aside>
-
-      <DeleteAccountDialog open={deleteAccountOpen} onOpenChange={setDeleteAccountOpen} />
     </>
   );
 }
