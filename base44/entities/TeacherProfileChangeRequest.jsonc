@@ -1,0 +1,116 @@
+{
+  "name": "TeacherProfileChangeRequest",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school"
+    },
+    "teacher_id": {
+      "type": "string",
+      "description": "ID of the Teacher record requesting the change"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "User ID of the teacher/staff account"
+    },
+    "teacher_name": {
+      "type": "string",
+      "description": "Staff member's name at the time of request"
+    },
+    "current_values": {
+      "type": "object",
+      "description": "Snapshot of current full_name, email, phone, address, emergency_contacts"
+    },
+    "requested_changes": {
+      "type": "object",
+      "description": "Requested new values for full_name, email, phone, address, emergency_contacts"
+    },
+    "changed_fields": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "List of fields that differ from current_values"
+    },
+    "reason": {
+      "type": "string",
+      "description": "Optional note from the staff member explaining the update"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "pending",
+        "approved",
+        "rejected",
+        "cancelled"
+      ],
+      "default": "pending"
+    },
+    "reviewed_by": {
+      "type": "string",
+      "description": "Name/email of the School Admin who approved or rejected"
+    },
+    "reviewed_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "review_note": {
+      "type": "string",
+      "description": "Optional approval or rejection note from the School Admin"
+    }
+  },
+  "required": [
+    "school_id",
+    "teacher_id",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "$and": [
+            {
+              "data.user_id": "{{user.id}}"
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
