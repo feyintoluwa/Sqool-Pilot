@@ -68,6 +68,30 @@ export async function uploadTeacherPhoto(teacherId, blob) {
   }
 }
 
+export async function uploadStudentPhoto(studentId, blob) {
+  if (!blob) throw new Error("Could not prepare the photo. Please try again.");
+  const photo = blob.size > SHRINK_ABOVE_BYTES ? await shrinkImage(blob) : blob;
+  if (photo.size > MAX_PHOTO_BYTES) {
+    throw new Error("That photo is too large. Please use an image under 2MB.");
+  }
+
+  const imageBase64 = await blobToBase64(photo);
+  try {
+    const res = await base44.functions.invoke("r2PhotoUpload", {
+      student_id: studentId,
+      image_base64: imageBase64,
+    });
+    if (!res?.data?.key) {
+      throw new Error(res?.data?.error || "The photo could not be saved. Please try again.");
+    }
+    return res.data.key;
+  } catch (err) {
+    throw new Error(
+      err?.response?.data?.error || err?.message || "The photo could not be saved. Please try again."
+    );
+  }
+}
+
 // Resolves stored photo keys into short-lived viewing links.
 export async function resolvePhotoUrls(values = []) {
   const keys = [...new Set(values.filter(isR2PhotoKey))];
