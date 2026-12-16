@@ -21,6 +21,7 @@ import PullToRefresh from "@/components/shared/PullToRefresh";
 import TeacherForm from "@/components/teachers/TeacherForm";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
+import PendingProfileApprovals from "@/components/admin/PendingProfileApprovals";
 import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
 import { Button } from "@/components/ui/button";
