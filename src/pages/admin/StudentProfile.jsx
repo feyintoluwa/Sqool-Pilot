@@ -5,8 +5,10 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
-import { Pencil } from "@/lib/icons";
+import { Pencil, Camera, Upload, Loader2, Trash2 } from "@/lib/icons";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import usePhotoUrls from "@/hooks/usePhotoUrls";
+import { uploadStudentPhoto } from "@/lib/photoStorage";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import { classifyDate, filterExpectedSchoolDayRecords } from "@/lib/schoolCalendar";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -18,7 +20,8 @@ import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
 import { downloadReportCardPdf } from "@/lib/reportCardPdf";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
 import StudentForm from "@/components/students/StudentForm";
 import StudentActionsMenu from "@/components/students/StudentActionsMenu";
 import StudentSubjectEnrollmentModal from "@/components/students/StudentSubjectEnrollmentModal";
@@ -188,6 +191,8 @@ export default function StudentProfile() {
   const qc = useQueryClient();
 
   const [editing, setEditing] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoUploading, setPhotoUploading] = useState(false);
   const [inviteModalOpen, setInviteModalOpen] = useState(false);
   const [archiveModalOpen, setArchiveModalOpen] = useState(false);
   const [enrollmentModalOpen, setEnrollmentModalOpen] = useState(false);
@@ -209,6 +214,47 @@ export default function StudentProfile() {
   });
 
   const studentSchoolId = student?.school_id || school?.id;
+  const resolvePhoto = usePhotoUrls([student?.photo_url]);
+  const studentPhotoUrl = resolvePhoto(student?.photo_url);
+
+  const handlePhotoUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file || !student?.id) return;
+    if (!file.type.startsWith("image/")) {
+      toast.error("Please select an image file (JPG, PNG, or WebP).");
+      return;
+    }
+    setPhotoUploading(true);
+    try {
+      const key = await uploadStudentPhoto(student.id, file);
+      await base44.entities.Student.update(student.id, { photo_url: key });
+      qc.invalidateQueries({ queryKey: ["student-profile", id] });
+      qc.invalidateQueries({ queryKey: ["students"] });
+      toast.success("Student photo updated");
+      setPhotoOpen(false);
+    } catch (err) {
+      toast.error(err?.message || "Could not upload student photo.");
+    } finally {
+      setPhotoUploading(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemovePhoto = async () => {
+    if (!student?.id) return;
+    setPhotoUploading(true);
+    try {
+      await base44.entities.Student.update(student.id, { photo_url: "" });
+      qc.invalidateQueries({ queryKey: ["student-profile", id] });
+      qc.invalidateQueries({ queryKey: ["students"] });
+      toast.info("Student photo removed");
+      setPhotoOpen(false);
+    } catch (err) {
+      toast.error(err?.message || "Could not remove student photo.");
+    } finally {
+      setPhotoUploading(false);
+    }
+  };
   const { subscription, userRole } = useSubscription(studentSchoolId);
   const { departments: schoolDepartments } = useSchoolDepartments(studentSchoolId);
   const isReportLocked = !canUseFeature(subscription, "reportCardPdfExport");
@@ -801,14 +847,31 @@ export default function StudentProfile() {
           </div>
 
           <div className="flex items-center gap-3">
-            <div className="w-14 h-14 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
-              <span
-                style={FONT_HEADLINE}
-                className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold"
-              >
-                {getInitials(student.full_name)}
+            <button
+              type="button"
+              onClick={() => setPhotoOpen(true)}
+              aria-label={studentPhotoUrl ? "Update student photo" : "Add student photo"}
+              title={studentPhotoUrl ? "Update student photo" : "Add student photo"}
+              className="relative w-14 h-14 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0 overflow-hidden group border border-white/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+            >
+              {studentPhotoUrl ? (
+                <img
+                  src={studentPhotoUrl}
+                  alt={student.full_name}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span
+                  style={FONT_HEADLINE}
+                  className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold"
+                >
+                  {getInitials(student.full_name)}
+                </span>
+              )}
+              <span className="absolute bottom-0 right-0 w-5 h-5 bg-[#003CA4]/90 text-white flex items-center justify-center">
+                <Camera className="h-3 w-3" />
               </span>
-            </div>
+            </button>
 
             <div className="flex flex-col gap-1 min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
@@ -1445,6 +1508,82 @@ export default function StudentProfile() {
             </div>
           </section>
         </div>
+
+        {/* Student Photo Upload Dialog */}
+        <Dialog open={photoOpen} onOpenChange={setPhotoOpen}>
+          <DialogContent className="w-full max-w-[95vw] sm:max-w-sm rounded-none">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Camera className="h-5 w-5 text-[#0A52D4]" />
+                {studentPhotoUrl ? "Update Student Photo" : "Add Student Photo"}
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <p className="text-sm text-muted-foreground">
+                Upload a clear passport-style photo for <strong>{student.full_name}</strong>.
+              </p>
+              {studentPhotoUrl && (
+                <div className="flex items-center justify-between gap-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-2.5">
+                  <div className="flex items-center gap-3">
+                    <img
+                      src={studentPhotoUrl}
+                      alt={student.full_name}
+                      className="h-16 w-16 rounded-none object-cover border border-[#C3C6D7]"
+                    />
+                    <span className="text-xs text-muted-foreground">Current photo</span>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={photoUploading}
+                    onClick={handleRemovePhoto}
+                    className="rounded-none border-[#BA1A1A]/50 text-[#BA1A1A] hover:bg-[#FFDAD6]/30"
+                  >
+                    <Trash2 className="h-3.5 w-3.5 mr-1" />
+                    Remove
+                  </Button>
+                </div>
+              )}
+              <label
+                className={`flex flex-col items-center justify-center gap-2 rounded-none border-2 border-dashed border-[#C3C6D7] dark:border-[#434654] p-6 cursor-pointer hover:bg-[#F3F3FE] dark:hover:bg-[#191B23] transition-colors ${
+                  photoUploading ? "opacity-60 pointer-events-none" : ""
+                }`}
+              >
+                {photoUploading ? (
+                  <>
+                    <Loader2 className="h-6 w-6 animate-spin text-[#0A52D4]" />
+                    <span className="text-sm font-medium">Uploading photo…</span>
+                  </>
+                ) : (
+                  <>
+                    <Upload className="h-6 w-6 text-[#0A52D4]" />
+                    <span className="text-sm font-medium">Choose or take a photo</span>
+                    <span className="text-xs text-muted-foreground">JPG, PNG, or WebP · max 2 MB</span>
+                  </>
+                )}
+                <input
+                  type="file"
+                  accept="image/*"
+                  onChange={handlePhotoUpload}
+                  disabled={photoUploading}
+                  className="hidden"
+                />
+              </label>
+            </div>
+            <DialogFooter>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={photoUploading}
+                onClick={() => setPhotoOpen(false)}
+                className="rounded-none"
+              >
+                Close
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
 
         {/* Edit Student Dialog */}
         <Dialog open={editing} onOpenChange={setEditing}>
