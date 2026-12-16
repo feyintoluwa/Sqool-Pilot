@@ -43,10 +43,17 @@ export default async function (req: Request): Promise<Response> {
 
     for (const key of keys) {
       const keySchoolId = schoolIdFromKey(key);
+      const isStudentPhoto = key.split('/')[2] === 'students';
+      const studentIdInKey = isStudentPhoto ? key.split('/')[3] || null : null;
+      const parentStudentIds = Array.isArray(user.data?.student_ids || user.student_ids)
+        ? (user.data?.student_ids || user.student_ids)
+        : [];
       const allowed =
         isPlatformAdmin ||
         (isSchoolAdmin && keySchoolId === schoolId) ||
-        (!!ownTeacherId && keySchoolId === schoolId && teacherIdFromKey(key) === ownTeacherId);
+        (!!ownTeacherId && keySchoolId === schoolId && teacherIdFromKey(key) === ownTeacherId) ||
+        (isStudentPhoto && appRole === 'teacher' && keySchoolId === schoolId) ||
+        (isStudentPhoto && appRole === 'parent' && !!studentIdInKey && parentStudentIds.includes(studentIdInKey));
       if (!allowed) continue;
       if (includeData) {
         const inline = await getObjectDataUrl(key).catch(() => null);
