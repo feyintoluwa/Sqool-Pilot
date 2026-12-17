@@ -416,9 +416,10 @@ async function resolvedFromStored(base44, user) {
       { parent_email: lower(user.email) },
       { limit: 20 }
     );
-    // Only a school-approved link counts as a linked child
+    // Approved or pending child links keep the parent in the Parent Dashboard
+    // (where pending links display the awaiting-approval notice).
     hasLinkedChildren = asList(links).some(
-      (link) => !link.status || link.status === 'approved'
+      (link) => !link.status || link.status === 'approved' || link.status === 'pending'
     );
   }
 
