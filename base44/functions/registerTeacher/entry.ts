@@ -1,5 +1,16 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 
+function isExpired(record: any): boolean {
+  if (record?.expires_at) {
+    const ts = Date.parse(record.expires_at);
+    if (!Number.isNaN(ts) && ts <= Date.now()) return true;
+  }
+  if (record?.expiry_date) {
+    if (new Date(record.expiry_date + 'T23:59:59') < new Date()) return true;
+  }
+  return false;
+}
+
 export default async function(req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -11,47 +22,148 @@ export default async function(req: Request): Promise<Response> {
     const lastName = (body.lastName || '').toString().trim();
     const fullName = (body.fullName || '').toString().trim();
     const phone = (body.phone || '').toString().trim();
-    const inviteCode = (body.inviteCode || '').toString().trim().toUpperCase();
 
-    if (!inviteCode) return Response.json({ error: 'Invitation code is required', field: 'inviteCode' }, { status: 400 });
+    const rawToken = (body.inviteToken || '').toString().trim();
+    const rawCode = (body.inviteCode || '').toString().trim();
+    const isLinkReg = Boolean(rawToken);
+
+    if (!rawToken && !rawCode) {
+      return Response.json(
+        { error: 'Invitation code is required', field: 'inviteCode', status_reason: 'invalid' },
+        { status: 400 }
+      );
+    }
 
     // Derive teacher name from request or fall back to user's existing name
-    const composedName = (firstName || lastName) ? `${firstName} ${lastName}`.trim() : fullName;
-    const teacherName = (composedName || user.full_name || `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.email).toUpperCase();
+    const composedName = firstName || lastName ? `${firstName} ${lastName}`.trim() : fullName;
+    const teacherName = (
+      composedName ||
+      user.full_name ||
+      `${user.first_name || ''} ${user.last_name || ''}`.trim() ||
+      user.email
+    ).toUpperCase();
 
-    // 1. Look up the invitation code directly (service role bypasses RLS —
+    // 1. Look up the invitation directly (service role bypasses RLS —
     //    the teacher may not have school_id yet)
+    const lookupValue = isLinkReg ? rawToken : rawCode.toUpperCase();
     const codes = await base44.asServiceRole.entities.InvitationCode.filter({
-      code: inviteCode,
-      used: false,
+      code: lookupValue,
     });
-    if (codes.length === 0) {
-      return Response.json({ error: 'Invalid or already used invitation code', field: 'inviteCode' }, { status: 400 });
-    }
-    const codeRecord = codes[0];
+    const codeRecord = Array.isArray(codes) ? codes[0] : null;
+    const recordType = codeRecord?.invitation_type || 'code';
 
-    // 2. Check expiry
-    if (codeRecord.expiry_date) {
-      const expiry = new Date(codeRecord.expiry_date + 'T23:59:59');
-      if (expiry < new Date()) {
-        return Response.json({ error: 'This invitation code has expired', field: 'inviteCode' }, { status: 400 });
-      }
+    if (
+      !codeRecord ||
+      (isLinkReg && recordType !== 'link') ||
+      (!isLinkReg && recordType === 'link')
+    ) {
+      return Response.json(
+        {
+          error: isLinkReg
+            ? 'This invitation link is not valid. Please request a new link from your school administrator.'
+            : 'Invalid or already used invitation code',
+          field: 'inviteCode',
+          status_reason: 'invalid',
+        },
+        { status: 400 }
+      );
     }
 
-    // 3. Get school from the invitation code
+    // 2. Server-side enforcement of revocation, one-time use, and exact expiration
+    if (codeRecord.used) {
+      return Response.json(
+        {
+          error: isLinkReg
+            ? 'This invitation link has already been used.'
+            : 'Invalid or already used invitation code',
+          field: 'inviteCode',
+          status_reason: 'used',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (codeRecord.revoked) {
+      return Response.json(
+        {
+          error: isLinkReg
+            ? 'This invitation link has been revoked by your school administrator.'
+            : 'Invalid or already used invitation code',
+          field: 'inviteCode',
+          status_reason: 'revoked',
+        },
+        { status: 400 }
+      );
+    }
+
+    if (isExpired(codeRecord)) {
+      return Response.json(
+        {
+          error: isLinkReg
+            ? 'This invitation link has expired. Please ask your school administrator for a new link.'
+            : 'This invitation code has expired',
+          field: 'inviteCode',
+          status_reason: 'expired',
+        },
+        { status: 400 }
+      );
+    }
+
+    // 3. Get school from the invitation record (enforces school association)
     const schools = await base44.asServiceRole.entities.School.filter({ id: codeRecord.school_id });
-    const school = schools[0];
+    const school = Array.isArray(schools) ? schools[0] : null;
     if (!school) {
-      return Response.json({ error: 'School not found for this invitation', field: 'inviteCode' }, { status: 400 });
+      return Response.json(
+        { error: 'School not found for this invitation', field: 'inviteCode', status_reason: 'invalid' },
+        { status: 400 }
+      );
     }
 
     // 4. Check if teacher record already exists for this email in this school
-    const existingTeachers = await base44.asServiceRole.entities.Teacher.filter({ email: user.email, school_id: school.id });
+    const existingTeachers = await base44.asServiceRole.entities.Teacher.filter({
+      email: user.email,
+      school_id: school.id,
+    });
+    const existing = Array.isArray(existingTeachers) ? existingTeachers[0] : null;
+    if (existing && existing.user_id) {
+      return Response.json(
+        { error: 'You are already registered as a teacher in this school', field: 'inviteCode' },
+        { status: 400 }
+      );
+    }
+
+    // 5. Re-verify invitation has not been consumed or revoked concurrently right before consuming
+    const freshCheck = await base44.asServiceRole.entities.InvitationCode.filter({
+      id: codeRecord.id,
+    });
+    const fresh = Array.isArray(freshCheck) ? freshCheck[0] : null;
+    if (!fresh || fresh.used || fresh.revoked || isExpired(fresh)) {
+      return Response.json(
+        {
+          error: fresh?.used
+            ? 'This invitation has already been used.'
+            : fresh?.revoked
+            ? 'This invitation has been revoked.'
+            : 'This invitation has expired.',
+          field: 'inviteCode',
+          status_reason: fresh?.used ? 'used' : fresh?.revoked ? 'revoked' : 'expired',
+        },
+        { status: 400 }
+      );
+    }
+
+    // 6. Consume the invitation (one-time use) before creating/linking teacher record
+    const nowIso = new Date().toISOString();
+    await base44.asServiceRole.entities.InvitationCode.update(codeRecord.id, {
+      used: true,
+      used_by_email: user.email,
+      used_at: nowIso,
+    });
+
+    // 7. Link pre-created HR teacher record or create new teacher record
     let teacher;
-    if (existingTeachers.length > 0) {
-      const existing = existingTeachers[0];
-      // If pre-created during HR hiring (no user_id linked yet), link this user account to it
-      if (!existing.user_id) {
+    try {
+      if (existing) {
         teacher = await base44.asServiceRole.entities.Teacher.update(existing.id, {
           user_id: user.id,
           invitation_code: codeRecord.code,
@@ -59,26 +171,25 @@ export default async function(req: Request): Promise<Response> {
           ...(phone && !existing.phone ? { phone } : {}),
         });
       } else {
-        return Response.json({ error: 'You are already registered as a teacher in this school', field: 'inviteCode' }, { status: 400 });
+        teacher = await base44.asServiceRole.entities.Teacher.create({
+          full_name: teacherName,
+          email: user.email,
+          phone: phone || undefined,
+          school_id: school.id,
+          user_id: user.id,
+          invitation_code: codeRecord.code,
+          status: 'active',
+        });
       }
-    } else {
-      // 5. Create teacher record
-      teacher = await base44.asServiceRole.entities.Teacher.create({
-        full_name: teacherName,
-        email: user.email,
-        phone: phone || undefined,
-        school_id: school.id,
-        user_id: user.id,
-        invitation_code: codeRecord.code,
-        status: 'active',
-      });
+    } catch (teacherErr) {
+      // Roll back invitation consumption if teacher creation/linking failed
+      await base44.asServiceRole.entities.InvitationCode.update(codeRecord.id, {
+        used: false,
+        used_by_email: '',
+        used_at: '',
+      }).catch(() => {});
+      throw teacherErr;
     }
-
-    // 6. Mark invite code as used
-    await base44.asServiceRole.entities.InvitationCode.update(codeRecord.id, {
-      used: true,
-      used_by_email: user.email,
-    });
 
     return Response.json({
       success: true,
@@ -86,7 +197,7 @@ export default async function(req: Request): Promise<Response> {
       school_name: school.name,
       teacher_id: teacher.id,
     });
-  } catch (error) {
-    return Response.json({ error: error.message }, { status: 500 });
+  } catch (error: any) {
+    return Response.json({ error: error?.message || 'Internal server error' }, { status: 500 });
   }
 }
