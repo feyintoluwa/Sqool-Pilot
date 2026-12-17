@@ -1,3 +1,5 @@
+import { readCookieChoice } from "@/lib/cookieConsent";
+
 // Authentication lives on the app subdomain. The marketing domain keeps the
 // landing and information pages, and hands Log in / Create an account over to
 // app.sqoolpilot.com.
@@ -18,7 +20,12 @@ export function isMarketingHost() {
 
 /** App route URL — absolute on the marketing domain, a normal path everywhere else. */
 export function appAuthUrl(path) {
-  return isMarketingHost() ? `${APP_ORIGIN}${path}` : path;
+  if (!isMarketingHost()) return path;
+  const base = `${APP_ORIGIN}${path}`;
+  const choice = readCookieChoice();
+  if (!choice) return base;
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}cc=${choice.accepted ? "1" : "0"}`;
 }
 
 /** Spread into a button/link: react-router `to` in-app, plain `href` across domains. */
