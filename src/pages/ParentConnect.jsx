@@ -237,12 +237,12 @@ export default function ParentConnect() {
         setConnecting(false);
         return;
       }
-      const me = await base44.auth.me();
-      if (!me?.school_id && result?.school_id) {
-        await base44.functions.invoke("claimAppRole", { role: "parent" });
+      const me = await base44.auth.me().catch(() => null);
+      if (!me?.school_id || me?.app_role !== "parent") {
+        await base44.functions.invoke("claimAppRole", { role: "parent" }).catch(() => {});
       }
-      setStep("pending_success");
-      setConnecting(false);
+      // Redirect automatically to the Parent Dashboard where pending approval status is displayed
+      window.location.href = "/parent";
     } catch (err) {
       setError(err?.message || "Could not submit connection request. Try again.");
       setConnecting(false);
