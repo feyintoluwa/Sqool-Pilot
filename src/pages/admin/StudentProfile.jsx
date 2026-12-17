@@ -813,7 +813,7 @@ export default function StudentProfile() {
               className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
             >
               <Icon name="arrow_back" style={{ fontSize: "20px" }} />
-            </Link>
+            </BackLink>
 
             <div className="flex flex-col items-center min-w-0">
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white">
