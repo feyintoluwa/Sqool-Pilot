@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { useParams } from "react-router-dom";
+import BackLink from "@/components/shared/BackLink";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { ArrowLeft, Ban, CheckCircle, RefreshCw, ShieldCheck } from "@/lib/icons";
@@ -56,9 +57,9 @@ export default function PlatformSchoolDetail() {
   if (isError) {
     return (
       <div className="space-y-3">
-        <Link to="/platform/schools" className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
-          <ArrowLeft className="h-3 w-3" /> Schools
-        </Link>
+        <BackLink to="/platform/schools" className="inline-flex items-center gap-1 text-[11px] font-medium text-primary">
+          <ArrowLeft className="h-3 w-3" /> Back
+        </BackLink>
         <div className="border border-destructive/30 bg-destructive/5 p-4">
           <p className="text-sm font-medium text-destructive">This school could not be loaded.</p>
           <p className="mt-1 text-[12px] text-muted-foreground">{error?.message}</p>
@@ -86,9 +87,9 @@ export default function PlatformSchoolDetail() {
 
   return (
     <div className="space-y-4">
-      <Link to="/platform/schools" className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
-        <ArrowLeft className="h-3 w-3" /> Schools
-      </Link>
+      <BackLink to="/platform/schools" className="inline-flex items-center gap-1 text-[11px] font-medium text-primary hover:underline">
+        <ArrowLeft className="h-3 w-3" /> Back
+      </BackLink>
 
       <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-border">
         <div className="min-w-0">
