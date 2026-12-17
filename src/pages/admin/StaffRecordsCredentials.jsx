@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useGoBack } from "@/components/shared/BackLink";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -96,6 +97,7 @@ export default function StaffRecordsCredentials() {
   useStatusBarTint("#0A52D4");
   const { staffId } = useParams();
   const navigate = useNavigate();
+  const goBack = useGoBack("/admin/hr");
   const qc = useQueryClient();
   const { school, schoolLoading } = useSchoolContext();
 
@@ -529,7 +531,7 @@ export default function StaffRecordsCredentials() {
             <div className="flex items-center gap-2">
               <button
                 type="button"
-                onClick={() => navigate(teacher ? `/admin/teachers/${teacher.id}` : "/admin/hr")}
+                onClick={goBack}
                 aria-label="Back to Staff Profile"
                 className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
               >
