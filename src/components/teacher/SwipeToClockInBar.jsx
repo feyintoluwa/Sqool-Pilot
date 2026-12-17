@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SlideToConfirm from "@/components/teacher/SlideToConfirm";
-import { resolveFence } from "@/lib/teacherGeofence";
+import { resolveFence, resolveSchedule } from "@/lib/teacherGeofence";
 import { loadFaceModels } from "@/lib/faceRecognition";
 import { toast } from "sonner";
 
@@ -75,13 +75,14 @@ export default function SwipeToClockInBar() {
   const config = configs.find((c) => c.setup_completed) || configs[0];
   const todayRecord = todayRecords[0];
   const fenceConfig = resolveFence(config, teacherLevel);
+  const schedule = resolveSchedule(config, teacherLevel);
 
   const { accuracy, status, errorMsg, distanceMeters, inFence, bestCoords, start, stop } =
     useGeolocationWatch(fenceConfig);
 
-  const inWindow = config
-    ? (timeToMinutes(config.clock_in_start) === null || currentMinutes >= timeToMinutes(config.clock_in_start)) &&
-      (timeToMinutes(config.clock_in_end) === null || currentMinutes <= timeToMinutes(config.clock_in_end))
+  const inWindow = schedule
+    ? (timeToMinutes(schedule.clock_in_start) === null || currentMinutes >= timeToMinutes(schedule.clock_in_start)) &&
+      (timeToMinutes(schedule.clock_in_end) === null || currentMinutes <= timeToMinutes(schedule.clock_in_end))
     : false;
 
   const faceReady = !!teacher?.reference_photo_url && teacher?.photo_status !== "pending_approval" && teacher?.photo_status !== "rejected";
@@ -153,7 +154,7 @@ export default function SwipeToClockInBar() {
                   <div className="min-w-0">
                     <p className="text-sm font-semibold leading-none truncate">Clock-in is open</p>
                     <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {config?.clock_in_start} – {config?.clock_in_end}
+                      {schedule?.clock_in_start} – {schedule?.clock_in_end}
                     </p>
                   </div>
                 </div>
