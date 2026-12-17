@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import BackLink from "@/components/shared/BackLink";
 import { base44 } from "@/api/base44Client";
 import { Loader2 } from "@/lib/icons";
 import AppLoader from "@/components/shared/AppLoader";
@@ -312,13 +313,13 @@ export default function ParentConnect() {
                 Parent Portal
               </span>
             </Link>
-            <Link
+            <BackLink
               to="/parent"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
             >
               <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
-              <span>Dashboard</span>
-            </Link>
+              <span>Back</span>
+            </BackLink>
           </div>
 
           <div className="flex flex-col gap-1">
