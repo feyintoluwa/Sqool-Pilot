@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
+import BackLink from "@/components/shared/BackLink";
 import LandingNav from "@/components/landing/LandingNav";
 import LandingFooter from "@/components/landing/LandingFooter";
 import { Container, Eyebrow } from "@/components/landing/primitives";
@@ -130,12 +131,12 @@ export default function VacancyDetail() {
             <section className="border-b border-border py-8 sm:py-12">
               <Container>
                 <div className="mb-5">
-                  <Link
+                  <BackLink
                     to={`/careers/${effectiveSlug}`}
                     className="label-mono text-xs text-muted-foreground hover:text-primary transition-colors"
                   >
-                    ← Back to {school?.name || "Careers"}
-                  </Link>
+                    ← Back
+                  </BackLink>
                 </div>
 
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
