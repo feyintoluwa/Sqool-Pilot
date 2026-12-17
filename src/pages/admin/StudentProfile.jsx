@@ -17,6 +17,7 @@ import { canUseFeature } from "@/lib/subscriptionConfig";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import ParentInviteModal from "@/components/admin/ParentInviteModal";
 import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
+import BackLink from "@/components/shared/BackLink";
 import { downloadReportCardPdf } from "@/lib/reportCardPdf";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -743,13 +744,13 @@ export default function StudentProfile() {
           className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex items-center gap-3"
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
         >
-          <Link
+          <BackLink
             to="/admin/students"
             aria-label="Back to Student Directory"
             className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
           >
             <Icon name="arrow_back" style={{ fontSize: "20px" }} />
-          </Link>
+          </BackLink>
           <span className="text-[14px] leading-[20px] font-semibold">Student record</span>
         </header>
         <div className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] p-6 text-center text-[14px] text-[#434654] dark:text-[#C3C6D7]">
@@ -806,7 +807,7 @@ export default function StudentProfile() {
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
         >
           <div className="flex items-center justify-between gap-3">
-            <Link
+            <BackLink
               to={student.is_archived ? "/admin/archive" : "/admin/students"}
               aria-label={student.is_archived ? "Back to School Archive" : "Back to Student Directory"}
               className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
