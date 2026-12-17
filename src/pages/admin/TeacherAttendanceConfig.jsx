@@ -29,9 +29,12 @@ const DEFAULTS = {
   secondary_latitude: "",
   secondary_longitude: "",
   secondary_radius_feet: 492, // 150 m
-  clock_in_start: "07:00",
-  clock_in_end: "10:30",
-  late_after: "08:15",
+  primary_clock_in_start: "07:00",
+  primary_clock_in_end: "10:30",
+  primary_late_after: "08:15",
+  secondary_clock_in_start: "07:00",
+  secondary_clock_in_end: "10:30",
+  secondary_late_after: "08:15",
   enforce_geofence: true,
 };
 
@@ -56,10 +59,14 @@ export default function TeacherAttendanceConfig() {
 
   const availableCampuses = getAvailableCampuses(school?.school_type);
   const [activeFence, setActiveFence] = useState(availableCampuses[0] || "primary");
+  const [activeScheduleLevel, setActiveScheduleLevel] = useState(availableCampuses[0] || "primary");
 
   useEffect(() => {
     if (!availableCampuses.includes(activeFence)) {
       setActiveFence(availableCampuses[0] || "primary");
+    }
+    if (!availableCampuses.includes(activeScheduleLevel)) {
+      setActiveScheduleLevel(availableCampuses[0] || "primary");
     }
   }, [school?.school_type]);
 
@@ -75,6 +82,9 @@ export default function TeacherAttendanceConfig() {
 
   useEffect(() => {
     if (config) {
+      const baseStart = config.clock_in_start ?? "07:00";
+      const baseEnd = config.clock_in_end ?? "10:30";
+      const baseLate = config.late_after ?? "08:15";
       setForm({
         primary_latitude: config.primary_latitude ?? "",
         primary_longitude: config.primary_longitude ?? "",
@@ -82,9 +92,12 @@ export default function TeacherAttendanceConfig() {
         secondary_latitude: config.secondary_latitude ?? "",
         secondary_longitude: config.secondary_longitude ?? "",
         secondary_radius_feet: metersToFeet(config.secondary_radius_meters ?? 150),
-        clock_in_start: config.clock_in_start ?? "07:00",
-        clock_in_end: config.clock_in_end ?? "10:30",
-        late_after: config.late_after ?? "08:15",
+        primary_clock_in_start: config.primary_clock_in_start || baseStart,
+        primary_clock_in_end: config.primary_clock_in_end || baseEnd,
+        primary_late_after: config.primary_late_after || baseLate,
+        secondary_clock_in_start: config.secondary_clock_in_start || baseStart,
+        secondary_clock_in_end: config.secondary_clock_in_end || baseEnd,
+        secondary_late_after: config.secondary_late_after || baseLate,
         enforce_geofence: config.enforce_geofence !== false,
       });
     }
@@ -92,6 +105,7 @@ export default function TeacherAttendanceConfig() {
 
   const saveMutation = useMutation({
     mutationFn: (data) => {
+      const defaultKey = availableCampuses[0] || "primary";
       const payload = {
         school_id: school.id,
         primary_latitude: data.primary_latitude ? parseFloat(data.primary_latitude) : null,
@@ -100,9 +114,19 @@ export default function TeacherAttendanceConfig() {
         secondary_latitude: data.secondary_latitude ? parseFloat(data.secondary_latitude) : null,
         secondary_longitude: data.secondary_longitude ? parseFloat(data.secondary_longitude) : null,
         secondary_radius_meters: feetToMeters(parseInt(data.secondary_radius_feet, 10) || 492),
-        clock_in_start: data.clock_in_start,
-        clock_in_end: data.clock_in_end,
-        late_after: data.late_after,
+        primary_clock_in_start: data.primary_clock_in_start,
+        primary_clock_in_end: data.primary_clock_in_end,
+        primary_late_after: data.primary_late_after,
+        secondary_clock_in_start: data.secondary_clock_in_start,
+        secondary_clock_in_end: data.secondary_clock_in_end,
+        secondary_late_after: data.secondary_late_after,
+        // Keep legacy default fields populated from the first available campus
+        clock_in_start:
+          defaultKey === "secondary" ? data.secondary_clock_in_start : data.primary_clock_in_start,
+        clock_in_end:
+          defaultKey === "secondary" ? data.secondary_clock_in_end : data.primary_clock_in_end,
+        late_after:
+          defaultKey === "secondary" ? data.secondary_late_after : data.primary_late_after,
       };
       return config
         ? base44.entities.AttendanceConfig.update(config.id, payload)
@@ -110,8 +134,18 @@ export default function TeacherAttendanceConfig() {
     },
     onSuccess: (_, variables) => {
       qc.invalidateQueries({ queryKey: ["attendance-config"] });
+      const activeStart =
+        activeScheduleLevel === "secondary"
+          ? variables.secondary_clock_in_start
+          : variables.primary_clock_in_start;
+      const activeEnd =
+        activeScheduleLevel === "secondary"
+          ? variables.secondary_clock_in_end
+          : variables.primary_clock_in_end;
       setSavedSnapshot({
         ...variables,
+        clock_in_start: activeStart,
+        clock_in_end: activeEnd,
         campusLabel: CAMPUS_LABELS[activeFence]?.label || "Primary Campus",
         radiusMeters: feetToMeters(
           parseInt(
@@ -241,67 +275,153 @@ export default function TeacherAttendanceConfig() {
             }}
             className="flex-1 flex flex-col gap-3"
           >
-            {/* Section 1: Clock-In Window */}
+            {/* Section 1: Clock-In Window (Per-Level Daily Schedule) */}
             <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col gap-3">
-              <div className="flex flex-col gap-0.5">
-                <span className={LABEL_CLS}>CLOCK-IN WINDOW</span>
-                <h2
-                  style={FONT_HEADLINE}
-                  className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
-                >
-                  Daily schedule
-                </h2>
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div className="flex flex-col gap-0.5">
+                  <span className={LABEL_CLS}>CLOCK-IN WINDOW</span>
+                  <h2
+                    style={FONT_HEADLINE}
+                    className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                  >
+                    Daily schedule
+                  </h2>
+                </div>
+                {availableCampuses.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeScheduleLevel === "primary") {
+                        setForm((f) => ({
+                          ...f,
+                          secondary_clock_in_start: f.primary_clock_in_start,
+                          secondary_late_after: f.primary_late_after,
+                          secondary_clock_in_end: f.primary_clock_in_end,
+                        }));
+                        toast.info("Copied Primary schedule to Secondary");
+                      } else {
+                        setForm((f) => ({
+                          ...f,
+                          primary_clock_in_start: f.secondary_clock_in_start,
+                          primary_late_after: f.secondary_late_after,
+                          primary_clock_in_end: f.secondary_clock_in_end,
+                        }));
+                        toast.info("Copied Secondary schedule to Primary");
+                      }
+                    }}
+                    className="px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#DBE1FF]/40 rounded-none"
+                  >
+                    Copy to {activeScheduleLevel === "primary" ? "Secondary" : "Primary"}
+                  </button>
+                )}
               </div>
 
-              <div className="grid grid-cols-3 gap-2">
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="clock-opens" className={LABEL_CLS}>
-                    OPENS
-                  </label>
-                  <input
-                    id="clock-opens"
-                    type="time"
-                    value={form.clock_in_start}
-                    onChange={(e) => setForm((f) => ({ ...f, clock_in_start: e.target.value }))}
-                    style={FONT_MONO}
-                    className={INPUT_MONO_CLS}
-                  />
+              {availableCampuses.length > 1 && (
+                <div
+                  className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+                  role="tablist"
+                  aria-label="Select school level schedule"
+                >
+                  {fenceTabs.map((tab) => {
+                    const selected = activeScheduleLevel === tab.key;
+                    return (
+                      <button
+                        key={tab.key}
+                        type="button"
+                        role="tab"
+                        aria-selected={selected}
+                        onClick={() => setActiveScheduleLevel(tab.key)}
+                        className={`py-2 px-3 text-[12px] font-semibold uppercase tracking-[0.5px] rounded-none transition-colors duration-100 ${
+                          selected
+                            ? "bg-[#0A52D4] text-white"
+                            : "bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                        }`}
+                      >
+                        {tab.short} Schedule
+                      </button>
+                    );
+                  })}
                 </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="clock-late" className={LABEL_CLS}>
-                    LATE AFTER
-                  </label>
-                  <input
-                    id="clock-late"
-                    type="time"
-                    value={form.late_after}
-                    onChange={(e) => setForm((f) => ({ ...f, late_after: e.target.value }))}
-                    style={FONT_MONO}
-                    className={INPUT_MONO_CLS}
-                  />
-                </div>
-                <div className="flex flex-col gap-1">
-                  <label htmlFor="clock-closes" className={LABEL_CLS}>
-                    CLOSES
-                  </label>
-                  <input
-                    id="clock-closes"
-                    type="time"
-                    value={form.clock_in_end}
-                    onChange={(e) => setForm((f) => ({ ...f, clock_in_end: e.target.value }))}
-                    style={FONT_MONO}
-                    className={INPUT_MONO_CLS}
-                  />
-                </div>
-              </div>
+              )}
+
+              {(() => {
+                const startKey =
+                  activeScheduleLevel === "secondary"
+                    ? "secondary_clock_in_start"
+                    : "primary_clock_in_start";
+                const lateKey =
+                  activeScheduleLevel === "secondary"
+                    ? "secondary_late_after"
+                    : "primary_late_after";
+                const endKey =
+                  activeScheduleLevel === "secondary"
+                    ? "secondary_clock_in_end"
+                    : "primary_clock_in_end";
+                return (
+                  <div className="grid grid-cols-3 gap-2">
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="clock-opens" className={LABEL_CLS}>
+                        OPENS
+                      </label>
+                      <input
+                        id="clock-opens"
+                        type="time"
+                        value={form[startKey]}
+                        onChange={(e) => setForm((f) => ({ ...f, [startKey]: e.target.value }))}
+                        style={FONT_MONO}
+                        className={INPUT_MONO_CLS}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="clock-late" className={LABEL_CLS}>
+                        LATE AFTER
+                      </label>
+                      <input
+                        id="clock-late"
+                        type="time"
+                        value={form[lateKey]}
+                        onChange={(e) => setForm((f) => ({ ...f, [lateKey]: e.target.value }))}
+                        style={FONT_MONO}
+                        className={INPUT_MONO_CLS}
+                      />
+                    </div>
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="clock-closes" className={LABEL_CLS}>
+                        CLOSES
+                      </label>
+                      <input
+                        id="clock-closes"
+                        type="time"
+                        value={form[endKey]}
+                        onChange={(e) => setForm((f) => ({ ...f, [endKey]: e.target.value }))}
+                        style={FONT_MONO}
+                        className={INPUT_MONO_CLS}
+                      />
+                    </div>
+                  </div>
+                );
+              })()}
 
               {/* Live Window Summary Strip */}
-              <div className="p-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] flex items-center gap-2 rounded-none">
-                <Icon name="schedule" className="text-[#0A52D4] shrink-0" style={{ fontSize: "16px" }} />
-                <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] tabular-nums">
-                  On-time {form.clock_in_start || "07:00"}–{form.late_after || "08:15"} · Late{" "}
-                  {form.late_after || "08:15"}–{form.clock_in_end || "10:30"}
-                </span>
+              <div className="p-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] flex flex-col gap-1.5 rounded-none">
+                {availableCampuses.map((lvl) => {
+                  const s = lvl === "secondary" ? form.secondary_clock_in_start : form.primary_clock_in_start;
+                  const l = lvl === "secondary" ? form.secondary_late_after : form.primary_late_after;
+                  const e = lvl === "secondary" ? form.secondary_clock_in_end : form.primary_clock_in_end;
+                  return (
+                    <div key={lvl} className="flex items-center gap-2">
+                      <Icon name="schedule" className="text-[#0A52D4] shrink-0" style={{ fontSize: "16px" }} />
+                      <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                        {availableCampuses.length > 1 && (
+                          <strong className="text-[#191B23] dark:text-[#E1E2ED] mr-1.5">
+                            {CAMPUS_LABELS[lvl]?.short}:
+                          </strong>
+                        )}
+                        On-time {s || "07:00"}–{l || "08:15"} · Late {l || "08:15"}–{e || "10:30"}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </section>
 
