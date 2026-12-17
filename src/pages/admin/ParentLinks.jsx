@@ -414,7 +414,7 @@ export default function ParentLinks() {
             >
               <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
               <span>Back</span>
-            </Link>
+            </BackLink>
           </div>
 
           <div className="flex flex-col gap-1">
