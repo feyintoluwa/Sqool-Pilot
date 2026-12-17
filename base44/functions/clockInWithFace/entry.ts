@@ -137,6 +137,29 @@ const resolveFence = (config: any, level: string | null) => {
   return null;
 };
 
+const resolveSchedule = (config: any, level: string | null) => {
+  if (!config) return { clock_in_start: '', clock_in_end: '', late_after: '' };
+  if (level === 'primary') {
+    return {
+      clock_in_start: config.primary_clock_in_start || config.clock_in_start || '',
+      clock_in_end: config.primary_clock_in_end || config.clock_in_end || '',
+      late_after: config.primary_late_after || config.late_after || '',
+    };
+  }
+  if (level === 'secondary') {
+    return {
+      clock_in_start: config.secondary_clock_in_start || config.clock_in_start || '',
+      clock_in_end: config.secondary_clock_in_end || config.clock_in_end || '',
+      late_after: config.secondary_late_after || config.late_after || '',
+    };
+  }
+  return {
+    clock_in_start: config.clock_in_start || '',
+    clock_in_end: config.clock_in_end || '',
+    late_after: config.late_after || '',
+  };
+};
+
 const resolveLevel = async (base44: any, teacher: any) => {
   if (teacher.level === 'primary' || teacher.level === 'secondary') return teacher.level;
   const classes = await base44.asServiceRole.entities.Class.filter({ school_id: teacher.school_id });
@@ -231,8 +254,10 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Attendance is not set up by your school yet.', code: 'no_config' }, { status: 409 });
     }
 
-    const start = minutesOf(config.clock_in_start);
-    const end = minutesOf(config.clock_in_end);
+    const level = await resolveLevel(base44, teacher);
+    const schedule = resolveSchedule(config, level);
+    const start = minutesOf(schedule.clock_in_start);
+    const end = minutesOf(schedule.clock_in_end);
     if ((start !== null && now.minutes < start) || (end !== null && now.minutes > end)) {
       return Response.json({ error: 'The clock-in window has closed.', code: 'window_closed' }, { status: 403 });
     }
@@ -252,7 +277,6 @@ export default async function (req: Request): Promise<Response> {
     }
 
     // Location is checked here too, against the campus fence for this teacher.
-    const level = await resolveLevel(base44, teacher);
     const fence = resolveFence(config, level);
     if (!fence) {
       return Response.json(
@@ -433,7 +457,7 @@ export default async function (req: Request): Promise<Response> {
         .catch((e: any) => console.warn(`Challenge capture hash not stored: ${e.message}`));
     }
 
-    const lateAfter = minutesOf(config.late_after);
+    const lateAfter = minutesOf(schedule.late_after);
     const attendanceStatus = lateAfter !== null && now.minutes > lateAfter ? 'late' : 'on_time';
 
     const record = await base44.asServiceRole.entities.TeacherAttendance.create({
