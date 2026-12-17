@@ -60,12 +60,30 @@ export default async function(req: Request): Promise<Response> {
         return Response.json({ status: 'approved', message: 'Teacher was already clocked in' });
       }
 
-      // Determine on_time vs late based on the requested time
-      const configs = await base44.asServiceRole.entities.AttendanceConfig.filter({ school_id: approval.school_id });
+      // Determine on_time vs late based on the teacher's level schedule
+      const [configs, teachers] = await Promise.all([
+        base44.asServiceRole.entities.AttendanceConfig.filter({ school_id: approval.school_id }),
+        base44.asServiceRole.entities.Teacher.filter({ id: approval.teacher_id }).catch(() => []),
+      ]);
       const config = configs[0];
+      const teacherRec = teachers?.[0];
+      let teacherLevel = teacherRec?.level === 'primary' || teacherRec?.level === 'secondary' ? teacherRec.level : null;
+      if (!teacherLevel && approval.teacher_id) {
+        const classes = await base44.asServiceRole.entities.Class.filter({ school_id: approval.school_id }).catch(() => []);
+        const mine = (classes || []).find(
+          (c) => c.teacher_id === approval.teacher_id || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(approval.teacher_id))
+        );
+        teacherLevel = mine?.level || null;
+      }
+      const effectiveLateAfter =
+        teacherLevel === 'primary'
+          ? config?.primary_late_after || config?.late_after
+          : teacherLevel === 'secondary'
+            ? config?.secondary_late_after || config?.late_after
+            : config?.late_after;
       let attendanceStatus = 'on_time';
-      if (config?.late_after) {
-        const [lh, lm] = config.late_after.split(':').map(Number);
+      if (effectiveLateAfter && approval.requested_time) {
+        const [lh, lm] = effectiveLateAfter.split(':').map(Number);
         const [rh, rm] = approval.requested_time.split(':').map(Number);
         const lateMinutes = lh * 60 + lm;
         const reqMinutes = rh * 60 + rm;
