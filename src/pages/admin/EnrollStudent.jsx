@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import BackLink from "@/components/shared/BackLink";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
@@ -184,13 +185,13 @@ export default function EnrollStudent() {
               Administration
             </span>
           </div>
-          <Link
+          <BackLink
             to="/admin/students"
             className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
           >
             <Icon name="arrow_back" style={{ fontSize: "16px" }} />
-            <span>Students</span>
-          </Link>
+            <span>Back</span>
+          </BackLink>
         </div>
 
         <div className="flex flex-col gap-1">
