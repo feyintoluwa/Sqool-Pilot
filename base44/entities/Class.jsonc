@@ -34,6 +34,11 @@
       "type": "boolean",
       "description": "Explicit override indicating whether this class is Senior Secondary and uses department-based subject allocation. When unset, inferred from Senior Secondary class naming (SS1-SS3 / SSS1-SSS3)."
     },
+    "is_graduating_class": {
+      "type": "boolean",
+      "default": false,
+      "description": "Marks this class as a final graduating class whose active students are automatically graduated and archived when an academic year is closed/archived."
+    },
     "capacity": {
       "type": "number",
       "default": 30
