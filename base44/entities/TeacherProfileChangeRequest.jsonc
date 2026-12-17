@@ -58,6 +58,11 @@
     "review_note": {
       "type": "string",
       "description": "Optional approval or rejection note from the School Admin"
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 1000,
+      "description": "Optional free-form note"
     }
   },
   "required": [
