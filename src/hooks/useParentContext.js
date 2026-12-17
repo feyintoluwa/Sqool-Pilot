@@ -18,16 +18,19 @@ async function resolveParentContext(user) {
   const parentLinks = await base44.entities.ParentStudentLink.filter({
     parent_email: user.email.toLowerCase().trim(),
   });
+  const linksList = Array.isArray(parentLinks) ? parentLinks : parentLinks?.items || [];
 
-  if (parentLinks.length === 0) {
-    return { schoolId: null, linkedStudents: [], links: [] };
+  if (linksList.length === 0) {
+    return { schoolId: null, linkedStudents: [], links: [], pendingLinks: [] };
   }
 
-  const derivedSchoolId = user.school_id || parentLinks[0]?.school_id || null;
-  const studentIds = [...new Set(parentLinks.map((l) => l.student_id).filter(Boolean))];
+  const derivedSchoolId = user.school_id || linksList[0]?.school_id || null;
+  const pendingLinks = linksList.filter((l) => l.status === "pending");
+  const approvedLinks = linksList.filter((l) => !l.status || l.status === "approved");
+  const studentIds = [...new Set(approvedLinks.map((l) => l.student_id).filter(Boolean))];
 
   if (studentIds.length === 0) {
-    return { schoolId: derivedSchoolId, linkedStudents: [], links: parentLinks };
+    return { schoolId: derivedSchoolId, linkedStudents: [], links: linksList, pendingLinks };
   }
 
   // One batched read for every linked child, then restore the link order
@@ -39,7 +42,7 @@ async function resolveParentContext(user) {
   const byId = new Map(studentRecords.map((s) => [s.id, s]));
   const validated = studentIds.map((id) => byId.get(id)).filter(Boolean);
 
-  return { schoolId: derivedSchoolId, linkedStudents: validated, links: parentLinks };
+  return { schoolId: derivedSchoolId, linkedStudents: validated, links: linksList, pendingLinks };
 }
 
 export function useParentContext() {
@@ -59,6 +62,7 @@ export function useParentContext() {
     schoolId: data?.schoolId ?? null,
     linkedStudents: data?.linkedStudents ?? [],
     links: data?.links ?? [],
+    pendingLinks: data?.pendingLinks ?? [],
     loading: !!user && isLoading,
     reload: refetch,
   };
