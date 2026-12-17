@@ -10,7 +10,7 @@ import { archiveAndDelete } from "@/lib/recycleBin";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
-import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
+import CloseAcademicYearDialog from "@/components/admin/CloseAcademicYearDialog";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -546,26 +546,32 @@ export default function AcademicYears() {
                       )}
 
                       {!yr.is_current && (
-                        <>
-                          <button
-                            type="button"
-                            disabled={setCurrentYearMutation.isPending}
-                            onClick={() => setCurrentYearMutation.mutate(yr.id)}
-                            className="px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#282A32] text-[#003CA4] dark:text-[#B4C5FF] text-[11px] font-semibold rounded-none hover:bg-[#DBE1FF]/40"
-                          >
-                            Set active
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setArchiveYear(yr)}
-                            title="Archive to School Archive"
-                            aria-label={`Archive ${yr.name}`}
-                            className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4] flex items-center justify-center rounded-none"
-                          >
-                            <Icon name="inventory_2" style={{ fontSize: "15px" }} />
-                          </button>
-                        </>
+                        <button
+                          type="button"
+                          disabled={setCurrentYearMutation.isPending}
+                          onClick={() => setCurrentYearMutation.mutate(yr.id)}
+                          className="px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#282A32] text-[#003CA4] dark:text-[#B4C5FF] text-[11px] font-semibold rounded-none hover:bg-[#DBE1FF]/40"
+                        >
+                          Set active
+                        </button>
                       )}
+
+                      <button
+                        type="button"
+                        onClick={() => setArchiveYear(yr)}
+                        title={
+                          yr.is_current
+                            ? "Close academic year, graduate final class & archive"
+                            : "Archive academic year & graduate final class"
+                        }
+                        aria-label={`Close and archive ${yr.name}`}
+                        className="px-2 py-1 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4] hover:border-[#0A52D4] inline-flex items-center gap-1 text-[11px] font-semibold rounded-none"
+                      >
+                        <Icon name="inventory_2" style={{ fontSize: "14px" }} />
+                        <span className="hidden sm:inline">
+                          {yr.is_current ? "End & Archive" : "Archive"}
+                        </span>
+                      </button>
 
                       <button
                         type="button"
@@ -843,16 +849,16 @@ export default function AcademicYears() {
         }}
       />
 
-      <ArchiveRecordDialog
+      <CloseAcademicYearDialog
         open={!!archiveYear}
         onClose={() => setArchiveYear(null)}
         schoolId={school?.id}
-        recordType="academic_year"
-        recordIds={archiveYear?.id ? [archiveYear.id] : []}
-        recordLabel={archiveYear?.name || "Academic year"}
-        onArchived={() => {
+        academicYear={archiveYear}
+        onCompleted={() => {
           qc.invalidateQueries({ queryKey: ["academic-years"] });
           qc.invalidateQueries({ queryKey: ["current-academic-year"] });
+          qc.invalidateQueries({ queryKey: ["students"] });
+          qc.invalidateQueries({ queryKey: ["school-archive"] });
         }}
       />
     </div>
