@@ -451,6 +451,7 @@ export default async function (req: Request): Promise<Response> {
           subtitle: [s.admission_number, classMap.get(s.class_id), s.department].filter(Boolean).join(' · '),
           class_id: s.class_id || '',
           class_name: classMap.get(s.class_id) || '',
+          student_status: s.status || '',
           previous_status: s.archived_previous_status || s.status || 'active',
           archived_at: s.archived_at || s.updated_date || s.created_date || '',
           archived_by: s.archived_by || 'School Admin',
@@ -561,6 +562,92 @@ export default async function (req: Request): Promise<Response> {
       });
     }
 
+    if (action === 'preview_academic_year_close') {
+      const academicYearId = String(body.academic_year_id || '').trim();
+      if (!academicYearId) {
+        return Response.json({ error: 'academic_year_id is required' }, { status: 400 });
+      }
+
+      const [yearRows, classes, students] = await Promise.all([
+        svc.entities.AcademicYear.filter({ id: academicYearId, school_id: schoolId }).then(toArray).catch(() => []),
+        svc.entities.Class.filter({ school_id: schoolId }).then(toArray).catch(() => []),
+        svc.entities.Student.filter({ school_id: schoolId }).then(toArray).catch(() => []),
+      ]);
+
+      const year = yearRows[0];
+      if (!year) {
+        return Response.json({ error: 'Academic year not found in this school' }, { status: 404 });
+      }
+
+      const graduatingClasses = classes.filter((c: any) => c.is_graduating_class === true);
+      const graduatingClassIds = new Set(graduatingClasses.map((c: any) => c.id));
+      const classMap = new Map(classes.map((c: any) => [c.id, c.name || '']));
+
+      const toGraduate: any[] = [];
+      const skippedStudents: any[] = [];
+      let continuingCount = 0;
+
+      for (const s of students) {
+        if (graduatingClassIds.has(s.class_id)) {
+          if (s.is_archived === true || s.status === 'graduated') {
+            skippedStudents.push({
+              id: s.id,
+              full_name: s.full_name || 'Student',
+              admission_number: s.admission_number || '',
+              class_name: classMap.get(s.class_id) || '',
+              reason:
+                s.status === 'graduated' && s.is_archived
+                  ? 'Already graduated and archived'
+                  : s.is_archived
+                  ? 'Already archived'
+                  : 'Already marked graduated',
+            });
+          } else if (s.status && s.status !== 'active') {
+            skippedStudents.push({
+              id: s.id,
+              full_name: s.full_name || 'Student',
+              admission_number: s.admission_number || '',
+              class_name: classMap.get(s.class_id) || '',
+              reason: `Status is "${s.status}" (not active)`,
+            });
+          } else {
+            toGraduate.push({
+              id: s.id,
+              full_name: s.full_name || 'Student',
+              admission_number: s.admission_number || '',
+              class_id: s.class_id || '',
+              class_name: classMap.get(s.class_id) || '',
+              department: s.department || '',
+            });
+          }
+        } else if (!s.is_archived && (!s.status || s.status === 'active')) {
+          continuingCount += 1;
+        }
+      }
+
+      toGraduate.sort((a, b) =>
+        `${a.class_name} ${a.full_name}`.localeCompare(`${b.class_name} ${b.full_name}`)
+      );
+
+      return Response.json({
+        year: {
+          id: year.id,
+          name: year.name || 'Academic Year',
+          is_current: !!year.is_current,
+          is_archived: !!year.is_archived,
+        },
+        has_graduating_class: graduatingClasses.length > 0,
+        graduating_classes: graduatingClasses.map((c: any) => ({
+          id: c.id,
+          name: c.name || '',
+          level: c.level || '',
+        })),
+        to_graduate: toGraduate,
+        skipped_students: skippedStudents,
+        continuing_count: continuingCount,
+      });
+    }
+
     if (action === 'archive') {
       const recordType = String(body.record_type || '').trim();
       const recordIds: string[] = Array.isArray(body.record_ids)
@@ -569,6 +656,8 @@ export default async function (req: Request): Promise<Response> {
         ? [String(body.record_id).trim()]
         : [];
       const reason = String(body.reason || '').trim().slice(0, 500);
+      const closeCurrent = body.close_current === true;
+      const skipGraduation = body.skip_graduation === true;
 
       if (!recordType || recordIds.length === 0) {
         return Response.json({ error: 'record_type and record_ids are required' }, { status: 400 });
@@ -592,6 +681,7 @@ export default async function (req: Request): Promise<Response> {
       let archivedCount = 0;
       const skipped: { id: string; reason: string }[] = [];
       const offboardingSummaries: any[] = [];
+      let graduationSummary: any = null;
 
       for (const id of recordIds) {
         const rows = toArray(await entity.filter({ id, school_id: schoolId }).catch(() => []));
@@ -600,7 +690,7 @@ export default async function (req: Request): Promise<Response> {
           skipped.push({ id, reason: 'Record not found in this school' });
           continue;
         }
-        if (recordType === 'academic_year' && rec.is_current) {
+        if (recordType === 'academic_year' && rec.is_current && !closeCurrent) {
           skipped.push({ id, reason: 'Cannot archive the currently active academic year' });
           continue;
         }
@@ -615,6 +705,9 @@ export default async function (req: Request): Promise<Response> {
           archived_by: actorLabel,
           archived_reason: reason,
         };
+        if (recordType === 'academic_year' && rec.is_current && closeCurrent) {
+          patch.is_current = false;
+        }
         if (recordType !== 'academic_year') {
           patch.archived_academic_year = academicYearLabel;
         }
@@ -644,12 +737,116 @@ export default async function (req: Request): Promise<Response> {
           await entity.update(rec.id, patch);
         }
         archivedCount += 1;
+
+        // Automatically graduate and archive active students in configured graduating classes
+        // when closing/archiving an academic year (idempotent; preserves all historical records)
+        if (recordType === 'academic_year' && !skipGraduation) {
+          const [classes, students] = await Promise.all([
+            svc.entities.Class.filter({ school_id: schoolId }).then(toArray).catch(() => []),
+            svc.entities.Student.filter({ school_id: schoolId }).then(toArray).catch(() => []),
+          ]);
+          const graduatingClasses = classes.filter((c: any) => c.is_graduating_class === true);
+          const graduatingClassIds = new Set(graduatingClasses.map((c: any) => c.id));
+          const classMap = new Map(classes.map((c: any) => [c.id, c.name || '']));
+
+          const graduatedStudents: any[] = [];
+          const skippedStudents: any[] = [];
+          const graduationErrors: any[] = [];
+          let continuingCount = 0;
+
+          if (graduatingClasses.length > 0) {
+            const yearName = rec.name || academicYearLabel;
+            const gradReason = reason
+              ? `Graduated (${yearName}) — ${reason}`
+              : `Graduated at end of ${yearName} academic year`;
+
+            for (const s of students) {
+              if (!graduatingClassIds.has(s.class_id)) {
+                if (!s.is_archived && (!s.status || s.status === 'active')) {
+                  continuingCount += 1;
+                }
+                continue;
+              }
+              if (s.is_archived === true || s.status === 'graduated') {
+                skippedStudents.push({
+                  id: s.id,
+                  full_name: s.full_name || 'Student',
+                  admission_number: s.admission_number || '',
+                  class_name: classMap.get(s.class_id) || '',
+                  reason:
+                    s.status === 'graduated' && s.is_archived
+                      ? 'Already graduated and archived'
+                      : s.is_archived
+                      ? 'Already archived'
+                      : 'Already marked graduated',
+                });
+                continue;
+              }
+              if (s.status && s.status !== 'active') {
+                skippedStudents.push({
+                  id: s.id,
+                  full_name: s.full_name || 'Student',
+                  admission_number: s.admission_number || '',
+                  class_name: classMap.get(s.class_id) || '',
+                  reason: `Status is "${s.status}" (not active)`,
+                });
+                continue;
+              }
+              try {
+                await svc.entities.Student.update(s.id, {
+                  status: 'graduated',
+                  is_archived: true,
+                  archived_previous_status: s.status || 'active',
+                  archived_at: now,
+                  archived_by: actorLabel,
+                  archived_reason: gradReason,
+                  archived_academic_year: yearName,
+                });
+                graduatedStudents.push({
+                  id: s.id,
+                  full_name: s.full_name || 'Student',
+                  admission_number: s.admission_number || '',
+                  class_name: classMap.get(s.class_id) || '',
+                });
+              } catch (err: any) {
+                graduationErrors.push({
+                  id: s.id,
+                  full_name: s.full_name || 'Student',
+                  admission_number: s.admission_number || '',
+                  error: err?.message || 'Failed to update student record',
+                });
+              }
+            }
+          } else {
+            continuingCount = students.filter(
+              (s: any) => !s.is_archived && (!s.status || s.status === 'active')
+            ).length;
+          }
+
+          graduationSummary = {
+            academic_year: rec.name || academicYearLabel,
+            has_graduating_class: graduatingClasses.length > 0,
+            graduating_classes: graduatingClasses.map((c: any) => ({
+              id: c.id,
+              name: c.name || '',
+            })),
+            graduated_count: graduatedStudents.length,
+            graduated_students: graduatedStudents,
+            skipped_students: skippedStudents,
+            errors: graduationErrors,
+            continuing_count: continuingCount,
+          };
+        }
       }
 
       if (archivedCount > 0) {
         const extra =
           recordType === 'teacher' && offboardingSummaries.length > 0
             ? ` (Departure: ${departureDate}; removed from ${offboardingSummaries.reduce((s, x) => s + x.removed_classes, 0)} class(es) and ${offboardingSummaries.reduce((s, x) => s + x.removed_timetable_slots, 0)} timetable slot(s))`
+            : recordType === 'academic_year' && graduationSummary
+            ? graduationSummary.has_graduating_class
+              ? ` (Graduated & archived ${graduationSummary.graduated_count} student(s) from ${graduationSummary.graduating_classes.map((c: any) => c.name).join(', ')}; skipped ${graduationSummary.skipped_students.length}; errors ${graduationSummary.errors.length})`
+              : ' (No graduating class configured; no students auto-graduated)'
             : '';
         await svc.entities.AuditLog.create({
           school_id: schoolId,
@@ -665,6 +862,7 @@ export default async function (req: Request): Promise<Response> {
         archived_count: archivedCount,
         skipped,
         offboarding: offboardingSummaries,
+        graduation: graduationSummary,
       });
     }
 
@@ -726,6 +924,13 @@ export default async function (req: Request): Promise<Response> {
         const prev = record.archived_previous_status;
         patch.status = prev && prev !== 'inactive' ? prev : 'active';
         patch.archived_account_action = '';
+      } else if (recordType === 'student') {
+        const prev = record.archived_previous_status;
+        if (prev) {
+          patch.status = prev;
+        } else if (record.status === 'graduated') {
+          patch.status = 'active';
+        }
       } else if (record.archived_previous_status && recordType !== 'academic_year' && recordType !== 'notice') {
         patch.status = record.archived_previous_status;
       }
