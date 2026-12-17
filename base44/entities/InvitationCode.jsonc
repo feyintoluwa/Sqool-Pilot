@@ -22,6 +22,15 @@
       "default": "teacher",
       "description": "Role this invitation grants"
     },
+    "invitation_type": {
+      "type": "string",
+      "enum": [
+        "code",
+        "link"
+      ],
+      "default": "code",
+      "description": "Whether this is a manual invitation code or a temporary registration link"
+    },
     "teacher_name": {
       "type": "string",
       "description": "Optional teacher name pre-filled by admin when generating the code"
@@ -31,14 +40,42 @@
       "format": "date",
       "description": "Optional date when this code expires"
     },
+    "expires_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Exact ISO-8601 expiration timestamp for temporary registration links"
+    },
+    "revoked": {
+      "type": "boolean",
+      "default": false,
+      "description": "Whether this invitation has been revoked by an administrator"
+    },
+    "revoked_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when the invitation was revoked"
+    },
+    "revoked_by": {
+      "type": "string",
+      "description": "Administrator who revoked this invitation"
+    },
     "used": {
       "type": "boolean",
       "default": false,
       "description": "Whether the code has been used"
     },
+    "used_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "Timestamp when this invitation was redeemed"
+    },
     "used_by_email": {
       "type": "string",
       "description": "Email of the teacher who used this code"
+    },
+    "created_by": {
+      "type": "string",
+      "description": "Administrator who created this invitation"
     },
     "label": {
       "type": "string",
