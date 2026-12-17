@@ -21,6 +21,7 @@ import PullToRefresh from "@/components/shared/PullToRefresh";
 import TeacherForm from "@/components/teachers/TeacherForm";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
+import BackLink from "@/components/shared/BackLink";
 import PendingProfileApprovals from "@/components/admin/PendingProfileApprovals";
 import PromoteTeacherDialog from "@/components/admin-mgmt/PromoteTeacherDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
@@ -479,13 +480,13 @@ export default function TeacherProfile() {
           className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex items-center gap-2"
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
         >
-          <Link
+          <BackLink
             to="/admin/teachers"
             aria-label="Back to Staff Directory"
             className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
           >
             <Icon name="arrow_back" style={{ fontSize: "20px" }} />
-          </Link>
+          </BackLink>
           <span
             style={FONT_HEADLINE}
             className="text-[16px] leading-[22px] font-semibold text-white"
@@ -1310,13 +1311,13 @@ export default function TeacherProfile() {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-2">
-              <Link
+              <BackLink
                 to={teacher.is_archived ? "/admin/archive" : "/admin/teachers"}
                 aria-label={teacher.is_archived ? "Back to School Archive" : "Back to Staff Directory"}
                 className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white shrink-0"
               >
                 <Icon name="arrow_back" style={{ fontSize: "20px" }} />
-              </Link>
+              </BackLink>
               <span
                 style={FONT_HEADLINE}
                 className="text-[16px] leading-[22px] font-semibold text-white"
