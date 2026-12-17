@@ -479,6 +479,11 @@ export default function SchoolArchive() {
                           )}
                         </div>
                         <div className="flex items-center gap-1.5 shrink-0">
+                          {rec.record_type === "student" && rec.student_status === "graduated" && (
+                            <span className="px-2 py-1 text-[10px] leading-[14px] uppercase tracking-[0.5px] font-semibold rounded-none shrink-0 bg-[#DCFCE7] text-[#14532D] dark:bg-[#14532D]/40 dark:text-[#86EFAC]">
+                              Graduated
+                            </span>
+                          )}
                           <span
                             className={`px-2 py-1 text-[10px] leading-[14px] uppercase tracking-[0.5px] font-semibold rounded-none shrink-0 ${meta.badge}`}
                           >
