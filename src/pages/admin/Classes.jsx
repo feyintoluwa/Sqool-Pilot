@@ -82,6 +82,7 @@ export default function Classes() {
     teacher_ids: [],
     level: "primary",
     uses_departments: undefined,
+    is_graduating_class: false,
     capacity: 30,
   });
   const [confirmDelete, setConfirmDelete] = useState(null);
@@ -92,6 +93,7 @@ export default function Classes() {
     name: "",
     level: "primary",
     uses_departments: undefined,
+    is_graduating_class: false,
     capacity: 30,
   });
   const [mismatchConfirm, setMismatchConfirm] = useState(null);
@@ -175,6 +177,7 @@ export default function Classes() {
         teacher_ids: [],
         level: "primary",
         uses_departments: undefined,
+        is_graduating_class: false,
         capacity: 30,
       });
       toast.success("Class created");
@@ -568,7 +571,7 @@ export default function Classes() {
                           </span>
                         </div>
                         <div className="flex flex-col gap-0.5 min-w-0 flex-1">
-                          <div className="flex items-center gap-2 min-w-0">
+                          <div className="flex items-center gap-2 min-w-0 flex-wrap">
                             <span
                               style={FONT_HEADLINE}
                               className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
@@ -581,6 +584,11 @@ export default function Classes() {
                             >
                               {studentCount}/{capacity}
                             </span>
+                            {cls.is_graduating_class && (
+                              <span className="px-1.5 py-0.5 bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] text-[10px] leading-[14px] tracking-[0.5px] font-semibold uppercase rounded-none shrink-0">
+                                Graduating
+                              </span>
+                            )}
                           </div>
                           <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7] truncate">
                             {teacherLabel} · {studentCount}{" "}
@@ -627,6 +635,7 @@ export default function Classes() {
                               name: cls.name,
                               level: cls.level || "primary",
                               uses_departments: cls.uses_departments,
+                              is_graduating_class: cls.is_graduating_class === true,
                               capacity: cls.capacity || 30,
                             });
                           }}
@@ -764,6 +773,24 @@ export default function Classes() {
                   <span>Senior Secondary class (uses Science / Arts / Commercial departments)</span>
                 </label>
               )}
+              <label className="flex items-start gap-2.5 text-sm cursor-pointer pt-1 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-2.5">
+                <input
+                  type="checkbox"
+                  checked={editForm.is_graduating_class === true}
+                  onChange={(e) =>
+                    setEditForm({ ...editForm, is_graduating_class: e.target.checked })
+                  }
+                  className="h-4 w-4 mt-0.5 shrink-0"
+                />
+                <span className="flex flex-col">
+                  <span className="font-semibold text-[13px] text-[#191B23] dark:text-[#E1E2ED]">
+                    Final graduating class
+                  </span>
+                  <span className="text-[11px] leading-[15px] text-[#434654] dark:text-[#C3C6D7]">
+                    Active students in this class will be automatically graduated and moved to School Archive when an academic year is archived.
+                  </span>
+                </span>
+              </label>
               <div>
                 <Label>Capacity</Label>
                 <Input
@@ -795,6 +822,7 @@ export default function Classes() {
                         level: editForm.level,
                         uses_departments:
                           editForm.level === "primary" ? false : editForm.uses_departments,
+                        is_graduating_class: editForm.is_graduating_class === true,
                         capacity:
                           editForm.capacity === "" || !editForm.capacity ? 30 : editForm.capacity,
                       },
@@ -877,6 +905,24 @@ export default function Classes() {
                   <span>Senior Secondary class (uses Science / Arts / Commercial departments)</span>
                 </label>
               )}
+              <label className="flex items-start gap-2.5 text-sm cursor-pointer pt-1 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-2.5">
+                <input
+                  type="checkbox"
+                  checked={form.is_graduating_class === true}
+                  onChange={(e) =>
+                    setForm({ ...form, is_graduating_class: e.target.checked })
+                  }
+                  className="h-4 w-4 mt-0.5 shrink-0"
+                />
+                <span className="flex flex-col">
+                  <span className="font-semibold text-[13px] text-[#191B23] dark:text-[#E1E2ED]">
+                    Final graduating class
+                  </span>
+                  <span className="text-[11px] leading-[15px] text-[#434654] dark:text-[#C3C6D7]">
+                    Active students in this class will be automatically graduated and moved to School Archive when an academic year is archived.
+                  </span>
+                </span>
+              </label>
               <div>
                 <Label>
                   Assign Teachers{" "}
