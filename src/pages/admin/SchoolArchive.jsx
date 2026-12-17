@@ -116,6 +116,7 @@ export default function SchoolArchive() {
       const hay = [
         r.title,
         r.subtitle,
+        r.student_status,
         r.archived_by,
         r.archived_reason,
         r.academic_year,
