@@ -1,5 +1,6 @@
 import { useNavigate, useLocation } from "react-router-dom";
 import { ChevronLeft } from "@/lib/icons";
+import { useGoBack } from "@/components/shared/BackLink";
 
 // Root paths that should NOT show a back button
 const ROOT_PATHS = [
@@ -11,6 +12,7 @@ const ROOT_PATHS = [
 
 export default function PageHeader({ title, description, actions }) {
   const navigate = useNavigate();
+  const goBack = useGoBack("/");
   const location = useLocation();
   const showBack = !ROOT_PATHS.includes(location.pathname);
 
@@ -19,7 +21,7 @@ export default function PageHeader({ title, description, actions }) {
       <div className="min-w-0 flex items-start gap-2">
         {showBack && (
           <button
-            onClick={() => navigate(-1)}
+            onClick={goBack}
             className="lg:hidden mt-0.5 h-8 w-8 shrink-0 rounded-xl flex items-center justify-center bg-muted hover:bg-muted/80 active:scale-90 transition-all"
             aria-label="Go back"
           >
