@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { Link } from "react-router-dom";
+import BackLink from "@/components/shared/BackLink";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -407,12 +408,12 @@ export default function ParentLinks() {
                 Administration
               </span>
             </div>
-            <Link
+            <BackLink
               to="/admin/students"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
             >
               <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
-              <span>Students</span>
+              <span>Back</span>
             </Link>
           </div>
 
