@@ -60,7 +60,7 @@ function getScoreBadge(total) {
 }
 
 export default function ParentDashboard() {
-  const { user, linkedStudents, schoolId, loading, reload } = useParentContext();
+  const { user, linkedStudents, pendingLinks = [], schoolId, loading, reload } = useParentContext();
   const { context } = useAuthorization();
   const { calendarData } = useSchoolCalendar(schoolId);
   const { totalUnread } = useNotifications();
@@ -412,8 +412,12 @@ export default function ParentDashboard() {
           <div className="flex items-end justify-between gap-3">
             <div className="flex flex-col gap-1 min-w-0">
               <span className="text-[12px] leading-[16px] tabular-nums text-white truncate">
-                {headerDate} · {linkedStudents.length}{" "}
-                {linkedStudents.length === 1 ? "child" : "children"} enrolled
+                {headerDate} ·{" "}
+                {linkedStudents.length > 0
+                  ? `${linkedStudents.length} ${linkedStudents.length === 1 ? "child" : "children"} enrolled`
+                  : pendingLinks.length > 0
+                    ? `${pendingLinks.length} link request${pendingLinks.length === 1 ? "" : "s"} awaiting approval`
+                    : "0 children enrolled"}
               </span>
               <h1
                 style={FONT_HEADLINE}
@@ -444,11 +448,91 @@ export default function ParentDashboard() {
         </header>
 
         {linkedStudents.length === 0 ? (
-          <div className="px-4 lg:px-0 py-6 max-w-md mx-auto w-full">
-            <ClaimChildCard onLinked={reload} />
+          <div className="px-4 lg:px-6 py-6 max-w-xl mx-auto w-full flex flex-col gap-4">
+            {pendingLinks.length > 0 ? (
+              <section className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] rounded-none overflow-hidden">
+                <div className="h-1 w-full bg-[#D97706]" />
+                <div className="p-5 flex flex-col gap-4">
+                  <div className="flex items-start gap-3">
+                    <div className="w-11 h-11 bg-[#FEF3C7] text-[#78350F] border border-[#D97706]/30 flex items-center justify-center rounded-none shrink-0">
+                      <Icon name="hourglass_top" style={{ fontSize: "22px" }} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#78350F] dark:text-amber-200">
+                        AWAITING SCHOOL APPROVAL
+                      </span>
+                      <h2
+                        style={FONT_HEADLINE}
+                        className="text-[20px] leading-[26px] font-bold text-[#191B23] dark:text-[#E1E2ED] mt-0.5"
+                      >
+                        Student details will appear when the school approves
+                      </h2>
+                      <p className="text-[13px] leading-[19px] text-[#434654] dark:text-[#C3C6D7] mt-1">
+                        Your child link request has been received. Once the school administrator verifies and approves it, attendance, grades, report cards, and fee records will appear here automatically.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654]">
+                    {pendingLinks.map((lnk) => (
+                      <div
+                        key={lnk.id}
+                        className="p-3 bg-[#F3F3FE] dark:bg-[#191B23] flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <p
+                            style={FONT_HEADLINE}
+                            className="text-[15px] leading-[20px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                          >
+                            {lnk.student_name || "Linked student"}
+                          </p>
+                          <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                            {lnk.relationship || "Guardian"} · Pending verification
+                          </p>
+                        </div>
+                        <span className="px-2 py-1 bg-[#FEF3C7] text-[#78350F] text-[10px] uppercase tracking-[0.5px] font-semibold rounded-none shrink-0">
+                          Pending
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2.5 pt-1">
+                    <button
+                      type="button"
+                      onClick={() => reload()}
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[13px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                    >
+                      <Icon name="refresh" style={{ fontSize: "17px" }} />
+                      <span>Check status</span>
+                    </button>
+                    <Link
+                      to="/parent-connect"
+                      className="inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4]"
+                    >
+                      <Icon name="person_add" style={{ fontSize: "17px" }} />
+                      <span>Link another child</span>
+                    </Link>
+                  </div>
+                </div>
+              </section>
+            ) : (
+              <ClaimChildCard onLinked={reload} />
+            )}
           </div>
         ) : (
           <div className="flex flex-col gap-3 lg:mt-4 lg:gap-4">
+            {pendingLinks.length > 0 && (
+              <section className="bg-[#FEF3C7] dark:bg-amber-950/40 border-b lg:border border-[#D97706] px-4 lg:px-6 py-3 flex items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  <Icon name="hourglass_top" className="text-[#78350F] dark:text-amber-200 shrink-0 mt-0.5" style={{ fontSize: "18px" }} />
+                  <p className="text-[12px] leading-[17px] text-[#78350F] dark:text-amber-100">
+                    <strong>{pendingLinks.map((l) => l.student_name || "A student").join(", ")}</strong>{" "}
+                    — awaiting school approval. Student details will appear once the school approves.
+                  </p>
+                </div>
+              </section>
+            )}
             {/* Section 1: Children Switcher & Academic Standing */}
             <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
