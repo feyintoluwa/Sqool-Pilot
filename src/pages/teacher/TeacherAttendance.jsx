@@ -17,7 +17,7 @@ import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModa
 import TeacherFaceSetupGate from "@/components/attendance-setup/TeacherFaceSetupGate";
 import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "@/lib/icons";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
-import { resolveFence } from "@/lib/teacherGeofence";
+import { resolveFence, resolveSchedule } from "@/lib/teacherGeofence";
 import { loadFaceModels } from "@/lib/faceRecognition";
 
 function timeToMinutes(hhmm) {
@@ -106,6 +106,7 @@ export default function TeacherAttendancePage() {
   const todayRecord = todayRecords[0];
 
   const fenceConfig = resolveFence(config, teacherLevel);
+  const schedule = resolveSchedule(config, teacherLevel);
   const { accuracy: gpsAccuracy, status: gpsStatus, errorMsg, distanceMeters, inFence, bestCoords, start: locateUser } =
     useGeolocationWatch(fenceConfig);
   const gpsDistance = distanceMeters != null ? metersToFeet(distanceMeters) : null;
@@ -129,8 +130,8 @@ export default function TeacherAttendancePage() {
     if (gpsStatus !== "ok" || !bestCoords) return toast.error("Unable to get GPS location. Tap to refresh.");
     if (inFence === false) return toast.error("You must be within school premises to clock in.");
 
-    const start = timeToMinutes(config.clock_in_start);
-    const end = timeToMinutes(config.clock_in_end);
+    const start = timeToMinutes(schedule?.clock_in_start);
+    const end = timeToMinutes(schedule?.clock_in_end);
     if ((start !== null && currentMinutes < start) || (end !== null && currentMinutes > end)) {
       return toast.error("Clock-in window has closed.");
     }
@@ -163,9 +164,9 @@ export default function TeacherAttendancePage() {
     return <TeacherFaceSetupGate teacher={teacher} />;
   }
 
-  const inWindow = config
-    ? (timeToMinutes(config.clock_in_start) === null || currentMinutes >= timeToMinutes(config.clock_in_start)) &&
-      (timeToMinutes(config.clock_in_end) === null || currentMinutes <= timeToMinutes(config.clock_in_end))
+  const inWindow = schedule
+    ? (timeToMinutes(schedule.clock_in_start) === null || currentMinutes >= timeToMinutes(schedule.clock_in_start)) &&
+      (timeToMinutes(schedule.clock_in_end) === null || currentMinutes <= timeToMinutes(schedule.clock_in_end))
     : true;
 
   const canClockIn = !todayRecord && inFence && inWindow && gpsStatus === "ok";
@@ -239,7 +240,7 @@ export default function TeacherAttendancePage() {
             <div className="flex items-center justify-between text-sm">
               <span className="text-muted-foreground flex items-center gap-1.5"><Clock className="h-4 w-4" />Clock-in window</span>
               <span className={`font-medium ${inWindow ? "text-emerald-600" : "text-red-600"}`}>
-                {config.clock_in_start} – {config.clock_in_end} {inWindow ? "✓ Open" : "✗ Closed"}
+                {schedule?.clock_in_start} – {schedule?.clock_in_end} {inWindow ? "✓ Open" : "✗ Closed"}
               </span>
             </div>
           )}
