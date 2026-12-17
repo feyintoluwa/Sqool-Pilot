@@ -54,6 +54,40 @@ export function resolveFence(config, teacherLevel) {
 }
 
 /**
+ * Resolves the daily clock-in window and late threshold for a teacher's level,
+ * falling back to the school-wide default fields for backward compatibility.
+ *
+ * @param {Object|null} config - AttendanceConfig record
+ * @param {string|null} teacherLevel - "primary" | "secondary" | null
+ * @returns {{ clock_in_start: string, clock_in_end: string, late_after: string } | null}
+ */
+export function resolveSchedule(config, teacherLevel) {
+  if (!config) return null;
+
+  if (teacherLevel === "primary") {
+    return {
+      clock_in_start: config.primary_clock_in_start || config.clock_in_start || "",
+      clock_in_end: config.primary_clock_in_end || config.clock_in_end || "",
+      late_after: config.primary_late_after || config.late_after || "",
+    };
+  }
+
+  if (teacherLevel === "secondary") {
+    return {
+      clock_in_start: config.secondary_clock_in_start || config.clock_in_start || "",
+      clock_in_end: config.secondary_clock_in_end || config.clock_in_end || "",
+      late_after: config.secondary_late_after || config.late_after || "",
+    };
+  }
+
+  return {
+    clock_in_start: config.clock_in_start || "",
+    clock_in_end: config.clock_in_end || "",
+    late_after: config.late_after || "",
+  };
+}
+
+/**
  * Derives a teacher's campus level from their assigned classes when no
  * explicit level is set on the teacher record.
  *
