@@ -635,7 +635,7 @@ export default function ReportCardSettings() {
                 School logo
               </h2>
               <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
-                Displayed in the top-left LOGO box on every student report card (PNG or JPEG, max 1MB).
+                Displayed in the top-left LOGO box on every student report card (PNG or JPEG, max 5MB). Outer solid backgrounds can be removed automatically.
               </span>
             </div>
 
@@ -769,7 +769,7 @@ export default function ReportCardSettings() {
                 Principal&#39;s signature
               </h2>
               <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
-                Printed inside the PRINCIPAL&#39;S SIGNATURE box at the bottom of the report card (PNG or JPEG, max 1MB).
+                Printed inside the PRINCIPAL&#39;S SIGNATURE box at the bottom of the report card (PNG or JPEG, max 5MB). Paper backgrounds are removed automatically.
               </span>
             </div>
 
@@ -885,10 +885,11 @@ export default function ReportCardSettings() {
                           setPendingSignaturePreview("");
                           setSignatureError("");
                         }}
-                      className="px-2.5 py-1.5 border border-[#C3C6D7] bg-white text-[#434654] text-[12px] font-semibold rounded-none"
-                    >
-                      Cancel
-                    </button>
+                        className="px-2.5 py-1.5 border border-[#C3C6D7] bg-white text-[#434654] text-[12px] font-semibold rounded-none"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
                 )}
 
