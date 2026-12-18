@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
+import { captureReferralCode } from "@/lib/referral";
 
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
@@ -48,6 +49,10 @@ export default function CreateAccount() {
   useStatusBarTint("#0A52D4");
   const [selectedRoleKey, setSelectedRoleKey] = useState("admin");
   const selectedRole = ROLES.find((r) => r.key === selectedRoleKey) || ROLES[0];
+
+  useEffect(() => {
+    captureReferralCode();
+  }, []);
 
   return (
     <div
