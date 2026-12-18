@@ -39,6 +39,7 @@ export default function ParentConnect() {
   })();
 
   const [checking, setChecking] = useState(true);
+  const [hasAnyChildLink, setHasAnyChildLink] = useState(false);
   const [parentName, setParentName] = useState("");
   const [parentEmail, setParentEmail] = useState("");
   const [mode, setMode] = useState(urlCode ? "invite" : "invite"); // "invite" | "lookup"
@@ -89,6 +90,21 @@ export default function ParentConnect() {
           : user?.full_name || "";
       setParentName(name);
       setParentEmail(user?.email || "");
+
+      // Check whether this parent already has at least one approved or pending child link
+      try {
+        if (user?.email) {
+          const existingLinks = await base44.entities.ParentStudentLink.filter({
+            parent_email: user.email.toLowerCase().trim(),
+          });
+          const list = Array.isArray(existingLinks) ? existingLinks : existingLinks?.items || [];
+          const hasValidLink = list.some((l) => !l.status || l.status === "approved" || l.status === "pending");
+          setHasAnyChildLink(hasValidLink);
+        }
+      } catch {
+        setHasAnyChildLink(false);
+      }
+
       setChecking(false);
     };
     init();
@@ -305,21 +321,56 @@ export default function ParentConnect() {
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
         >
           <div className="flex items-center justify-between gap-3">
-            <Link to="/parent" className="flex flex-col min-w-0">
-              <span className="text-[11px] leading-[14px] font-semibold uppercase tracking-[0.6px] text-white">
-                SQOOL PILOT
-              </span>
-              <span className="text-[14px] leading-[20px] text-white/95 truncate">
-                Parent Portal
-              </span>
-            </Link>
-            <BackLink
-              to="/parent"
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
-            >
-              <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
-              <span>Back</span>
-            </BackLink>
+            {hasAnyChildLink ? (
+              <Link to="/parent" className="flex flex-col min-w-0">
+                <span className="text-[11px] leading-[14px] font-semibold uppercase tracking-[0.6px] text-white">
+                  SQOOL PILOT
+                </span>
+                <span className="text-[14px] leading-[20px] text-white/95 truncate">
+                  Parent Portal
+                </span>
+              </Link>
+            ) : (
+              <div className="flex flex-col min-w-0">
+                <span className="text-[11px] leading-[14px] font-semibold uppercase tracking-[0.6px] text-white">
+                  SQOOL PILOT
+                </span>
+                <span className="text-[14px] leading-[20px] text-white/95 truncate">
+                  Parent Portal
+                </span>
+              </div>
+            )}
+
+            {step === "confirm" || step === "no_match" ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setStep("input");
+                  setError("");
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+              >
+                <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
+                <span>Back</span>
+              </button>
+            ) : hasAnyChildLink ? (
+              <BackLink
+                to="/parent"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+              >
+                <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
+                <span>Back</span>
+              </BackLink>
+            ) : (
+              <button
+                type="button"
+                onClick={() => base44.auth.logout("/login")}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+              >
+                <MatIcon name="logout" style={{ fontSize: "16px" }} />
+                <span>Sign out</span>
+              </button>
+            )}
           </div>
 
           <div className="flex flex-col gap-1">
