@@ -1,7 +1,6 @@
 import { Link } from "react-router-dom";
 import LegalPageLayout from "@/components/legal/LegalPageLayout";
 import LegalBlock from "@/components/legal/LegalBlock";
-import { PendingDetail } from "@/components/legal/LegalNotice";
 
 const SECTIONS = [
   { id: "overview", title: "Who we are and what this covers" },
@@ -10,9 +9,11 @@ const SECTIONS = [
   { id: "use", title: "How we use it" },
   { id: "face", title: "Face photos and descriptors" },
   { id: "location", title: "Location data" },
+  { id: "recruitment", title: "Job applications and recruitment" },
+  { id: "push", title: "Web push notifications" },
   { id: "sharing", title: "Who we share it with" },
   { id: "security", title: "How it is protected" },
-  { id: "retention", title: "How long we keep it" },
+  { id: "retention", title: "Archives, retention and deletion" },
   { id: "rights", title: "Your rights" },
   { id: "children", title: "Children's information" },
   { id: "cookies", title: "Cookies and browser storage" },
@@ -23,27 +24,30 @@ export default function Privacy() {
   return (
     <LegalPageLayout
       metaTitle="Privacy Policy — Sqool Pilot"
-      metaDescription="What personal information Sqool Pilot holds for Nigerian schools, staff and parents, how teacher face verification and location data are used, and how records are protected."
+      metaDescription="What personal information Sqool Pilot holds for Nigerian schools, staff, parents and job applicants, how attendance verification, recruitment, storage and notifications work, and how records are protected."
       title="Privacy Policy"
       lede="What personal information the platform holds, why it is held, and the choices people have over it."
-      updated="19 November 2026"
+      updated="19 December 2026"
       sections={SECTIONS}
     >
       <LegalBlock id="overview" title="Who we are and what this covers">
         <p>
-          Sqool Pilot is a school management platform operated from Nigeria. Schools use it to keep
-          student and staff records, take attendance, record results and fees, and communicate with
-          parents.
+          Sqool Pilot is a school management platform operated from Nigeria. Private nursery,
+          primary and secondary schools use it to manage student and staff records, departments and
+          subject enrollments, timetables, attendance, grades and report cards, school fees, parent
+          communication, staff recruitment and onboarding, and school archives.
         </p>
         <p>
-          This policy covers visitors to this website and the school administrators, teachers and
-          parents who use the app.
+          This policy covers visitors to our website, job applicants who apply through a
+          school&rsquo;s careers page or the Sqool Pilot Job Board, and the school administrators,
+          teachers and parents who use the app.
         </p>
         <p>
-          For student and staff information, the school decides what is recorded and who inside the
-          school can see it. We hold and process that information on the school&rsquo;s instructions.
-          A parent who wants to see or correct a child&rsquo;s record should speak to the school
-          first.
+          For student, staff and recruitment information, the school decides what is recorded and
+          who inside the school can see it. We hold and process that information on the
+          school&rsquo;s instructions in line with the Nigeria Data Protection Act (NDPA) and
+          Nigeria Data Protection Regulation (NDPR). A parent who wants to see or correct a
+          child&rsquo;s record should speak to the school first.
         </p>
       </LegalBlock>
 
@@ -51,33 +55,46 @@ export default function Privacy() {
         <p>Depending on how a school uses Sqool Pilot, the platform may hold:</p>
         <ul>
           <li>
-            <strong>School account:</strong> school name, type, state, city, logo and
-            principal&rsquo;s signature, and the administrator&rsquo;s name, email and phone number.
+            <strong>School account &amp; report card branding:</strong> school name, type, state,
+            city, address, telephone, email, public careers slug, school logo, principal&rsquo;s
+            signature, academic years, terms, school calendar events/closures, and administrator
+            names, emails and phone numbers.
           </li>
           <li>
-            <strong>Staff records:</strong> a teacher&rsquo;s name, email, phone, subjects and
-            classes, the reference photo submitted for attendance, the face descriptor generated
-            from it, and attendance entries with clock-in and clock-out times.
+            <strong>Staff &amp; HR records:</strong> a staff member&rsquo;s name, email, phone,
+            address, emergency contact, staff ID, qualification, subjects and classes, timetable
+            assignments, onboarding checklist documents (such as signed contract, ID, guarantor
+            form, passport photograph, academic certificates, TRCN or NYSC certificates, and referee
+            details), profile edit requests, the reference photo submitted for attendance, the face
+            descriptor generated from it, and attendance entries with clock-in and clock-out times.
           </li>
           <li>
-            <strong>Student records entered by the school:</strong> name, class, admission number,
-            admission and birth dates, gender, religion, address, blood group, medical notes, a
-            special needs flag, a photograph, and parent or guardian names, emails and phone
+            <strong>Student records entered by the school:</strong> name, class, senior secondary
+            department and enrolled subjects, admission number, admission and birth dates, gender,
+            religion, address, blood group, medical notes, a special needs flag, a student
+            photograph, graduation/archive status, and parent or guardian names, emails and phone
             numbers.
           </li>
           <li>
-            <strong>Parent access:</strong> the email used to confirm a parent to a child, and the
-            feedback a parent sends through the app.
+            <strong>Parent access &amp; linking:</strong> parent name, email, phone, relationship to
+            the student, invite code or manual verification requests used to link a parent to a
+            child, and any feedback or payment proofs a parent submits through the app.
           </li>
           <li>
-            <strong>Academic and financial records:</strong> subjects, score entries, results,
-            report cards, fee structures, fee records, payment declarations and any receipt uploaded
-            with them.
+            <strong>Academic and financial records:</strong> subjects, score entries, teacher
+            comments, results, generated report cards, fee structures, student fee records, payment
+            declarations, approval records, and any payment receipts uploaded.
           </li>
           <li>
-            <strong>Technical information:</strong> the account signed in and the school it belongs
-            to, your cookie choice, and the basic traffic and error information that keeps the
-            service working and secure.
+            <strong>Recruitment records:</strong> information submitted by job applicants on a
+            school&rsquo;s careers page or the Sqool Pilot Job Board, explained in detail in
+            &ldquo;Job applications and recruitment&rdquo; below.
+          </li>
+          <li>
+            <strong>Notification &amp; technical information:</strong> the account signed in and the
+            school it belongs to, opt-in web push subscription endpoints, audit logs of sensitive
+            administrative actions, your cookie choice, and basic traffic, rate-limiting and error
+            information that keeps the service working and secure.
           </li>
           <li>
             <strong>Google account information, if you choose to sign in with Google:</strong> your
@@ -162,22 +179,38 @@ export default function Privacy() {
         <p>Personal information is used to:</p>
         <ul>
           <li>run a school&rsquo;s account and give each person the access their role allows;</li>
-          <li>verify teacher attendance against the rules the school has set;</li>
-          <li>produce results, report cards and fee records for the school;</li>
           <li>
-            send the emails the service depends on — invitations, verification codes, payment
-            notices and report card notifications;
+            verify teacher attendance against the campus area, schedule and level rules the school
+            has set;
           </li>
-          <li>answer support requests;</li>
+          <li>
+            manage class rosters, departments, enrolled subjects, timetables, student attendance,
+            results, report cards, fee structures and fee records;
+          </li>
+          <li>
+            operate a school&rsquo;s recruitment pipeline, verify applicant emails, schedule
+            interviews, and onboard newly hired teachers;
+          </li>
+          <li>
+            send the emails and opt-in push alerts the service depends on &mdash; invitations,
+            one-time verification codes, interview or application status updates, school notices,
+            payment notifications and report card alerts;
+          </li>
+          <li>maintain audit trails, prevent spam or brute-force abuse, and answer support requests;</li>
           <li>keep the platform secure and understand which parts of it are used.</li>
         </ul>
-        <p>We do not sell personal information, and a child&rsquo;s information is never used for advertising.</p>
+        <p>
+          We do not sell personal information, and a child&rsquo;s information is never used for
+          advertising. Image cleanup tools (such as removing paper backgrounds from a
+          principal&rsquo;s signature or school logo) run locally in the administrator&rsquo;s
+          browser before upload.
+        </p>
       </LegalBlock>
 
       <LegalBlock id="face" title="Face photos and descriptors">
         <p>
           A teacher&rsquo;s reference photo is reviewed by a school administrator before it is used,
-          and is kept with the school&rsquo;s records so administrators can review it.
+          and is kept privately with the school&rsquo;s records so administrators can review it.
         </p>
         <p>
           The face descriptor is a list of numbers produced by a face recognition model that runs in
@@ -209,17 +242,75 @@ export default function Privacy() {
         </p>
       </LegalBlock>
 
+      <LegalBlock id="recruitment" title="Job applications and recruitment">
+        <p>
+          Schools can publish job vacancies on their own Sqool Pilot careers page, embed their
+          vacancies on their school website, or list them on the Sqool Pilot Job Board. Applicants
+          do not need a Sqool Pilot account to apply.
+        </p>
+        <p>When you apply for a vacancy, we collect and share with that school:</p>
+        <ul>
+          <li>
+            your full name, phone number, email address (verified by a one-time code),
+            qualification, years of experience, subjects you can teach, answers to screening
+            questions, optional cover note, and your uploaded CV and supporting documents;
+          </li>
+          <li>
+            your NDPR/NDPA recruitment consent confirmation and timestamp, plus anti-bot and
+            rate-limiting metadata used to block automated spam and duplicate applications.
+          </li>
+        </ul>
+        <p>
+          Each application receives a reference number and a private, unguessable status link. Only
+          administrators of the school that received the application can view your details; internal
+          administrator notes are never shown on the status page. Platform super administrators may
+          access an application only for support or abuse-report review, and every such view is
+          logged.
+        </p>
+        <p>
+          Schools set a recruitment retention period (default 12 months) after which rejected
+          applicants&rsquo; personal data is automatically anonymised or deleted. You may also
+          request immediate deletion of your application data directly from your application status
+          page.
+        </p>
+      </LegalBlock>
+
+      <LegalBlock id="push" title="Web push notifications">
+        <p>
+          Administrators, teachers and parents can optionally enable browser or home-screen push
+          notifications. When enabled, your browser generates a push subscription endpoint and keys
+          that we store against your account so we can deliver school alerts (such as notices,
+          attendance updates, fee notices and report card alerts) to that device.
+        </p>
+        <p>
+          Push notifications are strictly opt-in. You can disable them at any time in your Settings
+          page or through your browser or device notification settings, which removes the
+          subscription.
+        </p>
+      </LegalBlock>
+
       <LegalBlock id="sharing" title="Who we share it with">
         <p>We do not sell personal information. Information is shared only where it is needed:</p>
         <ul>
           <li>
-            <strong>Our platform provider.</strong> Application hosting, database storage, file
-            storage and email delivery run on the Base44 platform, which processes data so the
-            service can operate.
+            <strong>Base44 (core platform provider).</strong> Application hosting, database storage,
+            authentication and transactional email delivery run on the Base44 platform, which
+            processes data so the service can operate.
+          </li>
+          <li>
+            <strong>Cloudflare R2 (private media storage).</strong> Uploaded student photos, staff
+            reference/attendance photos, onboarding documents and job application files are stored
+            in private Cloudflare R2 object storage and accessed only through short-lived signed
+            links.
           </li>
           <li>
             <strong>Paystack.</strong> When a school pays its subscription online, payment details
             are handled by Paystack. We receive confirmation of a payment, not card details.
+          </li>
+          <li>
+            <strong>Browser push services.</strong> If you opt in to web push notifications,
+            encrypted notification payloads pass through your browser vendor&rsquo;s push service
+            (such as Apple, Google or Mozilla) to reach your device.
           </li>
           <li>
             <strong>Within the school.</strong> School administrators see their own school&rsquo;s
@@ -234,67 +325,81 @@ export default function Privacy() {
 
       <LegalBlock id="security" title="How it is protected">
         <p>
-          Every record belongs to a school, and access rules keep one school&rsquo;s information
-          away from another&rsquo;s. Sensitive fields — such as a school&rsquo;s administrative
-          contact details and internal verification codes — are readable only by the school&rsquo;s
-          owner and platform administrators. Captured clock-in photos are kept in private storage
-          that needs a signed link to open.
+          Every record belongs to a school, and server-side access rules keep one school&rsquo;s
+          information isolated from another&rsquo;s. School Archive records are accessible only to
+          authorised School Administrators. Sensitive fields &mdash; such as a school&rsquo;s
+          administrative contact details, invitation tokens and internal verification codes &mdash;
+          are protected by server-side checks and rate limiting. Uploaded photos and documents in
+          private storage require short-lived signed links to open.
         </p>
         <p>
-          School owners control who inside the school has access and can withdraw it at any time.
+          School owners control who inside the school has access and can withdraw or archive a staff
+          member&rsquo;s access at any time, immediately ending their sign-in for that school.
         </p>
       </LegalBlock>
 
-      <LegalBlock id="retention" title="How long we keep it">
+      <LegalBlock id="retention" title="Archives, retention and deletion">
         <p>
-          School records are kept while the school&rsquo;s account is active. When a school owner
-          deletes the school&rsquo;s data or the account, the records are removed from the live
-          platform, and access ends for everyone under that school.
+          Active school records are kept while the school&rsquo;s account is active. When a student
+          graduates or leaves, or when a staff member departs, schools may move the record into the{" "}
+          <strong>School Archive</strong> rather than permanently deleting it. Archiving ends active
+          staff access while preserving historical grades, attendance, fees, documents and audit
+          history for statutory and transcript needs.
         </p>
         <p>
-          Copies held in backups, and records a school must keep for statutory reasons, may remain
-          for a period after deletion.
+          Permanent deletion is kept separate from archiving via the Recycle Bin and School
+          Settings. When a school owner deletes the school&rsquo;s data or the account (after email
+          code verification), live records are removed and access ends for everyone under that
+          school. Individual users may also delete their own personal account from Settings.
         </p>
-        <PendingDetail>
-          Exact retention periods, including how long backups are kept, are still being confirmed.
-        </PendingDetail>
+        <p>
+          Recruitment data for rejected applicants is automatically anonymised or deleted after the
+          school&rsquo;s configured retention period (default 12 months), or earlier if the
+          applicant requests deletion from their status page. Copies held in routine backups, and
+          records a school must retain under Nigerian law, may remain for a limited period after
+          deletion.
+        </p>
       </LegalBlock>
 
       <LegalBlock id="rights" title="Your rights">
         <p>
-          People have rights over their personal information — to be told what is held, to ask for a
-          copy, to have it corrected or deleted, and to object to certain uses.
+          Under Nigerian data protection law (NDPA/NDPR), you have rights over your personal
+          information &mdash; to be told what is held, to ask for a copy, to have it corrected or
+          deleted, to withdraw consent, and to object to certain uses.
         </p>
         <p>
-          Because a school decides what it records about a student, requests about a child&rsquo;s
-          record are usually handled by the school, and we help the school respond. For anything
-          else — your own account, a support message, or a request about your own information —
-          write to <a href="mailto:hello@sqoolpilot.com">hello@sqoolpilot.com</a>. We reply within a
+          Because a school decides what it records about a student or staff member, requests about a
+          child&rsquo;s or staff record are usually handled by the school, and we help the school
+          respond. Job applicants can request deletion directly from their application status page.
+          For anything else &mdash; your own account, a support message, or a request about your own
+          information &mdash; write to{" "}
+          <a href="mailto:hello@sqoolpilot.com">hello@sqoolpilot.com</a>. We reply within a
           reasonable time and may need to confirm your identity first.
         </p>
         <p>
           If you believe your information has been handled badly, you can also raise it with the
-          Nigeria Data Protection Commission.
+          Nigeria Data Protection Commission (NDPC).
         </p>
       </LegalBlock>
 
       <LegalBlock id="children" title="Children's information">
         <p>
-          Sqool Pilot is used by adults — school administrators, teachers and parents. Children do
-          not have accounts.
+          Sqool Pilot is used by adults &mdash; school administrators, teachers and parents.
+          Children do not have accounts.
         </p>
         <p>
           Student information is entered by the school, which is responsible for informing parents
           and obtaining any consent the law requires before recording a child&rsquo;s details,
-          photograph or face data.
+          academic records or photograph.
         </p>
       </LegalBlock>
 
       <LegalBlock id="cookies" title="Cookies and browser storage">
         <p>
           Sqool Pilot uses cookies and similar browser storage to keep the platform working, to
-          remember the choices you make, and — only with your permission — to understand how the
-          platform is used so we can improve the experience and keep it performing well.
+          remember the choices you make across sqoolpilot.com and its subdomains, and &mdash; only
+          with your permission &mdash; to understand how the platform is used so we can improve the
+          experience and keep it performing well.
         </p>
         <p>
           <strong>Essential.</strong> This storage is needed for the platform to work, so it is used
@@ -306,11 +411,13 @@ export default function Privacy() {
             pages, and ends when you sign out or the session expires.
           </li>
           <li>
-            <strong>Your cookie choice.</strong> Stored in your browser so the banner does not
-            appear on every visit.
+            <strong>Your cookie choice.</strong> Stored in your browser and shared across
+            sqoolpilot.com subdomains so the banner does not reappear when you sign in or create an
+            account.
           </li>
           <li>
-            <strong>Theme preference.</strong> Whether you chose the light or the dark view.
+            <strong>Theme and install prompt preferences.</strong> Whether you chose light or dark
+            mode, and whether you dismissed the &ldquo;Add to Home Screen&rdquo; prompt.
           </li>
           <li>
             <strong>Panel and notification state.</strong> Whether a side panel was left open, and
@@ -331,7 +438,7 @@ export default function Privacy() {
         </ul>
         <p>
           <strong>Performance and usage.</strong> With your permission, we record which parts of the
-          platform are used — for example that a school registered, that a subscription was
+          platform are used &mdash; for example that a school registered, that a subscription was
           activated, or that a student record was opened or edited. These are counts of actions
           inside Sqool Pilot, used to see what works, what is slow and where the platform should
           improve. They are not used to build an advertising profile of you, and they are not sold
