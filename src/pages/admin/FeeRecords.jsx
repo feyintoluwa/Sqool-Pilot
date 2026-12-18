@@ -1,31 +1,27 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { Link, useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { format } from "date-fns";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import PageHeader from "@/components/shared/PageHeader";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import DataTable from "@/components/shared/DataTable";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
+import Icon from "@/components/ui/icon";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import FeeReportPanel from "@/components/fees/FeeReportPanel";
 import PaymentApprovalsQueue from "@/components/fees/PaymentApprovalsQueue";
-import { Zap, CreditCard, Flag, Bell, AlertTriangle, BarChart2, CheckCircle2, Receipt, Download } from "@/lib/icons";
-import { toast } from "sonner";
-import { format } from "date-fns";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
-const STATUS_COLORS = {
-  paid: "bg-success/15 text-success",
-  partial: "bg-warning/15 text-warning",
-  unpaid: "bg-muted text-muted-foreground",
-  overdue: "bg-warning/15 text-warning",
-  flagged: "bg-destructive/15 text-destructive",
-};
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
+
+const LABEL_CLS =
+  "text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]";
+const INPUT_CLS =
+  "w-full min-w-0 max-w-full min-h-[40px] border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none";
+const SELECT_LOW_CLS =
+  "w-full min-w-0 max-w-full min-h-[40px] border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-2.5 py-2 text-[13px] leading-[18px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none";
 
 const TERMS = [
   { value: "term_1", label: "1st Term" },
@@ -33,104 +29,178 @@ const TERMS = [
   { value: "term_3", label: "3rd Term" },
 ];
 
+const STATUS_BADGE = {
+  paid: "bg-[#DCFCE7] text-[#14532D] dark:bg-[#14532D]/40 dark:text-[#86EFAC]",
+  partial: "bg-[#FEF3C7] text-[#78350F] dark:bg-[#78350F]/40 dark:text-[#FDE68A]",
+  unpaid: "bg-[#E7E7F2] text-[#434654] dark:bg-[#282A32] dark:text-[#C3C6D7]",
+  overdue: "bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A]/40 dark:text-[#FFB4AB]",
+  flagged: "bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A]/40 dark:text-[#FFB4AB]",
+};
+
+const PAGE_SIZE = 20;
+const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
+
 export default function FeeRecords() {
-  const { school } = useSchoolContext();
+  useStatusBarTint("#0A52D4");
+  const outletCtx = useOutletContext() || {};
+  const { school, loading: schoolLoading } = useSchoolContext();
   const schoolId = school?.id;
   const qc = useQueryClient();
+
+  const [activeTab, setActiveTab] = useState("records"); // "records" | "approvals" | "report"
   const [academicYearFilter, setAcademicYearFilter] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
   const [classFilter, setClassFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [page, setPage] = useState(1);
+
   const [payDialog, setPayDialog] = useState(null);
-  const [payForm, setPayForm] = useState({ amount: "", payment_date: format(new Date(), "yyyy-MM-dd"), payment_method: "cash", reference_number: "", notes: "" });
+  const [payForm, setPayForm] = useState({
+    amount: "",
+    payment_date: format(new Date(), "yyyy-MM-dd"),
+    payment_method: "cash",
+    reference_number: "",
+    notes: "",
+  });
   const [receiptFile, setReceiptFile] = useState(null);
   const [receiptView, setReceiptView] = useState(null);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
   const { data: fees = [] } = useQuery({
     queryKey: ["fees", schoolId],
-    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: records = [], isLoading } = useQuery({
     queryKey: ["fee_records", schoolId, termFilter, academicYearFilter],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId, term: termFilter, ...(academicYearFilter && academicYearFilter !== "all" ? { academic_year_id: academicYearFilter } : {}) }),
+    queryFn: () =>
+      base44.entities.FeeRecord.filter({
+        school_id: schoolId,
+        term: termFilter,
+        ...(academicYearFilter && academicYearFilter !== "all"
+          ? { academic_year_id: academicYearFilter }
+          : {}),
+      }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: payments = [] } = useQuery({
     queryKey: ["fee_payments", schoolId],
-    queryFn: () => base44.entities.FeePayment.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.FeePayment.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
-  // All records across terms for the report panel
   const { data: allRecords = [] } = useQuery({
     queryKey: ["fee_records_all", schoolId],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: students = [] } = useQuery({
     queryKey: ["students", schoolId],
-    queryFn: () => base44.entities.Student.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.Student.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", schoolId],
-    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: mappings = [] } = useQuery({
     queryKey: ["fee_class_mappings", schoolId],
-    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: academicYears = [] } = useQuery({
     queryKey: ["academic_years", schoolId],
-    queryFn: () => base44.entities.AcademicYear.filter({ school_id: schoolId }),
+    queryFn: () =>
+      base44.entities.AcademicYear.filter({ school_id: schoolId })
+        .then(toArray)
+        .then((arr) => arr.filter((y) => !y.is_archived)),
     enabled: !!schoolId,
   });
 
-  const currentYear = academicYears.find(y => y.is_current);
-  const studentMap = Object.fromEntries(students.map(s => [s.id, s]));
-  const classMap = Object.fromEntries(classes.map(c => [c.id, c]));
-  const paymentsByRecord = (recordId) => payments.filter(p => p.fee_record_id === recordId);
+  const currentYear = useMemo(
+    () => academicYears.find((y) => y.is_current) || academicYears[0] || null,
+    [academicYears]
+  );
+
+  const studentMap = useMemo(
+    () => Object.fromEntries(students.map((s) => [s.id, s])),
+    [students]
+  );
+  const classMap = useMemo(
+    () => Object.fromEntries(classes.map((c) => [c.id, c])),
+    [classes]
+  );
+  const yearMap = useMemo(
+    () => Object.fromEntries(academicYears.map((y) => [y.id, y])),
+    [academicYears]
+  );
+
+  const paymentsByRecordMap = useMemo(() => {
+    const map = new Map();
+    for (const p of payments) {
+      if (!p.fee_record_id) continue;
+      if (!map.has(p.fee_record_id)) map.set(p.fee_record_id, []);
+      map.get(p.fee_record_id).push(p);
+    }
+    return map;
+  }, [payments]);
+
+  const pendingApprovalsCount = useMemo(
+    () => payments.filter((p) => p.verification_status === "pending").length,
+    [payments]
+  );
 
   // Auto-select current academic year on first load
   useEffect(() => {
     if (academicYearFilter || academicYears.length === 0) return;
     const yr = currentYear || academicYears[0];
     if (yr) setAcademicYearFilter(yr.id);
-  }, [academicYears]);
+  }, [academicYears, currentYear, academicYearFilter]);
+
+  // Reset pagination when filters change
+  useEffect(() => {
+    setPage(1);
+  }, [academicYearFilter, termFilter, classFilter, statusFilter, searchQuery]);
 
   const getFeeClassIds = (fee) => {
-    if (fee.apply_to_all_classes) return classes.map(c => c.id);
-    return mappings.filter(m => m.fee_id === fee.id).map(m => m.class_id);
+    if (fee.apply_to_all_classes) return classes.map((c) => c.id);
+    return mappings.filter((m) => m.fee_id === fee.id).map((m) => m.class_id);
   };
 
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const publishedFees = fees.filter(f => f.is_published && f.term === termFilter);
-      if (publishedFees.length === 0) throw new Error("No published fees for this term. Publish fees in Fee Structure first.");
+      const publishedFees = fees.filter((f) => f.is_published && f.term === termFilter);
+      if (publishedFees.length === 0) {
+        throw new Error(
+          "No published fees for this term. Publish fees in Fee Structure first."
+        );
+      }
 
-      const activeStudents = students.filter(s => s.status === "active" && s.school_id === schoolId);
+      const activeStudents = students.filter(
+        (s) => s.status === "active" && !s.is_archived && s.school_id === schoolId
+      );
       const toCreate = [];
 
       for (const fee of publishedFees) {
         const applicableClassIds = getFeeClassIds(fee);
-        const eligibleStudents = activeStudents.filter(s => applicableClassIds.includes(s.class_id));
+        const eligibleStudents = activeStudents.filter((s) =>
+          applicableClassIds.includes(s.class_id)
+        );
 
         for (const student of eligibleStudents) {
-          // Strict duplicate check: same student + fee + term
-          const existing = records.find(r =>
-            r.student_id === student.id &&
-            r.fee_id === fee.id &&
-            r.term === termFilter
+          const existing = records.find(
+            (r) =>
+              r.student_id === student.id &&
+              r.fee_id === fee.id &&
+              r.term === termFilter
           );
           if (existing) continue;
 
@@ -141,7 +211,10 @@ export default function FeeRecords() {
             fee_id: fee.id,
             fee_name: fee.name,
             term: termFilter,
-            academic_year_id: (academicYearFilter && academicYearFilter !== "all") ? academicYearFilter : (currentYear?.id || ""),
+            academic_year_id:
+              academicYearFilter && academicYearFilter !== "all"
+                ? academicYearFilter
+                : currentYear?.id || "",
             amount_due: fee.amount,
             amount_paid: 0,
             status: "unpaid",
@@ -159,17 +232,21 @@ export default function FeeRecords() {
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
-      toast.success(data.count > 0 ? `Generated ${data.count} fee record(s)` : "All records already exist for this term");
+      toast.success(
+        data.count > 0
+          ? `Generated ${data.count} fee record(s)`
+          : "All records already exist for this term"
+      );
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e?.message || "Could not create fee records."),
   });
 
   const recordPaymentMutation = useMutation({
     mutationFn: async ({ record, payData, receipt }) => {
       const user = await base44.auth.me();
-      // Recalculate from record's amount_paid to avoid double-counting
-      const newPaid = (record.amount_paid || 0) + parseFloat(payData.amount);
-      const balance = record.amount_due - newPaid;
+      const amountNum = parseFloat(payData.amount);
+      const newPaid = (record.amount_paid || 0) + amountNum;
+      const balance = (record.amount_due || 0) - newPaid;
       const newStatus = balance <= 0 ? "paid" : newPaid > 0 ? "partial" : "unpaid";
 
       let receiptUrl = "";
@@ -184,7 +261,7 @@ export default function FeeRecords() {
         fee_record_id: record.id,
         student_id: record.student_id,
         school_id: schoolId,
-        amount: parseFloat(payData.amount),
+        amount: amountNum,
         payment_date: payData.payment_date,
         payment_method: payData.payment_method,
         reference_number: payData.reference_number,
@@ -196,7 +273,10 @@ export default function FeeRecords() {
         receipt_url: receiptUrl,
       });
 
-      await base44.entities.FeeRecord.update(record.id, { amount_paid: newPaid, status: newStatus });
+      await base44.entities.FeeRecord.update(record.id, {
+        amount_paid: newPaid,
+        status: newStatus,
+      });
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
@@ -206,14 +286,17 @@ export default function FeeRecords() {
       setReceiptFile(null);
       toast.success("Payment recorded");
     },
-    onError: () => setUploadingReceipt(false),
+    onError: (e) => {
+      setUploadingReceipt(false);
+      toast.error(e?.message || "Could not record payment.");
+    },
   });
 
   const openPayDialog = (record) => {
     setPayDialog(record);
     setReceiptFile(null);
     setPayForm({
-      amount: ((record.amount_due || 0) - (record.amount_paid || 0)).toString(),
+      amount: Math.max(0, (record.amount_due || 0) - (record.amount_paid || 0)).toString(),
       payment_date: format(new Date(), "yyyy-MM-dd"),
       payment_method: "cash",
       reference_number: "",
@@ -221,207 +304,610 @@ export default function FeeRecords() {
     });
   };
 
-  // Apply filters
-  let filteredRecords = records;
-  if (classFilter !== "all") filteredRecords = filteredRecords.filter(r => r.class_id === classFilter);
-  if (statusFilter !== "all") filteredRecords = filteredRecords.filter(r => r.status === statusFilter);
+  // Filtered records
+  const filteredRecords = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return records.filter((r) => {
+      if (classFilter !== "all" && r.class_id !== classFilter) return false;
+      if (statusFilter !== "all" && r.status !== statusFilter) return false;
+      if (q) {
+        const s = studentMap[r.student_id];
+        const clsName = classMap[r.class_id]?.name || "";
+        const hay = [s?.full_name, s?.admission_number, clsName, r.fee_name, r.status]
+          .filter(Boolean)
+          .join(" ")
+          .toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [records, classFilter, statusFilter, searchQuery, studentMap, classMap]);
 
-  const totalDue = filteredRecords.reduce((s, r) => s + (r.amount_due || 0), 0);
-  const totalPaid = filteredRecords.reduce((s, r) => s + (r.amount_paid || 0), 0);
-  const flaggedCount = filteredRecords.filter(r => r.flagged).length;
-  const publishedCount = fees.filter(f => f.is_published && f.term === termFilter).length;
+  const totalPages = Math.max(1, Math.ceil(filteredRecords.length / PAGE_SIZE));
+  const pagedRecords = useMemo(() => {
+    const start = (page - 1) * PAGE_SIZE;
+    return filteredRecords.slice(start, start + PAGE_SIZE);
+  }, [filteredRecords, page]);
+
+  const totalDue = useMemo(
+    () => filteredRecords.reduce((s, r) => s + (r.amount_due || 0), 0),
+    [filteredRecords]
+  );
+  const totalPaid = useMemo(
+    () => filteredRecords.reduce((s, r) => s + (r.amount_paid || 0), 0),
+    [filteredRecords]
+  );
+  const totalOutstanding = Math.max(0, totalDue - totalPaid);
+  const flaggedCount = useMemo(
+    () => filteredRecords.filter((r) => r.flagged).length,
+    [filteredRecords]
+  );
+  const publishedCount = useMemo(
+    () => fees.filter((f) => f.is_published && f.term === termFilter).length,
+    [fees, termFilter]
+  );
   const collectionRate = totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0;
 
-  const columns = [
-    {
-      key: "student", label: "Student", sortable: true, sortAccessor: (r) => studentMap[r.student_id]?.full_name || "Unknown",
-      render: (r) => {
-        const s = studentMap[r.student_id];
-        return (
-          <div>
-            <p className="font-medium text-sm">{s?.full_name || "Unknown"}</p>
-            <p className="text-xs text-muted-foreground">{s?.admission_number ? `#${s.admission_number}` : ""} {classMap[r.class_id]?.name || "—"}</p>
-          </div>
-        );
-      }
-    },
-    { key: "fee_name", label: "Fee", render: (r) => <span className="text-sm">{r.fee_name}</span> },
-    { key: "amount_due", label: "Amount Due", numeric: true, sortable: true, render: (r) => <span className="text-sm font-medium font-mono">₦{(r.amount_due || 0).toLocaleString()}</span> },
-    { key: "amount_paid", label: "Paid", numeric: true, render: (r) => <span className="text-sm text-success font-medium font-mono">₦{(r.amount_paid || 0).toLocaleString()}</span> },
-    {
-      key: "balance", label: "Balance", numeric: true,
-      render: (r) => {
-        const bal = (r.amount_due || 0) - (r.amount_paid || 0);
-        return <span className={`text-sm font-semibold font-mono ${bal > 0 ? "text-warning" : "text-success"}`}>₦{bal.toLocaleString()}</span>;
-      }
-    },
-    {
-      key: "status", label: "Status", sortable: true, align: "center",
-      render: (r) => (
-        <div className="inline-flex items-center gap-1.5">
-          <span className={`text-xs px-2 py-0.5 rounded-md font-medium ${STATUS_COLORS[r.status] || ""}`}>{r.status}</span>
-          {r.flagged && <Flag className="h-3.5 w-3.5 text-destructive" />}
-        </div>
-      )
-    },
-    {
-      key: "receipt", label: "Receipt", align: "center",
-      render: (r) => {
-        const recPayments = paymentsByRecord(r.id).filter(p => p.receipt_url);
-        if (recPayments.length === 0) return <span className="text-xs text-muted-foreground">—</span>;
-        return (
-          <div className="flex items-center justify-center gap-1">
-            {recPayments.map((p, i) => (
-              <button
-                key={p.id || i}
-                onClick={() => setReceiptView(p.receipt_url)}
-                className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
-                title="View receipt"
-              >
-                <Receipt className="h-3.5 w-3.5" />
-              </button>
-            ))}
-          </div>
-        );
-      }
-    },
-    {
-      key: "actions", label: "", align: "center",
-      render: (r) => r.status !== "paid" && (
-        <Button size="sm" variant="outline" className="h-7 text-xs" onClick={() => openPayDialog(r)}>
-          <CreditCard className="h-3 w-3 mr-1" />Pay
-        </Button>
-      )
-    },
+  const selectedSessionLabel =
+    academicYearFilter && academicYearFilter !== "all"
+      ? yearMap[academicYearFilter]?.name || "Selected session"
+      : currentYear?.name || "All sessions";
+  const selectedTermLabel = TERMS.find((t) => t.value === termFilter)?.label || termFilter;
+
+  const tabs = [
+    { key: "records", label: "Fee Records" },
+    { key: "approvals", label: "Payment Approvals", badge: pendingApprovalsCount },
+    { key: "report", label: "Fee Reports & PDF" },
   ];
 
+  if (schoolLoading) {
+    return <PageSkeleton variant="band" rows={5} label="Loading fee records" />;
+  }
+
   return (
-    <div>
-      <PageHeader
-        title="Fee Records"
-        description="Create, manage, and report on student fee records"
-        actions={
-          <Button onClick={() => generateMutation.mutate()} loading={generateMutation.isPending}>
-            <Zap className="h-4 w-4" />
-            {generateMutation.isPending ? "Creating..." : "Create records"}
-          </Button>
-        }
-      />
+    <div
+      style={FONT_BODY}
+      className="min-h-full w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased pb-8"
+    >
+      {/* Top Royal Blue Administrative Header */}
+      <header
+        className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-5"
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white/95 truncate">
+              {school?.name || "SQOOL PILOT"}
+            </span>
+            <span className="text-[14px] leading-[20px] text-white/90">Administration</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => outletCtx.openSidebar?.()}
+            aria-label="Open navigation menu"
+            className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
+          >
+            <Icon name="menu" style={{ fontSize: "20px" }} />
+          </button>
+        </div>
 
-      <Tabs defaultValue="records">
-        <TabsList className="mb-5">
-          <TabsTrigger value="records">Fee Records</TabsTrigger>
-          <TabsTrigger value="approvals"><CheckCircle2 className="h-3.5 w-3.5 mr-1.5" />Payment Approvals</TabsTrigger>
-          <TabsTrigger value="report"><BarChart2 className="h-3.5 w-3.5 mr-1.5" />Fee Reports & PDF</TabsTrigger>
-        </TabsList>
+        <div className="flex flex-col gap-1">
+          <span className="text-[12px] leading-[16px] text-white/90 tabular-nums">
+            {selectedSessionLabel} · {selectedTermLabel}
+          </span>
+          <h1
+            style={FONT_HEADLINE}
+            className="text-[28px] lg:text-[34px] leading-[34px] lg:leading-[40px] tracking-[-0.25px] font-bold text-white"
+          >
+            Fee records
+          </h1>
+        </div>
+      </header>
 
-        <TabsContent value="records">
+      {/* Sticky Sharp-Edge Underline Navigation Strip */}
+      <nav
+        aria-label="Fee records views"
+        className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] sticky top-0 z-10"
+      >
+        <div className="flex items-stretch overflow-x-auto no-scrollbar lg:px-4">
+          {tabs.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-3.5 py-3 border-b-2 text-[14px] leading-[18px] whitespace-nowrap shrink-0 rounded-none inline-flex items-center gap-1.5 transition-colors duration-100 ${
+                  active
+                    ? "border-[#0A52D4] text-[#0A52D4] dark:text-[#B4C5FF] bg-[#F3F3FE] dark:bg-[#282A32] font-semibold"
+                    : "border-transparent text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white font-normal"
+                }`}
+              >
+                <span>{tab.label}</span>
+                {tab.badge > 0 && (
+                  <span
+                    style={FONT_MONO}
+                    className="px-1.5 py-0.5 bg-[#D97706] text-white text-[10px] leading-[12px] font-semibold rounded-none tabular-nums"
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* TAB 1: FEE RECORDS */}
+      {activeTab === "records" && (
+        <main className="flex-1 w-full max-w-5xl lg:px-6 lg:pt-4 flex flex-col gap-3">
           {publishedCount === 0 && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-warning/10 border border-warning/20 text-warning text-sm mb-4">
-              <Bell className="h-4 w-4 shrink-0" />
-              <span>No published fees for this term. Go to <strong>Fee Structure</strong> to create and publish fees first.</span>
-            </div>
-          )}
-
-          {/* Filters */}
-          <div className="flex flex-wrap gap-3 mb-5 items-center">
-            <div className="flex items-center gap-2">
-              <Label className="shrink-0 text-sm">Year:</Label>
-              <Select value={academicYearFilter} onValueChange={setAcademicYearFilter}>
-                <SelectTrigger className="w-40 h-8 text-sm"><SelectValue placeholder="All years" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Years</SelectItem>
-                  {academicYears.map(y => <SelectItem key={y.id} value={y.id}>{y.name}{y.is_current ? " (Current)" : ""}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label className="shrink-0 text-sm">Term:</Label>
-              <Select value={termFilter} onValueChange={setTermFilter}>
-                <SelectTrigger className="w-32 h-8 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>{TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}</SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label className="shrink-0 text-sm">Class:</Label>
-              <Select value={classFilter} onValueChange={setClassFilter}>
-                <SelectTrigger className="w-36 h-8 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Classes</SelectItem>
-                  {classes.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <Label className="shrink-0 text-sm">Status:</Label>
-              <Select value={statusFilter} onValueChange={setStatusFilter}>
-                <SelectTrigger className="w-32 h-8 text-sm"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All</SelectItem>
-                  <SelectItem value="paid">Paid</SelectItem>
-                  <SelectItem value="partial">Partial</SelectItem>
-                  <SelectItem value="unpaid">Unpaid</SelectItem>
-                  <SelectItem value="overdue">Overdue</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          {/* Summary */}
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-5">
-            {[
-              { label: "Total Records", val: filteredRecords.length },
-              { label: "Total Due", val: `₦${totalDue.toLocaleString()}` },
-              { label: "Total Collected", val: `₦${totalPaid.toLocaleString()}`, green: true },
-              { label: "Outstanding", val: `₦${(totalDue - totalPaid).toLocaleString()}`, warn: (totalDue - totalPaid) > 0 },
-            ].map(s => (
-              <Card key={s.label} className="border shadow-sm">
-                <CardContent className="p-4">
-                  <p className="text-xs text-muted-foreground">{s.label}</p>
-                  <p className={`text-xl font-bold mt-0.5 font-mono ${s.warn ? "text-warning" : s.green ? "text-success" : ""}`}>{s.val}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          {/* Collection rate bar */}
-          {filteredRecords.length > 0 && (
-            <div className="mb-5 p-3 rounded-xl bg-muted/50 border border-border">
-              <div className="flex justify-between text-xs text-muted-foreground mb-1">
-                <span>Collection Rate</span>
-                <span className="font-semibold text-foreground">{collectionRate}%</span>
-              </div>
-              <div className="h-2.5 bg-muted rounded-full overflow-hidden">
-                <div
-                  className={`h-full rounded-full ${collectionRate >= 80 ? "bg-success" : collectionRate >= 50 ? "bg-warning" : "bg-destructive"}`}
-                  style={{ width: `${Math.min(collectionRate, 100)}%` }}
+            <div className="mx-4 lg:mx-0 mt-3 lg:mt-0 border border-[#D97706] bg-[#FEF3C7] px-3.5 py-3 flex items-start justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0">
+                <Icon
+                  name="info"
+                  className="text-[#B45309] shrink-0 mt-0.5"
+                  style={{ fontSize: "18px" }}
                 />
+                <p className="text-[12px] leading-[17px] text-[#78350F]">
+                  No published fees for <strong>{selectedTermLabel}</strong>. Publish fees in{" "}
+                  <strong>Fee Structure</strong> first before creating student records.
+                </p>
+              </div>
+              <Link
+                to="/admin/fee-structure"
+                className="px-2.5 py-1.5 border border-[#B45309] bg-white text-[#78350F] text-[11px] font-semibold whitespace-nowrap rounded-none shrink-0 hover:bg-[#FEF3C7]"
+              >
+                Fee Structure
+              </Link>
+            </div>
+          )}
+
+          {/* Section 1: Create Records + Filters + Search */}
+          <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <button
+              type="button"
+              disabled={generateMutation.isPending}
+              onClick={() => generateMutation.mutate()}
+              className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60 transition-colors duration-100"
+            >
+              <Icon name="bolt" style={{ fontSize: "18px" }} />
+              <span>{generateMutation.isPending ? "Creating records…" : "Create records"}</span>
+            </button>
+
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="flex flex-col gap-1">
+                <label htmlFor="fr-session" className={LABEL_CLS}>
+                  SESSION
+                </label>
+                <select
+                  id="fr-session"
+                  value={academicYearFilter || "all"}
+                  onChange={(e) => setAcademicYearFilter(e.target.value)}
+                  style={FONT_MONO}
+                  className={SELECT_LOW_CLS}
+                >
+                  <option value="all">All sessions</option>
+                  {academicYears.map((y) => (
+                    <option key={y.id} value={y.id}>
+                      {y.name}
+                      {y.is_current ? " (Current)" : ""}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="fr-term" className={LABEL_CLS}>
+                  TERM
+                </label>
+                <select
+                  id="fr-term"
+                  value={termFilter}
+                  onChange={(e) => setTermFilter(e.target.value)}
+                  className={SELECT_LOW_CLS}
+                >
+                  {TERMS.map((t) => (
+                    <option key={t.value} value={t.value}>
+                      {t.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="fr-class" className={LABEL_CLS}>
+                  CLASS
+                </label>
+                <select
+                  id="fr-class"
+                  value={classFilter}
+                  onChange={(e) => setClassFilter(e.target.value)}
+                  className={SELECT_LOW_CLS}
+                >
+                  <option value="all">All classes</option>
+                  {classes.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="fr-status" className={LABEL_CLS}>
+                  STATUS
+                </label>
+                <select
+                  id="fr-status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className={SELECT_LOW_CLS}
+                >
+                  <option value="all">All</option>
+                  <option value="paid">Paid</option>
+                  <option value="partial">Partial</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="overdue">Overdue</option>
+                </select>
               </div>
             </div>
-          )}
 
-          {flaggedCount > 0 && (
-            <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm mb-4">
-              <AlertTriangle className="h-4 w-4 shrink-0" />
-              <span>{flaggedCount} students flagged for overdue fees.</span>
+            <div className="relative">
+              <Icon
+                name="search"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#737686] pointer-events-none"
+                style={{ fontSize: "18px" }}
+              />
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Search student name, admission no., or fee…"
+                className={`${INPUT_CLS} pl-9 bg-[#F3F3FE] dark:bg-[#191B23]`}
+              />
             </div>
-          )}
+          </section>
 
-          <DataTable
-            columns={columns}
-            data={filteredRecords}
-            isLoading={isLoading}
-            paginate
-            emptyMessage="No fee records for this term. Click Generate records to create them."
-            onResetFilters={() => { setClassFilter("all"); setStatusFilter("all"); }}
-          />
-        </TabsContent>
+          {/* Section 2: Financial Summary KPIs & Collection Rate */}
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-3.5 flex flex-col gap-3">
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-0.5">
+                <span className={LABEL_CLS}>TOTAL RECORDS</span>
+                <span
+                  style={FONT_MONO}
+                  className="text-[18px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums mt-0.5"
+                >
+                  {filteredRecords.length}
+                </span>
+              </div>
 
-        <TabsContent value="approvals">
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-0.5">
+                <span className={LABEL_CLS}>TOTAL DUE</span>
+                <span
+                  style={FONT_MONO}
+                  className="text-[18px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums mt-0.5 truncate"
+                >
+                  ₦{totalDue.toLocaleString("en-NG")}
+                </span>
+              </div>
+
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-0.5">
+                <span className={LABEL_CLS}>COLLECTED</span>
+                <span
+                  style={FONT_MONO}
+                  className="text-[18px] leading-[22px] font-semibold text-[#15803D] dark:text-[#86EFAC] tabular-nums mt-0.5 truncate"
+                >
+                  ₦{totalPaid.toLocaleString("en-NG")}
+                </span>
+              </div>
+
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-0.5">
+                <span className={LABEL_CLS}>OUTSTANDING</span>
+                <span
+                  style={FONT_MONO}
+                  className={`text-[18px] leading-[22px] font-semibold tabular-nums mt-0.5 truncate ${
+                    totalOutstanding > 0
+                      ? "text-[#D97706] dark:text-[#FCD34D]"
+                      : "text-[#15803D] dark:text-[#86EFAC]"
+                  }`}
+                >
+                  ₦{totalOutstanding.toLocaleString("en-NG")}
+                </span>
+              </div>
+            </div>
+
+            {filteredRecords.length > 0 && (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={LABEL_CLS}>COLLECTION RATE</span>
+                  <span
+                    style={FONT_MONO}
+                    className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+                  >
+                    {collectionRate}%
+                  </span>
+                </div>
+                <div className="h-2 w-full bg-[#DFE1F3] dark:bg-[#282A32] overflow-hidden rounded-none">
+                  <div
+                    className={`h-full transition-all duration-300 ${
+                      collectionRate >= 80
+                        ? "bg-[#15803D]"
+                        : collectionRate >= 50
+                          ? "bg-[#D97706]"
+                          : "bg-[#BA1A1A]"
+                    }`}
+                    style={{ width: `${Math.min(collectionRate, 100)}%` }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {flaggedCount > 0 && (
+              <div className="border border-[#BA1A1A] bg-[#FFDAD6]/50 dark:bg-[#93000A]/25 px-3 py-2 flex items-center gap-2 text-[12px] font-semibold text-[#93000A] dark:text-[#FFB4AB]">
+                <Icon name="flag" style={{ fontSize: "16px" }} className="shrink-0" />
+                <span>
+                  {flaggedCount} {flaggedCount === 1 ? "student" : "students"} flagged for overdue
+                  fees.
+                </span>
+              </div>
+            )}
+          </section>
+
+          {/* Section 3: Student Fee Records List */}
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className={LABEL_CLS}>STUDENT FEE RECORDS</span>
+              <div className="flex items-center gap-2">
+                {(classFilter !== "all" || statusFilter !== "all" || searchQuery) && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setClassFilter("all");
+                      setStatusFilter("all");
+                      setSearchQuery("");
+                    }}
+                    className="text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
+                  >
+                    Reset filters
+                  </button>
+                )}
+                <span
+                  style={FONT_MONO}
+                  className="text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums"
+                >
+                  {filteredRecords.length}{" "}
+                  {filteredRecords.length === 1 ? "record" : "records"}
+                </span>
+              </div>
+            </div>
+
+            {isLoading ? (
+              <div className="py-10 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                Loading fee records…
+              </div>
+            ) : filteredRecords.length === 0 ? (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-8 text-center flex flex-col items-center gap-2">
+                <Icon
+                  name="receipt_long"
+                  className="text-[#434654] dark:text-[#C3C6D7]"
+                  style={{ fontSize: "28px" }}
+                />
+                <p style={FONT_HEADLINE} className="text-[16px] font-semibold">
+                  No fee records found
+                </p>
+                <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] max-w-xs">
+                  {records.length > 0
+                    ? "Try clearing your search or class/status filters."
+                    : "Click Create records above to generate fee records from your published fees."}
+                </p>
+              </div>
+            ) : (
+              <>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                  {pagedRecords.map((r) => {
+                    const student = studentMap[r.student_id];
+                    const clsName = classMap[r.class_id]?.name || "—";
+                    const due = Number(r.amount_due) || 0;
+                    const paid = Number(r.amount_paid) || 0;
+                    const bal = Math.max(0, due - paid);
+                    const recReceipts = (paymentsByRecordMap.get(r.id) || []).filter(
+                      (p) => p.receipt_url
+                    );
+                    const badgeCls = STATUS_BADGE[r.status] || STATUS_BADGE.unpaid;
+
+                    return (
+                      <div
+                        key={r.id}
+                        className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] p-3.5 flex flex-col justify-between gap-2.5 rounded-none"
+                      >
+                        <div className="flex flex-col gap-2">
+                          {/* Top row: Student name + status */}
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p
+                                style={FONT_HEADLINE}
+                                className="text-[15px] leading-[20px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                              >
+                                {student?.full_name || "Unknown student"}
+                              </p>
+                              <div className="flex items-center flex-wrap gap-1 mt-1">
+                                <span
+                                  style={FONT_MONO}
+                                  className="px-1.5 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[10px] leading-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]"
+                                >
+                                  {clsName}
+                                </span>
+                                {student?.admission_number && (
+                                  <span
+                                    style={FONT_MONO}
+                                    className="px-1.5 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[10px] leading-[14px] font-semibold text-[#434654] dark:text-[#C3C6D7]"
+                                  >
+                                    {student.admission_number}
+                                  </span>
+                                )}
+                                <span className="text-[12px] text-[#434654] dark:text-[#C3C6D7] ml-0.5 truncate">
+                                  · {r.fee_name}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              {r.flagged && (
+                                <Icon
+                                  name="flag"
+                                  className="text-[#BA1A1A]"
+                                  style={{ fontSize: "16px" }}
+                                />
+                              )}
+                              <span
+                                className={`px-2 py-0.5 text-[10px] leading-[14px] tracking-[0.5px] uppercase font-semibold rounded-none ${badgeCls}`}
+                              >
+                                {r.status || "unpaid"}
+                              </span>
+                            </div>
+                          </div>
+
+                          {/* 3-Column Mono Financial Strip */}
+                          <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-[#F3F3FE] dark:bg-[#191B23]">
+                            <div className="px-2.5 py-1.5">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                                Due
+                              </p>
+                              <p
+                                style={FONT_MONO}
+                                className="text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+                              >
+                                ₦{due.toLocaleString("en-NG")}
+                              </p>
+                            </div>
+                            <div className="px-2.5 py-1.5">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                                Paid
+                              </p>
+                              <p
+                                style={FONT_MONO}
+                                className="text-[12px] font-semibold text-[#15803D] dark:text-[#86EFAC] tabular-nums"
+                              >
+                                ₦{paid.toLocaleString("en-NG")}
+                              </p>
+                            </div>
+                            <div className="px-2.5 py-1.5">
+                              <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                                Balance
+                              </p>
+                              <p
+                                style={FONT_MONO}
+                                className={`text-[12px] font-semibold tabular-nums ${
+                                  bal > 0
+                                    ? "text-[#D97706] dark:text-[#FCD34D]"
+                                    : "text-[#15803D] dark:text-[#86EFAC]"
+                                }`}
+                              >
+                                ₦{bal.toLocaleString("en-NG")}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        {/* Footer row: Receipts / Due date + Record payment CTA */}
+                        <div className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            {recReceipts.length > 0 ? (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {recReceipts.map((p, idx) => (
+                                  <button
+                                    key={p.id || idx}
+                                    type="button"
+                                    onClick={() => setReceiptView(p.receipt_url)}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
+                                  >
+                                    <Icon name="receipt" style={{ fontSize: "14px" }} />
+                                    <span>
+                                      {recReceipts.length > 1
+                                        ? `Receipt ${idx + 1}`
+                                        : "View receipt"}
+                                    </span>
+                                  </button>
+                                ))}
+                              </div>
+                            ) : r.flagged ? (
+                              <span className="text-[11px] font-semibold text-[#BA1A1A]">
+                                Flagged overdue
+                              </span>
+                            ) : r.due_date ? (
+                              <span
+                                style={FONT_MONO}
+                                className="text-[11px] text-[#434654] dark:text-[#C3C6D7]"
+                              >
+                                Due {r.due_date}
+                              </span>
+                            ) : (
+                              <span className="text-[11px] text-[#737686]">No receipt</span>
+                            )}
+                          </div>
+
+                          {r.status !== "paid" && (
+                            <button
+                              type="button"
+                              onClick={() => openPayDialog(r)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-[#0A52D4] text-white text-[11px] leading-[14px] tracking-[0.5px] font-semibold rounded-none hover:bg-[#003CA4] shrink-0"
+                            >
+                              <Icon name="payments" style={{ fontSize: "14px" }} />
+                              <span>Record payment</span>
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Pagination */}
+                {totalPages > 1 && (
+                  <div className="border-t border-[#C3C6D7] dark:border-[#434654] pt-3 flex items-center justify-between gap-2">
+                    <span
+                      style={FONT_MONO}
+                      className="text-[11px] text-[#434654] dark:text-[#C3C6D7] tabular-nums"
+                    >
+                      Page {page} of {totalPages}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={page <= 1}
+                        onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        className="px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[12px] font-semibold rounded-none disabled:opacity-40"
+                      >
+                        Previous
+                      </button>
+                      <button
+                        type="button"
+                        disabled={page >= totalPages}
+                        onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                        className="px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[12px] font-semibold rounded-none disabled:opacity-40"
+                      >
+                        Next
+                      </button>
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </main>
+      )}
+
+      {/* TAB 2: PAYMENT APPROVALS */}
+      {activeTab === "approvals" && (
+        <main className="flex-1 w-full max-w-5xl px-4 lg:px-6 pt-4">
           <PaymentApprovalsQueue />
-        </TabsContent>
+        </main>
+      )}
 
-        <TabsContent value="report">
+      {/* TAB 3: FEE REPORTS & PDF */}
+      {activeTab === "report" && (
+        <main className="flex-1 w-full max-w-5xl px-4 lg:px-6 pt-4">
           <FeeReportPanel
             records={allRecords}
             students={students}
@@ -431,93 +917,193 @@ export default function FeeRecords() {
             school={school}
             adminEmail={school?.admin_email}
           />
-        </TabsContent>
-      </Tabs>
+        </main>
+      )}
 
-      {/* Payment Dialog */}
-      <Dialog open={!!payDialog} onOpenChange={() => setPayDialog(null)}>
-        <DialogContent className="max-w-md">
-          <DialogHeader><DialogTitle>Record payment</DialogTitle></DialogHeader>
+      {/* Record Payment Dialog */}
+      <Dialog open={!!payDialog} onOpenChange={(o) => { if (!o) setPayDialog(null); }}>
+        <DialogContent className="max-w-md rounded-none border-[#C3C6D7] dark:border-[#434654]">
+          <DialogHeader>
+            <DialogTitle style={FONT_HEADLINE} className="text-[18px]">
+              Record payment
+            </DialogTitle>
+          </DialogHeader>
           {payDialog && (
-            <div className="space-y-4 py-2">
-              <div className="p-3 rounded-xl bg-muted text-sm">
-                <p className="font-medium">{studentMap[payDialog.student_id]?.full_name}</p>
-                <p className="text-muted-foreground">{payDialog.fee_name} — Balance: ₦{((payDialog.amount_due || 0) - (payDialog.amount_paid || 0)).toLocaleString()}</p>
+            <div className="space-y-3.5 py-1">
+              <div className="p-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[13px]">
+                <p style={FONT_HEADLINE} className="font-semibold">
+                  {studentMap[payDialog.student_id]?.full_name || "Student"}
+                </p>
+                <p style={FONT_MONO} className="text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+                  {payDialog.fee_name} · Balance: ₦
+                  {Math.max(
+                    0,
+                    (payDialog.amount_due || 0) - (payDialog.amount_paid || 0)
+                  ).toLocaleString("en-NG")}
+                </p>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <Label>Amount (₦)</Label>
-                  <Input className="mt-1.5 h-10 rounded-xl" type="number" value={payForm.amount} onChange={e => setPayForm(f => ({ ...f, amount: e.target.value }))} />
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="pay-amount" className={LABEL_CLS}>
+                    AMOUNT (₦)
+                  </label>
+                  <input
+                    id="pay-amount"
+                    type="number"
+                    min="1"
+                    step="any"
+                    value={payForm.amount}
+                    onChange={(e) => setPayForm((f) => ({ ...f, amount: e.target.value }))}
+                    style={FONT_MONO}
+                    className={INPUT_CLS}
+                  />
                 </div>
-                <div>
-                  <Label>Payment Date</Label>
-                  <Input className="mt-1.5 h-10 rounded-xl" type="date" value={payForm.payment_date} onChange={e => setPayForm(f => ({ ...f, payment_date: e.target.value }))} />
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="pay-date" className={LABEL_CLS}>
+                    PAYMENT DATE
+                  </label>
+                  <input
+                    id="pay-date"
+                    type="date"
+                    value={payForm.payment_date}
+                    onChange={(e) => setPayForm((f) => ({ ...f, payment_date: e.target.value }))}
+                    style={FONT_MONO}
+                    className={INPUT_CLS}
+                  />
                 </div>
               </div>
-              <div>
-                <Label>Payment Method</Label>
-                <Select value={payForm.payment_method} onValueChange={v => setPayForm(f => ({ ...f, payment_method: v }))}>
-                  <SelectTrigger className="mt-1.5 h-10 rounded-xl"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="cash">Cash</SelectItem>
-                    <SelectItem value="bank_transfer">Bank Transfer</SelectItem>
-                    <SelectItem value="online">Online</SelectItem>
-                  </SelectContent>
-                </Select>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="pay-method" className={LABEL_CLS}>
+                  PAYMENT METHOD
+                </label>
+                <select
+                  id="pay-method"
+                  value={payForm.payment_method}
+                  onChange={(e) => setPayForm((f) => ({ ...f, payment_method: e.target.value }))}
+                  className={INPUT_CLS}
+                >
+                  <option value="cash">Cash</option>
+                  <option value="bank_transfer">Bank Transfer</option>
+                  <option value="online">Online</option>
+                </select>
               </div>
-              <div>
-                <Label>Reference Number</Label>
-                                  <Input className="mt-1.5 h-10 rounded-xl" placeholder="e.g. TXN-12345" value={payForm.reference_number} onChange={e => setPayForm(f => ({ ...f, reference_number: e.target.value }))} />
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="pay-ref" className={LABEL_CLS}>
+                  REFERENCE NUMBER
+                </label>
+                <input
+                  id="pay-ref"
+                  type="text"
+                  placeholder="e.g. TXN-12345"
+                  value={payForm.reference_number}
+                  onChange={(e) => setPayForm((f) => ({ ...f, reference_number: e.target.value }))}
+                  style={FONT_MONO}
+                  className={INPUT_CLS}
+                />
               </div>
-              <div>
-                <Label>Notes</Label>
-                                   <Textarea className="mt-1.5 rounded-xl" rows={2} value={payForm.notes} onChange={e => setPayForm(f => ({ ...f, notes: e.target.value }))} />
-               </div>
-              <div>
-                <Label>Receipt / Proof of Payment (optional)</Label>
-                <Input
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="pay-notes" className={LABEL_CLS}>
+                  NOTES (OPTIONAL)
+                </label>
+                <textarea
+                  id="pay-notes"
+                  rows={2}
+                  value={payForm.notes}
+                  onChange={(e) => setPayForm((f) => ({ ...f, notes: e.target.value }))}
+                  className={INPUT_CLS}
+                />
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <label htmlFor="pay-receipt" className={LABEL_CLS}>
+                  RECEIPT / PROOF OF PAYMENT (OPTIONAL)
+                </label>
+                <input
+                  id="pay-receipt"
                   type="file"
                   accept="image/*,application/pdf"
-                  className="mt-1.5 h-10 rounded-xl cursor-pointer file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-medium file:bg-primary file:text-primary-foreground"
-                  onChange={e => setReceiptFile(e.target.files?.[0] || null)}
+                  onChange={(e) => setReceiptFile(e.target.files?.[0] || null)}
+                  className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] p-1.5 text-[12px] rounded-none file:mr-2.5 file:py-1 file:px-2.5 file:border-0 file:bg-[#0A52D4] file:text-white file:text-[11px] file:font-semibold file:rounded-none cursor-pointer"
                 />
                 {receiptFile && (
-                  <p className="text-xs text-muted-foreground mt-1">Selected: {receiptFile.name}</p>
+                  <p className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
+                    Selected: {receiptFile.name}
+                  </p>
                 )}
-               </div>
+              </div>
             </div>
           )}
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setPayDialog(null)}>Cancel</Button>
-            <Button
-              onClick={() => recordPaymentMutation.mutate({ record: payDialog, payData: payForm, receipt: receiptFile })}
-              loading={recordPaymentMutation.isPending || uploadingReceipt}
-              disabled={!payForm.amount || parseFloat(payForm.amount) <= 0}
+          <DialogFooter className="gap-2 sm:gap-2">
+            <button
+              type="button"
+              onClick={() => setPayDialog(null)}
+              className="px-3.5 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[13px] font-semibold rounded-none"
             >
-              {uploadingReceipt ? "Uploading receipt..." : recordPaymentMutation.isPending ? "Saving..." : "Record payment"}
-            </Button>
+              Cancel
+            </button>
+            <button
+              type="button"
+              onClick={() =>
+                recordPaymentMutation.mutate({
+                  record: payDialog,
+                  payData: payForm,
+                  receipt: receiptFile,
+                })
+              }
+              disabled={
+                recordPaymentMutation.isPending ||
+                uploadingReceipt ||
+                !payForm.amount ||
+                parseFloat(payForm.amount) <= 0
+              }
+              className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
+            >
+              {uploadingReceipt
+                ? "Uploading receipt…"
+                : recordPaymentMutation.isPending
+                  ? "Saving…"
+                  : "Record payment"}
+            </button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
       {/* Receipt Viewer Dialog */}
-      <Dialog open={!!receiptView} onOpenChange={() => setReceiptView(null)}>
-        <DialogContent className="max-w-lg">
+      <Dialog open={!!receiptView} onOpenChange={(o) => { if (!o) setReceiptView(null); }}>
+        <DialogContent className="max-w-lg rounded-none border-[#C3C6D7] dark:border-[#434654]">
           <DialogHeader>
-            <DialogTitle>Payment Receipt</DialogTitle>
+            <DialogTitle style={FONT_HEADLINE} className="text-[18px]">
+              Payment receipt
+            </DialogTitle>
           </DialogHeader>
           {receiptView && (
             <div className="space-y-3">
               {receiptView.match(/\.(pdf)$/i) ? (
-                <iframe src={receiptView} className="w-full h-[60vh] rounded-xl border" title="Receipt" />
+                <iframe
+                  src={receiptView}
+                  className="w-full h-[60vh] border border-[#C3C6D7] rounded-none"
+                  title="Receipt"
+                />
               ) : (
-                <img src={receiptView} alt="Receipt" className="w-full rounded-xl border" />
+                <img
+                  src={receiptView}
+                  alt="Receipt"
+                  className="w-full border border-[#C3C6D7] rounded-none"
+                />
               )}
-              <a href={receiptView} download target="_blank" rel="noreferrer">
-                <Button variant="outline" className="w-full">
-                  <Download className="h-4 w-4" />
-                  Download receipt
-                </Button>
+              <a
+                href={receiptView}
+                download
+                target="_blank"
+                rel="noreferrer"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[13px] font-semibold rounded-none hover:bg-[#DBE1FF]/40"
+              >
+                <Icon name="download" style={{ fontSize: "17px" }} />
+                <span>Download receipt</span>
               </a>
             </div>
           )}
