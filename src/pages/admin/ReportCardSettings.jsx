@@ -10,6 +10,18 @@ import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import { DEFAULT_GRADING_KEY } from "@/lib/reportCardPdf";
+import {
+  removeSignatureBackground,
+  removeLogoBackground,
+} from "@/lib/removeImageBackground";
+
+const CHECKERBOARD_STYLE = {
+  backgroundImage:
+    "linear-gradient(45deg, #E5E7EB 25%, transparent 25%), linear-gradient(-45deg, #E5E7EB 25%, transparent 25%), linear-gradient(45deg, transparent 75%, #E5E7EB 75%), linear-gradient(-45deg, transparent 75%, #E5E7EB 75%)",
+  backgroundSize: "12px 12px",
+  backgroundPosition: "0 0, 0 6px, 6px -6px, -6px 0px",
+  backgroundColor: "#FFFFFF",
+};
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -36,16 +48,24 @@ export default function ReportCardSettings() {
   // Logo upload state
   const logoInputRef = useRef(null);
   const [logoUrl, setLogoUrl] = useState("");
+  const [rawLogoFile, setRawLogoFile] = useState(null);
   const [pendingLogoFile, setPendingLogoFile] = useState(null);
   const [pendingLogoPreview, setPendingLogoPreview] = useState("");
+  const [removeLogoBg, setRemoveLogoBg] = useState(true);
+  const [logoBgSensitivity, setLogoBgSensitivity] = useState(40);
+  const [processingLogo, setProcessingLogo] = useState(false);
   const [savingLogo, setSavingLogo] = useState(false);
   const [logoError, setLogoError] = useState("");
 
   // Signature upload state
   const signatureInputRef = useRef(null);
   const [signatureUrl, setSignatureUrl] = useState("");
+  const [rawSignatureFile, setRawSignatureFile] = useState(null);
   const [pendingSignatureFile, setPendingSignatureFile] = useState(null);
   const [pendingSignaturePreview, setPendingSignaturePreview] = useState("");
+  const [removeSigBg, setRemoveSigBg] = useState(true);
+  const [sigBgSensitivity, setSigBgSensitivity] = useState(50);
+  const [processingSig, setProcessingSig] = useState(false);
   const [savingSignature, setSavingSignature] = useState(false);
   const [signatureError, setSignatureError] = useState("");
 
@@ -133,6 +153,48 @@ export default function ReportCardSettings() {
   );
 
   // ── Logo handlers ──────────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!rawLogoFile) {
+      setPendingLogoFile(null);
+      setPendingLogoPreview("");
+      return;
+    }
+    let cancelled = false;
+    let previewUrl = "";
+
+    const run = async () => {
+      setProcessingLogo(true);
+      setLogoError("");
+      try {
+        const finalFile = removeLogoBg
+          ? await removeLogoBackground(rawLogoFile, { sensitivity: logoBgSensitivity })
+          : rawLogoFile;
+        if (cancelled) return;
+        if (finalFile.size > 1.5 * 1024 * 1024) {
+          setLogoError("Processed logo is still over 1.5MB. Please choose a smaller image.");
+          setPendingLogoFile(null);
+          setPendingLogoPreview("");
+          return;
+        }
+        previewUrl = URL.createObjectURL(finalFile);
+        setPendingLogoFile(finalFile);
+        setPendingLogoPreview(previewUrl);
+      } catch {
+        if (!cancelled) {
+          setLogoError("Could not process logo image. Try another PNG or JPEG.");
+        }
+      } finally {
+        if (!cancelled) setProcessingLogo(false);
+      }
+    };
+    run();
+
+    return () => {
+      cancelled = true;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [rawLogoFile, removeLogoBg, logoBgSensitivity]);
+
   const handleLogoSelect = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -143,14 +205,15 @@ export default function ReportCardSettings() {
       setLogoError("Invalid file type. Only PNG or JPEG images are accepted.");
       return;
     }
-    if (file.size > 1 * 1024 * 1024) {
+    if (file.size > 5 * 1024 * 1024) {
       setLogoError(
-        `File is too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Logo must be under 1MB.`
+        `File is too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Logo must be under 5MB.`
       );
       return;
     }
-    setPendingLogoFile(file);
-    setPendingLogoPreview(URL.createObjectURL(file));
+    setRemoveLogoBg(file.type === "image/jpeg");
+    setLogoBgSensitivity(40);
+    setRawLogoFile(file);
   };
 
   const handleSaveLogo = async () => {
@@ -160,6 +223,7 @@ export default function ReportCardSettings() {
       const { file_url } = await base44.integrations.Core.UploadFile({ file: pendingLogoFile });
       await base44.entities.School.update(school.id, { logo_url: file_url });
       setLogoUrl(file_url);
+      setRawLogoFile(null);
       setPendingLogoFile(null);
       setPendingLogoPreview("");
       qc.invalidateQueries({ queryKey: ["school"] });
@@ -184,6 +248,50 @@ export default function ReportCardSettings() {
   };
 
   // ── Signature handlers ─────────────────────────────────────────────────────
+  useEffect(() => {
+    if (!rawSignatureFile) {
+      setPendingSignatureFile(null);
+      setPendingSignaturePreview("");
+      return;
+    }
+    let cancelled = false;
+    let previewUrl = "";
+
+    const run = async () => {
+      setProcessingSig(true);
+      setSignatureError("");
+      try {
+        const finalFile = removeSigBg
+          ? await removeSignatureBackground(rawSignatureFile, { sensitivity: sigBgSensitivity })
+          : rawSignatureFile;
+        if (cancelled) return;
+        if (finalFile.size > 1.5 * 1024 * 1024) {
+          setSignatureError(
+            "Processed signature is still over 1.5MB. Please choose a smaller image."
+          );
+          setPendingSignatureFile(null);
+          setPendingSignaturePreview("");
+          return;
+        }
+        previewUrl = URL.createObjectURL(finalFile);
+        setPendingSignatureFile(finalFile);
+        setPendingSignaturePreview(previewUrl);
+      } catch {
+        if (!cancelled) {
+          setSignatureError("Could not process signature image. Try another PNG or JPEG.");
+        }
+      } finally {
+        if (!cancelled) setProcessingSig(false);
+      }
+    };
+    run();
+
+    return () => {
+      cancelled = true;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [rawSignatureFile, removeSigBg, sigBgSensitivity]);
+
   const handleSignatureSelect = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -194,14 +302,15 @@ export default function ReportCardSettings() {
       setSignatureError("Invalid file type. Only PNG or JPEG images are accepted.");
       return;
     }
-    if (file.size > 1 * 1024 * 1024) {
+    if (file.size > 5 * 1024 * 1024) {
       setSignatureError(
-        `File is too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Signature must be under 1MB.`
+        `File is too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Signature must be under 5MB.`
       );
       return;
     }
-    setPendingSignatureFile(file);
-    setPendingSignaturePreview(URL.createObjectURL(file));
+    setRemoveSigBg(true);
+    setSigBgSensitivity(50);
+    setRawSignatureFile(file);
   };
 
   const handleSaveSignature = async () => {
@@ -213,6 +322,7 @@ export default function ReportCardSettings() {
       });
       await base44.entities.School.update(school.id, { principal_signature_url: file_url });
       setSignatureUrl(file_url);
+      setRawSignatureFile(null);
       setPendingSignatureFile(null);
       setPendingSignaturePreview("");
       qc.invalidateQueries({ queryKey: ["school"] });
@@ -530,8 +640,15 @@ export default function ReportCardSettings() {
             </div>
 
             <div className="flex items-center gap-4 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3">
-              <div className="w-20 h-20 border border-[#C3C6D7] dark:border-[#434654] bg-white flex items-center justify-center shrink-0">
-                {previewLogo ? (
+              <div
+                className="w-20 h-20 border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center shrink-0"
+                style={previewLogo ? CHECKERBOARD_STYLE : { backgroundColor: "#FFFFFF" }}
+              >
+                {processingLogo ? (
+                  <span className="text-[10px] font-semibold text-[#0A52D4] text-center px-1">
+                    Cleaning…
+                  </span>
+                ) : previewLogo ? (
                   <img src={previewLogo} alt="School logo" className="w-18 h-18 max-h-[72px] max-w-[72px] object-contain" />
                 ) : (
                   <span className="text-[11px] font-semibold text-[#737686]">NO LOGO</span>
@@ -568,28 +685,65 @@ export default function ReportCardSettings() {
                   )}
                 </div>
 
-                {pendingLogoFile && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleSaveLogo}
-                      disabled={savingLogo}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
-                    >
-                      <Icon name="save" style={{ fontSize: "16px" }} />
-                      <span>{savingLogo ? "Uploading…" : "Save logo"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPendingLogoFile(null);
-                        setPendingLogoPreview("");
-                        setLogoError("");
-                      }}
-                      className="px-2.5 py-1.5 border border-[#C3C6D7] bg-white text-[#434654] text-[12px] font-semibold rounded-none"
-                    >
-                      Cancel
-                    </button>
+                {rawLogoFile && (
+                  <div className="flex flex-col gap-2 pt-1.5 border-t border-[#C3C6D7] dark:border-[#434654]">
+                    <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={removeLogoBg}
+                        onChange={(e) => setRemoveLogoBg(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[#0A52D4]"
+                      />
+                      <span>Remove outer background</span>
+                    </label>
+
+                    {removeLogoBg && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
+                          Strength
+                        </span>
+                        <input
+                          type="range"
+                          min="10"
+                          max="90"
+                          step="5"
+                          value={logoBgSensitivity}
+                          onChange={(e) => setLogoBgSensitivity(Number(e.target.value))}
+                          aria-label="Logo background removal strength"
+                          className="flex-1 h-1.5 accent-[#0A52D4] cursor-pointer"
+                        />
+                        <span
+                          style={FONT_MONO}
+                          className="text-[11px] text-[#434654] dark:text-[#C3C6D7] w-7 text-right tabular-nums"
+                        >
+                          {logoBgSensitivity}%
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={handleSaveLogo}
+                        disabled={savingLogo || processingLogo || !pendingLogoFile}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
+                      >
+                        <Icon name="save" style={{ fontSize: "16px" }} />
+                        <span>{savingLogo ? "Uploading…" : "Save logo"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRawLogoFile(null);
+                          setPendingLogoFile(null);
+                          setPendingLogoPreview("");
+                          setLogoError("");
+                        }}
+                        className="px-2.5 py-1.5 border border-[#C3C6D7] bg-white text-[#434654] text-[12px] font-semibold rounded-none"
+                      >
+                        Cancel
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -620,8 +774,15 @@ export default function ReportCardSettings() {
             </div>
 
             <div className="flex items-center gap-4 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3">
-              <div className="w-32 h-20 border border-[#C3C6D7] dark:border-[#434654] bg-white flex items-center justify-center shrink-0 px-2">
-                {previewSig ? (
+              <div
+                className="w-32 h-20 border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center shrink-0 px-2"
+                style={previewSig ? CHECKERBOARD_STYLE : { backgroundColor: "#FFFFFF" }}
+              >
+                {processingSig ? (
+                  <span className="text-[10px] font-semibold text-[#0A52D4] text-center">
+                    Removing background…
+                  </span>
+                ) : previewSig ? (
                   <img
                     src={previewSig}
                     alt="Principal signature"
@@ -670,24 +831,60 @@ export default function ReportCardSettings() {
                   )}
                 </div>
 
-                {pendingSignatureFile && (
-                  <div className="flex items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={handleSaveSignature}
-                      disabled={savingSignature}
-                      className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
-                    >
-                      <Icon name="save" style={{ fontSize: "16px" }} />
-                      <span>{savingSignature ? "Uploading…" : "Save signature"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setPendingSignatureFile(null);
-                        setPendingSignaturePreview("");
-                        setSignatureError("");
-                      }}
+                {rawSignatureFile && (
+                  <div className="flex flex-col gap-2 pt-1.5 border-t border-[#C3C6D7] dark:border-[#434654]">
+                    <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={removeSigBg}
+                        onChange={(e) => setRemoveSigBg(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[#0A52D4]"
+                      />
+                      <span>Auto-remove paper background</span>
+                    </label>
+
+                    {removeSigBg && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
+                          Sensitivity
+                        </span>
+                        <input
+                          type="range"
+                          min="10"
+                          max="90"
+                          step="5"
+                          value={sigBgSensitivity}
+                          onChange={(e) => setSigBgSensitivity(Number(e.target.value))}
+                          aria-label="Signature background removal sensitivity"
+                          className="flex-1 h-1.5 accent-[#0A52D4] cursor-pointer"
+                        />
+                        <span
+                          style={FONT_MONO}
+                          className="text-[11px] text-[#434654] dark:text-[#C3C6D7] w-7 text-right tabular-nums"
+                        >
+                          {sigBgSensitivity}%
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={handleSaveSignature}
+                        disabled={savingSignature || processingSig || !pendingSignatureFile}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
+                      >
+                        <Icon name="save" style={{ fontSize: "16px" }} />
+                        <span>{savingSignature ? "Uploading…" : "Save signature"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRawSignatureFile(null);
+                          setPendingSignatureFile(null);
+                          setPendingSignaturePreview("");
+                          setSignatureError("");
+                        }}
                       className="px-2.5 py-1.5 border border-[#C3C6D7] bg-white text-[#434654] text-[12px] font-semibold rounded-none"
                     >
                       Cancel
