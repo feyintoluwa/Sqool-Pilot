@@ -63,7 +63,7 @@ export default function DeleteAccountDialog({ open, onOpenChange }) {
       const res = await base44.functions.invoke("deleteUserAccount", { code: codeInput.trim() });
       if (res.data?.error) throw new Error(res.data.error);
       toast.success("Your account has been permanently deleted. You will be logged out.");
-      setTimeout(() => base44.auth.logout("/register"), 1500);
+      setTimeout(() => base44.auth.logout("/create-account"), 1500);
     } catch (err) {
       toast.error("Failed to delete account: " + (err?.message || "Unknown error"));
       setLoading(false);
