@@ -37,6 +37,7 @@ export default function AdminSettings() {
   const { theme, setTheme } = useTheme();
 
   const [me, setMe] = useState(null);
+  const [activeTab, setActiveTab] = useState("my-profile");
   const [deleteDialog, setDeleteDialog] = useState(null);
   const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
 
@@ -58,7 +59,17 @@ export default function AdminSettings() {
   const schoolTypeLabel =
     SCHOOL_TYPE_LABELS[school?.school_type] || school?.school_type || "—";
 
-  const showPanel = () => true;
+  const tabs = [
+    { key: "my-profile", label: "My Profile" },
+    { key: "school-profile", label: "School Profile" },
+    { key: "account-session", label: "Account & Session" },
+    { key: "appearance", label: "Appearance" },
+    { key: "report-card", label: "Report Card" },
+    { key: "notifications", label: "Notifications & More" },
+    ...(isOwner ? [{ key: "danger-zone", label: "Danger Zone", danger: true }] : []),
+  ];
+
+  const showPanel = (key) => activeTab === key;
 
   const handleThemeSelect = (mode) => {
     setTheme(mode);
@@ -113,8 +124,38 @@ export default function AdminSettings() {
         </div>
       </header>
 
+      {/* Multi-Menu Navigation Strip */}
+      <nav
+        aria-label="Settings menus"
+        className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] sticky top-0 z-10"
+      >
+        <div className="flex items-stretch overflow-x-auto no-scrollbar lg:px-4">
+          {tabs.map((tab) => {
+            const active = activeTab === tab.key;
+            return (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setActiveTab(tab.key)}
+                className={`px-3.5 py-3 border-b-2 text-[14px] leading-[18px] whitespace-nowrap shrink-0 rounded-none transition-colors duration-100 ${
+                  tab.danger
+                    ? active
+                      ? "border-[#BA1A1A] text-[#BA1A1A] dark:text-[#FFB4AB] bg-[#FFDAD6]/25 font-semibold"
+                      : "border-transparent text-[#BA1A1A] dark:text-[#FFB4AB] hover:bg-[#FFDAD6]/15 font-semibold"
+                    : active
+                      ? "border-[#0A52D4] text-[#0A52D4] dark:text-[#B4C5FF] bg-[#F3F3FE] dark:bg-[#282A32] font-semibold"
+                      : "border-transparent text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white font-normal"
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
       {/* Main Settings Panels */}
-      <div className="flex-1 w-full max-w-4xl lg:px-6 pt-3 lg:pt-4 flex flex-col gap-3">
+      <div className="flex-1 w-full max-w-4xl lg:px-6 lg:pt-4 flex flex-col gap-3">
         {/* 1. MY PROFILE */}
         {showPanel("my-profile") && (
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
