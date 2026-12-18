@@ -1,89 +1,257 @@
-import { useState } from "react";
+import { useState, useMemo, useEffect } from "react";
+import { useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
-import PageHeader from "@/components/shared/PageHeader";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Textarea } from "@/components/ui/textarea";
-import { Plus, Trash2, Edit, Lock, Unlock, School, BookOpen, Copy } from "@/lib/icons";
+import { useAuth } from "@/lib/AuthContext";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
+import Icon from "@/components/ui/icon";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import FeeTargetingControls from "@/components/fees/FeeTargetingControls";
-import { departmentLabel } from "@/lib/departments";
 import DuplicateFeeDialog from "@/components/fees/DuplicateFeeDialog";
+import { departmentLabel } from "@/lib/departments";
 import { archiveAndDelete } from "@/lib/recycleBin";
-import { useAuth } from "@/lib/AuthContext";
 import { toast } from "@/lib/toastCompat";
 
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
+
+const LABEL_CLS =
+  "text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]";
+const INPUT_CLS =
+  "w-full min-w-0 max-w-full min-h-[40px] border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none";
+const SELECT_LOW_CLS =
+  "w-full min-w-0 max-w-full min-h-[40px] border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-2.5 py-2 text-[13px] leading-[18px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none";
+
 const TERMS = [
-  { value: "term_1", label: "1st Term" },
-  { value: "term_2", label: "2nd Term" },
-  { value: "term_3", label: "3rd Term" },
+  { value: "term_1", label: "Term 1", fullLabel: "1st Term" },
+  { value: "term_2", label: "Term 2", fullLabel: "2nd Term" },
+  { value: "term_3", label: "Term 3", fullLabel: "3rd Term" },
 ];
 
-const FEE_TYPES = ["Tuition", "Transport", "ICT", "Exam", "Development Levy", "PTA Fee", "Library", "Sports", "Uniform", "Other"];
+const FEE_TYPES = [
+  "Tuition",
+  "Transport",
+  "ICT",
+  "Exam",
+  "Development Levy",
+  "PTA Fee",
+  "Library",
+  "Sports",
+  "Uniform",
+  "Other",
+];
+
+const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
+
+const EMPTY_FORM = {
+  name: "",
+  custom_name: "",
+  academic_year_id: "",
+  term: "term_1",
+  amount: "",
+  apply_to_all_classes: true,
+  class_ids: [],
+  description: "",
+  gender_filter_mode: "apply_to",
+  gender_filter_value: "all",
+  religion_filter_mode: "apply_to",
+  religion_filter_value: "all",
+  department_filter_values: [],
+  status: "Draft",
+};
 
 export default function FeeStructure() {
-  const { school } = useSchoolContext();
+  useStatusBarTint("#0A52D4");
+  const outletCtx = useOutletContext() || {};
+  const { school, loading: schoolLoading } = useSchoolContext();
   const { user } = useAuth();
   const schoolId = school?.id;
   const qc = useQueryClient();
-  const [showDialog, setShowDialog] = useState(false);
+
+  const [showForm, setShowForm] = useState(false);
   const [editFee, setEditFee] = useState(null);
+  const [showTargeting, setShowTargeting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [duplicateFee, setDuplicateFee] = useState(null);
-  const [termFilter, setTermFilter] = useState("all");
 
-  const emptyForm = { name: "", custom_name: "", academic_year_id: "", term: "", amount: "", apply_to_all_classes: true, class_ids: [], description: "", gender_filter_mode: "apply_to", gender_filter_value: "all", religion_filter_mode: "apply_to", religion_filter_value: "all", department_filter_values: [] };
-  const [form, setForm] = useState(emptyForm);
+  const [sessionFilter, setSessionFilter] = useState("all");
+  const [termFilter, setTermFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState("all"); // "all" | "Published" | "Draft"
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [initializedSession, setInitializedSession] = useState(false);
 
   const { data: fees = [], isLoading } = useQuery({
     queryKey: ["fees", schoolId],
-    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", schoolId],
-    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: mappings = [] } = useQuery({
     queryKey: ["fee_class_mappings", schoolId],
-    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }),
+    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: academicYears = [] } = useQuery({
     queryKey: ["academic_years", schoolId],
-    queryFn: () => base44.entities.AcademicYear.filter({ school_id: schoolId }),
+    queryFn: () =>
+      base44.entities.AcademicYear.filter({ school_id: schoolId })
+        .then(toArray)
+        .then((arr) => arr.filter((y) => !y.is_archived)),
     enabled: !!schoolId,
   });
 
-  const currentYear = academicYears.find(y => y.is_current);
+  const currentYear = useMemo(
+    () => academicYears.find((y) => y.is_current) || academicYears[0] || null,
+    [academicYears]
+  );
 
-  // Helper: get class names for a fee
-  const getMappedClasses = (feeId) => {
-    const feeMapping = mappings.filter(m => m.fee_id === feeId);
-    return feeMapping.map(m => classes.find(c => c.id === m.class_id)?.name).filter(Boolean);
+  // Default session filter to current academic year once loaded if any fees exist for it, otherwise "all"
+  useEffect(() => {
+    if (initializedSession || academicYears.length === 0) return;
+    if (currentYear?.id) {
+      const hasForCurrent = fees.some((f) => f.academic_year_id === currentYear.id);
+      setSessionFilter(hasForCurrent ? currentYear.id : "all");
+    }
+    setInitializedSession(true);
+  }, [academicYears, currentYear, fees, initializedSession]);
+
+  const yearById = useMemo(() => {
+    const m = new Map();
+    academicYears.forEach((y) => m.set(y.id, y));
+    return m;
+  }, [academicYears]);
+
+  const classById = useMemo(() => {
+    const m = new Map();
+    classes.forEach((c) => m.set(c.id, c));
+    return m;
+  }, [classes]);
+
+  const getMappedClasses = (feeId) =>
+    mappings
+      .filter((m) => m.fee_id === feeId)
+      .map((m) => classById.get(m.class_id)?.name)
+      .filter(Boolean);
+
+  // Publish / generate fee records & notify parents (reused for both toggle and immediate publish on create)
+  const runPublishFlow = async (feeId, feeObj, affectedClassIdsOverride) => {
+    const fee = feeObj || fees.find((f) => f.id === feeId);
+    if (!fee) return;
+
+    const affectedClassIds =
+      affectedClassIdsOverride ||
+      (fee.apply_to_all_classes
+        ? classes.map((c) => c.id)
+        : mappings.filter((m) => m.fee_id === feeId).map((m) => m.class_id));
+
+    if (affectedClassIds.length === 0) return;
+
+    const gVal = fee.gender_filter_value || "all";
+    const gMode = fee.gender_filter_mode || "apply_to";
+    const rVal = fee.religion_filter_value || "all";
+    const rMode = fee.religion_filter_mode || "apply_to";
+    const deptValues = fee.department_filter_values || [];
+
+    const studentQuery = {
+      school_id: schoolId,
+      status: "active",
+      class_id: { $in: affectedClassIds },
+    };
+    if (gVal !== "all") {
+      studentQuery.gender = gMode === "exclude" ? { $ne: gVal } : gVal;
+    }
+    if (rVal !== "all") {
+      studentQuery.religion = rMode === "exclude" ? { $ne: rVal } : rVal;
+    }
+    if (deptValues.length > 0) {
+      studentQuery.department = { $in: deptValues };
+    }
+
+    const affectedStudents = toArray(await base44.entities.Student.filter(studentQuery)).filter(
+      (s) => !s.is_archived
+    );
+    if (affectedStudents.length === 0) return;
+
+    const existingRecords = toArray(
+      await base44.entities.FeeRecord.filter({
+        school_id: schoolId,
+        fee_id: feeId,
+        term: fee.term,
+      })
+    );
+    const existingStudentIds = new Set(existingRecords.map((r) => r.student_id));
+
+    const dueDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const recordsToCreate = affectedStudents
+      .filter((s) => !existingStudentIds.has(s.id))
+      .map((s) => ({
+        student_id: s.id,
+        class_id: s.class_id || "",
+        school_id: schoolId,
+        fee_id: feeId,
+        fee_name: fee.name,
+        term: fee.term,
+        academic_year_id: fee.academic_year_id || currentYear?.id || "",
+        amount_due: fee.amount,
+        amount_paid: 0,
+        status: "unpaid",
+        due_date: dueDate,
+        parent_email: s.parent_email || "",
+        parent_name: s.parent_name || "",
+      }));
+
+    if (recordsToCreate.length > 0) {
+      await base44.entities.FeeRecord.bulkCreate(recordsToCreate);
+    }
+
+    const affectedStudentIds = affectedStudents.map((s) => s.id);
+    const parentLinks = toArray(
+      await base44.entities.ParentStudentLink.filter({
+        school_id: schoolId,
+        student_id: { $in: affectedStudentIds },
+      })
+    );
+    const parentEmails = [...new Set(parentLinks.map((l) => l.parent_email).filter(Boolean))];
+    if (parentEmails.length === 0) return;
+
+    const tLabel = TERMS.find((t) => t.value === fee.term)?.fullLabel || fee.term;
+    const title = `New fee published: ${fee.name}`;
+    const message = `A fee of ₦${fee.amount?.toLocaleString()} for ${fee.name} (${tLabel}) has been published for your child. Tap to view.`;
+
+    await base44.entities.Notification.bulkCreate(
+      parentEmails.map((email) => ({
+        school_id: schoolId,
+        recipient_email: email,
+        recipient_role: "parent",
+        type: "fee",
+        title,
+        message,
+        ref_id: feeId,
+        link: "/parent/fees",
+        is_read: false,
+      }))
+    );
   };
 
   const saveMutation = useMutation({
     mutationFn: async (data) => {
-      const { class_ids, ...feeData } = data;
+      const { class_ids, publish_immediately, ...feeData } = data;
       let feeId;
 
       if (editFee) {
         await base44.entities.Fee.update(editFee.id, feeData);
         feeId = editFee.id;
-        // Delete old mappings and recreate
-        const oldMappings = mappings.filter(m => m.fee_id === feeId);
+        const oldMappings = mappings.filter((m) => m.fee_id === feeId);
         for (const m of oldMappings) {
           await base44.entities.FeeClassMapping.delete(m.id);
         }
@@ -92,28 +260,53 @@ export default function FeeStructure() {
         feeId = created.id;
       }
 
-      // Create class mappings if not all classes
       if (!data.apply_to_all_classes && class_ids.length > 0) {
         for (const classId of class_ids) {
-          await base44.entities.FeeClassMapping.create({ fee_id: feeId, class_id: classId, school_id: schoolId });
+          await base44.entities.FeeClassMapping.create({
+            fee_id: feeId,
+            class_id: classId,
+            school_id: schoolId,
+          });
         }
       }
+
+      if (publish_immediately) {
+        const affectedClassIds = data.apply_to_all_classes
+          ? classes.map((c) => c.id)
+          : class_ids;
+        await runPublishFlow(feeId, { ...feeData, id: feeId }, affectedClassIds);
+      }
+
+      return { feeName: feeData.name, amount: feeData.amount, published: publish_immediately };
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["fees"] });
       qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
-      setShowDialog(false);
-      toast.success(editFee ? "Fee updated" : "Fee created");
+      if (res?.published) {
+        qc.invalidateQueries({ queryKey: ["notifications"] });
+        qc.invalidateQueries({ queryKey: ["fee_records"] });
+        qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+        qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      }
+      setShowForm(false);
+      setEditFee(null);
+      setShowTargeting(false);
+      toast.success(
+        editFee
+          ? `${res.feeName} updated`
+          : res.published
+            ? `${res.feeName} (₦${Number(res.amount).toLocaleString()}) published`
+            : `${res.feeName} (₦${Number(res.amount).toLocaleString()}) saved as draft`
+      );
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e?.message || "Could not save fee."),
   });
 
   const deleteMutation = useMutation({
     mutationFn: async (feeId) => {
       const record = fees.find((f) => f.id === feeId);
       if (!record) throw new Error("Fee not found");
-      // Delete class mappings first
-      const relatedMappings = mappings.filter(m => m.fee_id === feeId);
+      const relatedMappings = mappings.filter((m) => m.fee_id === feeId);
       for (const m of relatedMappings) {
         await base44.entities.FeeClassMapping.delete(m.id);
       }
@@ -124,6 +317,7 @@ export default function FeeStructure() {
       qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
       toast.success("Fee moved to Recycle Bin");
     },
+    onError: (e) => toast.error(e?.message || "Could not delete fee."),
   });
 
   const duplicateMutation = useMutation({
@@ -145,7 +339,11 @@ export default function FeeStructure() {
       };
       for (const cls of targetClasses) {
         const created = await base44.entities.Fee.create(feeData);
-        await base44.entities.FeeClassMapping.create({ fee_id: created.id, class_id: cls.id, school_id: schoolId });
+        await base44.entities.FeeClassMapping.create({
+          fee_id: created.id,
+          class_id: cls.id,
+          school_id: schoolId,
+        });
       }
     },
     onSuccess: (_, variables) => {
@@ -154,110 +352,14 @@ export default function FeeStructure() {
       setDuplicateFee(null);
       toast.success(`Duplicated to ${variables.targetClasses.length} class(es)`);
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e?.message || "Could not duplicate fee."),
   });
 
   const publishMutation = useMutation({
     mutationFn: async ({ id, is_published }) => {
       await base44.entities.Fee.update(id, { is_published });
-
       if (is_published) {
-        const fee = fees.find(f => f.id === id);
-        if (!fee) return;
-
-        // Determine affected classes
-        const affectedClassIds = fee.apply_to_all_classes
-          ? classes.map(c => c.id)
-          : mappings.filter(m => m.fee_id === id).map(m => m.class_id);
-
-        if (affectedClassIds.length === 0) return;
-
-        // Find active students in affected classes, filtered by gender/religion targeting
-        const gVal = fee.gender_filter_value || "all";
-        const gMode = fee.gender_filter_mode || "apply_to";
-        const rVal = fee.religion_filter_value || "all";
-        const rMode = fee.religion_filter_mode || "apply_to";
-        const deptValues = fee.department_filter_values || [];
-
-        const studentQuery = {
-          school_id: schoolId,
-          status: "active",
-          class_id: { $in: affectedClassIds },
-        };
-        if (gVal !== "all") {
-          studentQuery.gender = gMode === "exclude" ? { $ne: gVal } : gVal;
-        }
-        if (rVal !== "all") {
-          studentQuery.religion = rMode === "exclude" ? { $ne: rVal } : rVal;
-        }
-        if (deptValues.length > 0) {
-          studentQuery.department = { $in: deptValues };
-        }
-
-        const affectedStudents = await base44.entities.Student.filter(studentQuery);
-
-        if (affectedStudents.length === 0) return;
-
-        // Generate FeeRecord entries for each eligible student (skip duplicates)
-        const existingRecords = await base44.entities.FeeRecord.filter({
-          school_id: schoolId,
-          fee_id: id,
-          term: fee.term,
-        });
-        const existingStudentIds = new Set(existingRecords.map(r => r.student_id));
-
-        const dueDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-        const recordsToCreate = affectedStudents
-          .filter(s => !existingStudentIds.has(s.id))
-          .map(s => ({
-            student_id: s.id,
-            class_id: s.class_id || "",
-            school_id: schoolId,
-            fee_id: id,
-            fee_name: fee.name,
-            term: fee.term,
-            academic_year_id: fee.academic_year_id || currentYear?.id || "",
-            amount_due: fee.amount,
-            amount_paid: 0,
-            status: "unpaid",
-            due_date: dueDate,
-            parent_email: s.parent_email || "",
-            parent_name: s.parent_name || "",
-          }));
-
-        if (recordsToCreate.length > 0) {
-          await base44.entities.FeeRecord.bulkCreate(recordsToCreate);
-        }
-
-        // Notify parents of affected students
-        const affectedStudentIds = affectedStudents.map(s => s.id);
-        const parentLinks = await base44.entities.ParentStudentLink.filter({
-          school_id: schoolId,
-          student_id: { $in: affectedStudentIds },
-        });
-        const parentEmails = [...new Set(
-          parentLinks.map(l => l.parent_email).filter(Boolean)
-        )];
-
-        if (parentEmails.length === 0) return;
-
-        const termLabel = TERMS.find(t => t.value === fee.term)?.label || fee.term;
-        const title = `New fee published: ${fee.name}`;
-        const message = `A fee of ₦${fee.amount?.toLocaleString()} for ${fee.name} (${termLabel}) has been published for your child. Tap to view.`;
-
-        await base44.entities.Notification.bulkCreate(
-          parentEmails.map(email => ({
-            school_id: schoolId,
-            recipient_email: email,
-            recipient_role: "parent",
-            type: "fee",
-            title,
-            message,
-            ref_id: id,
-            link: "/parent/fees",
-            is_read: false,
-          }))
-        );
+        await runPublishFlow(id);
       }
     },
     onSuccess: (_, { is_published }) => {
@@ -266,26 +368,48 @@ export default function FeeStructure() {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
-      toast.success(is_published ? "Fee published and records generated" : "Fee unlocked for editing");
+      toast.success(
+        is_published ? "Fee published and records generated" : "Fee set to draft for editing"
+      );
     },
-    onError: (e) => toast.error(e.message),
+    onError: (e) => toast.error(e?.message || "Could not update fee status."),
   });
 
   const openCreate = () => {
+    if (showForm && !editFee) {
+      setShowForm(false);
+      return;
+    }
     setEditFee(null);
-    setForm(emptyForm);
-    setShowDialog(true);
+    setShowTargeting(false);
+    setForm({
+      ...EMPTY_FORM,
+      academic_year_id:
+        sessionFilter !== "all" ? sessionFilter : currentYear?.id || academicYears[0]?.id || "",
+      term: termFilter !== "all" ? termFilter : "term_1",
+      status: "Published",
+    });
+    setShowForm(true);
   };
 
   const openEdit = (fee) => {
-    if (fee.is_published) return toast.error("Unlock the fee before editing");
+    if (fee.is_published) {
+      toast.error("Set the fee to draft before editing");
+      return;
+    }
+    const existingClassIds = mappings.filter((m) => m.fee_id === fee.id).map((m) => m.class_id);
+    const isPreset = FEE_TYPES.includes(fee.name);
+    const hasTargeting =
+      (fee.gender_filter_value && fee.gender_filter_value !== "all") ||
+      (fee.religion_filter_value && fee.religion_filter_value !== "all") ||
+      (fee.department_filter_values && fee.department_filter_values.length > 0);
     setEditFee(fee);
-    const existingClassIds = mappings.filter(m => m.fee_id === fee.id).map(m => m.class_id);
+    setShowTargeting(Boolean(hasTargeting));
     setForm({
-      name: fee.name,
-      custom_name: "",
-      academic_year_id: fee.academic_year_id || "",
-      term: fee.term,
+      name: isPreset ? fee.name : "Other",
+      custom_name: isPreset ? "" : fee.name,
+      academic_year_id: fee.academic_year_id || currentYear?.id || "",
+      term: fee.term || "term_1",
       amount: fee.amount?.toString() || "",
       apply_to_all_classes: fee.apply_to_all_classes !== false,
       class_ids: existingClassIds,
@@ -295,278 +419,757 @@ export default function FeeStructure() {
       religion_filter_mode: fee.religion_filter_mode || "apply_to",
       religion_filter_value: fee.religion_filter_value || "all",
       department_filter_values: fee.department_filter_values || [],
+      status: fee.is_published ? "Published" : "Draft",
     });
-    setShowDialog(true);
+    setShowForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const handleSave = () => {
-    const feeName = form.name === "Other" ? form.custom_name : form.name;
-    if (!feeName) return toast.error("Enter a fee name");
-    if (!form.academic_year_id) return toast.error("Select an academic year");
-    if (!form.term) return toast.error("Select a term");
-    if (!form.amount || isNaN(parseFloat(form.amount))) return toast.error("Enter a valid amount");
-    if (!form.apply_to_all_classes && form.class_ids.length === 0) return toast.error("Select at least one class");
+  const handleSave = (e) => {
+    e?.preventDefault?.();
+    const feeName = (form.name === "Other" ? form.custom_name : form.name).trim();
+    const cleanedAmount = String(form.amount || "").replace(/,/g, "").trim();
+    const parsedAmount = parseFloat(cleanedAmount);
 
+    if (!feeName) return toast.error("Enter a fee name");
+    if (!form.academic_year_id) return toast.error("Select an academic session");
+    if (!form.term) return toast.error("Select a term");
+    if (!cleanedAmount || Number.isNaN(parsedAmount) || parsedAmount <= 0) {
+      return toast.error("Enter a valid amount");
+    }
+    if (!form.apply_to_all_classes && form.class_ids.length === 0) {
+      return toast.error("Select at least one class");
+    }
+
+    const publishImmediately = form.status === "Published";
     saveMutation.mutate({
       name: feeName,
       term: form.term,
-      amount: parseFloat(form.amount),
+      amount: parsedAmount,
       apply_to_all_classes: form.apply_to_all_classes,
       class_ids: form.class_ids,
       school_id: schoolId,
       academic_year_id: form.academic_year_id,
-      description: form.description,
+      description: form.description.trim(),
       gender_filter_mode: form.gender_filter_mode,
       gender_filter_value: form.gender_filter_value,
       religion_filter_mode: form.religion_filter_mode,
       religion_filter_value: form.religion_filter_value,
       department_filter_values: form.department_filter_values || [],
-      is_published: false,
+      is_published: publishImmediately,
+      publish_immediately: publishImmediately,
     });
   };
 
   const toggleClass = (classId) => {
-    setForm(f => ({
+    setForm((f) => ({
       ...f,
       class_ids: f.class_ids.includes(classId)
-        ? f.class_ids.filter(id => id !== classId)
+        ? f.class_ids.filter((id) => id !== classId)
         : [...f.class_ids, classId],
     }));
   };
 
-  const filtered = termFilter === "all" ? fees : fees.filter(f => f.term === termFilter);
+  // Filter by session + term first (used for KPIs), then by status filter for list
+  const scopedFees = useMemo(() => {
+    return fees.filter((f) => {
+      if (sessionFilter !== "all" && f.academic_year_id !== sessionFilter) return false;
+      if (termFilter !== "all" && f.term !== termFilter) return false;
+      return true;
+    });
+  }, [fees, sessionFilter, termFilter]);
 
-  const termLabel = (t) => TERMS.find(x => x.value === t)?.label || t;
+  const filteredFees = useMemo(() => {
+    if (statusFilter === "Published") return scopedFees.filter((f) => f.is_published);
+    if (statusFilter === "Draft") return scopedFees.filter((f) => !f.is_published);
+    return scopedFees;
+  }, [scopedFees, statusFilter]);
+
+  const publishedCount = useMemo(
+    () => scopedFees.filter((f) => f.is_published).length,
+    [scopedFees]
+  );
+  const draftCount = scopedFees.length - publishedCount;
+
+  // Base tuition KPI: find Tuition item in current scope, else show total configured sum
+  const baseTuitionKpi = useMemo(() => {
+    const tuitionItems = scopedFees.filter((f) =>
+      String(f.name || "")
+        .toLowerCase()
+        .includes("tuition")
+    );
+    if (tuitionItems.length > 0) {
+      const top = [...tuitionItems].sort((a, b) => (Number(b.amount) || 0) - (Number(a.amount) || 0))[0];
+      const mapped = top.apply_to_all_classes ? "All classes" : getMappedClasses(top.id).slice(0, 3).join(", ") || "Assigned classes";
+      return {
+        label:
+          termFilter !== "all"
+            ? `${TERMS.find((t) => t.value === termFilter)?.label.toUpperCase()} BASE TUITION`
+            : "BASE TUITION",
+        value: `₦${Number(top.amount || 0).toLocaleString("en-NG")}`,
+        sub: mapped,
+      };
+    }
+    const totalSum = scopedFees.reduce((acc, f) => acc + (Number(f.amount) || 0), 0);
+    return {
+      label: "TOTAL CONFIGURED",
+      value: `₦${totalSum.toLocaleString("en-NG")}`,
+      sub: scopedFees.length > 0 ? `Across ${scopedFees.length} fee item(s)` : "No fees set",
+    };
+  }, [scopedFees, termFilter, mappings, classById]);
+
+  const selectedSessionLabel =
+    sessionFilter !== "all"
+      ? yearById.get(sessionFilter)?.name || "Selected session"
+      : currentYear?.name || "All sessions";
+  const selectedTermLabel =
+    termFilter !== "all"
+      ? TERMS.find((t) => t.value === termFilter)?.label || termFilter
+      : "All terms";
+
+  const termShort = (t) => TERMS.find((x) => x.value === t)?.label || t;
+
+  if (schoolLoading) {
+    return <PageSkeleton variant="band" rows={5} label="Loading fee structure" />;
+  }
 
   return (
-    <div>
-      <PageHeader
-        title="Fee Structure"
-        description="Define fees per term, assign to classes, and publish when ready"
-        actions={<Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add fee</Button>}
-      />
-
-      {/* Term filter tabs */}
-      <div className="flex gap-2 mb-6 flex-wrap">
-        {[{ value: "all", label: "All Terms" }, ...TERMS].map(t => (
+    <div
+      style={FONT_BODY}
+      className="min-h-full w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased pb-8"
+    >
+      {/* Top Royal Blue Administrative Header */}
+      <header
+        className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-5"
+        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white/95 truncate">
+              {school?.name || "SQOOL PILOT"}
+            </span>
+            <span className="text-[14px] leading-[20px] text-white/90">Administration</span>
+          </div>
           <button
-            key={t.value}
-            onClick={() => setTermFilter(t.value)}
-            className={`px-4 py-1.5 rounded-md text-sm font-medium transition-colors ${termFilter === t.value ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground hover:bg-muted/80"}`}
+            type="button"
+            onClick={() => outletCtx.openSidebar?.()}
+            aria-label="Open navigation menu"
+            className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
           >
-            {t.label}
+            <Icon name="menu" style={{ fontSize: "20px" }} />
           </button>
-        ))}
-      </div>
+        </div>
 
-      {isLoading ? (
-        <div className="text-muted-foreground text-sm">Loading...</div>
-      ) : filtered.length === 0 ? (
-        <Card className="border shadow-sm p-12 text-center">
-          <BookOpen className="h-10 w-10 mx-auto text-muted-foreground mb-3" />
-          <h3 className="font-semibold text-lg mb-1">No fees defined yet</h3>
-          <p className="text-muted-foreground text-sm mb-4">Create fees for each term and assign them to classes.</p>
-          <Button onClick={openCreate}><Plus className="h-4 w-4 mr-1.5" />Add fee</Button>
-        </Card>
-      ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {filtered.map((fee) => {
-            const mappedClasses = getMappedClasses(fee.id);
-            return (
-              <Card key={fee.id} className={`border shadow-sm ${fee.is_published ? "ring-1 ring-success/30" : ""}`}>
-                <CardHeader className="pb-3">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex-1 min-w-0">
-                      <CardTitle className="text-base truncate">{fee.name}</CardTitle>
-                      <div className="flex gap-2 mt-1.5 flex-wrap">
-                        <Badge variant="outline" className="text-xs">{termLabel(fee.term)}</Badge>
-                        {fee.is_published
-                          ? <Badge className="text-xs bg-success/15 text-success border-0">Published</Badge>
-                          : <Badge variant="secondary" className="text-xs">Draft</Badge>}
+        <div className="flex flex-col gap-1">
+          <span className="text-[12px] leading-[16px] text-white/90 tabular-nums">
+            {selectedSessionLabel} · {selectedTermLabel}
+          </span>
+          <h1
+            style={FONT_HEADLINE}
+            className="text-[28px] lg:text-[34px] leading-[34px] lg:leading-[40px] tracking-[-0.25px] font-bold text-white"
+          >
+            Fee structure
+          </h1>
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-4xl lg:px-6 lg:pt-4 flex flex-col gap-3">
+        {/* Section 1: Session & Term Filter + Set New Fee Item Action */}
+        <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="flex flex-col gap-1">
+              <label htmlFor="fee-session" className={LABEL_CLS}>
+                SESSION
+              </label>
+              <select
+                id="fee-session"
+                value={sessionFilter}
+                onChange={(e) => setSessionFilter(e.target.value)}
+                style={FONT_MONO}
+                className={SELECT_LOW_CLS}
+              >
+                <option value="all">All sessions</option>
+                {academicYears.map((y) => (
+                  <option key={y.id} value={y.id}>
+                    {y.name}
+                    {y.is_current ? " (Current)" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex flex-col gap-1">
+              <label htmlFor="fee-term" className={LABEL_CLS}>
+                TERM
+              </label>
+              <select
+                id="fee-term"
+                value={termFilter}
+                onChange={(e) => setTermFilter(e.target.value)}
+                className={SELECT_LOW_CLS}
+              >
+                <option value="all">All terms</option>
+                {TERMS.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={openCreate}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100"
+          >
+            <Icon name={showForm && !editFee ? "close" : "add"} style={{ fontSize: "18px" }} />
+            <span>{showForm && !editFee ? "Close fee form" : "Set new fee item"}</span>
+          </button>
+
+          {/* Inline Set / Edit Fee Form */}
+          {showForm && (
+            <form
+              onSubmit={handleSave}
+              className="border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] p-3.5 flex flex-col gap-3"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+                  {editFee ? "EDIT FEE ITEM" : "ADD FEE ITEM"}
+                </span>
+                {editFee && (
+                  <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
+                    Draft editing
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="new-fee-type" className={LABEL_CLS}>
+                    FEE NAME *
+                  </label>
+                  <select
+                    id="new-fee-type"
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    className={INPUT_CLS}
+                    required
+                  >
+                    <option value="">Select fee type…</option>
+                    {FEE_TYPES.map((t) => (
+                      <option key={t} value={t}>
+                        {t}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="new-fee-amount" className={LABEL_CLS}>
+                    AMOUNT (₦) *
+                  </label>
+                  <input
+                    id="new-fee-amount"
+                    type="number"
+                    min="1"
+                    step="any"
+                    placeholder="60000"
+                    value={form.amount}
+                    onChange={(e) => setForm((f) => ({ ...f, amount: e.target.value }))}
+                    style={FONT_MONO}
+                    className={INPUT_CLS}
+                    required
+                  />
+                </div>
+              </div>
+
+              {form.name === "Other" && (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="new-fee-custom-name" className={LABEL_CLS}>
+                    CUSTOM FEE NAME *
+                  </label>
+                  <input
+                    id="new-fee-custom-name"
+                    type="text"
+                    placeholder="e.g. Science & Lab Levy"
+                    value={form.custom_name}
+                    onChange={(e) => setForm((f) => ({ ...f, custom_name: e.target.value }))}
+                    className={INPUT_CLS}
+                    required
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-2.5">
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="new-fee-year" className={LABEL_CLS}>
+                    SESSION *
+                  </label>
+                  <select
+                    id="new-fee-year"
+                    value={form.academic_year_id}
+                    onChange={(e) => setForm((f) => ({ ...f, academic_year_id: e.target.value }))}
+                    style={FONT_MONO}
+                    className={INPUT_CLS}
+                    required
+                  >
+                    <option value="">Select session…</option>
+                    {academicYears.map((y) => (
+                      <option key={y.id} value={y.id}>
+                        {y.name}
+                        {y.is_current ? " (Current)" : ""}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="new-fee-term" className={LABEL_CLS}>
+                    TERM *
+                  </label>
+                  <select
+                    id="new-fee-term"
+                    value={form.term}
+                    onChange={(e) => setForm((f) => ({ ...f, term: e.target.value }))}
+                    className={INPUT_CLS}
+                    required
+                  >
+                    {TERMS.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              {/* Applicable Classes */}
+              <div className="flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className={LABEL_CLS}>APPLICABLE CLASSES</span>
+                  <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654]">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setForm((f) => ({ ...f, apply_to_all_classes: true, class_ids: [] }))
+                      }
+                      className={`px-2 py-0.5 text-[11px] font-semibold rounded-none ${
+                        form.apply_to_all_classes
+                          ? "bg-[#0A52D4] text-white"
+                          : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7]"
+                      }`}
+                    >
+                      All classes
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setForm((f) => ({ ...f, apply_to_all_classes: false }))}
+                      className={`px-2 py-0.5 text-[11px] font-semibold border-l border-[#C3C6D7] dark:border-[#434654] rounded-none ${
+                        !form.apply_to_all_classes
+                          ? "bg-[#0A52D4] text-white"
+                          : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7]"
+                      }`}
+                    >
+                      Specific
+                    </button>
+                  </div>
+                </div>
+
+                {!form.apply_to_all_classes && (
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5 max-h-40 overflow-y-auto">
+                    {classes.map((c) => {
+                      const checked = form.class_ids.includes(c.id);
+                      return (
+                        <label
+                          key={c.id}
+                          className={`flex items-center gap-2 border px-2.5 py-1.5 cursor-pointer transition-colors ${
+                            checked
+                              ? "border-[#0A52D4] bg-[#DBE1FF]/40 dark:bg-[#334477]/50"
+                              : "border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27]"
+                          }`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleClass(c.id)}
+                            className="w-4 h-4 accent-[#0A52D4] rounded-none shrink-0"
+                          />
+                          <span
+                            style={FONT_MONO}
+                            className="text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                          >
+                            {c.name}
+                          </span>
+                        </label>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              {/* Status */}
+              <div className="flex flex-col gap-1">
+                <label htmlFor="new-fee-status" className={LABEL_CLS}>
+                  STATUS
+                </label>
+                <select
+                  id="new-fee-status"
+                  value={form.status}
+                  onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                  className={INPUT_CLS}
+                >
+                  <option value="Published">Published (Visible to parents)</option>
+                  <option value="Draft">Draft (Admin only)</option>
+                </select>
+              </div>
+
+              {/* Optional Targeting Controls (Gender, Religion, Department) */}
+              <div className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowTargeting((v) => !v)}
+                  className="inline-flex items-center gap-1.5 text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF]"
+                >
+                  <Icon name={showTargeting ? "expand_less" : "tune"} style={{ fontSize: "16px" }} />
+                  <span>
+                    {showTargeting
+                      ? "Hide student targeting & description"
+                      : "Optional: Gender, religion, department targeting & note"}
+                  </span>
+                </button>
+
+                {showTargeting && (
+                  <div className="mt-2.5 flex flex-col gap-2.5">
+                    <FeeTargetingControls
+                      form={form}
+                      setForm={(partial) => setForm((f) => ({ ...f, ...partial }))}
+                    />
+                    <div className="flex flex-col gap-1">
+                      <label htmlFor="new-fee-desc" className={LABEL_CLS}>
+                        DESCRIPTION (OPTIONAL)
+                      </label>
+                      <input
+                        id="new-fee-desc"
+                        type="text"
+                        placeholder="e.g. Mandatory termly fee"
+                        value={form.description}
+                        onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                        className={INPUT_CLS}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowForm(false);
+                    setEditFee(null);
+                  }}
+                  className="px-3 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] text-[14px] font-semibold rounded-none hover:bg-[#EDEDF8]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saveMutation.isPending}
+                  className="px-3 py-2 bg-[#0A52D4] text-white text-[14px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
+                >
+                  {saveMutation.isPending ? "Saving…" : editFee ? "Update fee" : "Save fee"}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+
+        {/* Section 2: Summary Overview (2-column KPIs) */}
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-3">
+          <div className="grid grid-cols-2 gap-2.5">
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-1">
+              <span className={LABEL_CLS}>CONFIGURED FEES</span>
+              <span
+                style={FONT_MONO}
+                className="text-[14px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+              >
+                {scopedFees.length} {scopedFees.length === 1 ? "item" : "items"}
+              </span>
+              <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                {publishedCount} published · {draftCount} draft
+              </span>
+            </div>
+
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-1">
+              <span className={LABEL_CLS}>{baseTuitionKpi.label}</span>
+              <span
+                style={FONT_MONO}
+                className="text-[14px] leading-[18px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] tabular-nums"
+              >
+                {baseTuitionKpi.value}
+              </span>
+              <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                {baseTuitionKpi.sub}
+              </span>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 3: Configured Fee Structure List */}
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className={LABEL_CLS}>FEE BREAKDOWN</span>
+            <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654]">
+              {[
+                { key: "all", label: "All" },
+                { key: "Published", label: "Published" },
+                { key: "Draft", label: "Draft" },
+              ].map((tab, idx) => {
+                const active = statusFilter === tab.key;
+                return (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setStatusFilter(tab.key)}
+                    className={`px-2.5 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none transition-colors duration-100 ${
+                      idx > 0 ? "border-l border-[#C3C6D7] dark:border-[#434654]" : ""
+                    } ${
+                      active
+                        ? "bg-[#0A52D4] text-white"
+                        : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {isLoading ? (
+            <div className="py-10 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+              Loading fee structure…
+            </div>
+          ) : filteredFees.length === 0 ? (
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-8 text-center flex flex-col items-center gap-2">
+              <Icon
+                name="payments"
+                className="text-[#434654] dark:text-[#C3C6D7]"
+                style={{ fontSize: "28px" }}
+              />
+              <p style={FONT_HEADLINE} className="text-[16px] font-semibold">
+                No fees found
+              </p>
+              <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] max-w-xs">
+                {scopedFees.length > 0
+                  ? "No fees match this status filter. Switch to All to see configured fees."
+                  : "Set your first fee item for this session and term, assign classes, and publish when ready."}
+              </p>
+              {scopedFees.length === 0 && (
+                <button
+                  type="button"
+                  onClick={openCreate}
+                  className="mt-1 px-3.5 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4]"
+                >
+                  Set new fee item
+                </button>
+              )}
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+              {filteredFees.map((fee) => {
+                const mappedClasses = getMappedClasses(fee.id);
+                const yrName = yearById.get(fee.academic_year_id)?.name;
+                const isPublished = Boolean(fee.is_published);
+                const isBusy =
+                  publishMutation.isPending && publishMutation.variables?.id === fee.id;
+
+                return (
+                  <div
+                    key={fee.id}
+                    className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] p-3.5 flex flex-col justify-between gap-2.5 rounded-none"
+                  >
+                    <div className="flex flex-col gap-2">
+                      {/* Top row: Name + Amount + Status Badge */}
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <p
+                            style={FONT_HEADLINE}
+                            className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                          >
+                            {fee.name}
+                          </p>
+                          <p
+                            style={FONT_MONO}
+                            className={`text-[14px] leading-[18px] font-semibold mt-0.5 tabular-nums ${
+                              isPublished
+                                ? "text-[#0A52D4] dark:text-[#B4C5FF]"
+                                : "text-[#191B23] dark:text-[#E1E2ED]"
+                            }`}
+                          >
+                            ₦{Number(fee.amount || 0).toLocaleString("en-NG")}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`px-2 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none shrink-0 ${
+                            isPublished
+                              ? "bg-[#DCFCE7] text-[#14532D] dark:bg-[#14532D]/40 dark:text-[#86EFAC]"
+                              : "bg-[#FEF3C7] text-[#78350F] dark:bg-[#78350F]/40 dark:text-[#FDE68A]"
+                          }`}
+                        >
+                          {isPublished ? "Published" : "Draft"}
+                        </span>
+                      </div>
+
+                      {/* Class chips + Targeting + Session/Term */}
+                      <div className="flex items-center flex-wrap gap-1">
+                        {fee.apply_to_all_classes !== false ? (
+                          <span
+                            style={FONT_MONO}
+                            className="px-1.5 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[11px] leading-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]"
+                          >
+                            All classes
+                          </span>
+                        ) : mappedClasses.length > 0 ? (
+                          mappedClasses.map((clsName) => (
+                            <span
+                              key={clsName}
+                              style={FONT_MONO}
+                              className="px-1.5 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[11px] leading-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]"
+                            >
+                              {clsName}
+                            </span>
+                          ))
+                        ) : (
+                          <span className="px-1.5 py-0.5 border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 text-[11px] font-semibold text-[#93000A]">
+                            No classes
+                          </span>
+                        )}
+
                         {fee.gender_filter_value && fee.gender_filter_value !== "all" && (
-                          <Badge variant="outline" className="text-xs capitalize border-primary/30 text-primary">
-                            {fee.gender_filter_mode === "exclude" ? "No " : ""}{fee.gender_filter_value}
-                          </Badge>
+                          <span className="px-1.5 py-0.5 border border-[#0A52D4]/30 bg-[#DBE1FF]/40 text-[11px] font-semibold capitalize text-[#1B2E5F] dark:text-[#DBE1FF]">
+                            {fee.gender_filter_mode === "exclude" ? "No " : ""}
+                            {fee.gender_filter_value}
+                          </span>
                         )}
                         {fee.religion_filter_value && fee.religion_filter_value !== "all" && (
-                          <Badge variant="outline" className="text-xs capitalize border-primary/30 text-primary">
-                            {fee.religion_filter_mode === "exclude" ? "No " : ""}{fee.religion_filter_value}
-                          </Badge>
+                          <span className="px-1.5 py-0.5 border border-[#0A52D4]/30 bg-[#DBE1FF]/40 text-[11px] font-semibold capitalize text-[#1B2E5F] dark:text-[#DBE1FF]">
+                            {fee.religion_filter_mode === "exclude" ? "No " : ""}
+                            {fee.religion_filter_value}
+                          </span>
                         )}
                         {(fee.department_filter_values || []).map((d) => (
-                          <Badge key={d} variant="outline" className="text-xs border-primary/30 text-primary">
+                          <span
+                            key={d}
+                            className="px-1.5 py-0.5 border border-[#0A52D4]/30 bg-[#DBE1FF]/40 text-[11px] font-semibold text-[#1B2E5F] dark:text-[#DBE1FF]"
+                          >
                             {departmentLabel(d)}
-                          </Badge>
+                          </span>
                         ))}
+
+                        <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] ml-0.5">
+                          · {yrName ? `${yrName} · ` : ""}
+                          {termShort(fee.term)}
+                        </span>
                       </div>
-                    </div>
-                    <div className="flex gap-1 shrink-0">
-                      <Button
-                        size="icon" variant="ghost" className="h-8 w-8"
-                        title="Duplicate to classes"
-                        onClick={() => setDuplicateFee(fee)}
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                      </Button>
-                      <Button
-                        size="icon" variant="ghost" className="h-8 w-8"
-                        title={fee.is_published ? "Unlock" : "Lock/Publish"}
-                        onClick={() => publishMutation.mutate({ id: fee.id, is_published: !fee.is_published })}
-                        loading={publishMutation.isPending}
-                      >
-                        {fee.is_published ? <Unlock className="h-3.5 w-3.5 text-success" /> : <Lock className="h-3.5 w-3.5" />}
-                      </Button>
-                      {!fee.is_published && (
-                        <>
-                          <Button size="icon" variant="ghost" className="h-8 w-8" onClick={() => openEdit(fee)}>
-                            <Edit className="h-3.5 w-3.5" />
-                          </Button>
-                          <Button size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive" onClick={() => setConfirmDelete(fee.id)}>
-                            <Trash2 className="h-3.5 w-3.5" />
-                          </Button>
-                        </>
+
+                      {fee.description && (
+                        <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                          {fee.description}
+                        </p>
                       )}
                     </div>
+
+                    {/* Footer action strip */}
+                    <div className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                          {isPublished ? "Mandatory · Termly" : "Draft · Admin only"}
+                        </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <button
+                          type="button"
+                          title="Duplicate to other classes"
+                          aria-label={`Duplicate ${fee.name}`}
+                          onClick={() => setDuplicateFee(fee)}
+                          className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4] hover:border-[#0A52D4] inline-flex items-center justify-center rounded-none"
+                        >
+                          <Icon name="content_copy" style={{ fontSize: "14px" }} />
+                        </button>
+
+                        {!isPublished && (
+                          <>
+                            <button
+                              type="button"
+                              title="Edit fee"
+                              aria-label={`Edit ${fee.name}`}
+                              onClick={() => openEdit(fee)}
+                              className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4] hover:border-[#0A52D4] inline-flex items-center justify-center rounded-none"
+                            >
+                              <Icon name="edit" style={{ fontSize: "14px" }} />
+                            </button>
+                            <button
+                              type="button"
+                              title="Move to Recycle Bin"
+                              aria-label={`Delete ${fee.name}`}
+                              onClick={() => setConfirmDelete(fee.id)}
+                              className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/60 inline-flex items-center justify-center rounded-none"
+                            >
+                              <Icon name="delete" style={{ fontSize: "14px" }} />
+                            </button>
+                          </>
+                        )}
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() =>
+                            publishMutation.mutate({ id: fee.id, is_published: !isPublished })
+                          }
+                          className={`px-2.5 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none transition-colors duration-100 disabled:opacity-60 ${
+                            isPublished
+                              ? "border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#282A32] text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#EDEDF8]"
+                              : "bg-[#0A52D4] text-white hover:bg-[#003CA4]"
+                          }`}
+                        >
+                          {isBusy ? "Updating…" : isPublished ? "Set draft" : "Publish"}
+                        </button>
+                      </div>
+                    </div>
                   </div>
-                </CardHeader>
-                <CardContent className="pt-0 space-y-2 text-sm">
-                  <p className="text-2xl font-bold text-primary font-mono">₦{fee.amount?.toLocaleString()}</p>
-                  <div className="flex items-center gap-1.5 text-muted-foreground">
-                    <School className="h-3.5 w-3.5" />
-                    {fee.apply_to_all_classes ? (
-                      <span className="text-xs">All classes</span>
-                    ) : (
-                      <span className="text-xs">{mappedClasses.join(", ") || "No classes assigned"}</span>
-                    )}
-                  </div>
-                  {fee.description && <p className="text-xs text-muted-foreground">{fee.description}</p>}
-                </CardContent>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </main>
 
       <ConfirmDeleteDialog
         open={!!confirmDelete}
-        onOpenChange={(o) => { if (!o) setConfirmDelete(null); }}
-        onConfirm={() => { deleteMutation.mutate(confirmDelete); setConfirmDelete(null); }}
+        onOpenChange={(o) => {
+          if (!o) setConfirmDelete(null);
+        }}
+        onConfirm={() => {
+          deleteMutation.mutate(confirmDelete);
+          setConfirmDelete(null);
+        }}
         loading={deleteMutation.isPending}
       />
 
       <DuplicateFeeDialog
         open={!!duplicateFee}
-        onOpenChange={(o) => { if (!o) setDuplicateFee(null); }}
+        onOpenChange={(o) => {
+          if (!o) setDuplicateFee(null);
+        }}
         fee={duplicateFee}
         classes={classes}
-        onConfirm={(targetClasses) => duplicateMutation.mutate({ fee: duplicateFee, targetClasses })}
+        onConfirm={(targetClasses) =>
+          duplicateMutation.mutate({ fee: duplicateFee, targetClasses })
+        }
       />
-
-      <Dialog open={showDialog} onOpenChange={setShowDialog}>
-        <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{editFee ? "Edit fee" : "Add fee"}</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div>
-              <Label>Fee Type *</Label>
-              <Select value={form.name} onValueChange={v => setForm(f => ({ ...f, name: v }))}>
-                <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select fee type" /></SelectTrigger>
-                <SelectContent>
-                  {FEE_TYPES.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              {form.name === "Other" && (
-                <Input className="mt-2" placeholder="Enter custom fee name" value={form.custom_name} onChange={e => setForm(f => ({ ...f, custom_name: e.target.value }))} />
-              )}
-            </div>
-            <div>
-              <Label>Academic Year *</Label>
-              <Select
-                value={form.academic_year_id}
-                onValueChange={v => setForm(f => ({ ...f, academic_year_id: v, term: "" }))}
-              >
-                <SelectTrigger className="mt-1.5"><SelectValue placeholder="Select academic year" /></SelectTrigger>
-                <SelectContent>
-                  {academicYears.map(y => <SelectItem key={y.id} value={y.id}>{y.name}{y.is_current ? " (Current)" : ""}</SelectItem>)}
-                </SelectContent>
-              </Select>
-              {academicYears.length === 0 && (
-                <p className="text-xs text-destructive mt-1">No academic years found. Create one first in Academic Years.</p>
-              )}
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label>Term *</Label>
-                <Select
-                  value={form.term}
-                  onValueChange={v => setForm(f => ({ ...f, term: v }))}
-                  disabled={!form.academic_year_id}
-                >
-                  <SelectTrigger className="mt-1.5">
-                    <SelectValue placeholder={form.academic_year_id ? "Select term" : "Select year first"} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TERMS.map(t => <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div>
-                <Label>Amount (₦) *</Label>
-                <Input className="mt-1.5" type="number" placeholder="0.00" value={form.amount} onChange={e => setForm(f => ({ ...f, amount: e.target.value }))} />
-              </div>
-            </div>
-
-            <div>
-              <Label>Apply To</Label>
-              <div className="flex gap-3 mt-1.5">
-                <button
-                  type="button"
-                  onClick={() => setForm(f => ({ ...f, apply_to_all_classes: true, class_ids: [] }))}
-                  className={`flex-1 py-2 px-3 rounded-xl border text-sm font-medium transition-colors ${form.apply_to_all_classes ? "bg-primary text-primary-foreground border-primary" : "border-input bg-transparent hover:bg-muted"}`}
-                >
-                  All Classes
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setForm(f => ({ ...f, apply_to_all_classes: false }))}
-                  className={`flex-1 py-2 px-3 rounded-xl border text-sm font-medium transition-colors ${!form.apply_to_all_classes ? "bg-primary text-primary-foreground border-primary" : "border-input bg-transparent hover:bg-muted"}`}
-                >
-                  Specific Classes
-                </button>
-              </div>
-            </div>
-
-            {!form.apply_to_all_classes && (
-              <div>
-                <Label>Select Classes *</Label>
-                <div className="mt-1.5 grid grid-cols-2 gap-2 max-h-40 overflow-y-auto p-1">
-                  {classes.map(c => (
-                    <label key={c.id} className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer text-sm transition-colors ${form.class_ids.includes(c.id) ? "bg-primary/10 border-primary/40 text-primary font-medium" : "border-input hover:bg-muted"}`}>
-                      <input type="checkbox" className="sr-only" checked={form.class_ids.includes(c.id)} onChange={() => toggleClass(c.id)} />
-                      {c.name}
-                    </label>
-                  ))}
-                </div>
-                {form.class_ids.length > 0 && (
-                  <p className="text-xs text-muted-foreground mt-1">{form.class_ids.length} class(es) selected</p>
-                )}
-              </div>
-            )}
-
-            <FeeTargetingControls form={form} setForm={(partial) => setForm(f => ({ ...f, ...partial }))} />
-
-            <div>
-              <Label>Description (optional)</Label>
-              <Textarea className="mt-1.5" rows={2} value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setShowDialog(false)}>Cancel</Button>
-            <Button onClick={handleSave} loading={saveMutation.isPending}>Save fee</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
     </div>
   );
 }
