@@ -76,7 +76,6 @@ const ApplicationStatus = lazy(() => import("./pages/public/ApplicationStatus"))
 
 // Auth
 const Login = lazy(() => import("./pages/Login"));
-const Register = lazy(() => import("./pages/Register"));
 const CreateAccount = lazy(() => import("./pages/CreateAccount"));
 const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
 const ResetPassword = lazy(() => import("./pages/ResetPassword"));
@@ -161,13 +160,13 @@ function AppRoutes() {
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
+        <Route path="/register" element={<Navigate to={`/create-account${window.location.search}`} replace />} />
         <Route path="/create-account" element={<CreateAccount />} />
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/parent-register" element={<ParentRegister />} />
         <Route path="/parent-connect" element={<ParentConnect />} />
-        <Route path="/signup" element={<Navigate to={`/register${window.location.search}`} replace />} />
+        <Route path="/signup" element={<Navigate to={`/create-account${window.location.search}`} replace />} />
         <Route path="/payment/callback" element={<PaymentCallback />} />
         {/* MCP consent page — must stay outside every auth guard */}
         <Route path="/oauth/consent" element={<OAuthConsent />} />
