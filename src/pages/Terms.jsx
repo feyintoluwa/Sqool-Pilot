@@ -9,9 +9,11 @@ const SECTIONS = [
   { id: "school", title: "What your school is responsible for" },
   { id: "use", title: "Acceptable use" },
   { id: "attendance", title: "Attendance and verification" },
+  { id: "hr", title: "School HR, careers pages and job board" },
+  { id: "academics", title: "Academics, report cards and archiving" },
   { id: "payment", title: "Subscriptions and payment" },
   { id: "data", title: "Your data and your school's data" },
-  { id: "cookies", title: "Cookies and browser storage" },
+  { id: "cookies", title: "Cookies, browser storage and push alerts" },
   { id: "availability", title: "Availability and changes" },
   { id: "liability", title: "Limitation of liability" },
   { id: "ending", title: "Ending your account" },
@@ -23,26 +25,29 @@ export default function Terms() {
   return (
     <LegalPageLayout
       metaTitle="Terms of Service — Sqool Pilot"
-      metaDescription="The terms that govern use of Sqool Pilot school management software by Nigerian private schools, their staff and parents."
+      metaDescription="The terms that govern use of Sqool Pilot school management software by Nigerian private schools, their staff, parents and job applicants."
       title="Terms of Service"
-      lede="The agreement between Sqool Pilot and the schools, staff and parents who use it."
-      updated="19 November 2026"
+      lede="The agreement between Sqool Pilot and the schools, staff, parents and job applicants who use it."
+      updated="19 December 2026"
       sections={SECTIONS}
     >
       <LegalBlock id="about" title="About these terms">
         <p>
           These terms govern your use of Sqool Pilot, the school management platform available at
-          sqoolpilot.com and in its app. Sqool Pilot is operated from Nigeria.
+          sqoolpilot.com, its subdomains and its installable web app. Sqool Pilot is operated from
+          Nigeria.
         </p>
         <p>
-          By creating a school account, accepting a staff invitation or signing in as a parent, you
-          agree to these terms. Where you act for a school, you agree on the school&rsquo;s behalf.
-          If you do not agree with them, please do not use the platform.
+          By creating a school account, accepting a staff invitation or temporary registration link,
+          signing in as a parent, or submitting a job application through a school&rsquo;s careers
+          page or the Sqool Pilot Job Board, you agree to these terms. Where you act for a school,
+          you agree on the school&rsquo;s behalf. If you do not agree with them, please do not use
+          the platform.
         </p>
       </LegalBlock>
 
       <LegalBlock id="accounts" title="Who can use Sqool Pilot">
-        <p>There are three kinds of access, and each one belongs to a person:</p>
+        <p>Access to the platform is role-based and belongs to individual adults:</p>
         <ul>
           <li>
             <strong>School owners and administrators.</strong> A school account is created by the
@@ -50,12 +55,22 @@ export default function Terms() {
             owner, and is responsible for the account and for everyone invited under it.
           </li>
           <li>
-            <strong>Teachers.</strong> Staff join with an invitation code issued by their school or
-            by a direct invitation from a school administrator.
+            <strong>Teachers and staff.</strong> Staff join using a manual invitation code, a
+            one-time temporary registration link issued by a school administrator, or a direct
+            hiring invitation from School HR. Staff may submit profile edit requests, which take
+            effect only after administrator approval.
           </li>
           <li>
-            <strong>Parents and guardians.</strong> A parent account is linked to a child only after
-            the school confirms the parent&rsquo;s details.
+            <strong>Parents and guardians.</strong> A parent account gains access to the Parent
+            Portal only after connecting to a child through a school-issued single-use invite code,
+            automatic contact verification, or a manual link request awaiting school administrator
+            approval.
+          </li>
+          <li>
+            <strong>Job applicants.</strong> Individuals applying for teaching or school roles via a
+            school&rsquo;s public careers page, embedded careers widget or the Sqool Pilot Job Board
+            do not create portal accounts; they track their application through a private status
+            link.
           </li>
         </ul>
         <p>
@@ -68,20 +83,24 @@ export default function Terms() {
         <p>For each school that uses Sqool Pilot, the school is responsible for:</p>
         <ul>
           <li>
-            the records it keeps about students and staff, including having a lawful basis and any
-            consent needed to record a child&rsquo;s information, photograph and face data, and to
-            contact parents;
+            the records it keeps about students, staff and job applicants, including having a lawful
+            basis and any consent needed under Nigerian data protection law to record a child&rsquo;s
+            information or photograph, collect staff attendance verification data, and contact
+            parents or applicants;
           </li>
           <li>
-            keeping login details private, and telling us promptly if an account is compromised;
+            keeping login details, invitation codes and temporary registration links private, and
+            telling us promptly if an account is compromised;
           </li>
           <li>
-            deciding who inside the school has access and which permissions they hold, and removing
-            that access when a person leaves;
+            deciding who inside the school has access and which permissions they hold, approving
+            parent-student links and staff profile changes, and archiving or removing a staff
+            member&rsquo;s access promptly when they leave;
           </li>
           <li>
-            the accuracy of what it publishes — notices, fee structures, scores, results and report
-            cards — and its own statutory records;
+            the accuracy of what it publishes &mdash; school letterhead and report card details,
+            notices, timetables, fee structures, scores, results, automated or edited teacher
+            comments, report cards and job vacancies &mdash; and its own statutory records;
           </li>
           <li>paying the subscription fees it owes.</li>
         </ul>
@@ -91,18 +110,25 @@ export default function Terms() {
         <p>You must not use Sqool Pilot to:</p>
         <ul>
           <li>break the law, or harm or endanger a child or any other person;</li>
-          <li>upload content you have no right to upload;</li>
+          <li>upload content, documents or images you have no right to upload;</li>
           <li>try to reach another school&rsquo;s records or another person&rsquo;s account;</li>
-          <li>share an account, login or invitation code with anyone outside your school;</li>
           <li>
-            copy, resell, reverse-engineer or interfere with the platform, its security or its
-            normal operation;
+            share an account, login, invitation code or temporary registration link with anyone
+            outside your school;
+          </li>
+          <li>
+            post fake, misleading, discriminatory or fraudulent job vacancies, or submit automated
+            or abusive job applications;
+          </li>
+          <li>
+            copy, resell, reverse-engineer or interfere with the platform, its security, rate
+            limits or normal operation;
           </li>
           <li>send unsolicited messages, or upload viruses or other harmful code.</li>
         </ul>
         <p>
-          We may suspend or close access where we reasonably believe an account is being used in
-          breach of these terms, or where the law requires it.
+          We may suspend or close access, or remove flagged public job listings, where we reasonably
+          believe an account or listing is in breach of these terms, or where the law requires it.
         </p>
       </LegalBlock>
 
@@ -115,13 +141,56 @@ export default function Terms() {
         </p>
         <p>
           The device location is read at clock-in and clock-out to confirm the teacher is within the
-          campus radius the school has set. Where a check fails or times out, the teacher may send a
-          captured photo to a school administrator, who can approve the clock-in manually.
+          campus radius and daily schedule (including primary or secondary level windows) the school
+          has set. Where a check fails or times out, the teacher may send a captured photo to a
+          school administrator, who can approve the clock-in manually.
         </p>
         <p>
           Schools must inform staff, and obtain any agreement the law requires, before collecting a
           reference photo, face descriptor or location data. Camera and location permissions are
-          controlled by the device; if they are declined, clock-in will not work.
+          controlled by the device; if they are declined, clock-in will not work. School calendar
+          holidays and approved closure days are automatically excluded from attendance absence
+          calculations.
+        </p>
+      </LegalBlock>
+
+      <LegalBlock id="hr" title="School HR, careers pages and job board">
+        <p>
+          Schools with active accounts may publish job vacancies on their Sqool Pilot careers page,
+          embed them on their own website, and optionally list them on the Sqool Pilot Job Board.
+          Schools are solely responsible for the accuracy of their vacancy details, their screening
+          questions, their interview communications, their hiring decisions, and their compliance
+          with Nigerian labour and data protection laws.
+        </p>
+        <p>
+          Sqool Pilot is a software platform, not an employer or recruitment agency. We do not
+          guarantee the suitability of any applicant or the authenticity of every third-party
+          listing, though visitors can report suspicious listings for platform review.
+        </p>
+        <p>
+          Job applicants must provide truthful information and genuine documents (PDF, DOCX, JPG or
+          PNG within published size limits) and must not attempt to bypass verification or
+          anti-spam checks.
+        </p>
+      </LegalBlock>
+
+      <LegalBlock id="academics" title="Academics, report cards and archiving">
+        <p>
+          Sqool Pilot provides tools for department-based subject allocation, timetable scheduling,
+          grade entry, automated teacher comment suggestions, report card generation, graduation,
+          and School Archive management.
+        </p>
+        <p>
+          Automated teacher comments, timetable suggestions, admission number suggestions, and
+          automatic graduation of a school&rsquo;s configured graduating class are administrative
+          aids. Teachers and school administrators are responsible for reviewing and confirming
+          final grades, comments, report card details, and student graduation lists before
+          publishing or closing an academic year.
+        </p>
+        <p>
+          Archiving a student, staff member, document or academic year moves the record to the
+          School Archive (restricted to School Administrators) while keeping historical records
+          intact. Archiving is separate from permanent deletion.
         </p>
       </LegalBlock>
 
@@ -146,38 +215,47 @@ export default function Terms() {
         </PendingDetail>
         <p>
           School fees recorded in Sqool Pilot are an arrangement between the school and its parents.
-          Sqool Pilot keeps the records, reminders and payment declarations; it does not become a
-          party to that arrangement, and it does not collect school fees on the school&rsquo;s
-          behalf.
+          Sqool Pilot keeps the fee structures, student fee records, reminders, payment
+          declarations, approvals and uploaded receipts; it does not become a party to that
+          arrangement, and it does not collect school fees on the school&rsquo;s behalf.
         </p>
       </LegalBlock>
 
       <LegalBlock id="data" title="Your data and your school's data">
         <p>
-          A school owns the records it puts into Sqool Pilot — student, staff, attendance, results,
-          fee and notice records. We hold and process that information to run the service for the
-          school, as described in our <Link to="/privacy">Privacy Policy</Link>.
+          A school owns the records it puts into Sqool Pilot &mdash; student, staff, HR, timetable,
+          attendance, results, fee, archive and notice records. We hold and process that information
+          to run the service for the school, as described in our{" "}
+          <Link to="/privacy">Privacy Policy</Link>.
         </p>
         <p>
-          A school is responsible for the images it uploads for its own profile, such as a logo or a
-          principal&rsquo;s signature, and confirms it has the right to use them.
+          A school is responsible for the images and documents it uploads, such as a school logo, a
+          principal&rsquo;s signature, student photos or staff credentials, and confirms it has the
+          right to use them.
         </p>
         <p>
-          The platform itself — the software, its design and the Sqool Pilot name — remains ours.
+          The platform itself &mdash; the software, its design and the Sqool Pilot name &mdash;
+          remains ours.
         </p>
       </LegalBlock>
 
-      <LegalBlock id="cookies" title="Cookies and browser storage">
+      <LegalBlock id="cookies" title="Cookies, browser storage and push alerts">
         <p>
           Sqool Pilot uses cookies and browser storage to keep you signed in, remember your settings
-          and, where you allow it, to record how the platform is used so we can improve the
-          experience and its performance. The storage the platform needs to work is used either way;
-          performance and usage records are only used after you accept the banner.
+          across sqoolpilot.com subdomains and, where you allow it, to record how the platform is
+          used so we can improve the experience and its performance. The storage the platform needs
+          to work is used either way; performance and usage records are only used after you accept
+          the banner.
+        </p>
+        <p>
+          Optional web push notifications are delivered on a best-effort basis and depend on device
+          settings, browser support and network connectivity. Schools should not rely solely on push
+          notifications for urgent or emergency communications.
         </p>
         <p>
           What is stored, and what each item is for, is set out in the{" "}
-          <Link to="/privacy">Privacy Policy</Link>. You can change or withdraw your choice at any
-          time from Cookie settings in the footer, and declining does not stop you using the
+          <Link to="/privacy">Privacy Policy</Link>. You can change or withdraw your cookie choice
+          at any time from Cookie settings in the footer, and declining does not stop you using the
           platform.
         </p>
       </LegalBlock>
@@ -185,8 +263,9 @@ export default function Terms() {
       <LegalBlock id="availability" title="Availability and changes">
         <p>
           We work to keep Sqool Pilot available, but we cannot promise uninterrupted service.
-          Maintenance, updates, network problems or failures at our hosting and email providers can
-          interrupt it. Features may be added, changed or withdrawn as the product develops.
+          Maintenance, updates, network problems or failures at our hosting, storage and email
+          providers can interrupt it. Features may be added, changed or withdrawn as the product
+          develops.
         </p>
         <p>
           We may update these terms. When we do, the date at the top of this page changes, and for
@@ -207,8 +286,8 @@ export default function Terms() {
           paid in the twelve months before the claim arose.
         </p>
         <p>
-          Decisions a school makes using the platform — academic, staffing, disciplinary and
-          financial — remain the school&rsquo;s decisions.
+          Decisions a school makes using the platform &mdash; academic, staffing, hiring,
+          disciplinary and financial &mdash; remain the school&rsquo;s decisions.
         </p>
       </LegalBlock>
 
@@ -216,7 +295,8 @@ export default function Terms() {
         <p>
           A school owner can delete the school&rsquo;s data, or the whole account, from the
           school&rsquo;s settings after confirming a verification code sent to the owner&rsquo;s
-          email. Deleting the account ends access for every user under that school.
+          email. Deleting the account ends access for every user under that school. Individual users
+          may also delete their own account from Settings.
         </p>
         <p>
           We may suspend or close an account for non-payment or a serious breach of these terms,
