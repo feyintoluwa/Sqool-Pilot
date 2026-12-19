@@ -90,7 +90,9 @@ export default function DashboardLayout() {
         location.pathname === "/admin/fee-structure" ||
         location.pathname === "/admin/fee-records" ||
         location.pathname === "/admin/archive")) ||
-    (role === "teacher" && location.pathname === "/teacher") ||
+    (role === "teacher" &&
+      (location.pathname === "/teacher" ||
+        location.pathname === "/teacher/ai-assistant")) ||
     (role === "parent" &&
       (location.pathname === "/parent" ||
         location.pathname === "/parent/attendance" ||
