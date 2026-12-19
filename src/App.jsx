@@ -48,6 +48,8 @@ const TeacherAttendanceConfig = lazy(() => import("./pages/admin/TeacherAttendan
 const ParentLinks = lazy(() => import("./pages/admin/ParentLinks"));
 const AdminManagement = lazy(() => import("./pages/admin/AdminManagement"));
 const AdminSubscription = lazy(() => import("./pages/admin/Subscription"));
+const AdminAiUsage = lazy(() => import("./pages/admin/AiUsage"));
+const PlatformAiCredits = lazy(() => import("./pages/platform/AiCredits"));
 const PlatformSubscriptions = lazy(() => import("./pages/admin/PlatformSubscriptions"));
 const PlatformOverview = lazy(() => import("./pages/platform/Overview"));
 const PlatformSchools = lazy(() => import("./pages/platform/Schools"));
@@ -186,6 +188,7 @@ function AppRoutes() {
           <Route path="/platform/audit" element={<PlatformAuditLog />} />
           <Route path="/platform/flagged-vacancies" element={<PlatformFlaggedVacancies />} />
           <Route path="/platform/subscriptions" element={<PlatformSubscriptions />} />
+          <Route path="/platform/ai-credits" element={<PlatformAiCredits />} />
           <Route path="/platform/referrals" element={<Referrals />} />
         </Route>
 
@@ -217,6 +220,7 @@ function AppRoutes() {
           <Route path="/admin/parent-links" element={<ParentLinks />} />
           <Route path="/admin/admin-management" element={<AdminManagement />} />
           <Route path="/admin/subscription" element={<AdminSubscription />} />
+          <Route path="/admin/ai-usage" element={<AdminAiUsage />} />
           <Route path="/admin/refer" element={<ReferSchool />} />
           <Route path="/admin/recycle-bin" element={<RecycleBin />} />
           <Route path="/admin/archive" element={<SchoolArchive />} />
