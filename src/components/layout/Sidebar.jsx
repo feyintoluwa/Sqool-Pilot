@@ -118,6 +118,7 @@ const roleNavSections = {
         { label: "My Timetable", icon: "calendar_view_week", path: "/teacher/timetable" },
         { label: "My Onboarding", icon: "checklist", path: "/teacher/onboarding" },
         { label: "Grades", icon: "grade", path: "/teacher/grades" },
+        { label: "AI Teaching Assistant", icon: "auto_awesome", path: "/teacher/ai-assistant" },
       ],
     },
     {
