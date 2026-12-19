@@ -39,6 +39,34 @@ function sanitizeFilename(name: string): string {
   return cleaned || 'document.pdf';
 }
 
+const DEFAULT_ONBOARDING_ITEMS = [
+  'Signed contract',
+  'Valid ID',
+  'Guarantor form',
+  'Passport photograph',
+  'Academic certificates',
+  'TRCN registration',
+  'NYSC certificate',
+  'Referee details',
+];
+
+async function getSchoolDefaultChecklist(svc: any, schoolId: string): Promise<string[]> {
+  try {
+    const schools = await svc.entities.School.filter({ id: schoolId });
+    const school = schools?.[0];
+    const custom = school?.default_onboarding_checklist || school?.onboarding_checklist;
+    if (Array.isArray(custom) && custom.length > 0) {
+      const cleaned = custom
+        .map((x: any) => (typeof x === 'string' ? x.trim() : String(x?.name || x?.item_name || '').trim()))
+        .filter(Boolean);
+      if (cleaned.length > 0) return cleaned;
+    }
+  } catch {
+    // fall back to standard defaults
+  }
+  return DEFAULT_ONBOARDING_ITEMS;
+}
+
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
@@ -198,12 +226,126 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ success: true, item: updated }, { status: 200 });
     }
 
+    // ── Load default onboarding checklist for existing/signed-in teachers ──
+    if (action === 'init_checklist') {
+      const defaults = await getSchoolDefaultChecklist(svc, teacher.school_id);
+      const existingAll =
+        (await svc.entities.OnboardingChecklistItem.filter({
+          staff_id: teacher.id,
+          school_id: teacher.school_id,
+        })) || [];
+      const existingActive = existingAll.filter((i: any) => !i.is_archived);
+      const existingNames = new Set(
+        existingActive.map((i: any) => String(i.item_name || '').trim().toLowerCase())
+      );
+
+      const created: any[] = [];
+      const dueDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+      for (const name of defaults) {
+        if (existingNames.has(name.toLowerCase())) continue;
+        const item = await svc.entities.OnboardingChecklistItem.create({
+          staff_id: teacher.id,
+          school_id: teacher.school_id,
+          item_name: name,
+          status: 'pending',
+          due_date: dueDate,
+        });
+        created.push(item);
+      }
+
+      return Response.json({
+        success: true,
+        created_count: created.length,
+        created,
+      });
+    }
+
+    // ── Add a custom or selected document (optionally with file right away) ─
+    if (action === 'add_document') {
+      const itemName = String(body.item_name || '').trim().slice(0, 120);
+      const rawBase64 = typeof body.file_base64 === 'string' ? body.file_base64 : '';
+      const fileName = sanitizeFilename(body.file_name || 'document.pdf');
+      const submissionNote = String(body.submission_note || '').trim().slice(0, 1000);
+
+      if (!itemName) {
+        return Response.json({ error: 'Document name is required.' }, { status: 400 });
+      }
+
+      let uploadedKey = '';
+      let storedFileName = '';
+      let status = submissionNote ? 'submitted' : 'pending';
+      let submittedAt = submissionNote ? new Date().toISOString() : '';
+
+      if (rawBase64) {
+        const ext = fileName.includes('.') ? fileName.split('.').pop()?.toLowerCase() || '' : '';
+        if (!ALLOWED_UPLOAD_EXTENSIONS.has(ext)) {
+          return Response.json(
+            { error: 'Unsupported file type. Only PDF, DOCX, JPG, and PNG files are allowed.' },
+            { status: 400 }
+          );
+        }
+        const base64 = rawBase64.includes(',') ? rawBase64.slice(rawBase64.indexOf(',') + 1) : rawBase64;
+        const bytes = base64ToBytes(base64);
+        if (bytes.length === 0) {
+          return Response.json({ error: 'The uploaded file is empty.' }, { status: 400 });
+        }
+        if (bytes.length > MAX_FILE_BYTES) {
+          return Response.json(
+            { error: 'File is too large. Maximum allowed size is 5 MB per file.' },
+            { status: 400 }
+          );
+        }
+        if (!validateFileMagicBytes(bytes, ext)) {
+          return Response.json(
+            {
+              error:
+                'File content does not match an allowed format. Please upload a valid PDF, DOCX, JPG, or PNG file.',
+            },
+            { status: 400 }
+          );
+        }
+        const contentType = canonicalMimeForExt(ext);
+        const key = buildOnboardingMediaKey(teacher.school_id, teacher.id, ext);
+        const uploadUrl = await presignObject(key, 'PUT', 120, contentType);
+        const put = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': contentType },
+          body: bytes,
+          signal: AbortSignal.timeout(25000),
+        });
+        if (!put.ok) {
+          return Response.json(
+            { error: 'Could not save file to cloud storage. Please try again.' },
+            { status: 502 }
+          );
+        }
+        uploadedKey = key;
+        storedFileName = fileName;
+        status = 'submitted';
+        submittedAt = new Date().toISOString();
+      }
+
+      const created = await svc.entities.OnboardingChecklistItem.create({
+        staff_id: teacher.id,
+        school_id: teacher.school_id,
+        item_name: itemName,
+        status,
+        ...(uploadedKey ? { file_url: uploadedKey, file_name: storedFileName } : {}),
+        ...(submissionNote ? { submission_note: submissionNote } : {}),
+        ...(submittedAt ? { submitted_at: submittedAt } : {}),
+      });
+
+      return Response.json({ success: true, item: created }, { status: 200 });
+    }
+
     // Default: list items
-    const items =
+    const allItems =
       (await svc.entities.OnboardingChecklistItem.filter({
         staff_id: teacher.id,
         school_id: teacher.school_id,
       })) || [];
+    const items = allItems.filter((i: any) => !i.is_archived);
+    const defaultChecklist = await getSchoolDefaultChecklist(svc, teacher.school_id);
 
     items.sort((a: any, b: any) =>
       String(a.created_date || '').localeCompare(String(b.created_date || ''))
@@ -215,6 +357,7 @@ export default async function (req: Request): Promise<Response> {
       submitted: items.filter((i: any) => i.status === 'submitted').length,
       pending: items.filter((i: any) => !i.status || i.status === 'pending').length,
       rejected: items.filter((i: any) => i.status === 'rejected').length,
+      with_files: items.filter((i: any) => Boolean(i.file_url)).length,
     };
 
     return Response.json(
@@ -227,6 +370,7 @@ export default async function (req: Request): Promise<Response> {
         },
         items,
         summary,
+        default_checklist: defaultChecklist,
       },
       { status: 200 }
     );
