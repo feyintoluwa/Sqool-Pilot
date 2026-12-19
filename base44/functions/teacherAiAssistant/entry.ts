@@ -1,13 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import {
+  ensureFeaturePricing,
+  ensureSchoolWallet,
+  executeWithAiCredits,
+  getTeacherAllowanceInfo,
+  getWalletAvailable,
+  toArray,
+} from '../../shared/aiCredits.ts';
 
-const DAILY_GENERATION_LIMIT = 30;
 const LAGOS_TZ = 'Africa/Lagos';
-
-function toArray(res: any): any[] {
-  if (Array.isArray(res)) return res;
-  if (Array.isArray(res?.items)) return res.items;
-  return [];
-}
 
 function normKey(s: string): string {
   return String(s || '')
@@ -16,17 +17,6 @@ function normKey(s: string): string {
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-+|-+$/g, '')
     .slice(0, 80);
-}
-
-function todayLagos(): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: LAGOS_TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(new Date());
-  const get = (t: string) => parts.find((p) => p.type === t)?.value || '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 function termLabel(term: string): string {
@@ -70,7 +60,6 @@ async function resolveTeacherContext(svc: any, user: any, requestedSchoolId?: st
   const schoolId = teacher?.school_id || userSchoolId;
   if (!schoolId) return { ok: false, error: 'No school associated with your account.' };
 
-  // Verify membership: must be teacher at this school, school admin, or platform admin
   const isPlatformAdmin = user.role === 'admin';
   const isSchoolAdmin =
     (user.app_role === 'admin' || user.data?.app_role === 'admin') &&
@@ -84,58 +73,69 @@ async function resolveTeacherContext(svc: any, user: any, requestedSchoolId?: st
   return { ok: true, schoolId, teacher };
 }
 
-async function getDailyUsage(svc: any, schoolId: string, userEmail: string): Promise<number> {
-  const today = todayLagos();
-  const logs = toArray(
-    await svc.entities.AuditLog.filter({
-      school_id: schoolId,
-      actor_email: userEmail,
-      action: 'TEACHER_AI_GENERATE',
-    }).catch(() => [])
-  );
-  return logs.filter((l: any) => {
-    const d = String(l.created_date || l.details || '');
-    return d.startsWith(today) || d.includes(`"date":"${today}"`);
-  }).length;
-}
-
-async function recordGeneration(svc: any, schoolId: string, user: any, teacher: any, meta: Record<string, any>) {
-  await svc.entities.AuditLog.create({
-    school_id: schoolId,
-    actor_id: user.id,
-    actor_name: teacher?.full_name || user.full_name || user.email,
-    actor_email: user.email || '',
-    action: 'TEACHER_AI_GENERATE',
-    target_type: 'TeachingResource',
-    details: JSON.stringify({ date: todayLagos(), ...meta }),
-  }).catch(() => {});
-}
-
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me().catch((e: any) => (e?.status === 401 ? null : Promise.reject(e)));
+    const user = await base44.auth
+      .me()
+      .catch((e: any) => (e?.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const svc = base44.asServiceRole;
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || '').trim();
+    const idempotencyKey = body.idempotency_key ? String(body.idempotency_key).trim().slice(0, 120) : undefined;
 
     const ctx = await resolveTeacherContext(svc, user, body.school_id);
     if (!ctx.ok) return Response.json({ error: ctx.error }, { status: 403 });
     const { schoolId, teacher } = ctx;
 
-    // ── Quota status ────────────────────────────────────────────────────────
-    if (action === 'usage') {
-      const used = await getDailyUsage(svc, schoolId, user.email || '');
+    // ── Wallet, pricing & personal usage summary ────────────────────────────
+    if (action === 'usage' || action === 'wallet_summary') {
+      const [wallet, pricing] = await Promise.all([
+        ensureSchoolWallet(svc, schoolId),
+        ensureFeaturePricing(svc),
+      ]);
+      const allowance = await getTeacherAllowanceInfo(
+        svc,
+        wallet,
+        schoolId,
+        teacher?.id || null,
+        user.email || ''
+      );
+      const allTxs = toArray(
+        await svc.entities.AiCreditTransaction.filter({ school_id: schoolId }).catch(() => [])
+      );
+      const myHistory = allTxs
+        .filter(
+          (t: any) =>
+            t.type === 'deduction' &&
+            ((teacher?.id && t.teacher_id === teacher.id) ||
+              (user.email && String(t.teacher_email || '').toLowerCase() === String(user.email).toLowerCase()))
+        )
+        .sort((a: any, b: any) => String(b.created_date || '').localeCompare(String(a.created_date || '')))
+        .slice(0, 40);
+
+      const pricingMap: Record<string, any> = {};
+      for (const p of pricing) pricingMap[p.feature_key] = p;
+
       return Response.json({
-        used_today: used,
-        limit_today: DAILY_GENERATION_LIMIT,
-        remaining_today: Math.max(0, DAILY_GENERATION_LIMIT - used),
+        wallet: {
+          status: wallet.status || 'active',
+          available_credits: getWalletAvailable(wallet),
+          monthly_allowance: Number(wallet.monthly_allowance) || 0,
+          used_credits: Number(wallet.used_credits) || 0,
+          cycle_end: wallet.cycle_end || null,
+        },
+        allowance,
+        pricing: pricingMap,
+        history: myHistory,
+        remaining_today: allowance.daily_remaining,
+        limit_today: allowance.daily_limit,
       });
     }
 
-    // ── Library CRUD (TeachingResource) ─────────────────────────────────────
+    // ── Saved Library CRUD (0 credits — always accessible even at 0 balance) ─
     if (action === 'list_resources') {
       const all = toArray(
         await svc.entities.TeachingResource.filter({ school_id: schoolId }).catch(() => [])
@@ -229,30 +229,107 @@ export default async function (req: Request): Promise<Response> {
     const term = ['term_1', 'term_2', 'term_3'].includes(body.term) ? body.term : 'term_1';
     const topic = String(body.topic || '').trim().slice(0, 180);
 
+    // ── Ask AI Teacher (1 credit) ───────────────────────────────────────────
+    if (action === 'ask_ai') {
+      const question = String(body.question || '').trim().slice(0, 800);
+      if (!question) return Response.json({ error: 'Enter a question to ask.' }, { status: 400 });
+
+      const prompt = `You are a helpful Nigerian school teaching assistant. Answer this teacher's question clearly, accurately, and concisely.
+${classLevel ? `Class context: ${classLevel}` : ''}
+${subjectName ? `Subject context: ${subjectName}` : ''}
+Question: ${question}`;
+
+      const exec = await executeWithAiCredits({
+        svc,
+        schoolId,
+        user,
+        teacher,
+        featureKey: 'ask_ai',
+        idempotencyKey,
+        promptForEstimate: prompt,
+        note: `Ask AI: ${question.slice(0, 60)}`,
+        run: async () => {
+          const raw = await svc.integrations.Core.InvokeLLM({
+            prompt,
+            response_json_schema: {
+              type: 'object',
+              properties: {
+                answer: { type: 'string' },
+                key_points: { type: 'array', items: { type: 'string' } },
+                classroom_tip: { type: 'string' },
+              },
+              required: ['answer'],
+            },
+          });
+          const parsed = parseLlmJson(raw);
+          if (!parsed?.answer) throw new Error('Could not generate answer.');
+          return parsed;
+        },
+      });
+
+      if (!exec.ok) return Response.json({ error: exec.error, code: exec.code }, { status: exec.status });
+      return Response.json({
+        cached: false,
+        data: exec.result,
+        credits_charged: exec.credits_charged,
+        wallet_available: exec.wallet_available,
+        allowance: exec.teacher_allowance,
+      });
+    }
+
+    // ── Simplify Explanation (1 credit) ─────────────────────────────────────
+    if (action === 'simplify_explanation') {
+      const sourceText = String(body.text || topic).trim().slice(0, 2000);
+      if (!sourceText) return Response.json({ error: 'Enter text or a topic to simplify.' }, { status: 400 });
+
+      const prompt = `Rewrite and simplify the following explanation so that a ${classLevel || 'secondary school'} student in Nigeria can understand it easily. Use short sentences, everyday Nigerian analogies, and bullet points.
+
+Content to simplify:
+${sourceText}`;
+
+      const exec = await executeWithAiCredits({
+        svc,
+        schoolId,
+        user,
+        teacher,
+        featureKey: 'simplify_explanation',
+        idempotencyKey,
+        promptForEstimate: prompt,
+        note: `Simplify: ${topic || sourceText.slice(0, 50)}`,
+        run: async () => {
+          const raw = await svc.integrations.Core.InvokeLLM({
+            prompt,
+            response_json_schema: {
+              type: 'object',
+              properties: {
+                simple_explanation: { type: 'string' },
+                everyday_analogy: { type: 'string' },
+                key_takeaways: { type: 'array', items: { type: 'string' } },
+              },
+              required: ['simple_explanation'],
+            },
+          });
+          const parsed = parseLlmJson(raw);
+          if (!parsed?.simple_explanation) throw new Error('Could not simplify explanation.');
+          return parsed;
+        },
+      });
+
+      if (!exec.ok) return Response.json({ error: exec.error, code: exec.code }, { status: exec.status });
+      return Response.json({
+        cached: false,
+        data: exec.result,
+        credits_charged: exec.credits_charged,
+        wallet_available: exec.wallet_available,
+        allowance: exec.teacher_allowance,
+      });
+    }
+
     if (!classLevel || !subjectName) {
       return Response.json({ error: 'Class level and subject are required.' }, { status: 400 });
     }
 
-    // Helper to check daily quota only on non-cached generations
-    const ensureQuota = async () => {
-      const used = await getDailyUsage(svc, schoolId, user.email || '');
-      if (used >= DAILY_GENERATION_LIMIT) {
-        return {
-          ok: false,
-          used,
-          response: Response.json(
-            {
-              error: `You have reached today's limit of ${DAILY_GENERATION_LIMIT} AI generations. Cached topics and your saved library remain available.`,
-              remaining_today: 0,
-            },
-            { status: 429 }
-          ),
-        };
-      }
-      return { ok: true, used };
-    };
-
-    // ── 1. Find Topics (NERDC / WAEC Scheme of Work) — Cached globally ──────
+    // ── 1. Scheme of Work / Find Topics (15 credits; cached = 0 credits!) ───
     if (action === 'list_topics') {
       const cacheKey = `topics|${normKey(classLevel)}|${normKey(subjectName)}|${term}`;
       if (!body.refresh) {
@@ -260,17 +337,17 @@ export default async function (req: Request): Promise<Response> {
           await svc.entities.CurriculumTopic.filter({ cache_key: cacheKey }).catch(() => [])
         );
         if (cachedRows[0]?.payload) {
-          const used = await getDailyUsage(svc, schoolId, user.email || '');
+          const wallet = await ensureSchoolWallet(svc, schoolId);
+          const allowance = await getTeacherAllowanceInfo(svc, wallet, schoolId, teacher?.id || null, user.email || '');
           return Response.json({
             cached: true,
+            credits_charged: 0,
             data: cachedRows[0].payload,
-            remaining_today: Math.max(0, DAILY_GENERATION_LIMIT - used),
+            wallet_available: getWalletAvailable(wallet),
+            allowance,
           });
         }
       }
-
-      const q = await ensureQuota();
-      if (!q.ok) return q.response;
 
       const prompt = `You are a Nigerian curriculum specialist familiar with NERDC, BECE, WAEC, and NECO syllabuses.
 Generate a realistic, accurate 12-week Scheme of Work (topics list) for:
@@ -283,44 +360,58 @@ Requirements:
 - Include brief subtopics (2–4 concise items) and 1–2 learning outcomes per week.
 - Use Nigerian educational standards and age-appropriate progression (Weeks 11–12 can be Revision & Examination).`;
 
-      const raw = await svc.integrations.Core.InvokeLLM({
-        prompt,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            class_level: { type: 'string' },
-            subject: { type: 'string' },
-            term: { type: 'string' },
-            curriculum_note: { type: 'string' },
-            weeks: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  week: { type: 'number' },
-                  topic: { type: 'string' },
-                  subtopics: { type: 'array', items: { type: 'string' } },
-                  learning_objectives: { type: 'array', items: { type: 'string' } },
+      const exec = await executeWithAiCredits({
+        svc,
+        schoolId,
+        user,
+        teacher,
+        featureKey: 'scheme_of_work',
+        idempotencyKey,
+        promptForEstimate: prompt,
+        note: `Scheme of Work: ${classLevel} ${subjectName} (${termLabel(term)})`,
+        run: async () => {
+          const raw = await svc.integrations.Core.InvokeLLM({
+            prompt,
+            response_json_schema: {
+              type: 'object',
+              properties: {
+                class_level: { type: 'string' },
+                subject: { type: 'string' },
+                term: { type: 'string' },
+                curriculum_note: { type: 'string' },
+                weeks: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      week: { type: 'number' },
+                      topic: { type: 'string' },
+                      subtopics: { type: 'array', items: { type: 'string' } },
+                      learning_objectives: { type: 'array', items: { type: 'string' } },
+                    },
+                    required: ['week', 'topic', 'subtopics'],
+                  },
                 },
-                required: ['week', 'topic', 'subtopics'],
               },
+              required: ['weeks'],
             },
-          },
-          required: ['weeks'],
+          });
+          const parsed = parseLlmJson(raw);
+          if (!parsed || !Array.isArray(parsed.weeks) || parsed.weeks.length === 0) {
+            throw new Error('Could not generate curriculum topics. Please try again.');
+          }
+          return parsed;
         },
       });
 
-      const parsed = parseLlmJson(raw);
-      if (!parsed || !Array.isArray(parsed.weeks) || parsed.weeks.length === 0) {
-        return Response.json({ error: 'Could not generate curriculum topics. Please try again.' }, { status: 502 });
-      }
+      if (!exec.ok) return Response.json({ error: exec.error, code: exec.code }, { status: exec.status });
 
-      // Cache globally for all schools/teachers
+      // Cache globally so future schools/teachers pay 0 credits
       const existingCache = toArray(
         await svc.entities.CurriculumTopic.filter({ cache_key: cacheKey }).catch(() => [])
       );
       if (existingCache[0]) {
-        await svc.entities.CurriculumTopic.update(existingCache[0].id, { payload: parsed }).catch(() => {});
+        await svc.entities.CurriculumTopic.update(existingCache[0].id, { payload: exec.result }).catch(() => {});
       } else {
         await svc.entities.CurriculumTopic.create({
           cache_key: cacheKey,
@@ -328,21 +419,16 @@ Requirements:
           class_level: classLevel,
           subject_name: subjectName,
           term,
-          payload: parsed,
+          payload: exec.result,
         }).catch(() => {});
       }
 
-      await recordGeneration(svc, schoolId, user, teacher, {
-        type: 'list_topics',
-        class_level: classLevel,
-        subject_name: subjectName,
-        term,
-      });
-
       return Response.json({
         cached: false,
-        data: parsed,
-        remaining_today: Math.max(0, DAILY_GENERATION_LIMIT - (q.used + 1)),
+        credits_charged: exec.credits_charged,
+        data: exec.result,
+        wallet_available: exec.wallet_available,
+        allowance: exec.teacher_allowance,
       });
     }
 
@@ -350,113 +436,123 @@ Requirements:
       return Response.json({ error: 'Topic is required.' }, { status: 400 });
     }
 
-    // ── 2. Textbook Guide (Detailed chapter explanation) — Cached globally ──
-    if (action === 'explain_topic') {
-      const cacheKey = `textbook|${normKey(classLevel)}|${normKey(subjectName)}|${normKey(topic)}`;
+    // ── 2. Textbook Chapter (20 credits) or Explain Topic (2 credits) ───────
+    if (action === 'explain_topic' || action === 'textbook_chapter') {
+      const mode = action === 'textbook_chapter' ? 'textbook_chapter' : 'explain_topic';
+      const cacheKey = `${mode === 'textbook_chapter' ? 'textbook' : 'explain'}|${normKey(classLevel)}|${normKey(subjectName)}|${normKey(topic)}`;
+
       if (!body.refresh) {
         const cachedRows = toArray(
           await svc.entities.CurriculumTopic.filter({ cache_key: cacheKey }).catch(() => [])
         );
         if (cachedRows[0]?.payload) {
-          const used = await getDailyUsage(svc, schoolId, user.email || '');
+          const wallet = await ensureSchoolWallet(svc, schoolId);
+          const allowance = await getTeacherAllowanceInfo(svc, wallet, schoolId, teacher?.id || null, user.email || '');
           return Response.json({
             cached: true,
+            credits_charged: 0,
             data: cachedRows[0].payload,
-            remaining_today: Math.max(0, DAILY_GENERATION_LIMIT - used),
+            wallet_available: getWalletAvailable(wallet),
+            allowance,
           });
         }
       }
 
-      const q = await ensureQuota();
-      if (!q.ok) return q.response;
+      const depthNote =
+        mode === 'textbook_chapter'
+          ? 'Write a full, comprehensive textbook-quality chapter (4–6 detailed sections, multiple worked examples, board diagram guide, exam pitfalls, chapter summary, and 4–5 practice checks with answers).'
+          : 'Write a clear, concise topic explanation (2–3 focused sections, key terms, 1 worked example, summary, and 2 quick checks).';
 
-      const prompt = `Write a comprehensive, textbook-quality chapter explaining the topic below for a Nigerian ${classLevel} ${subjectName} class (aligned with NERDC / BECE / WAEC / NECO standards).
+      const prompt = `${depthNote}
+For a Nigerian ${classLevel} ${subjectName} class (aligned with NERDC / BECE / WAEC / NECO standards).
+Topic: ${topic}`;
 
-Topic: ${topic}
-Class Level: ${classLevel}
-Subject: ${subjectName}
-
-Write clearly as a published school textbook would:
-- Start with an engaging overview explaining why this topic matters (using relatable Nigerian examples where natural).
-- List key terms with crisp definitions.
-- Break the explanation into 3–6 logical textbook sections with thorough, easy-to-follow paragraphs and bullet points.
-- Include step-by-step worked examples (with clear solutions) where relevant, or real-world Nigerian case studies/illustrations for arts/commercial/social subjects.
-- Include a "Diagram / Board Illustration Guide" describing a simple diagram or table the teacher can draw on the chalkboard/whiteboard.
-- List common student misconceptions or WAEC/NECO/BECE exam pitfalls.
-- Finish with a short chapter summary and 3–5 quick self-check questions (with brief answers).`;
-
-      const raw = await svc.integrations.Core.InvokeLLM({
-        prompt,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            overview: { type: 'string' },
-            key_terms: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  term: { type: 'string' },
-                  definition: { type: 'string' },
+      const exec = await executeWithAiCredits({
+        svc,
+        schoolId,
+        user,
+        teacher,
+        featureKey: mode,
+        idempotencyKey,
+        promptForEstimate: prompt,
+        note: `${mode === 'textbook_chapter' ? 'Textbook Chapter' : 'Explain Topic'}: ${topic}`,
+        run: async () => {
+          const raw = await svc.integrations.Core.InvokeLLM({
+            prompt,
+            response_json_schema: {
+              type: 'object',
+              properties: {
+                title: { type: 'string' },
+                overview: { type: 'string' },
+                key_terms: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      term: { type: 'string' },
+                      definition: { type: 'string' },
+                    },
+                    required: ['term', 'definition'],
+                  },
                 },
-                required: ['term', 'definition'],
-              },
-            },
-            sections: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  heading: { type: 'string' },
-                  explanation: { type: 'string' },
-                  key_points: { type: 'array', items: { type: 'string' } },
+                sections: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      heading: { type: 'string' },
+                      explanation: { type: 'string' },
+                      key_points: { type: 'array', items: { type: 'string' } },
+                    },
+                    required: ['heading', 'explanation'],
+                  },
                 },
-                required: ['heading', 'explanation'],
-              },
-            },
-            worked_examples: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  title: { type: 'string' },
-                  problem: { type: 'string' },
-                  steps: { type: 'array', items: { type: 'string' } },
-                  answer: { type: 'string' },
+                worked_examples: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      title: { type: 'string' },
+                      problem: { type: 'string' },
+                      steps: { type: 'array', items: { type: 'string' } },
+                      answer: { type: 'string' },
+                    },
+                    required: ['title', 'problem', 'answer'],
+                  },
                 },
-                required: ['title', 'problem', 'answer'],
-              },
-            },
-            board_diagram_guide: { type: 'string' },
-            exam_pitfalls: { type: 'array', items: { type: 'string' } },
-            summary: { type: 'array', items: { type: 'string' } },
-            practice_checks: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  question: { type: 'string' },
-                  answer: { type: 'string' },
+                board_diagram_guide: { type: 'string' },
+                exam_pitfalls: { type: 'array', items: { type: 'string' } },
+                summary: { type: 'array', items: { type: 'string' } },
+                practice_checks: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      question: { type: 'string' },
+                      answer: { type: 'string' },
+                    },
+                    required: ['question', 'answer'],
+                  },
                 },
-                required: ['question', 'answer'],
               },
+              required: ['title', 'overview', 'sections', 'summary'],
             },
-          },
-          required: ['title', 'overview', 'sections', 'summary'],
+          });
+          const parsed = parseLlmJson(raw);
+          if (!parsed || !Array.isArray(parsed.sections)) {
+            throw new Error('Could not generate textbook explanation. Please try again.');
+          }
+          return parsed;
         },
       });
 
-      const parsed = parseLlmJson(raw);
-      if (!parsed || !Array.isArray(parsed.sections)) {
-        return Response.json({ error: 'Could not generate textbook guide. Please try again.' }, { status: 502 });
-      }
+      if (!exec.ok) return Response.json({ error: exec.error, code: exec.code }, { status: exec.status });
 
       const existingCache = toArray(
         await svc.entities.CurriculumTopic.filter({ cache_key: cacheKey }).catch(() => [])
       );
       if (existingCache[0]) {
-        await svc.entities.CurriculumTopic.update(existingCache[0].id, { payload: parsed }).catch(() => {});
+        await svc.entities.CurriculumTopic.update(existingCache[0].id, { payload: exec.result }).catch(() => {});
       } else {
         await svc.entities.CurriculumTopic.create({
           cache_key: cacheKey,
@@ -464,29 +560,21 @@ Write clearly as a published school textbook would:
           class_level: classLevel,
           subject_name: subjectName,
           topic,
-          payload: parsed,
+          payload: exec.result,
         }).catch(() => {});
       }
 
-      await recordGeneration(svc, schoolId, user, teacher, {
-        type: 'explain_topic',
-        class_level: classLevel,
-        subject_name: subjectName,
-        topic,
-      });
-
       return Response.json({
         cached: false,
-        data: parsed,
-        remaining_today: Math.max(0, DAILY_GENERATION_LIMIT - (q.used + 1)),
+        credits_charged: exec.credits_charged,
+        data: exec.result,
+        wallet_available: exec.wallet_available,
+        allowance: exec.teacher_allowance,
       });
     }
 
-    // ── 3. Lesson Note (Standard Nigerian school format) ────────────────────
+    // ── 3. Lesson Note (5 credits; cached standard note = 0 credits!) ───────
     if (action === 'generate_lesson_note') {
-      const q = await ensureQuota();
-      if (!q.ok) return q.response;
-
       const subtopic = String(body.subtopic || '').trim().slice(0, 180);
       const week = Number(body.week) || 1;
       const duration = String(body.duration || '40 minutes').trim().slice(0, 40);
@@ -504,99 +592,87 @@ ${subtopic ? `- Sub-topic: ${subtopic}` : ''}
 - Duration: ${duration}
 ${notesFocus ? `- Teacher's extra instructions: ${notesFocus}` : ''}
 
-Include:
-1. Behavioral / Learning Objectives (measurable, Bloom's taxonomy verbs: state, explain, calculate, list, differentiate, etc.)
-2. Instructional Materials / Teaching Aids (practical for Nigerian classrooms)
-3. Previous Knowledge / Entry Behaviour
-4. Introduction / Set Induction
-5. Presentation Steps I, II, III, IV — each with clear timing, Teacher's Activities, and Students' Activities
-6. Detailed Content / Chalkboard Note (actual textbook-grade note students can copy into their notebooks!)
-7. Evaluation Questions (4–5 questions checking objectives)
-8. Conclusion
-9. Assignment / Take-home work
-10. Reference Textbook Suggestion (generic curriculum-aligned reference description, no fabricated ISBNs)`;
+Include behavioral objectives, instructional materials, previous knowledge, introduction, presentation steps I–IV, detailed chalkboard note, evaluation questions, conclusion, assignment, and reference suggestion.`;
 
-      const raw = await svc.integrations.Core.InvokeLLM({
-        prompt,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            topic: { type: 'string' },
-            subtopic: { type: 'string' },
-            week: { type: 'number' },
-            duration: { type: 'string' },
-            behavioral_objectives: { type: 'array', items: { type: 'string' } },
-            instructional_materials: { type: 'array', items: { type: 'string' } },
-            previous_knowledge: { type: 'string' },
-            introduction: { type: 'string' },
-            presentation_steps: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  step: { type: 'string' },
-                  timing: { type: 'string' },
-                  teacher_activity: { type: 'string' },
-                  student_activity: { type: 'string' },
+      const exec = await executeWithAiCredits({
+        svc,
+        schoolId,
+        user,
+        teacher,
+        featureKey: 'lesson_note',
+        idempotencyKey,
+        promptForEstimate: prompt,
+        note: `Lesson Note: ${classLevel} ${subjectName} — ${topic}`,
+        run: async () => {
+          const raw = await svc.integrations.Core.InvokeLLM({
+            prompt,
+            response_json_schema: {
+              type: 'object',
+              properties: {
+                topic: { type: 'string' },
+                subtopic: { type: 'string' },
+                week: { type: 'number' },
+                duration: { type: 'string' },
+                behavioral_objectives: { type: 'array', items: { type: 'string' } },
+                instructional_materials: { type: 'array', items: { type: 'string' } },
+                previous_knowledge: { type: 'string' },
+                introduction: { type: 'string' },
+                presentation_steps: {
+                  type: 'array',
+                  items: {
+                    type: 'object',
+                    properties: {
+                      step: { type: 'string' },
+                      timing: { type: 'string' },
+                      teacher_activity: { type: 'string' },
+                      student_activity: { type: 'string' },
+                    },
+                    required: ['step', 'teacher_activity', 'student_activity'],
+                  },
                 },
-                required: ['step', 'teacher_activity', 'student_activity'],
+                board_note: { type: 'string' },
+                evaluation_questions: { type: 'array', items: { type: 'string' } },
+                conclusion: { type: 'string' },
+                assignment: { type: 'string' },
+                reference_note: { type: 'string' },
               },
+              required: [
+                'topic',
+                'behavioral_objectives',
+                'presentation_steps',
+                'board_note',
+                'evaluation_questions',
+                'assignment',
+              ],
             },
-            board_note: { type: 'string' },
-            evaluation_questions: { type: 'array', items: { type: 'string' } },
-            conclusion: { type: 'string' },
-            assignment: { type: 'string' },
-            reference_note: { type: 'string' },
-          },
-          required: [
-            'topic',
-            'behavioral_objectives',
-            'presentation_steps',
-            'board_note',
-            'evaluation_questions',
-            'assignment',
-          ],
+          });
+          const parsed = parseLlmJson(raw);
+          if (!parsed || !parsed.board_note) {
+            throw new Error('Could not generate lesson note. Please try again.');
+          }
+          return parsed;
         },
       });
 
-      const parsed = parseLlmJson(raw);
-      if (!parsed || !parsed.board_note) {
-        return Response.json({ error: 'Could not generate lesson note. Please try again.' }, { status: 502 });
-      }
-
-      await recordGeneration(svc, schoolId, user, teacher, {
-        type: 'generate_lesson_note',
-        class_level: classLevel,
-        subject_name: subjectName,
-        topic,
-      });
-
+      if (!exec.ok) return Response.json({ error: exec.error, code: exec.code }, { status: exec.status });
       return Response.json({
         cached: false,
-        data: parsed,
-        remaining_today: Math.max(0, DAILY_GENERATION_LIMIT - (q.used + 1)),
+        credits_charged: exec.credits_charged,
+        data: exec.result,
+        wallet_available: exec.wallet_available,
+        allowance: exec.teacher_allowance,
       });
     }
 
-    // ── 4. Question Generator (MCQ, Fill-in-blank, Theory + Marking Scheme) ─
+    // ── 4. Question Generator (10q = 3 credits, 50q = 12 credits batched 2×25)
     if (action === 'generate_questions') {
-      const q = await ensureQuota();
-      if (!q.ok) return q.response;
-
-      const questionType = String(body.question_type || 'mixed').trim(); // mcq | theory | fill_blank | mixed
-      const count = Math.min(Math.max(Number(body.count) || 10, 3), 25);
-      const difficulty = String(body.difficulty || 'medium').trim(); // easy | medium | hard
-      const examStyle = String(body.exam_style || 'class_test').trim(); // class_test | bece | waec_neco
+      const questionType = String(body.question_type || 'mixed').trim();
+      const requestedCount = Math.min(Math.max(Number(body.count) || 10, 3), 50);
+      const isLargeSet = requestedCount > 20;
+      const featureKey = isLargeSet ? 'questions_50' : 'questions_10';
+      const difficulty = String(body.difficulty || 'medium').trim();
+      const examStyle = String(body.exam_style || 'class_test').trim();
       const extraFocus = String(body.extra_focus || '').trim().slice(0, 400);
-
-      const typeInstruction =
-        questionType === 'mcq'
-          ? `Generate exactly ${count} multiple-choice objective questions (each with options A, B, C, D, correct_option letter, and brief explanation). Leave fill_in_blank and theory empty arrays.`
-          : questionType === 'theory'
-          ? `Generate exactly ${count} structured theory/essay questions (each with suggested marks, model_answer, and marking_points array). Leave objective and fill_in_blank empty arrays.`
-          : questionType === 'fill_blank'
-          ? `Generate exactly ${count} fill-in-the-blank questions (each with a blank like "______", exact answer, and optional hint). Leave objective and theory empty arrays.`
-          : `Generate a balanced mix totaling roughly ${count} questions across objective MCQs (options A–D), fill-in-the-blank, and theory/essay questions with marking points.`;
 
       const styleLabel =
         examStyle === 'waec_neco'
@@ -605,97 +681,115 @@ Include:
           ? 'BECE Junior Secondary examination standard'
           : 'Nigerian school classwork / continuous assessment test';
 
-      const prompt = `You are an experienced Nigerian examiner setting questions for:
-- Class: ${classLevel}
-- Subject: ${subjectName}
-- Topic: ${topic}
-- Difficulty: ${difficulty}
-- Style: ${styleLabel}
-${extraFocus ? `- Special focus: ${extraFocus}` : ''}
+      const buildBatchPrompt = (batchCount: number, batchNum: number, totalBatches: number) => {
+        const typeInst =
+          questionType === 'mcq'
+            ? `Generate exactly ${batchCount} multiple-choice objective questions (A–D, correct_option, brief explanation). Leave fill_in_blank and theory empty.`
+            : questionType === 'theory'
+            ? `Generate exactly ${batchCount} theory/essay questions (marks, model_answer, marking_points). Leave objective and fill_in_blank empty.`
+            : questionType === 'fill_blank'
+            ? `Generate exactly ${batchCount} fill-in-the-blank questions (blank "______", exact answer). Leave objective and theory empty.`
+            : `Generate a balanced mix totaling ${batchCount} questions across objective MCQs (A–D), fill-in-the-blank, and theory questions.`;
+        return `You are a Nigerian examiner setting ${styleLabel} questions for ${classLevel} ${subjectName} on "${topic}". Difficulty: ${difficulty}.
+${totalBatches > 1 ? `This is batch ${batchNum} of ${totalBatches}; create completely distinct questions from earlier batches.` : ''}
+${extraFocus ? `Focus: ${extraFocus}` : ''}
+${typeInst}`;
+      };
 
-${typeInstruction}
-
-Ensure every question is unambiguous, factually accurate, free of duplicate answers, and appropriate for ${classLevel} students in Nigeria.`;
-
-      const raw = await svc.integrations.Core.InvokeLLM({
-        prompt,
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            title: { type: 'string' },
-            instructions: { type: 'string' },
-            total_marks: { type: 'number' },
-            objective: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  number: { type: 'number' },
-                  question: { type: 'string' },
-                  options: {
-                    type: 'object',
-                    properties: {
-                      A: { type: 'string' },
-                      B: { type: 'string' },
-                      C: { type: 'string' },
-                      D: { type: 'string' },
-                    },
-                    required: ['A', 'B', 'C', 'D'],
-                  },
-                  correct_option: { type: 'string' },
-                  explanation: { type: 'string' },
+      const schema = {
+        type: 'object',
+        properties: {
+          title: { type: 'string' },
+          instructions: { type: 'string' },
+          total_marks: { type: 'number' },
+          objective: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                question: { type: 'string' },
+                options: {
+                  type: 'object',
+                  properties: { A: { type: 'string' }, B: { type: 'string' }, C: { type: 'string' }, D: { type: 'string' } },
+                  required: ['A', 'B', 'C', 'D'],
                 },
-                required: ['question', 'options', 'correct_option'],
+                correct_option: { type: 'string' },
+                explanation: { type: 'string' },
               },
-            },
-            fill_in_blank: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  number: { type: 'number' },
-                  question: { type: 'string' },
-                  answer: { type: 'string' },
-                },
-                required: ['question', 'answer'],
-              },
-            },
-            theory: {
-              type: 'array',
-              items: {
-                type: 'object',
-                properties: {
-                  number: { type: 'number' },
-                  question: { type: 'string' },
-                  marks: { type: 'number' },
-                  model_answer: { type: 'string' },
-                  marking_points: { type: 'array', items: { type: 'string' } },
-                },
-                required: ['question', 'model_answer'],
-              },
+              required: ['question', 'options', 'correct_option'],
             },
           },
-          required: ['title'],
+          fill_in_blank: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: { question: { type: 'string' }, answer: { type: 'string' } },
+              required: ['question', 'answer'],
+            },
+          },
+          theory: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                question: { type: 'string' },
+                marks: { type: 'number' },
+                model_answer: { type: 'string' },
+                marking_points: { type: 'array', items: { type: 'string' } },
+              },
+              required: ['question', 'model_answer'],
+            },
+          },
+        },
+        required: ['title'],
+      };
+
+      const batchSizes = requestedCount > 25 ? [Math.ceil(requestedCount / 2), Math.floor(requestedCount / 2)] : [requestedCount];
+
+      const exec = await executeWithAiCredits({
+        svc,
+        schoolId,
+        user,
+        teacher,
+        featureKey,
+        idempotencyKey,
+        promptForEstimate: buildBatchPrompt(requestedCount, 1, batchSizes.length),
+        note: `Questions (${requestedCount}): ${classLevel} ${subjectName} — ${topic}`,
+        run: async () => {
+          const merged: any = {
+            title: `${classLevel} ${subjectName}: ${topic}`,
+            instructions: 'Answer all questions clearly.',
+            total_marks: requestedCount,
+            objective: [],
+            fill_in_blank: [],
+            theory: [],
+          };
+          for (let idx = 0; idx < batchSizes.length; idx++) {
+            const raw = await svc.integrations.Core.InvokeLLM({
+              prompt: buildBatchPrompt(batchSizes[idx], idx + 1, batchSizes.length),
+              response_json_schema: schema,
+            });
+            const parsed = parseLlmJson(raw);
+            if (!parsed) throw new Error('Could not generate questions. Please try again.');
+            if (idx === 0) {
+              merged.title = parsed.title || merged.title;
+              merged.instructions = parsed.instructions || merged.instructions;
+            }
+            if (Array.isArray(parsed.objective)) merged.objective.push(...parsed.objective);
+            if (Array.isArray(parsed.fill_in_blank)) merged.fill_in_blank.push(...parsed.fill_in_blank);
+            if (Array.isArray(parsed.theory)) merged.theory.push(...parsed.theory);
+          }
+          return merged;
         },
       });
 
-      const parsed = parseLlmJson(raw);
-      if (!parsed) {
-        return Response.json({ error: 'Could not generate questions. Please try again.' }, { status: 502 });
-      }
-
-      await recordGeneration(svc, schoolId, user, teacher, {
-        type: 'generate_questions',
-        class_level: classLevel,
-        subject_name: subjectName,
-        topic,
-        count,
-      });
-
+      if (!exec.ok) return Response.json({ error: exec.error, code: exec.code }, { status: exec.status });
       return Response.json({
         cached: false,
-        data: parsed,
-        remaining_today: Math.max(0, DAILY_GENERATION_LIMIT - (q.used + 1)),
+        credits_charged: exec.credits_charged,
+        data: exec.result,
+        wallet_available: exec.wallet_available,
+        allowance: exec.teacher_allowance,
       });
     }
 
