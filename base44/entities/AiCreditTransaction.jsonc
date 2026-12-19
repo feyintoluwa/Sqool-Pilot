@@ -1,0 +1,135 @@
+{
+  "name": "AiCreditTransaction",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "teacher_id": {
+      "type": "string"
+    },
+    "teacher_name": {
+      "type": "string"
+    },
+    "teacher_email": {
+      "type": "string"
+    },
+    "type": {
+      "type": "string",
+      "enum": [
+        "monthly_grant",
+        "topup",
+        "deduction",
+        "refund",
+        "adjustment"
+      ],
+      "description": "Ledger transaction type"
+    },
+    "feature_key": {
+      "type": "string",
+      "description": "AI feature key if this transaction is for an AI generation"
+    },
+    "feature_label": {
+      "type": "string"
+    },
+    "idempotency_key": {
+      "type": "string",
+      "description": "Unique client/server key to prevent duplicate charges on retries"
+    },
+    "credits": {
+      "type": "number",
+      "description": "Positive for grants/topups/refunds, negative or magnitude tracked by type for deductions"
+    },
+    "allowance_deducted": {
+      "type": "number",
+      "default": 0
+    },
+    "purchased_deducted": {
+      "type": "number",
+      "default": 0
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "reserved",
+        "settled",
+        "released"
+      ],
+      "default": "settled"
+    },
+    "model_used": {
+      "type": "string"
+    },
+    "est_input_tokens": {
+      "type": "number",
+      "default": 0
+    },
+    "est_output_tokens": {
+      "type": "number",
+      "default": 0
+    },
+    "est_provider_cost_usd": {
+      "type": "number",
+      "default": 0
+    },
+    "cycle_key": {
+      "type": "string",
+      "description": "Billing cycle identifier e.g. 2026-12"
+    },
+    "date_key": {
+      "type": "string",
+      "description": "YYYY-MM-DD in Africa/Lagos for fast daily allowance checks"
+    },
+    "note": {
+      "type": "string",
+      "maxLength": 500
+    }
+  },
+  "required": [
+    "school_id",
+    "type",
+    "credits",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        },
+        {
+          "data.teacher_email": "{{user.email}}"
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
