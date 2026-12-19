@@ -1,0 +1,132 @@
+{
+  "name": "TeachingResource",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school this resource belongs to"
+    },
+    "teacher_id": {
+      "type": "string",
+      "description": "Teacher record ID of the creator"
+    },
+    "teacher_email": {
+      "type": "string",
+      "description": "Email of the creator"
+    },
+    "class_id": {
+      "type": "string",
+      "description": "Optional Class ID"
+    },
+    "class_name": {
+      "type": "string",
+      "description": "Class level label (e.g. SS 2, JSS 1, Primary 5)"
+    },
+    "subject_name": {
+      "type": "string",
+      "description": "Subject name"
+    },
+    "term": {
+      "type": "string",
+      "enum": [
+        "term_1",
+        "term_2",
+        "term_3"
+      ],
+      "default": "term_1"
+    },
+    "week": {
+      "type": "number",
+      "description": "Optional week number (1-12)"
+    },
+    "resource_type": {
+      "type": "string",
+      "enum": [
+        "lesson_note",
+        "textbook_guide",
+        "questions"
+      ],
+      "description": "Type of teaching resource"
+    },
+    "topic": {
+      "type": "string",
+      "description": "Curriculum topic name"
+    },
+    "title": {
+      "type": "string",
+      "description": "Display title in library"
+    },
+    "content": {
+      "type": "object",
+      "description": "Structured JSON payload for the lesson note, textbook guide, or question set"
+    },
+    "is_shared_with_school": {
+      "type": "boolean",
+      "default": false,
+      "description": "Optional flag for sharing within the same school"
+    }
+  },
+  "required": [
+    "school_id",
+    "teacher_email",
+    "resource_type",
+    "topic",
+    "title",
+    "content"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "data.school_id": "{{user.data.school_id}}"
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.teacher_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            },
+            {
+              "data.teacher_email": "{{user.email}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
