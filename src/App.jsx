@@ -95,7 +95,6 @@ const TeacherSettings = lazy(() => import("./pages/teacher/Settings"));
 const TeacherMyOnboarding = lazy(() => import("./pages/teacher/MyOnboarding"));
 const TeacherTimetable = lazy(() => import("./pages/teacher/Timetable"));
 const TeacherAiAssistant = lazy(() => import("./pages/teacher/AiAssistant"));
-const TeacherAiAssistant = lazy(() => import("./pages/teacher/AiAssistant"));
 
 // Parent
 const ParentDashboard = lazy(() => import("./pages/parent/Dashboard"));
@@ -235,7 +234,6 @@ function AppRoutes() {
           <Route path="/teacher/my-attendance" element={<TeacherAttendancePage />} />
           <Route path="/teacher/onboarding" element={<TeacherMyOnboarding />} />
           <Route path="/teacher/timetable" element={<TeacherTimetable />} />
-          <Route path="/teacher/ai-assistant" element={<TeacherAiAssistant />} />
           <Route path="/teacher/ai-assistant" element={<TeacherAiAssistant />} />
           <Route path="/teacher/notices" element={<TeacherNotices />} />
           <Route path="/teacher/settings" element={<TeacherSettings />} />
