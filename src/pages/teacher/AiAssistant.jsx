@@ -51,8 +51,13 @@ const TABS = [
   { key: "textbook", label: "Textbook Guide", icon: "auto_stories" },
   { key: "lesson_note", label: "Lesson Notes", icon: "edit_note" },
   { key: "questions", label: "Questions", icon: "quiz" },
+  { key: "ask_ai", label: "Ask AI", icon: "chat" },
   { key: "library", label: "My Library", icon: "folder" },
+  { key: "usage", label: "Usage", icon: "history" },
 ];
+
+const newIdemKey = (prefix) =>
+  `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
 
 const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -64,8 +69,15 @@ export default function TeacherAiAssistant() {
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState("topics");
+  const [walletInfo, setWalletInfo] = useState(null);
+  const [allowanceInfo, setAllowanceInfo] = useState(null);
+  const [pricingMap, setPricingMap] = useState({});
+  const [usageHistory, setUsageHistory] = useState([]);
+  const [askQuestion, setAskQuestion] = useState("");
+  const [askResult, setAskResult] = useState(null);
+  const [simplifyResult, setSimplifyResult] = useState(null);
   const [remainingToday, setRemainingToday] = useState(null);
-  const [limitToday, setLimitToday] = useState(30);
+  const [limitToday, setLimitToday] = useState(15);
 
   // Shared context inputs
   const [classLevel, setClassLevel] = useState("");
@@ -123,17 +135,27 @@ export default function TeacherAiAssistant() {
     enabled: !!schoolId,
   });
 
-  // Load quota once
-  useEffect(() => {
+  const loadWalletSummary = () => {
     if (!schoolId) return;
     base44.functions
-      .invoke("teacherAiAssistant", { action: "usage", school_id: schoolId })
+      .invoke("teacherAiAssistant", { action: "wallet_summary", school_id: schoolId })
       .then((res) => {
         const d = res?.data || res;
-        if (typeof d?.remaining_today === "number") setRemainingToday(d.remaining_today);
-        if (typeof d?.limit_today === "number") setLimitToday(d.limit_today);
+        if (d?.wallet) setWalletInfo(d.wallet);
+        if (d?.allowance) {
+          setAllowanceInfo(d.allowance);
+          setRemainingToday(d.allowance.daily_remaining);
+          setLimitToday(d.allowance.daily_limit);
+        }
+        if (d?.pricing) setPricingMap(d.pricing);
+        if (Array.isArray(d?.history)) setUsageHistory(d.history);
       })
       .catch(() => {});
+  };
+
+  // Load wallet, pricing & quota once
+  useEffect(() => {
+    loadWalletSummary();
   }, [schoolId]);
 
   const classOptions = useMemo(() => {
@@ -166,11 +188,78 @@ export default function TeacherAiAssistant() {
     }
   }, [teacher, subjectName]);
 
+  const costOf = (key, fallback = 1) =>
+    typeof pricingMap?.[key]?.credit_cost === "number" ? pricingMap[key].credit_cost : fallback;
+
+  const confirmExpensive = (label, cost) => {
+    if (cost >= 10) {
+      return window.confirm(
+        `${label} will use up to ${cost} AI credits from your school's wallet (0 credits if already cached). Continue?`
+      );
+    }
+    return true;
+  };
+
   const updateQuota = (data) => {
-    if (typeof data?.remaining_today === "number") {
+    if (typeof data?.wallet_available === "number") {
+      setWalletInfo((w) => (w ? { ...w, available_credits: data.wallet_available } : { available_credits: data.wallet_available }));
+    }
+    if (data?.allowance) {
+      setAllowanceInfo(data.allowance);
+      setRemainingToday(data.allowance.daily_remaining);
+      setLimitToday(data.allowance.daily_limit);
+    } else if (typeof data?.remaining_today === "number") {
       setRemainingToday(data.remaining_today);
     }
+    if (data?.credits_charged > 0) {
+      loadWalletSummary();
+    }
   };
+
+  const askMutation = useMutation({
+    mutationFn: async () => {
+      if (!askQuestion.trim()) throw new Error("Enter a question first.");
+      const res = await base44.functions.invoke("teacherAiAssistant", {
+        action: "ask_ai",
+        school_id: schoolId,
+        class_level: classLevel.trim(),
+        subject_name: subjectName.trim(),
+        question: askQuestion.trim(),
+        idempotency_key: newIdemKey("ask"),
+      });
+      const data = res?.data || res;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
+    onSuccess: (d) => {
+      setAskResult(d.data);
+      updateQuota(d);
+      toast.success(`Answer ready (${d.credits_charged || 1} cr)`);
+    },
+    onError: (e) => toast.error(e?.response?.data?.error || e?.message || "Could not answer question."),
+  });
+
+  const simplifyMutation = useMutation({
+    mutationFn: async (text) => {
+      const res = await base44.functions.invoke("teacherAiAssistant", {
+        action: "simplify_explanation",
+        school_id: schoolId,
+        class_level: classLevel.trim(),
+        topic: topic.trim(),
+        text: String(text || "").slice(0, 2000),
+        idempotency_key: newIdemKey("simp"),
+      });
+      const data = res?.data || res;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
+    onSuccess: (d) => {
+      setSimplifyResult(d.data);
+      updateQuota(d);
+      toast.success(`Simplified explanation ready (${d.credits_charged || 1} cr)`);
+    },
+    onError: (e) => toast.error(e?.response?.data?.error || e?.message || "Could not simplify explanation."),
+  });
 
   // ── AI Mutations ──────────────────────────────────────────────────────────
   const topicsMutation = useMutation({
@@ -185,6 +274,7 @@ export default function TeacherAiAssistant() {
         subject_name: subjectName.trim(),
         term,
         refresh,
+        idempotency_key: newIdemKey("topics"),
       });
       const data = res?.data || res;
       if (data?.error) throw new Error(data.error);
@@ -200,18 +290,19 @@ export default function TeacherAiAssistant() {
   });
 
   const guideMutation = useMutation({
-    mutationFn: async ({ topicOverride, refresh = false } = {}) => {
+    mutationFn: async ({ topicOverride, mode = "explain_topic", refresh = false } = {}) => {
       const t = (topicOverride || topic).trim();
       if (!classLevel.trim() || !subjectName.trim() || !t) {
         throw new Error("Enter class level, subject, and topic.");
       }
       const res = await base44.functions.invoke("teacherAiAssistant", {
-        action: "explain_topic",
+        action: mode,
         school_id: schoolId,
         class_level: classLevel.trim(),
         subject_name: subjectName.trim(),
         topic: t,
         refresh,
+        idempotency_key: newIdemKey(mode),
       });
       const data = res?.data || res;
       if (data?.error) throw new Error(data.error);
@@ -244,6 +335,7 @@ export default function TeacherAiAssistant() {
         subtopic: (subtopicOverride ?? subtopic).trim(),
         duration,
         notes_focus: notesFocus.trim(),
+        idempotency_key: newIdemKey("note"),
       });
       const data = res?.data || res;
       if (data?.error) throw new Error(data.error);
@@ -277,6 +369,7 @@ export default function TeacherAiAssistant() {
         difficulty,
         exam_style: examStyle,
         extra_focus: questionFocus.trim(),
+        idempotency_key: newIdemKey("qset"),
       });
       const data = res?.data || res;
       if (data?.error) throw new Error(data.error);
@@ -417,13 +510,23 @@ export default function TeacherAiAssistant() {
             </span>
             <span className="text-[14px] leading-[20px] text-white/90">Faculty · Teaching AI</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex flex-wrap items-center justify-end gap-2 shrink-0">
+            {walletInfo && (
+              <span
+                style={FONT_MONO}
+                className="px-2 py-1 border border-white/40 bg-[#003CA4] text-white text-[11px] leading-[14px] font-semibold rounded-none tabular-nums"
+                title="School AI credits available"
+              >
+                School: {walletInfo.available_credits} cr
+              </span>
+            )}
             {remainingToday !== null && (
               <span
                 style={FONT_MONO}
                 className="px-2 py-1 border border-white/40 bg-[#003CA4] text-white text-[11px] leading-[14px] font-semibold rounded-none tabular-nums"
+                title="Your personal daily AI allowance remaining"
               >
-                {remainingToday}/{limitToday} left today
+                Today: {remainingToday}/{limitToday} cr
               </span>
             )}
             <button
@@ -479,7 +582,7 @@ export default function TeacherAiAssistant() {
 
       <main className="flex-1 w-full max-w-5xl lg:px-6 lg:pt-4 flex flex-col gap-3">
         {/* Shared Class / Subject / Term Selector (shown on generator tabs) */}
-        {activeTab !== "library" && (
+        {activeTab !== "library" && activeTab !== "usage" && (
           <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="flex flex-col gap-1">
@@ -584,11 +687,18 @@ export default function TeacherAiAssistant() {
               <button
                 type="button"
                 disabled={topicsMutation.isPending}
-                onClick={() => topicsMutation.mutate(false)}
+                onClick={() => {
+                  if (!confirmExpensive("Generate Scheme of Work", costOf("scheme_of_work", 15))) return;
+                  topicsMutation.mutate(false);
+                }}
                 className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60 inline-flex items-center gap-1.5"
               >
                 <Icon name="search" style={{ fontSize: "17px" }} />
-                <span>{topicsMutation.isPending ? "Finding topics…" : "Find topics"}</span>
+                <span>
+                  {topicsMutation.isPending
+                    ? "Finding topics…"
+                    : `Find topics (${costOf("scheme_of_work", 15)} cr · 0 if cached)`}
+                </span>
               </button>
             </div>
 
@@ -681,15 +791,32 @@ export default function TeacherAiAssistant() {
                 Full textbook-style explanation with definitions, worked examples, board diagram
                 guide, and exam pitfalls.
               </p>
-              <button
-                type="button"
-                disabled={guideMutation.isPending}
-                onClick={() => guideMutation.mutate({})}
-                className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60 inline-flex items-center gap-1.5"
-              >
-                <Icon name="auto_stories" style={{ fontSize: "17px" }} />
-                <span>{guideMutation.isPending ? "Writing guide…" : "Explain topic"}</span>
-              </button>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={guideMutation.isPending}
+                  onClick={() => guideMutation.mutate({ mode: "explain_topic" })}
+                  className="px-3.5 py-2 border border-[#0A52D4] bg-white dark:bg-[#1D1F27] text-[#0A52D4] dark:text-[#B4C5FF] text-[13px] font-semibold rounded-none hover:bg-[#DBE1FF]/30 disabled:opacity-60"
+                >
+                  {guideMutation.isPending ? "Writing…" : `Explain (${costOf("explain_topic", 2)} cr)`}
+                </button>
+                <button
+                  type="button"
+                  disabled={guideMutation.isPending}
+                  onClick={() => {
+                    if (!confirmExpensive("Generate Full Textbook Chapter", costOf("textbook_chapter", 20))) return;
+                    guideMutation.mutate({ mode: "textbook_chapter" });
+                  }}
+                  className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60 inline-flex items-center gap-1.5"
+                >
+                  <Icon name="auto_stories" style={{ fontSize: "17px" }} />
+                  <span>
+                    {guideMutation.isPending
+                      ? "Writing chapter…"
+                      : `Full Chapter (${costOf("textbook_chapter", 20)} cr)`}
+                  </span>
+                </button>
+              </div>
             </div>
 
             {guideResult && (
@@ -732,8 +859,29 @@ export default function TeacherAiAssistant() {
                 </div>
 
                 {guideResult.overview && (
-                  <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3.5 text-[14px] leading-[22px]">
-                    {guideResult.overview}
+                  <div className="space-y-2">
+                    <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3.5 text-[14px] leading-[22px]">
+                      {guideResult.overview}
+                    </div>
+                    <button
+                      type="button"
+                      disabled={simplifyMutation.isPending}
+                      onClick={() => simplifyMutation.mutate(guideResult.overview)}
+                      className="px-2.5 py-1 border border-[#C3C6D7] text-[11px] font-semibold text-[#0A52D4] rounded-none hover:border-[#0A52D4]"
+                    >
+                      {simplifyMutation.isPending
+                        ? "Simplifying…"
+                        : `Simplify explanation (${costOf("simplify_explanation", 1)} cr)`}
+                    </button>
+                    {simplifyResult && (
+                      <div className="border border-[#15803D]/40 bg-[#DCFCE7]/40 dark:bg-[#14532D]/20 p-3 text-[13px] space-y-1">
+                        <p className="font-semibold text-[#14532D] dark:text-[#86EFAC]">Simplified Version</p>
+                        <p>{simplifyResult.simple_explanation}</p>
+                        {simplifyResult.everyday_analogy && (
+                          <p className="italic text-[12px]">Analogy: {simplifyResult.everyday_analogy}</p>
+                        )}
+                      </div>
+                    )}
                   </div>
                 )}
 
@@ -883,7 +1031,9 @@ export default function TeacherAiAssistant() {
             >
               <Icon name="edit_note" style={{ fontSize: "17px" }} />
               <span>
-                {lessonNoteMutation.isPending ? "Generating lesson note…" : "Generate lesson note"}
+                {lessonNoteMutation.isPending
+                  ? "Generating lesson note…"
+                  : `Generate lesson note (${costOf("lesson_note", 5)} cr)`}
               </span>
             </button>
 
@@ -1057,7 +1207,7 @@ export default function TeacherAiAssistant() {
                   id="q-count"
                   type="number"
                   min="3"
-                  max="25"
+                  max="50"
                   value={questionCount}
                   onChange={(e) => setQuestionCount(Number(e.target.value) || 10)}
                   style={FONT_MONO}
@@ -1106,12 +1256,18 @@ export default function TeacherAiAssistant() {
               <button
                 type="button"
                 disabled={questionsMutation.isPending}
-                onClick={() => questionsMutation.mutate({})}
+                onClick={() => {
+                  const qCost = questionCount > 20 ? costOf("questions_50", 12) : costOf("questions_10", 3);
+                  if (!confirmExpensive(`Generate ${questionCount} Questions`, qCost)) return;
+                  questionsMutation.mutate({});
+                }}
                 className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60 inline-flex items-center justify-center gap-1.5 shrink-0"
               >
                 <Icon name="quiz" style={{ fontSize: "17px" }} />
                 <span>
-                  {questionsMutation.isPending ? "Setting questions…" : "Generate questions"}
+                  {questionsMutation.isPending
+                    ? "Setting questions…"
+                    : `Generate (${questionCount > 20 ? costOf("questions_50", 12) : costOf("questions_10", 3)} cr)`}
                 </span>
               </button>
             </div>
@@ -1253,6 +1409,97 @@ export default function TeacherAiAssistant() {
                   </div>
                 )}
               </div>
+            )}
+          </section>
+        )}
+
+        {/* ── TAB: ASK AI TEACHER (1 credit) ─────────────────────────────── */}
+        {activeTab === "ask_ai" && (
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+            <span className={LABEL_CLS}>ASK AI TEACHER</span>
+            <textarea
+              rows={3}
+              value={askQuestion}
+              onChange={(e) => setAskQuestion(e.target.value)}
+              placeholder="Ask any teaching, classroom, or subject question..."
+              className={INPUT_CLS}
+            />
+            <button
+              type="button"
+              disabled={askMutation.isPending || !askQuestion.trim()}
+              onClick={() => askMutation.mutate()}
+              className="self-end px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
+            >
+              {askMutation.isPending ? "Thinking…" : `Ask AI (${costOf("ask_ai", 1)} cr)`}
+            </button>
+            {askResult && (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-4 space-y-2 text-[14px]">
+                <p className="whitespace-pre-wrap leading-[22px]">{askResult.answer}</p>
+                {askResult.key_points?.length > 0 && (
+                  <ul className="list-disc list-inside text-[13px] space-y-0.5">
+                    {askResult.key_points.map((pt, i) => (
+                      <li key={i}>{pt}</li>
+                    ))}
+                  </ul>
+                )}
+                {askResult.classroom_tip && (
+                  <p className="text-[12px] text-[#0A52D4] dark:text-[#B4C5FF] font-semibold pt-1">
+                    Classroom tip: {askResult.classroom_tip}
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ── TAB: PERSONAL USAGE HISTORY ────────────────────────────────── */}
+        {activeTab === "usage" && (
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 space-y-3">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3">
+                <span className={LABEL_CLS}>SCHOOL AVAILABLE</span>
+                <p style={FONT_MONO} className="text-lg font-bold mt-0.5">
+                  {walletInfo?.available_credits ?? "—"} cr
+                </p>
+              </div>
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3">
+                <span className={LABEL_CLS}>MY DAILY LEFT</span>
+                <p style={FONT_MONO} className="text-lg font-bold mt-0.5">
+                  {allowanceInfo ? `${allowanceInfo.daily_remaining}/${allowanceInfo.daily_limit} cr` : "—"}
+                </p>
+              </div>
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3">
+                <span className={LABEL_CLS}>MY MONTHLY LEFT</span>
+                <p style={FONT_MONO} className="text-lg font-bold mt-0.5">
+                  {allowanceInfo ? `${allowanceInfo.monthly_remaining}/${allowanceInfo.monthly_limit} cr` : "—"}
+                </p>
+              </div>
+            </div>
+
+            <span className={`${LABEL_CLS} block pt-2`}>MY RECENT AI USAGE</span>
+            {usageHistory.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-4">No AI credit transactions yet.</p>
+            ) : (
+              <ul className="divide-y divide-[#C3C6D7]/70 dark:divide-[#434654]/70 text-[12px]">
+                {usageHistory.map((tx) => (
+                  <li key={tx.id} className="py-2 flex items-center justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="font-semibold truncate">{tx.note || tx.feature_label}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {tx.date_key || ""} · {tx.status}
+                      </p>
+                    </div>
+                    <span
+                      style={FONT_MONO}
+                      className={`font-semibold shrink-0 ${
+                        tx.status === "released" ? "text-muted-foreground line-through" : "text-[#0A52D4]"
+                      }`}
+                    >
+                      {tx.credits} cr
+                    </span>
+                  </li>
+                ))}
+              </ul>
             )}
           </section>
         )}
