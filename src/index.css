@@ -8,7 +8,7 @@
     --font-mono: 'IBM Plex Mono', monospace;
     /* Matches <meta name="theme-color"> and the manifest exactly (#F4F7FC), so the
        canvas, the safe-area backdrop and the phone chrome are the same colour. */
-    --background: 217 57% 97%;
+    --background: 218 57% 97%;
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
