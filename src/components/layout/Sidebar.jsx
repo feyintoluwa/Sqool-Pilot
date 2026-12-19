@@ -57,6 +57,7 @@ const roleNavSections = {
         { label: "Fee Structure", icon: "account_balance_wallet", path: "/admin/fee-structure", perm: "can_manage_fees" },
         { label: "Fee Records", icon: "receipt_long", path: "/admin/fee-records", perm: "can_manage_fees" },
         { label: "Subscription", icon: "credit_card", path: "/admin/subscription", ownerOnly: true },
+        { label: "AI Usage & Credits", icon: "auto_awesome", path: "/admin/ai-usage" },
       ],
     },
     {
@@ -90,6 +91,7 @@ const roleNavSections = {
       items: [
         { label: "Schools", icon: "school", path: "/platform/schools" },
         { label: "All Subscriptions", icon: "credit_card", path: "/platform/subscriptions" },
+        { label: "AI Credits & Pricing", icon: "auto_awesome", path: "/platform/ai-credits" },
         { label: "Referrals", icon: "person_add", path: "/platform/referrals" },
       ],
     },
