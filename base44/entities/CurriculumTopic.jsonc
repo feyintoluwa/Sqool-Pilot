@@ -1,0 +1,67 @@
+{
+  "name": "CurriculumTopic",
+  "type": "object",
+  "properties": {
+    "cache_key": {
+      "type": "string",
+      "description": "Normalized lookup key e.g. topics|ss2|biology|term_1 or textbook|ss2|biology|photosynthesis"
+    },
+    "entry_type": {
+      "type": "string",
+      "enum": [
+        "topics",
+        "textbook"
+      ],
+      "description": "Type of cached curriculum entry"
+    },
+    "class_level": {
+      "type": "string",
+      "description": "Normalized class label e.g. SS 2, JSS 1, Primary 5"
+    },
+    "subject_name": {
+      "type": "string",
+      "description": "Subject name"
+    },
+    "term": {
+      "type": "string",
+      "description": "Optional term key (term_1, term_2, term_3)"
+    },
+    "topic": {
+      "type": "string",
+      "description": "Optional topic title for textbook guide entries"
+    },
+    "payload": {
+      "type": "object",
+      "description": "Cached structured JSON content"
+    }
+  },
+  "required": [
+    "cache_key",
+    "entry_type",
+    "class_level",
+    "subject_name",
+    "payload"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "user"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
