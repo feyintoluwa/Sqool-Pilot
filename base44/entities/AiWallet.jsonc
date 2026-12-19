@@ -1,0 +1,124 @@
+{
+  "name": "AiWallet",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string",
+      "description": "ID of the school that owns this AI wallet"
+    },
+    "plan_code": {
+      "type": "string",
+      "default": "standard",
+      "description": "Subscription plan code (trial, starter, standard, pro, enterprise)"
+    },
+    "monthly_allowance": {
+      "type": "number",
+      "default": 200,
+      "description": "Total AI credits granted each billing cycle"
+    },
+    "allowance_remaining": {
+      "type": "number",
+      "default": 200,
+      "description": "Unused monthly included credits in the current billing cycle"
+    },
+    "purchased_credits": {
+      "type": "number",
+      "default": 0,
+      "description": "Separately purchased / bonus credits"
+    },
+    "used_credits": {
+      "type": "number",
+      "default": 0,
+      "description": "Credits consumed in the current billing cycle"
+    },
+    "reserved_credits": {
+      "type": "number",
+      "default": 0,
+      "description": "Credits temporarily held by in-flight AI generation requests"
+    },
+    "purchased_rollover": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether purchased credits roll over across billing cycles"
+    },
+    "default_teacher_daily_limit": {
+      "type": "number",
+      "default": 15,
+      "description": "Default daily credit limit per teacher in this school"
+    },
+    "default_teacher_monthly_limit": {
+      "type": "number",
+      "default": 100,
+      "description": "Default monthly credit limit per teacher in this school"
+    },
+    "cycle_start": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "cycle_end": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "active",
+        "paused"
+      ],
+      "default": "active"
+    },
+    "paused_reason": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "notified_thresholds": {
+      "type": "array",
+      "items": {
+        "type": "number"
+      },
+      "default": [],
+      "description": "Alert percentages already sent in the current cycle (70, 90, 100)"
+    }
+  },
+  "required": [
+    "school_id"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
