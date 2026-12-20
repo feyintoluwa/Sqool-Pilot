@@ -1,19 +1,58 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
+import { useOutletContext } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { format, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Copy, MessageCircle, Check, Gift, Users } from "@/lib/icons";
-import { buildReferralLink, buildReferralWhatsAppUrl, generateReferralCode } from "@/lib/referral";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
+import { PLANS } from "@/lib/subscriptionConfig";
+import {
+  buildReferralLink,
+  buildReferralWhatsAppUrl,
+  generateReferralCode,
+} from "@/lib/referral";
+import Icon from "@/components/ui/icon";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import { toast } from "sonner";
 
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
+
+function formatReferralDate(dateStr) {
+  if (!dateStr) return null;
+  try {
+    const parsed = dateStr.length <= 10 ? parseISO(dateStr) : new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return format(parsed, "MMM d, yyyy");
+  } catch {
+    return null;
+  }
+}
+
+function isReferralEarned(referral) {
+  return (
+    referral?.reward_status === "applied" ||
+    referral?.reward_status === "approved" ||
+    referral?.status === "successful"
+  );
+}
+
+function isReferralPending(referral) {
+  if (isReferralEarned(referral) || referral?.status === "rejected") return false;
+  return referral?.status === "pending" || referral?.reward_status === "pending";
+}
+
 export default function ReferASchool() {
-  const { school } = useSchoolContext();
-  const [copied, setCopied] = useState(false);
+  useStatusBarTint("#0A52D4");
+  const outletCtx = useOutletContext() || {};
+  const { school, loading: schoolLoading } = useSchoolContext();
+  const { currentPlan } = useSubscription(school?.id);
+
+  const [copiedTarget, setCopiedTarget] = useState(null);
   const [ensuringCode, setEnsuringCode] = useState(false);
   const [localCode, setLocalCode] = useState("");
+  const [filter, setFilter] = useState("all");
 
   // Ensure the school has a referral code
   useEffect(() => {
@@ -22,7 +61,6 @@ export default function ReferASchool() {
       setEnsuringCode(true);
       try {
         let code = generateReferralCode();
-        // Check uniqueness
         let existing = await base44.entities.School.filter({ referral_code: code });
         while ((existing?.items || existing || []).length > 0) {
           code = generateReferralCode();
@@ -30,7 +68,7 @@ export default function ReferASchool() {
         }
         await base44.entities.School.update(school.id, { referral_code: code });
         setLocalCode(code);
-      } catch (err) {
+      } catch {
         // Non-critical
       }
       setEnsuringCode(false);
@@ -38,106 +76,366 @@ export default function ReferASchool() {
     ensureCode();
   }, [school?.id, school?.referral_code, localCode]);
 
-  // Load referral stats
-  const { data: referralStats, isLoading } = useQuery({
-    queryKey: ["referral-stats", school?.id],
-    queryFn: async () => {
-      if (!school?.id) return { successful: 0, rewarded: 0, total: 0 };
-      const res = await base44.entities.Referral.filter({ referrer_school_id: school.id }, { limit: 200 });
-      const items = res.items || res;
-      const successful = items.filter((r) => r.status === "successful" || r.status === "pending").length;
-      const rewarded = items.filter((r) => r.reward_status === "applied").length;
-      const freeMonths = items.reduce((sum, r) => sum + (r.free_months_earned || 0), 0);
-      return { successful, rewarded, freeMonths, total: items.length };
-    },
-    enabled: !!school?.id && !!school?.referral_code,
-  });
-
   const referralCode = school?.referral_code || localCode || "";
   const referralLink = referralCode ? buildReferralLink(referralCode) : "";
 
-  const handleCopy = () => {
-    navigator.clipboard.writeText(referralLink);
-    setCopied(true);
-    toast.success("Referral link copied!");
-    setTimeout(() => setCopied(false), 2000);
+  const {
+    data: referrals = [],
+    isLoading: referralsLoading,
+    isError: referralsError,
+    refetch: refetchReferrals,
+  } = useQuery({
+    queryKey: ["school-referrals", school?.id],
+    queryFn: async () => {
+      if (!school?.id) return [];
+      const res = await base44.entities.Referral.filter(
+        { referrer_school_id: school.id },
+        { sort: "-created_date", limit: 200 }
+      );
+      return res?.items || res || [];
+    },
+    enabled: !!school?.id,
+  });
+
+  const stats = useMemo(() => {
+    const activeCount = referrals.filter(isReferralEarned).length;
+    const pendingCount = referrals.filter(isReferralPending).length;
+    const freeMonths = referrals.reduce(
+      (sum, r) => sum + (Number(r.free_months_earned) || (r.reward_status === "applied" ? 1 : 0)),
+      0
+    );
+    return {
+      total: referrals.length,
+      activeCount,
+      pendingCount,
+      freeMonths,
+    };
+  }, [referrals]);
+
+  const filteredReferrals = useMemo(() => {
+    if (filter === "earned") return referrals.filter(isReferralEarned);
+    if (filter === "pending") return referrals.filter(isReferralPending);
+    return referrals;
+  }, [referrals, filter]);
+
+  const handleCopy = async (text, target) => {
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedTarget(target);
+      toast.success(target === "code" ? "Referral code copied" : "Referral link copied");
+      setTimeout(() => {
+        setCopiedTarget((prev) => (prev === target ? null : prev));
+      }, 2000);
+    } catch {
+      toast.error("Could not copy to clipboard");
+    }
   };
 
   const handleWhatsAppShare = () => {
+    if (!referralLink) return;
     const url = buildReferralWhatsAppUrl(referralLink, school?.name);
-    window.open(url, "_blank");
+    window.open(url, "_blank", "noopener,noreferrer");
   };
 
-  if (ensuringCode) {
-    return (
-      <Card className="p-6">
-        <div className="animate-pulse space-y-3">
-          <div className="h-4 bg-muted rounded w-1/3"></div>
-          <div className="h-10 bg-muted rounded"></div>
-        </div>
-      </Card>
-    );
+  if (schoolLoading || ensuringCode) {
+    return <PageSkeleton variant="band" rows={4} label="Loading referrals" />;
   }
 
+  const activePlanName = PLANS[currentPlan]?.name || "current plan";
+
   return (
-    <div className="space-y-6">
-      <div>
-        <h2 className="text-xl font-bold">Refer a School</h2>
-        <p className="text-sm text-muted-foreground mt-1">Share Sqool Pilot with other schools. Earn 1 free month for every school that subscribes.</p>
-      </div>
-
-      {/* Referral code & link */}
-      <Card className="p-5 space-y-4">
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Your Referral Code</p>
-          <div className="flex items-center gap-2">
-            <code className="flex-1 font-mono text-lg font-bold tracking-wider bg-muted/50 rounded-lg px-4 py-2.5 border border-border">{referralCode || "Generating…"}</code>
-            <Button
-              variant="outline"
-              size="icon"
-              onClick={() => {
-                navigator.clipboard.writeText(referralCode);
-                toast.success("Code copied!");
-              }}
-              disabled={!referralCode}
-            >
-              <Copy className="h-4 w-4" />
-            </Button>
+    <div className="min-h-full bg-background text-foreground flex flex-col">
+      {/* Top Royal Blue Administrative Header */}
+      <header
+        className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-5 shrink-0"
+        style={{
+          paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)",
+        }}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-col min-w-0">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+              {school?.name || "SQOOL PILOT"}
+            </span>
+            <span className="text-[14px] leading-[20px] font-normal text-white/95 truncate">
+              Administration
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={() => outletCtx.toggleSidebar?.()}
+            aria-label="Open admin menu"
+            className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
+          >
+            <Icon name="menu" style={{ fontSize: "20px" }} />
+          </button>
         </div>
-        <div>
-          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide mb-2">Your Referral Link</p>
-          <div className="flex items-center gap-2">
-            <Input readOnly value={referralLink} className="font-mono text-xs h-10 rounded-lg" />
-            <Button onClick={handleCopy} disabled={!referralLink} size="icon">
-              {copied ? <Check className="h-4 w-4 text-success" /> : <Copy className="h-4 w-4" />}
-            </Button>
-          </div>
-        </div>
-        <Button onClick={handleWhatsAppShare} disabled={!referralLink} className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg">
-          <MessageCircle className="h-4 w-4" />Share on WhatsApp
-        </Button>
-      </Card>
 
-      {/* Stats */}
-      <div className="grid grid-cols-2 gap-4">
-        <Card className="p-5">
-          <div className="flex items-center gap-2 mb-1">
-            <Users className="h-4 w-4 text-primary" />
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Referrals</p>
+        <div className="flex flex-col gap-1">
+          <span className="text-[12px] leading-[16px] text-white/90">
+            Earn 1 free month per referred school
+          </span>
+          <h1
+            style={FONT_HEADLINE}
+            className="text-[28px] lg:text-[32px] leading-[34px] lg:leading-[38px] tracking-[-0.25px] font-bold text-white"
+          >
+            School referrals
+          </h1>
+        </div>
+      </header>
+
+      <main className="flex-1 flex flex-col gap-3 pb-8">
+        {/* Section 1: Referral Stats Summary */}
+        <section className="bg-card border-b border-border px-4 lg:px-6 py-4 flex flex-col gap-3">
+          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+            REFERRAL REWARDS
+          </span>
+
+          <div className="grid grid-cols-2 gap-2 sm:gap-3">
+            <div className="border border-border bg-muted/40 p-3 flex flex-col gap-1 rounded-none">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+                TOTAL REFERRALS
+              </span>
+              <span
+                style={FONT_HEADLINE}
+                className="text-[24px] leading-[30px] font-bold text-foreground tabular-nums"
+              >
+                {stats.total}
+              </span>
+              <span className="text-[12px] leading-[16px] text-muted-foreground">
+                {stats.activeCount} active · {stats.pendingCount} pending
+              </span>
+            </div>
+
+            <div className="border border-[#15803D]/40 bg-[#DCFCE7]/40 dark:bg-emerald-950/30 p-3 flex flex-col gap-1 rounded-none">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#14532D] dark:text-emerald-200">
+                FREE MONTHS EARNED
+              </span>
+              <span
+                style={FONT_HEADLINE}
+                className="text-[24px] leading-[30px] font-bold text-[#15803D] dark:text-emerald-400 tabular-nums"
+              >
+                {stats.freeMonths} mo
+              </span>
+              <span className="text-[12px] leading-[16px] text-[#14532D] dark:text-emerald-200/90 truncate">
+                Applied to {activePlanName}
+              </span>
+            </div>
           </div>
-          <p className="text-2xl font-bold">{referralStats?.successful || 0}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">schools referred</p>
-        </Card>
-        <Card className="p-5">
-          <div className="flex items-center gap-2 mb-1">
-            <Gift className="h-4 w-4 text-success" />
-            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wide">Free Months</p>
+        </section>
+
+        {/* Section 2: Copy Referral Code & Link */}
+        <section className="bg-card border-t border-b border-border px-4 lg:px-6 py-4 flex flex-col gap-4">
+          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+            SHARE YOUR INVITE
+          </span>
+
+          {/* Referral Code */}
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+              REFERRAL CODE
+            </span>
+            <div className="flex items-stretch border border-border bg-muted/40 rounded-none">
+              <div className="flex-1 px-3 py-2 flex items-center min-w-0">
+                <span
+                  style={FONT_MONO}
+                  className="text-[13px] leading-[18px] font-semibold text-foreground tracking-wider select-all truncate"
+                >
+                  {referralCode || "Generating…"}
+                </span>
+              </div>
+              <button
+                type="button"
+                disabled={!referralCode}
+                onClick={() => handleCopy(referralCode, "code")}
+                className="px-3 border-l border-border bg-card text-[#003CA4] dark:text-primary font-semibold text-[14px] leading-[18px] inline-flex items-center gap-1.5 hover:bg-muted/60 transition-colors rounded-none shrink-0 disabled:opacity-50"
+              >
+                <Icon
+                  name={copiedTarget === "code" ? "check" : "content_copy"}
+                  style={{ fontSize: "16px" }}
+                />
+                <span>{copiedTarget === "code" ? "Copied" : "Copy"}</span>
+              </button>
+            </div>
           </div>
-          <p className="text-2xl font-bold">{referralStats?.freeMonths || 0}</p>
-          <p className="text-xs text-muted-foreground mt-0.5">months earned</p>
-        </Card>
-      </div>
+
+          {/* Referral Link */}
+          <div className="flex flex-col gap-2">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+              REFERRAL LINK
+            </span>
+            <div className="border border-border bg-muted/40 px-3 py-2 rounded-none">
+              <span
+                style={FONT_MONO}
+                className="text-[12px] leading-[16px] text-foreground break-all select-all"
+              >
+                {referralLink || "Preparing referral link…"}
+              </span>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={!referralLink}
+                onClick={() => handleCopy(referralLink, "link")}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#0A52D4] text-white font-semibold text-[14px] leading-[18px] rounded-none hover:bg-[#003CA4] transition-colors disabled:opacity-50"
+              >
+                <Icon
+                  name={copiedTarget === "link" ? "check" : "link"}
+                  style={{ fontSize: "18px" }}
+                />
+                <span>{copiedTarget === "link" ? "Link copied" : "Copy referral link"}</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={!referralLink}
+                onClick={handleWhatsAppShare}
+                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border border-border bg-card text-foreground font-semibold text-[14px] leading-[18px] rounded-none hover:bg-muted/60 transition-colors disabled:opacity-50"
+              >
+                <Icon name="share" style={{ fontSize: "18px" }} />
+                <span>Share on WhatsApp</span>
+              </button>
+            </div>
+          </div>
+
+          {/* How it works */}
+          <div className="border border-border bg-muted/40 p-3 flex flex-col gap-1 rounded-none">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground mb-0.5">
+              HOW IT WORKS
+            </span>
+            <p className="text-[12px] leading-[18px] text-foreground">
+              1. Share your code or link with another school admin.
+            </p>
+            <p className="text-[12px] leading-[18px] text-foreground">
+              2. They subscribe to any monthly or annual plan.
+            </p>
+            <p className="text-[12px] leading-[18px] text-foreground">
+              3. You automatically receive 1 free month.
+            </p>
+          </div>
+        </section>
+
+        {/* Section 3: Referred Schools List */}
+        <section className="bg-card border-t border-b border-border px-4 lg:px-6 py-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+              REFERRED SCHOOLS ({referrals.length})
+            </span>
+
+            <div className="flex items-center border border-border divide-x divide-border rounded-none">
+              {[
+                { id: "all", label: "All" },
+                { id: "earned", label: "Earned" },
+                { id: "pending", label: "Pending" },
+              ].map((tab) => {
+                const active = filter === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setFilter(tab.id)}
+                    className={`px-2.5 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none transition-colors ${
+                      active
+                        ? "bg-[#0A52D4] text-white"
+                        : "bg-card text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          {referralsLoading ? (
+            <div className="border border-border divide-y divide-border">
+              {[1, 2, 3].map((idx) => (
+                <div key={idx} className="p-3 animate-pulse flex items-center justify-between gap-3">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-4 bg-muted w-40" />
+                    <div className="h-3 bg-muted w-28" />
+                  </div>
+                  <div className="h-6 bg-muted w-14" />
+                </div>
+              ))}
+            </div>
+          ) : referralsError ? (
+            <div className="border border-destructive/40 bg-destructive/10 p-4 flex items-center justify-between gap-3 rounded-none">
+              <p className="text-[13px] text-destructive font-medium">
+                Could not load referred schools.
+              </p>
+              <button
+                type="button"
+                onClick={() => refetchReferrals()}
+                className="px-3 py-1.5 border border-destructive/40 bg-card text-destructive text-[12px] font-semibold rounded-none hover:bg-destructive/10"
+              >
+                Retry
+              </button>
+            </div>
+          ) : filteredReferrals.length === 0 ? (
+            <div className="border border-border bg-muted/30 p-6 text-center rounded-none">
+              <p className="text-[13px] text-muted-foreground">
+                {filter === "all"
+                  ? "No referred schools yet. Share your code or link above to earn free months."
+                  : `No ${filter} referrals found.`}
+              </p>
+            </div>
+          ) : (
+            <div className="border border-border divide-y divide-border rounded-none">
+              {filteredReferrals.map((r) => {
+                const earned = isReferralEarned(r);
+                const rejected = r.status === "rejected";
+                const dateLabel = earned
+                  ? formatReferralDate(r.date_converted || r.date_referred || r.created_date)
+                  : formatReferralDate(r.date_referred || r.created_date);
+                const datePrefix = earned ? "Joined" : "Invited";
+                const planOrTier =
+                  r.plan_name ||
+                  r.billing_cycle ||
+                  (earned ? "Subscribed" : rejected ? "Declined" : "Trial");
+
+                return (
+                  <div
+                    key={r.id}
+                    className="p-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p
+                        style={FONT_HEADLINE}
+                        className="text-[16px] leading-[22px] font-semibold text-foreground truncate"
+                      >
+                        {r.referred_school_name || "Invited School"}
+                      </p>
+                      <p className="text-[12px] leading-[16px] text-muted-foreground mt-0.5 truncate">
+                        {dateLabel ? `${datePrefix} ${dateLabel} · ` : ""}
+                        {planOrTier}
+                      </p>
+                    </div>
+
+                    {earned ? (
+                      <span
+                        style={FONT_MONO}
+                        className="px-2 py-1 bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/70 dark:text-emerald-200 text-[11px] leading-[14px] font-semibold rounded-none shrink-0"
+                      >
+                        +{Number(r.free_months_earned) || 1} mo
+                      </span>
+                    ) : rejected ? (
+                      <span className="px-2 py-1 bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A] dark:text-[#FFDAD6] text-[11px] leading-[14px] font-semibold rounded-none shrink-0">
+                        Rejected
+                      </span>
+                    ) : (
+                      <span className="px-2 py-1 bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/70 dark:text-amber-200 text-[11px] leading-[14px] font-semibold rounded-none shrink-0">
+                        Pending
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </section>
+      </main>
     </div>
   );
 }
