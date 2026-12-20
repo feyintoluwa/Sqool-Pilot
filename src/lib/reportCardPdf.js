@@ -69,10 +69,9 @@ function clipText(doc, text, maxWidthMm) {
 }
 
 /**
- * Generates and downloads an A4 portrait PDF matching the official
- * "STUDENT TERMLY REPORT CARD" Nigerian school template.
+ * Draws a single student's official A4 portrait report card onto an existing jsPDF instance.
  */
-export async function downloadReportCardPdf(reportCard) {
+function renderReportCardPage(doc, reportCard, { logoDataUrl = null, sigDataUrl = null } = {}) {
   const {
     student = {},
     school = {},
@@ -88,12 +87,6 @@ export async function downloadReportCardPdf(reportCard) {
     summary = {},
   } = reportCard || {};
 
-  const [logoDataUrl, sigDataUrl] = await Promise.all([
-    loadImageAsDataUrl(school.logo_url),
-    loadImageAsDataUrl(school.principal_signature_url),
-  ]);
-
-  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
   const pageW = 210;
   const margin = 10;
   const usableW = pageW - margin * 2; // 190mm
@@ -612,13 +605,70 @@ export async function downloadReportCardPdf(reportCard) {
     doc.setTextColor(...TEXT_DARK);
     doc.text(String(dateText), margin + sigW + 3, y + sigBodyH / 2 + 1);
   }
+}
 
-  const safeStudent = String(student.full_name || "Student")
+/**
+ * Generates and downloads a single A4 portrait PDF matching the official
+ * "STUDENT TERMLY REPORT CARD" Nigerian school template.
+ */
+export async function downloadReportCardPdf(reportCard) {
+  const school = reportCard?.school || {};
+  const [logoDataUrl, sigDataUrl] = await Promise.all([
+    loadImageAsDataUrl(school.logo_url),
+    loadImageAsDataUrl(school.principal_signature_url),
+  ]);
+
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  renderReportCardPage(doc, reportCard, { logoDataUrl, sigDataUrl });
+
+  const safeStudent = String(reportCard?.student?.full_name || "Student")
     .trim()
     .replace(/[^a-zA-Z0-9]+/g, "_");
-  const safeTerm = String(term || "Term")
+  const safeTerm = String(reportCard?.term || "Term")
     .trim()
     .replace(/[^a-zA-Z0-9]+/g, "_");
 
   doc.save(`Report_Card_${safeStudent}_${safeTerm}.pdf`);
+}
+
+/**
+ * Generates and downloads a combined multi-page A4 PDF containing
+ * one report card page per student in `reportCards`.
+ * Reuses loaded school logo & signature images across all pages.
+ */
+export async function downloadBulkReportCardsPdf(reportCards, filename = "Class_Report_Cards.pdf") {
+  const list = Array.isArray(reportCards) ? reportCards.filter(Boolean) : [];
+  if (list.length === 0) return;
+
+  const imageCache = new Map();
+  const getCachedImage = async (url) => {
+    if (!url) return null;
+    if (imageCache.has(url)) return imageCache.get(url);
+    const dataUrl = await loadImageAsDataUrl(url);
+    imageCache.set(url, dataUrl);
+    return dataUrl;
+  };
+
+  // Preload unique school logo / signature URLs once
+  const uniqueUrls = new Set();
+  list.forEach((rc) => {
+    if (rc?.school?.logo_url) uniqueUrls.add(rc.school.logo_url);
+    if (rc?.school?.principal_signature_url) uniqueUrls.add(rc.school.principal_signature_url);
+  });
+  await Promise.all([...uniqueUrls].map((u) => getCachedImage(u)));
+
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+  list.forEach((rc, idx) => {
+    if (idx > 0) doc.addPage();
+    renderReportCardPage(doc, rc, {
+      logoDataUrl: rc?.school?.logo_url ? imageCache.get(rc.school.logo_url) : null,
+      sigDataUrl: rc?.school?.principal_signature_url
+        ? imageCache.get(rc.school.principal_signature_url)
+        : null,
+    });
+  });
+
+  const safeName = String(filename || "Class_Report_Cards.pdf")
+    .replace(/[^a-zA-Z0-9._-]+/g, "_");
+  doc.save(safeName.endsWith(".pdf") ? safeName : `${safeName}.pdf`);
 }
