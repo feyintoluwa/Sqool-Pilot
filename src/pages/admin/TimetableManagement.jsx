@@ -5,7 +5,9 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { useNotifications } from "@/hooks/useNotifications";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import AppLoader from "@/components/shared/AppLoader";
 import GlobalSearch from "@/components/shared/GlobalSearch";
@@ -35,6 +37,10 @@ export default function TimetableManagement() {
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
   const { school, schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  const canAutoTimetable = canUse("autoTimetable");
+  const canSubstitutions = canUse("timetableSubstitutions");
   const { notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -159,6 +165,10 @@ export default function TimetableManagement() {
   });
 
   const handleGenerateOptions = async () => {
+    if (!canAutoTimetable) {
+      setUpgradeFeature("autoTimetable");
+      return;
+    }
     if (!draftConfig || !school?.id) return;
     setGenerating(true);
     setGenProgress({ percent: 10, message: "Validating constraints..." });
@@ -487,12 +497,29 @@ export default function TimetableManagement() {
           )}
 
           {activeTab === "substitutions" && (
-            <SubstitutionsTab
-              activeVersion={activeVersion}
-              config={draftConfig}
-              teachers={teachers}
-              onUpdateSubstitutions={handleUpdateSubstitutions}
-            />
+            canSubstitutions ? (
+              <SubstitutionsTab
+                activeVersion={activeVersion}
+                config={draftConfig}
+                teachers={teachers}
+                onUpdateSubstitutions={handleUpdateSubstitutions}
+              />
+            ) : (
+              <section className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-8 text-center space-y-3 rounded-none">
+                <Icon name="lock" className="text-[#0A52D4] dark:text-[#B4C5FF]" style={{ fontSize: "28px" }} />
+                <h2 className="text-lg font-bold">Substitutions &amp; Multi-Version Timetables are a Max Feature</h2>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                  Manage teacher substitutions and keep multiple timetable draft versions on the Max plan.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => setUpgradeFeature("timetableSubstitutions")}
+                  className="inline-flex items-center gap-1.5 px-4 h-10 bg-[#0A52D4] text-white text-xs font-bold uppercase tracking-[0.4px] rounded-none hover:bg-[#003CA4]"
+                >
+                  Upgrade to Max
+                </button>
+              </section>
+            )
           )}
         </div>
 
@@ -606,6 +633,12 @@ export default function TimetableManagement() {
           onMarkAllAsRead={markAllAsRead}
         />
       </div>
+      <UpgradeModal
+        open={Boolean(upgradeFeature)}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature || "autoTimetable"}
+        currentPlan={subscription?.current_plan}
+      />
     </PullToRefresh>
   );
 }
