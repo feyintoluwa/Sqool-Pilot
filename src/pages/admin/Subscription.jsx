@@ -1,30 +1,75 @@
 import { useState, useEffect, useRef } from "react";
+import { useOutletContext } from "react-router-dom";
+import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
+import useStatusBarTint from "@/hooks/useStatusBarTint";
 import { PLAN_ORDER, PLANS, formatLimitValue } from "@/lib/subscriptionConfig";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { CheckCircle, Clock, AlertTriangle } from "@/lib/icons";
-import PageHeader from "@/components/shared/PageHeader";
+import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import PlanCard from "@/components/subscription/PlanCard";
 import WhatsAppCheckout from "@/components/subscription/WhatsAppCheckout";
 import PaystackPaymentStatus from "@/components/subscription/PaystackPaymentStatus";
 
-const STATUS_CONFIG = {
-  trial: { label: "Free Trial", color: "bg-[#DBE1FF] text-[#0A52D4] dark:bg-[#0A52D4]/30 dark:text-[#B4C5FF]", icon: Clock },
-  active: { label: "Active", color: "bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/60 dark:text-emerald-300", icon: CheckCircle },
-  pending_payment: { label: "Pending Verification", color: "bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/60 dark:text-amber-300", icon: Clock },
-  expired: { label: "Expired", color: "bg-[#FEE2E2] text-[#991B1B] dark:bg-red-950/60 dark:text-red-300", icon: AlertTriangle },
-  suspended: { label: "Suspended", color: "bg-[#FEE2E2] text-[#991B1B] dark:bg-red-950/60 dark:text-red-300", icon: AlertTriangle },
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
+
+const STATUS_BADGE = {
+  trial: {
+    label: "Free Trial",
+    cls: "bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF]",
+  },
+  active: {
+    label: "Active",
+    cls: "bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/70 dark:text-emerald-200",
+  },
+  pending_payment: {
+    label: "Pending",
+    cls: "bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/70 dark:text-amber-200",
+  },
+  expired: {
+    label: "Expired",
+    cls: "bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A] dark:text-[#FFDAD6]",
+  },
+  suspended: {
+    label: "Suspended",
+    cls: "bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A] dark:text-[#FFDAD6]",
+  },
 };
 
-export default function Subscription() {
-  const { school, loading: schoolLoading } = useSchoolContext();
-  const { subscription, loading: subLoading, refresh, currentPlan, status } = useSubscription(school?.id);
+function formatExpiry(dateStr) {
+  if (!dateStr) return "—";
+  try {
+    const parsed = dateStr.length <= 10 ? parseISO(dateStr) : new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return String(dateStr);
+    return format(parsed, "MMM d, yyyy");
+  } catch {
+    return String(dateStr);
+  }
+}
 
-  const [billingMode, setBillingMode] = useState("monthly");
+function getRemainingDays(dateStr) {
+  if (!dateStr) return null;
+  try {
+    const parsed = dateStr.length <= 10 ? parseISO(dateStr) : new Date(dateStr);
+    if (Number.isNaN(parsed.getTime())) return null;
+    return differenceInCalendarDays(parsed, new Date());
+  } catch {
+    return null;
+  }
+}
+
+export default function Subscription() {
+  useStatusBarTint("#0A52D4");
+  const outletCtx = useOutletContext() || {};
+  const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, loading: subLoading, refresh, currentPlan, status } = useSubscription(
+    school?.id
+  );
+
+  const [billingMode, setBillingMode] = useState("annual");
   const [selectedPlan, setSelectedPlan] = useState(null);
 
   const prevStatusRef = useRef(status);
@@ -35,8 +80,9 @@ export default function Subscription() {
     prevStatusRef.current = status;
   }, [status]);
 
-  if (schoolLoading || subLoading)
-    return <PageSkeleton variant="plain" rows={4} label="Loading subscription" />;
+  if (schoolLoading || subLoading) {
+    return <PageSkeleton variant="band" rows={4} label="Loading subscription" />;
+  }
 
   const handleSelectPlan = (planId) => {
     setSelectedPlan(planId);
@@ -47,157 +93,282 @@ export default function Subscription() {
     await refresh();
   };
 
+  const activePlanObj = PLANS[currentPlan] || PLANS.basic;
+  const activeCycle = subscription?.billing_mode === "annual" ? "annual" : "monthly";
+  const activePrice = activePlanObj?.price?.[activeCycle] ?? activePlanObj?.price?.monthly ?? 0;
+  const statusBadge = STATUS_BADGE[status] || STATUS_BADGE.trial;
+
+  const remainingDays = getRemainingDays(subscription?.expiry_date);
+  const storageLimitGB = activePlanObj?.limits?.storageGB ?? 1;
+  const storageUsedBytes = Math.max(0, Number(school?.storage_used_bytes) || 0);
+  const storageUsedMB = (storageUsedBytes / (1024 * 1024)).toFixed(
+    storageUsedBytes >= 100 * 1024 * 1024 ? 0 : 1
+  );
+  const storagePct = Math.min(
+    100,
+    Math.round((storageUsedBytes / (storageLimitGB * 1024 * 1024 * 1024)) * 100)
+  );
+
+  // Header shared between main view and WhatsApp checkout view (exact Stitch Royal Blue band)
+  const renderHeader = (subtitle, title) => (
+    <header
+      className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-5 shrink-0"
+      style={{
+        paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)",
+      }}
+    >
+      <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-col min-w-0">
+          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
+            {school?.name || "SQOOL PILOT"}
+          </span>
+          <span className="text-[14px] leading-[20px] font-normal text-white/95 truncate">
+            Administration
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={() => outletCtx.toggleSidebar?.()}
+          aria-label="Open admin menu"
+          className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
+        >
+          <Icon name="menu" style={{ fontSize: "20px" }} />
+        </button>
+      </div>
+
+      <div className="flex flex-col gap-1">
+        <span className="text-[12px] leading-[16px] text-white/90">{subtitle}</span>
+        <h1
+          style={FONT_HEADLINE}
+          className="text-[28px] lg:text-[32px] leading-[34px] lg:leading-[38px] tracking-[-0.25px] font-bold text-white"
+        >
+          {title}
+        </h1>
+      </div>
+    </header>
+  );
+
   if (selectedPlan) {
     return (
-      <div>
-        <PageHeader title="Subscribe" description="Request your subscription via WhatsApp" />
-        <WhatsAppCheckout
-          selectedPlan={selectedPlan}
-          billingMode={billingMode}
-          schoolName={school?.name}
-          schoolUsername={school?.username}
-          onBack={() => setSelectedPlan(null)}
-        />
+      <div
+        style={FONT_BODY}
+        className="min-h-screen w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col"
+      >
+        {renderHeader("Billing & portal license", "Request Subscription")}
+        <main className="flex-1 px-4 lg:px-6 py-5 max-w-3xl w-full mx-auto">
+          <WhatsAppCheckout
+            selectedPlan={selectedPlan}
+            billingMode={billingMode}
+            schoolName={school?.name}
+            schoolUsername={school?.username}
+            onBack={() => setSelectedPlan(null)}
+          />
+        </main>
       </div>
     );
   }
 
-  const statusConf = STATUS_CONFIG[status] || STATUS_CONFIG.trial;
-  const StatusIcon = statusConf.icon;
-  const currentPlanLabel = PLANS[currentPlan]?.name || currentPlan || "Basic";
-  const storageLimitGB = PLANS[currentPlan]?.limits?.storageGB ?? 1;
-  const storageUsedBytes = Math.max(0, Number(school?.storage_used_bytes) || 0);
-  const storageUsedMB = (storageUsedBytes / (1024 * 1024)).toFixed(storageUsedBytes >= 100 * 1024 * 1024 ? 0 : 1);
-  const storagePct = Math.min(100, Math.round((storageUsedBytes / (storageLimitGB * 1024 * 1024 * 1024)) * 100));
-
   return (
-    <div className="space-y-6 pb-8">
-      <PageHeader
-        title="Subscription"
-        description="Compare Basic, Pro, and Max plans for your school"
-        actions={
-          <Badge className={`${statusConf.color} text-xs rounded-none px-2.5 py-1`}>
-            <StatusIcon className="h-3 w-3 mr-1" />
-            {statusConf.label}
-          </Badge>
-        }
-      />
+    <div
+      style={FONT_BODY}
+      className="min-h-screen w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col"
+    >
+      {renderHeader("Billing & portal license", "Subscription")}
 
-      <PaystackPaymentStatus schoolId={school?.id} onConfirmed={handlePaymentConfirmed} />
+      <main className="flex-1 flex flex-col gap-3 pb-10 lg:px-6 lg:pt-5 max-w-6xl w-full lg:mx-auto">
+        <PaystackPaymentStatus schoolId={school?.id} onConfirmed={handlePaymentConfirmed} />
 
-      {/* Current Plan Summary Strip */}
-      <div className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] px-4 py-3 flex flex-wrap items-center justify-between gap-3 rounded-none">
-        <div className="flex items-center gap-3 flex-wrap">
-          <span className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#434654] dark:text-[#C3C6D7]">
-            Current Plan:
-          </span>
-          <span
-            style={{ fontFamily: "'Red Hat Text', sans-serif" }}
-            className="text-sm font-bold text-[#191B23] dark:text-[#E1E2ED]"
-          >
-            {currentPlanLabel}
-          </span>
-          {subscription?.billing_mode && (
-            <span className="text-[11px] uppercase tracking-[0.4px] text-muted-foreground">
-              · {subscription.billing_mode}
-            </span>
-          )}
-        </div>
-        {subscription?.expiry_date && (
-          <span
-            style={{ fontFamily: "'Spline Sans Mono', monospace" }}
-            className="text-[12px] text-[#434654] dark:text-[#C3C6D7] tabular-nums"
-          >
-            {status === "active" ? "Renews / expires: " : "Ended: "}
-            {subscription.expiry_date}
-          </span>
-        )}
-        <div className="w-full sm:w-auto flex items-center gap-2.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#C3C6D7]/60 dark:border-[#434654]/60">
-          <span className="text-[10px] font-semibold uppercase tracking-[0.6px] text-[#434654] dark:text-[#C3C6D7]">
-            R2 Storage:
-          </span>
-          <div className="w-24 h-2 bg-[#E7E7F2] dark:bg-[#2A2D38] overflow-hidden">
-            <div
-              className={`h-full ${storagePct >= 90 ? "bg-[#BA1A1A]" : "bg-[#0A52D4]"}`}
-              style={{ width: `${Math.max(storagePct, storageUsedBytes > 0 ? 3 : 0)}%` }}
+        {/* Pending Payment Notice */}
+        {status === "pending_payment" && (
+          <section className="bg-[#FEF3C7] dark:bg-amber-950/40 border-b lg:border border-[#D97706] px-4 py-3.5 flex items-start gap-3 rounded-none">
+            <Icon
+              name="schedule"
+              className="text-[#78350F] dark:text-amber-300 shrink-0 mt-0.5"
+              style={{ fontSize: "20px" }}
             />
-          </div>
-          <span
-            style={{ fontFamily: "'Spline Sans Mono', monospace" }}
-            className="text-[11px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
-          >
-            {storageUsedMB} MB / {formatLimitValue("storageGB", storageLimitGB)}
-          </span>
-        </div>
-      </div>
+            <div className="flex-1 min-w-0">
+              <p className="text-[13px] font-semibold text-[#78350F] dark:text-amber-200">
+                Subscription Request Pending
+              </p>
+              <p className="text-[12px] text-[#78350F]/90 dark:text-amber-300/90 mt-0.5 leading-snug">
+                Your request for the{" "}
+                <strong className="capitalize">
+                  {PLANS[subscription?.requested_plan]?.name ||
+                    subscription?.requested_plan ||
+                    "Pro"}
+                </strong>{" "}
+                plan is being reviewed. Our team will activate your plan once payment is confirmed.
+              </p>
+            </div>
+            {subscription?.payment_reference && (
+              <span
+                style={FONT_MONO}
+                className="px-2 py-1 border border-[#D97706] text-[11px] font-semibold text-[#78350F] dark:text-amber-200 shrink-0 rounded-none"
+              >
+                {subscription.payment_reference}
+              </span>
+            )}
+          </section>
+        )}
 
-      {/* Pending Payment Banner */}
-      {status === "pending_payment" && (
-        <Card className="border-[#D97706] bg-[#FEF3C7] dark:bg-amber-950/30 p-4 flex items-center gap-3 rounded-none">
-          <Clock className="h-5 w-5 text-[#B45309] shrink-0" />
-          <div className="flex-1 min-w-0">
-            <p className="font-semibold text-sm text-[#78350F] dark:text-amber-200">
-              Subscription Request Pending
-            </p>
-            <p className="text-xs text-[#92400E] dark:text-amber-300 mt-0.5">
-              Your request for the{" "}
-              <strong className="capitalize">
-                {PLANS[subscription?.requested_plan]?.name || subscription?.requested_plan || "Pro"}
-              </strong>{" "}
-              plan is being reviewed. Our team will activate your subscription once payment is confirmed.
-            </p>
-          </div>
-          {subscription?.payment_reference && (
-            <Badge variant="outline" className="text-xs text-[#78350F] border-[#D97706] shrink-0 rounded-none">
-              Ref: {subscription.payment_reference}
-            </Badge>
-          )}
-        </Card>
-      )}
-
-      {/* Billing Cycle Toggle */}
-      <div className="flex justify-center">
-        <div className="inline-flex border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-1 gap-1 rounded-none">
-          {["monthly", "annual"].map((mode) => (
-            <button
-              key={mode}
-              type="button"
-              onClick={() => setBillingMode(mode)}
-              className={`px-4 py-2 text-xs font-semibold uppercase tracking-[0.5px] rounded-none transition-colors ${
-                billingMode === mode
-                  ? "bg-[#0A52D4] text-white"
-                  : "text-[#434654] dark:text-[#C3C6D7] hover:bg-white/70 dark:hover:bg-[#2A2D38]"
-              }`}
+        {/* Section 1: Current Subscription Status Card (Exact Stitch Layout) */}
+        <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+              CURRENT SUBSCRIPTION
+            </span>
+            <span
+              className={`px-2 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none ${statusBadge.cls}`}
             >
-              {mode}
-              {mode === "annual" && (
+              {statusBadge.label}
+            </span>
+          </div>
+
+          <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3.5 flex flex-col gap-3">
+            <div className="flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p
+                  style={FONT_HEADLINE}
+                  className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+                >
+                  {activePlanObj?.name || "Basic"} Plan
+                </p>
+                <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+                  {activeCycle === "annual" ? "Annual billing" : "Monthly billing"} ·{" "}
+                  {formatLimitValue("aiCreditsMonthly", activePlanObj?.limits?.aiCreditsMonthly)} AI
+                  credits/mo
+                </p>
+              </div>
+              <span
+                style={FONT_MONO}
+                className="text-[13px] leading-[18px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] shrink-0 tabular-nums"
+              >
+                {activePlanObj?.currency}
+                {Number(activePrice).toLocaleString("en-NG")}/
+                {activeCycle === "annual" ? "yr" : "mo"}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5">
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  EXPIRES ON
+                </span>
                 <span
-                  className={`ml-1.5 text-[10px] font-bold ${
-                    billingMode === "annual" ? "text-[#DCFCE7]" : "text-[#15803D] dark:text-emerald-400"
+                  style={FONT_MONO}
+                  className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+                >
+                  {formatExpiry(subscription?.expiry_date)}
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-0.5">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  REMAINING
+                </span>
+                <span
+                  style={FONT_MONO}
+                  className={`text-[13px] leading-[18px] font-semibold tabular-nums ${
+                    remainingDays === null
+                      ? "text-[#434654] dark:text-[#C3C6D7]"
+                      : remainingDays <= 0
+                      ? "text-[#BA1A1A] dark:text-[#FFB4AB]"
+                      : remainingDays <= 7
+                      ? "text-[#D97706] dark:text-amber-300"
+                      : "text-[#15803D] dark:text-emerald-400"
                   }`}
                 >
-                  Save ~21%
+                  {remainingDays === null
+                    ? "—"
+                    : remainingDays <= 0
+                    ? "Expired"
+                    : `${remainingDays} ${remainingDays === 1 ? "day" : "days"}`}
                 </span>
-              )}
-            </button>
-          ))}
-        </div>
-      </div>
+              </div>
 
-      {/* 3-Tier Plan Cards */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-7xl mx-auto items-stretch">
-        {PLAN_ORDER.map((planId, idx) => (
-          <PlanCard
-            key={planId}
-            planId={planId}
-            currentPlan={currentPlan}
-            status={status}
-            billingMode={billingMode}
-            onSelect={handleSelectPlan}
-            index={idx}
-          />
-        ))}
-      </div>
+              <div className="col-span-2 sm:col-span-1 flex flex-col gap-1 border-t sm:border-t-0 pt-2 sm:pt-0 border-[#C3C6D7]/70 dark:border-[#434654]/70">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    R2 STORAGE
+                  </span>
+                  <span
+                    style={FONT_MONO}
+                    className="text-[11px] leading-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+                  >
+                    {storageUsedMB} MB / {formatLimitValue("storageGB", storageLimitGB)}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 bg-[#E1E2ED] dark:bg-[#282A32] overflow-hidden">
+                  <div
+                    className={`h-full ${storagePct >= 90 ? "bg-[#BA1A1A]" : "bg-[#0A52D4]"}`}
+                    style={{ width: `${Math.max(storagePct, storageUsedBytes > 0 ? 4 : 0)}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Section 2: Billing Cycle Toggle + Plans (Exact Stitch Layout) */}
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+              PLANS &amp; FEATURES
+            </span>
+            <span className="text-[11px] leading-[14px] text-[#434654] dark:text-[#C3C6D7]">
+              Flat price per school
+            </span>
+          </div>
+
+          {/* Monthly / Annual Full-Width Segmented Toggle */}
+          <div
+            className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] max-w-md"
+            role="tablist"
+            aria-label="Billing cycle"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={billingMode === "monthly"}
+              onClick={() => setBillingMode("monthly")}
+              className={`py-2.5 px-3 text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none transition-colors duration-100 ${
+                billingMode === "monthly"
+                  ? "bg-[#0A52D4] text-white"
+                  : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white"
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={billingMode === "annual"}
+              onClick={() => setBillingMode("annual")}
+              className={`py-2.5 px-3 text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase border-l border-[#C3C6D7] dark:border-[#434654] rounded-none transition-colors duration-100 ${
+                billingMode === "annual"
+                  ? "bg-[#0A52D4] text-white"
+                  : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white"
+              }`}
+            >
+              Annual · Save 21%
+            </button>
+          </div>
+
+          {/* 3-Tier Plan Cards: stacked on mobile like Stitch, 3-column on desktop */}
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
+            {PLAN_ORDER.map((planId) => (
+              <PlanCard
+                key={planId}
+                planId={planId}
+                currentPlan={currentPlan}
+                status={status}
+                billingMode={billingMode}
+                onSelect={handleSelectPlan}
+              />
+            ))}
+          </div>
+        </section>
+      </main>
     </div>
   );
 }
