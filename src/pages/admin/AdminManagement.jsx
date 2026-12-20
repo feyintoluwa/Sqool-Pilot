@@ -23,7 +23,7 @@ import { toast } from "sonner";
 
 export default function AdminManagement() {
   const { school, loading: schoolLoading } = useSchoolContext();
-  const { subscription, userRole } = useSubscription(school?.id);
+  const { subscription, userRole, getLimit } = useSubscription(school?.id);
   const { isOwner, loading: permLoading } = useAdminPermissions(school);
   const qc = useQueryClient();
 
@@ -169,7 +169,15 @@ export default function AdminManagement() {
   if (schoolLoading || permLoading)
     return <PageSkeleton variant="plain" rows={4} label="Loading administrators" />;
 
-  const sortedLogs = [...auditLogs].sort((a, b) => (b.created_date || "").localeCompare(a.created_date || ""));
+  const auditRetentionDays = getLimit("auditLogRetentionDays");
+  const sortedLogs = [...auditLogs]
+    .filter((log) => {
+      if (auditRetentionDays == null) return true;
+      if (!log.created_date) return true;
+      const ageMs = Date.now() - Date.parse(log.created_date);
+      return Number.isNaN(ageMs) || ageMs <= auditRetentionDays * 86400_000;
+    })
+    .sort((a, b) => (b.created_date || "").localeCompare(a.created_date || ""));
 
   return (
     <div>
@@ -263,6 +271,16 @@ export default function AdminManagement() {
         </TabsContent>
 
         <TabsContent value="audit">
+          {auditRetentionDays != null && (
+            <div className="mb-3 px-3 py-2 border border-border bg-muted/40 text-xs text-muted-foreground flex items-center justify-between gap-2">
+              <span>
+                Showing the last <strong className="text-foreground">{auditRetentionDays >= 365 ? `${Math.round(auditRetentionDays / 365)} year` : `${auditRetentionDays} days`}</strong> of audit logs on your current plan.
+              </span>
+              <span className="text-[11px] font-medium text-primary">
+                Upgrade for longer retention
+              </span>
+            </div>
+          )}
           <Card className="border shadow-sm">
             {sortedLogs.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground">No audit log entries yet</div>
