@@ -182,6 +182,12 @@ export default function Teachers() {
     let failed = 0;
     const errors = [];
     for (const row of rows) {
+      const limitCheck = checkStaffLimit(subscription, teachers.length + success);
+      if (limitCheck) {
+        failed++;
+        errors.push(`Row skipped: ${limitCheck.message}`);
+        continue;
+      }
       const name = upperName(row.full_name || row.name || "");
       const email = row.email || "";
       if (!name || !email) {
