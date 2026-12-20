@@ -763,7 +763,7 @@ ${typeInst}`;
           let totalIn = 0;
           let totalOut = 0;
           let totalCost = 0;
-          let usedModel = 'gemini-2.5-flash';
+          let usedModel = 'gemini-3.5-flash-lite';
           let exact = true;
 
           for (let idx = 0; idx < batchSizes.length; idx++) {
