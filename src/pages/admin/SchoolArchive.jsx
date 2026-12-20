@@ -146,6 +146,10 @@ export default function SchoolArchive() {
   const handleRefresh = () => qc.invalidateQueries({ queryKey: ["school-archive", school?.id] });
 
   const openRestoreModal = async (record) => {
+    if (!canRestoreArchive) {
+      setUpgradeFeature("schoolArchiveFull");
+      return;
+    }
     setRestoreTarget(record);
     setRestoreCheck(null);
     setTargetClassId(record.class_id || "");
