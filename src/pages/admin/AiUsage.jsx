@@ -340,7 +340,23 @@ export default function AdminAiUsage() {
         )}
 
         {/* TAB 2: TEACHER ALLOWANCES */}
-        {activeTab === "allowances" && (
+        {activeTab === "allowances" && !canManageAllowances && (
+          <section className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-8 text-center space-y-3 rounded-none">
+            <Icon name="lock" className="text-[#0A52D4] dark:text-[#B4C5FF]" style={{ fontSize: "28px" }} />
+            <h2 style={FONT_HEADLINE} className="text-lg font-bold">Per-Teacher AI Allowances are a Pro Feature</h2>
+            <p className="text-xs text-muted-foreground max-w-md mx-auto">
+              Configure custom daily and monthly AI credit caps per teacher and allocate bonus credits on the Pro and Max plans.
+            </p>
+            <button
+              type="button"
+              onClick={() => setUpgradeFeature("aiTeacherAllowances")}
+              className="inline-flex items-center gap-1.5 px-4 h-10 bg-[#0A52D4] text-white text-xs font-bold uppercase tracking-[0.4px] rounded-none hover:bg-[#003CA4]"
+            >
+              Upgrade to Pro
+            </button>
+          </section>
+        )}
+        {activeTab === "allowances" && canManageAllowances && (
           <div className="flex flex-col gap-3">
             <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] p-4 space-y-3">
               <span className={LABEL_CLS}>SCHOOL DEFAULT LIMITS (PER TEACHER)</span>
