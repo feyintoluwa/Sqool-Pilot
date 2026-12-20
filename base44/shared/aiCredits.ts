@@ -518,9 +518,9 @@ export async function executeWithAiCredits(params: ExecuteAiParams): Promise<{
   }
 
   // 6. Execute the AI generation
-  let result: any;
+  let rawRunResult: any;
   try {
-    result = await run();
+    rawRunResult = await run();
   } catch (err: any) {
     // 7a. Failure: release reservation cleanly so school is NEVER charged
     const latestWallet = toArray(
@@ -546,12 +546,35 @@ export async function executeWithAiCredits(params: ExecuteAiParams): Promise<{
     };
   }
 
-  // 7b. Success: settle transaction, record token/cost estimates & notify thresholds
-  const inTokens = estimateTokens(promptForEstimate);
-  const outTokens = estimateTokens(result);
-  const estCostUsd = Number(
-    ((inTokens / 1000) * USD_PER_1K_INPUT + (outTokens / 1000) * USD_PER_1K_OUTPUT).toFixed(6)
-  );
+  // Support both { data, usage } (exact provider telemetry) and plain object return
+  const hasUsageEnvelope =
+    rawRunResult &&
+    typeof rawRunResult === 'object' &&
+    'data' in rawRunResult &&
+    'usage' in rawRunResult &&
+    rawRunResult.usage &&
+    typeof rawRunResult.usage === 'object';
+
+  const result = hasUsageEnvelope ? rawRunResult.data : rawRunResult;
+  const usageMeta = hasUsageEnvelope ? rawRunResult.usage : null;
+
+  // 7b. Success: settle transaction, record exact or estimated token/cost telemetry & notify thresholds
+  const inTokens =
+    usageMeta && typeof usageMeta.input_tokens === 'number'
+      ? usageMeta.input_tokens
+      : estimateTokens(promptForEstimate);
+  const outTokens =
+    usageMeta && typeof usageMeta.output_tokens === 'number'
+      ? usageMeta.output_tokens
+      : estimateTokens(result);
+  const estCostUsd =
+    usageMeta && typeof usageMeta.provider_cost_usd === 'number'
+      ? Number(usageMeta.provider_cost_usd.toFixed(6))
+      : Number(
+          ((inTokens / 1000) * USD_PER_1K_INPUT + (outTokens / 1000) * USD_PER_1K_OUTPUT).toFixed(6)
+        );
+  const modelUsed =
+    (usageMeta && usageMeta.model) || params.modelUsed || 'gemini-2.5-flash';
 
   const latestWallet = toArray(
     await svc.entities.AiWallet.filter({ id: wallet.id }).catch(() => [])
@@ -564,6 +587,7 @@ export async function executeWithAiCredits(params: ExecuteAiParams): Promise<{
 
   await svc.entities.AiCreditTransaction.update(tx.id, {
     status: 'settled',
+    model_used: modelUsed,
     est_input_tokens: inTokens,
     est_output_tokens: outTokens,
     est_provider_cost_usd: estCostUsd,
