@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { buildPhotoKey, presignObject } from '../../shared/r2Storage.ts';
+import { buildPhotoKey, presignObject, MAX_PHOTO_BYTES } from '../../shared/r2Storage.ts';
+import { requireSchoolStorageQuota } from '../../shared/subscriptionGates.ts';
 
 // Issues a short-lived presigned PUT link so the browser can upload a teacher
 // reference photo straight into private R2 storage. The object key is always
@@ -24,6 +25,11 @@ export default async function (req: Request): Promise<Response> {
     const isPlatformAdmin = user.role === 'admin';
     if (!isOwnTeacherRecord && !isSchoolAdmin && !isPlatformAdmin) {
       return Response.json({ error: 'Not authorized to upload a photo for this teacher' }, { status: 403 });
+    }
+
+    if (teacher.school_id && !isPlatformAdmin) {
+      const quotaBlocked = await requireSchoolStorageQuota(base44.asServiceRole, teacher.school_id, MAX_PHOTO_BYTES);
+      if (quotaBlocked) return quotaBlocked;
     }
 
     const key = buildPhotoKey(teacher.school_id, teacher.id);
