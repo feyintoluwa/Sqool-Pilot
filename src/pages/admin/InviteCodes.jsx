@@ -3,8 +3,10 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, formatDistanceToNow } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import PageSkeleton from "@/components/shared/PageSkeleton";
-import { Plus, Copy, Trash2, RefreshCw, Key, Link2, Ban, Clock, CheckCircle2, AlertCircle } from "@/lib/icons";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
+import { Plus, Copy, Trash2, RefreshCw, Key, Link2, Ban, Clock, CheckCircle2, AlertCircle, Lock } from "@/lib/icons";
 import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -60,6 +62,9 @@ function buildRegistrationUrl(token) {
 
 export default function InviteCodes() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const canTempInviteLink = canUse("tempTeacherInviteLinks");
+  const [showLinkUpgrade, setShowLinkUpgrade] = useState(false);
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -221,6 +226,10 @@ export default function InviteCodes() {
           <div className="flex flex-wrap items-center gap-2">
             <Button
               onClick={() => {
+                if (!canTempInviteLink) {
+                  setShowLinkUpgrade(true);
+                  return;
+                }
                 setLinkDurationHours(168);
                 setLinkTeacherName("");
                 setLinkLabel("");
@@ -228,7 +237,7 @@ export default function InviteCodes() {
               }}
               className="rounded-xl"
             >
-              <Link2 className="h-4 w-4 mr-2" />
+              {canTempInviteLink ? <Link2 className="h-4 w-4 mr-2" /> : <Lock className="h-4 w-4 mr-2" />}
               Generate teacher invite link
             </Button>
             <Button
@@ -693,6 +702,13 @@ export default function InviteCodes() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <UpgradeModal
+        open={showLinkUpgrade}
+        onClose={() => setShowLinkUpgrade(false)}
+        featureKey="tempTeacherInviteLinks"
+        currentPlan={subscription?.current_plan}
+      />
     </div>
   );
 }
