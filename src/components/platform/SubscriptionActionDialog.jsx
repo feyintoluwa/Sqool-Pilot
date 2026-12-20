@@ -14,7 +14,7 @@ const ACTIONS = [
 ];
 
 const DESCRIPTIONS = {
-  change_plan: "Switches the school between the existing Basic and Pro plans. Billing status is kept.",
+  change_plan: "Switches the school between Basic, Pro, and Max plans. Billing status is kept.",
   extend: "Adds months to the current expiry date and marks the subscription active.",
   grant_free_access: "Activates the plan for a set number of months without a payment record.",
 };
@@ -86,6 +86,9 @@ export default function SubscriptionActionDialog({ open, onOpenChange, school, o
                   </SelectItem>
                   <SelectItem value="pro" className="text-xs">
                     Pro
+                  </SelectItem>
+                  <SelectItem value="max" className="text-xs">
+                    Max
                   </SelectItem>
                 </SelectContent>
               </Select>
