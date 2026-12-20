@@ -24,6 +24,9 @@ function getDisplayName(entityType, record) {
     case "CalendarEvent": return record.title || "Untitled Event";
     case "CalendarOverride": return record.date || "Unknown Date";
     case "InvitationCode": return record.code || "Unknown Code";
+    case "Department": return record.name || "Unnamed Department";
+    case "Vacancy": return record.title || "Untitled Vacancy";
+    case "TimetableVersion": return record.name || "Untitled Timetable";
     default: return record.name || record.full_name || record.title || "Unknown";
   }
 }
@@ -39,6 +42,9 @@ function getSecondaryInfo(entityType, record) {
     case "CalendarEvent": return record.date || "";
     case "CalendarOverride": return record.operating_status || "";
     case "InvitationCode": return record.label || record.teacher_name || "";
+    case "Department": return record.code || "";
+    case "Vacancy": return [record.subject, record.employment_type].filter(Boolean).join(" · ");
+    case "TimetableVersion": return record.term || "";
     default: return "";
   }
 }
@@ -125,11 +131,68 @@ export async function restoreFromBin(binId) {
   }
 
   const restored = await base44.entities[bin.entity_type].create(snapshot);
+
+  // Best-effort auto-relinking: since recreated records receive a new ID,
+  // update related school records that still reference `bin.original_id`.
+  let relinkedCount = 0;
+  if (bin.original_id && restored?.id && restored.id !== bin.original_id && bin.school_id) {
+    const relinkEntity = async (entityName, filterField) => {
+      try {
+        const res = await base44.entities[entityName].filter({
+          school_id: bin.school_id,
+          [filterField]: bin.original_id,
+        });
+        const rows = res?.items || res || [];
+        for (const row of rows) {
+          await base44.entities[entityName]
+            .update(row.id, { [filterField]: restored.id })
+            .then(() => { relinkedCount++; })
+            .catch(() => {});
+        }
+      } catch {
+        // Non-fatal: continue restoring even if one related entity cannot be updated
+      }
+    };
+
+    if (bin.entity_type === "Student") {
+      await Promise.all([
+        relinkEntity("ParentStudentLink", "student_id"),
+        relinkEntity("GradeEntry", "student_id"),
+        relinkEntity("Attendance", "student_id"),
+        relinkEntity("FeeRecord", "student_id"),
+      ]);
+    } else if (bin.entity_type === "Class") {
+      await relinkEntity("Student", "class_id");
+    }
+  }
+
   await base44.entities.RecycleBin.update(binId, {
     status: "restored",
     restored_at: new Date().toISOString(),
   });
-  return restored;
+  return { ...restored, _relinkedCount: relinkedCount };
+}
+
+/**
+ * Automatically purges archived Recycle Bin entries older than `retentionDays` (default 30).
+ * Safe to invoke on Recycle Bin page mount; returns number of purged records.
+ */
+export async function purgeExpiredFromBin(schoolId, retentionDays = 30) {
+  if (!schoolId) return 0;
+  const cutoffMs = Date.now() - retentionDays * 86400_000;
+  const res = await base44.entities.RecycleBin.filter({
+    school_id: schoolId,
+    status: "archived",
+  }).catch(() => []);
+  const items = res?.items || res || [];
+  let purged = 0;
+  for (const item of items) {
+    const ts = item.archived_at ? Date.parse(item.archived_at) : NaN;
+    if (!Number.isNaN(ts) && ts <= cutoffMs) {
+      await base44.entities.RecycleBin.delete(item.id).then(() => { purged++; }).catch(() => {});
+    }
+  }
+  return purged;
 }
 
 /**
