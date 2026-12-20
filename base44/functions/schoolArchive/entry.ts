@@ -650,13 +650,13 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (action === 'archive') {
+      const recordType = String(body.record_type || '').trim();
       if (user.role !== 'admin') {
         const featureKey = recordType === 'academic_year' ? 'autoGraduation' : 'schoolArchiveFull';
         const label = recordType === 'academic_year' ? 'Auto-graduation & archiving' : 'Full School Archive & restore';
         const blocked = await requireSchoolFeature(svc, schoolId, featureKey, label);
         if (blocked) return blocked;
       }
-      const recordType = String(body.record_type || '').trim();
       const recordIds: string[] = Array.isArray(body.record_ids)
         ? body.record_ids.map((id: any) => String(id).trim()).filter(Boolean)
         : body.record_id
