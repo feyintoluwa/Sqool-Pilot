@@ -20,9 +20,11 @@ export const DEFAULT_FEATURE_PRICING = [
 
 export const PLAN_DEFAULT_ALLOWANCES: Record<string, number> = {
   trial: 40,
+  basic: 150,
+  pro: 500,
+  max: 1500,
   starter: 150,
   standard: 300,
-  pro: 800,
   enterprise: 2000,
 };
 
@@ -102,21 +104,25 @@ export async function ensureSchoolWallet(svc: any, schoolId: string): Promise<an
 
   if (!wallet) {
     // Infer initial plan from Subscription if present
-    let planCode = 'standard';
+    let planCode = 'basic';
     try {
       const subs = toArray(await svc.entities.Subscription.filter({ school_id: schoolId }).catch(() => []));
-      const activeSub = subs.find((s: any) => s.status === 'active' || s.status === 'trial') || subs[0];
-      if (activeSub?.plan) {
-        const p = String(activeSub.plan).toLowerCase();
-        if (p.includes('trial')) planCode = 'trial';
+      const activeSub =
+        subs.find((s: any) => s.subscription_status === 'active' || s.subscription_status === 'trial' || s.status === 'active' || s.status === 'trial') ||
+        subs[0];
+      const rawPlan = activeSub?.current_plan || activeSub?.plan || '';
+      if (rawPlan) {
+        const p = String(rawPlan).toLowerCase();
+        if (activeSub?.subscription_status === 'trial' || p.includes('trial')) planCode = 'trial';
+        else if (p === 'max' || p.includes('enterprise')) planCode = 'max';
         else if (p.includes('pro')) planCode = 'pro';
-        else if (p.includes('enterprise')) planCode = 'enterprise';
-        else if (p.includes('starter') || p.includes('basic')) planCode = 'starter';
+        else if (p.includes('basic') || p.includes('starter')) planCode = 'basic';
+        else if (p.includes('standard')) planCode = 'standard';
       }
     } catch {
-      // default standard
+      // default basic
     }
-    const allowance = PLAN_DEFAULT_ALLOWANCES[planCode] ?? 300;
+    const allowance = PLAN_DEFAULT_ALLOWANCES[planCode] ?? 150;
     const cycleStart = now.toISOString();
     const cycleEnd = addDaysIso(30, now);
 
