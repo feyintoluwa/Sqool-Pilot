@@ -5,7 +5,13 @@ module.exports = {
   theme: {
   	extend: {
   		fontFamily: {
+  			sans: ['"Instrument Sans"', 'sans-serif'],
+  			body: ['"Instrument Sans"', 'sans-serif'],
+  			label: ['"Instrument Sans"', 'sans-serif'],
   			inter: ['var(--font-inter)'],
+  			display: ['"Red Hat Text"', 'sans-serif'],
+  			headline: ['"Red Hat Text"', 'sans-serif'],
+  			title: ['"Red Hat Text"', 'sans-serif'],
   			mono: ['var(--font-mono)']
   		},
   		borderRadius: {
