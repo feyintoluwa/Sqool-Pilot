@@ -5,9 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import AppLoader from "@/components/shared/AppLoader";
 import PullToRefresh from "@/components/shared/PullToRefresh";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
@@ -100,6 +102,9 @@ export default function StaffRecordsCredentials() {
   const goBack = useGoBack("/admin/hr");
   const qc = useQueryClient();
   const { school, schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const canCredentialsVault = canUse("staffCredentialsVault");
+  const [showVaultUpgrade, setShowVaultUpgrade] = useState(false);
 
   const [selectedId, setSelectedId] = useState(staffId || "");
   const [searchStaff, setSearchStaff] = useState("");
@@ -351,6 +356,10 @@ export default function StaffRecordsCredentials() {
 
   const openModal = (type) => {
     if (!teacher) return;
+    if ((type === "credential" || type === "document") && !canCredentialsVault) {
+      setShowVaultUpgrade(true);
+      return;
+    }
     if (type === "assignment") {
       setFormState({
         staff_id: teacher.staff_id || "",
@@ -1301,6 +1310,13 @@ export default function StaffRecordsCredentials() {
           </div>
         )}
       </div>
+
+      <UpgradeModal
+        open={showVaultUpgrade}
+        onClose={() => setShowVaultUpgrade(false)}
+        featureKey="staffCredentialsVault"
+        currentPlan={subscription?.current_plan}
+      />
     </PullToRefresh>
   );
 }
