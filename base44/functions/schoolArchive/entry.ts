@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { resolveAuthorizationContext } from '../../shared/authorization.ts';
 import { deactivateUserSchoolPush } from '../../shared/webPush.ts';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 const toArray = (res: any) => (Array.isArray(res) ? res : res?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -649,6 +650,12 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (action === 'archive') {
+      if (user.role !== 'admin') {
+        const featureKey = recordType === 'academic_year' ? 'autoGraduation' : 'schoolArchiveFull';
+        const label = recordType === 'academic_year' ? 'Auto-graduation & archiving' : 'Full School Archive & restore';
+        const blocked = await requireSchoolFeature(svc, schoolId, featureKey, label);
+        if (blocked) return blocked;
+      }
       const recordType = String(body.record_type || '').trim();
       const recordIds: string[] = Array.isArray(body.record_ids)
         ? body.record_ids.map((id: any) => String(id).trim()).filter(Boolean)
@@ -893,6 +900,10 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (action === 'restore') {
+      if (user.role !== 'admin') {
+        const blocked = await requireSchoolFeature(svc, schoolId, 'schoolArchiveFull', 'School Archive restore');
+        if (blocked) return blocked;
+      }
       const recordType = String(body.record_type || '').trim();
       const recordId = String(body.record_id || '').trim();
       const targetClassId = String(body.target_class_id || '').trim();
@@ -974,6 +985,10 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (action === 'export') {
+      if (user.role !== 'admin') {
+        const blocked = await requireSchoolFeature(svc, schoolId, 'schoolArchiveBulkExport', 'School Archive CSV export');
+        if (blocked) return blocked;
+      }
       const rows = Array.isArray(body.records) ? body.records : [];
       const header = ['Record Type', 'Title', 'Details', 'School Year', 'Archived Date', 'Archived By', 'Reason'];
       const lines = [
