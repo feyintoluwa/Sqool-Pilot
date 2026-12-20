@@ -1,106 +1,155 @@
+import { useState } from "react";
 import { Section, SectionHead } from "./primitives";
+import { PLANS, PLAN_ORDER, formatLimitValue } from "@/lib/subscriptionConfig";
 
 function formatNaira(n) {
-  return `₦${n.toLocaleString("en-NG")}`;
+  return `₦${Number(n || 0).toLocaleString("en-NG")}`;
 }
 
-const PLANS = [
-  {
-    name: "Basic",
-    monthly: 8000,
-    summary: "For small schools getting started.",
-    limits: [
-      { label: "Students", value: "200" },
-      { label: "Staff accounts", value: "15" },
-      { label: "Sub-admin accounts", value: "1" },
-      { label: "File storage", value: "0.5GB" },
-    ],
-    includes: [
-      "Student records and enrolment",
-      "Student attendance",
-      "Grades and report cards",
-      "Fee records and balances",
-      "Parent portal",
-      "Notices and notifications",
-      "Pilot AI assistant",
-    ],
-  },
-  {
-    name: "Pro",
-    monthly: 20000,
-    summary: "For growing schools that need more room.",
-    recommended: true,
-    limits: [
-      { label: "Students", value: "800" },
-      { label: "Staff accounts", value: "60" },
-      { label: "Sub-admin accounts", value: "2" },
-      { label: "File storage", value: "5GB" },
-    ],
-    includes: [
-      "Everything in Basic",
-      "Report card and fee statement PDFs",
-      "Fee installment tracking",
-      "School calendar",
-      "Geofenced staff clock-in",
-    ],
-  },
-];
+const PLAN_HIGHLIGHTS = {
+  basic: [
+    "Admin, teacher & parent portals (PWA)",
+    "Student records, R2 photos & auto admission numbers",
+    "Daily student & manual staff attendance",
+    "Grades, report cards & auto signature cleanup",
+    "Fee structures, records & balances",
+    "150 AI credits/mo + cached schemes of work",
+    "Notices, email & in-app alerts",
+  ],
+  pro: [
+    "Everything in Basic",
+    "Clean report card & fee statement PDFs",
+    "Automated teacher comments & auto-graduation",
+    "School calendar & automatic timetable solver",
+    "Geofenced, per-level & face staff clock-in",
+    "Fee installments & parent payment proof queue",
+    "Public careers page, onboarding & 2 job listings",
+    "500 AI credits/mo, teacher allowances & Web Push",
+  ],
+  max: [
+    "Everything in Pro",
+    "Unlimited students & staff accounts",
+    "Bulk term report card PDF export",
+    "Timetable substitutions & multi-version drafts",
+    "Bulk school archive & CSV exports",
+    "Embeddable careers widget & unlimited job listings",
+    "1,500 AI credits/mo + ledger CSV export",
+    "Dedicated onboarding & priority support",
+  ],
+};
 
 export default function Pricing() {
+  const [billingMode, setBillingMode] = useState("monthly");
+
   return (
     <Section id="pricing">
-      <div className="grid gap-12 lg:grid-cols-[0.9fr_1.4fr] lg:gap-16">
-        <SectionHead
-          eyebrow="Pricing"
-          title="One flat monthly price, not per student."
-          lede="Your bill is the same whether you have 50 students or 500, within your plan's limits. Prices are in Naira, billed monthly."
-        />
-        <div className="grid gap-5 sm:grid-cols-2">
-          {PLANS.map((plan) => (
-            <div
-              key={plan.name}
-              className={
-                plan.recommended
-                  ? "border border-primary bg-surface p-6"
-                  : "border border-border bg-surface p-6"
-              }
-            >
-              <div className="flex items-center justify-between">
-                <h3 className="text-[1.0625rem] font-semibold text-ink">{plan.name}</h3>
-                {plan.recommended ? (
-                  <span className="bg-primary px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-primary-foreground">
-                    Recommended
-                  </span>
-                ) : null}
-              </div>
-              <p className="mt-2 text-[0.875rem] text-muted-foreground">{plan.summary}</p>
-              <p className="mt-5 font-mono text-[1.75rem] font-medium text-ink tabular-nums">
-                {formatNaira(plan.monthly)}
-                <span className="ml-1 font-sans text-[0.875rem] font-normal text-muted-foreground">
-                  /month
-                </span>
-              </p>
-              <dl className="mt-5 space-y-2 border-t border-border pt-4">
-                {plan.limits.map((l) => (
-                  <div key={l.label} className="flex justify-between text-[0.875rem]">
-                    <dt className="text-muted-foreground">{l.label}</dt>
-                    <dd className="font-mono text-ink tabular-nums">{l.value}</dd>
-                  </div>
-                ))}
-              </dl>
-              <ul className="mt-5 space-y-2 border-t border-border pt-4">
-                {plan.includes.map((item) => (
-                  <li
-                    key={item}
-                    className="flex items-start gap-2.5 text-[0.875rem] leading-relaxed text-muted-foreground"
+      <div className="space-y-10">
+        <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
+          <SectionHead
+            eyebrow="Pricing"
+            title="One flat price per school, not per student."
+            lede="Choose Basic, Pro, or Max in Naira. Your bill stays flat within your plan's capacity, with optional AI credit top-ups whenever you need more."
+          />
+
+          <div className="inline-flex self-start border border-border bg-surface-sunken p-1 gap-1 shrink-0">
+            {["monthly", "annual"].map((mode) => (
+              <button
+                key={mode}
+                type="button"
+                onClick={() => setBillingMode(mode)}
+                className={`px-3.5 py-2 text-xs font-semibold uppercase tracking-wider transition-colors ${
+                  billingMode === mode
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-ink"
+                }`}
+              >
+                {mode}
+                {mode === "annual" && (
+                  <span
+                    className={`ml-1.5 font-mono text-[0.625rem] ${
+                      billingMode === "annual" ? "text-primary-foreground/90" : "text-primary"
+                    }`}
                   >
-                    <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-primary" />
-                    {item}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+                    -21%
+                  </span>
+                )}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="grid gap-5 md:grid-cols-3">
+          {PLAN_ORDER.map((planId) => {
+            const plan = PLANS[planId];
+            if (!plan) return null;
+            const amount = plan.price?.[billingMode] ?? plan.price?.monthly ?? 0;
+            const highlights = PLAN_HIGHLIGHTS[planId] || [];
+
+            return (
+              <div
+                key={plan.id}
+                className={`flex flex-col border bg-surface p-6 ${
+                  plan.recommended
+                    ? "border-primary ring-1 ring-primary"
+                    : planId === "max"
+                    ? "border-ink"
+                    : "border-border"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-[1.125rem] font-semibold text-ink">{plan.name}</h3>
+                  {plan.recommended ? (
+                    <span className="bg-primary px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-primary-foreground">
+                      Recommended
+                    </span>
+                  ) : planId === "max" ? (
+                    <span className="bg-ink px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-surface">
+                      Flagship
+                    </span>
+                  ) : null}
+                </div>
+
+                <p className="mt-2 text-[0.875rem] text-muted-foreground">{plan.tagline}</p>
+
+                <p className="mt-5 font-mono text-[1.75rem] font-medium text-ink tabular-nums">
+                  {formatNaira(amount)}
+                  <span className="ml-1 font-sans text-[0.875rem] font-normal text-muted-foreground">
+                    /{billingMode === "annual" ? "year" : "month"}
+                  </span>
+                </p>
+
+                <dl className="mt-5 space-y-2 border-t border-border pt-4">
+                  {[
+                    { label: "Students", value: formatLimitValue("students", plan.limits.students) },
+                    { label: "Staff accounts", value: formatLimitValue("staff", plan.limits.staff) },
+                    { label: "Sub-admin accounts", value: formatLimitValue("subAdmins", plan.limits.subAdmins) },
+                    { label: "File storage", value: formatLimitValue("storageGB", plan.limits.storageGB) },
+                    {
+                      label: "AI credits / mo",
+                      value: `${formatLimitValue("aiCreditsMonthly", plan.limits.aiCreditsMonthly)} cr`,
+                    },
+                  ].map((l) => (
+                    <div key={l.label} className="flex justify-between text-[0.875rem]">
+                      <dt className="text-muted-foreground">{l.label}</dt>
+                      <dd className="font-mono text-ink tabular-nums">{l.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+
+                <ul className="mt-5 space-y-2 border-t border-border pt-4 flex-1">
+                  {highlights.map((item) => (
+                    <li
+                      key={item}
+                      className="flex items-start gap-2.5 text-[0.875rem] leading-relaxed text-muted-foreground"
+                    >
+                      <span className="mt-1.5 h-1.5 w-1.5 shrink-0 bg-primary" />
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
         </div>
       </div>
     </Section>
