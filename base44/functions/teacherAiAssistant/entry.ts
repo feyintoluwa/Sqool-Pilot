@@ -7,6 +7,7 @@ import {
   getWalletAvailable,
   toArray,
 } from '../../shared/aiCredits.ts';
+import { callAiJson } from '../../shared/geminiClient.ts';
 
 const LAGOS_TZ = 'Africa/Lagos';
 
@@ -249,7 +250,7 @@ Question: ${question}`;
         promptForEstimate: prompt,
         note: `Ask AI: ${question.slice(0, 60)}`,
         run: async () => {
-          const raw = await svc.integrations.Core.InvokeLLM({
+          const out = await callAiJson(svc, {
             prompt,
             response_json_schema: {
               type: 'object',
@@ -261,9 +262,8 @@ Question: ${question}`;
               required: ['answer'],
             },
           });
-          const parsed = parseLlmJson(raw);
-          if (!parsed?.answer) throw new Error('Could not generate answer.');
-          return parsed;
+          if (!out.data?.answer) throw new Error('Could not generate answer.');
+          return out;
         },
       });
 
@@ -297,7 +297,7 @@ ${sourceText}`;
         promptForEstimate: prompt,
         note: `Simplify: ${topic || sourceText.slice(0, 50)}`,
         run: async () => {
-          const raw = await svc.integrations.Core.InvokeLLM({
+          const out = await callAiJson(svc, {
             prompt,
             response_json_schema: {
               type: 'object',
@@ -309,9 +309,8 @@ ${sourceText}`;
               required: ['simple_explanation'],
             },
           });
-          const parsed = parseLlmJson(raw);
-          if (!parsed?.simple_explanation) throw new Error('Could not simplify explanation.');
-          return parsed;
+          if (!out.data?.simple_explanation) throw new Error('Could not simplify explanation.');
+          return out;
         },
       });
 
@@ -370,7 +369,7 @@ Requirements:
         promptForEstimate: prompt,
         note: `Scheme of Work: ${classLevel} ${subjectName} (${termLabel(term)})`,
         run: async () => {
-          const raw = await svc.integrations.Core.InvokeLLM({
+          const out = await callAiJson(svc, {
             prompt,
             response_json_schema: {
               type: 'object',
@@ -396,11 +395,10 @@ Requirements:
               required: ['weeks'],
             },
           });
-          const parsed = parseLlmJson(raw);
-          if (!parsed || !Array.isArray(parsed.weeks) || parsed.weeks.length === 0) {
+          if (!out.data || !Array.isArray(out.data.weeks) || out.data.weeks.length === 0) {
             throw new Error('Could not generate curriculum topics. Please try again.');
           }
-          return parsed;
+          return out;
         },
       });
 
@@ -477,7 +475,7 @@ Topic: ${topic}`;
         promptForEstimate: prompt,
         note: `${mode === 'textbook_chapter' ? 'Textbook Chapter' : 'Explain Topic'}: ${topic}`,
         run: async () => {
-          const raw = await svc.integrations.Core.InvokeLLM({
+          const out = await callAiJson(svc, {
             prompt,
             response_json_schema: {
               type: 'object',
@@ -538,11 +536,10 @@ Topic: ${topic}`;
               required: ['title', 'overview', 'sections', 'summary'],
             },
           });
-          const parsed = parseLlmJson(raw);
-          if (!parsed || !Array.isArray(parsed.sections)) {
+          if (!out.data || !Array.isArray(out.data.sections)) {
             throw new Error('Could not generate textbook explanation. Please try again.');
           }
-          return parsed;
+          return out;
         },
       });
 
@@ -604,7 +601,7 @@ Include behavioral objectives, instructional materials, previous knowledge, intr
         promptForEstimate: prompt,
         note: `Lesson Note: ${classLevel} ${subjectName} — ${topic}`,
         run: async () => {
-          const raw = await svc.integrations.Core.InvokeLLM({
+          const out = await callAiJson(svc, {
             prompt,
             response_json_schema: {
               type: 'object',
@@ -646,11 +643,10 @@ Include behavioral objectives, instructional materials, previous knowledge, intr
               ],
             },
           });
-          const parsed = parseLlmJson(raw);
-          if (!parsed || !parsed.board_note) {
+          if (!out.data || !out.data.board_note) {
             throw new Error('Could not generate lesson note. Please try again.');
           }
-          return parsed;
+          return out;
         },
       });
 
@@ -764,13 +760,24 @@ ${typeInst}`;
             fill_in_blank: [],
             theory: [],
           };
+          let totalIn = 0;
+          let totalOut = 0;
+          let totalCost = 0;
+          let usedModel = 'gemini-2.5-flash';
+          let exact = true;
+
           for (let idx = 0; idx < batchSizes.length; idx++) {
-            const raw = await svc.integrations.Core.InvokeLLM({
+            const out = await callAiJson(svc, {
               prompt: buildBatchPrompt(batchSizes[idx], idx + 1, batchSizes.length),
               response_json_schema: schema,
             });
-            const parsed = parseLlmJson(raw);
+            const parsed = out.data;
             if (!parsed) throw new Error('Could not generate questions. Please try again.');
+            totalIn += out.usage.input_tokens;
+            totalOut += out.usage.output_tokens;
+            totalCost += out.usage.provider_cost_usd;
+            usedModel = out.usage.model;
+            exact = exact && out.usage.exact;
             if (idx === 0) {
               merged.title = parsed.title || merged.title;
               merged.instructions = parsed.instructions || merged.instructions;
@@ -779,7 +786,16 @@ ${typeInst}`;
             if (Array.isArray(parsed.fill_in_blank)) merged.fill_in_blank.push(...parsed.fill_in_blank);
             if (Array.isArray(parsed.theory)) merged.theory.push(...parsed.theory);
           }
-          return merged;
+          return {
+            data: merged,
+            usage: {
+              model: usedModel,
+              input_tokens: totalIn,
+              output_tokens: totalOut,
+              provider_cost_usd: Number(totalCost.toFixed(6)),
+              exact,
+            },
+          };
         },
       });
 
