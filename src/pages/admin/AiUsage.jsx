@@ -469,7 +469,48 @@ export default function AdminAiUsage() {
         {/* TAB 3: TRANSACTIONS */}
         {activeTab === "transactions" && (
           <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] p-4 space-y-2.5">
-            <span className={LABEL_CLS}>CREDIT TRANSACTION LEDGER ({txs.length})</span>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className={LABEL_CLS}>CREDIT TRANSACTION LEDGER ({txs.length})</span>
+              {txs.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const esc = (v) => {
+                      const s = String(v ?? "");
+                      return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+                    };
+                    const header = ["Date", "Type", "Feature", "Details", "Teacher", "Status", "Credits"];
+                    const rows = txs.map((tx) => {
+                      const isDeduct = tx.type === "deduction";
+                      return [
+                        tx.date_key || fmtDate(tx.created_date),
+                        tx.type || "",
+                        tx.feature_label || tx.feature_key || "",
+                        tx.note || tx.feature_label || "",
+                        tx.teacher_name || "System",
+                        tx.status || "",
+                        isDeduct ? `-${tx.credits}` : `+${tx.credits}`,
+                      ]
+                        .map(esc)
+                        .join(",");
+                    });
+                    const csv = [header.join(","), ...rows].join("\n");
+                    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement("a");
+                    a.href = url;
+                    a.download = `ai-credit-ledger-${new Date().toISOString().slice(0, 10)}.csv`;
+                    a.click();
+                    URL.revokeObjectURL(url);
+                    toast.success(`Exported ${txs.length} transactions to CSV`);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 h-8 border border-[#0A52D4] text-[#0A52D4] dark:text-[#B4C5FF] dark:border-[#B4C5FF] hover:bg-[#DBE1FF]/30 text-[11px] font-semibold uppercase tracking-[0.4px] rounded-none"
+                >
+                  <Icon name="download" style={{ fontSize: "15px" }} />
+                  <span>Export CSV</span>
+                </button>
+              )}
+            </div>
             {txs.length === 0 ? (
               <p className="text-xs text-muted-foreground py-6 text-center">No transactions recorded yet.</p>
             ) : (
