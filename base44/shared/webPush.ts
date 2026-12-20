@@ -105,7 +105,7 @@ export async function sendPushToRecipients(
             keys: { p256dh: sub.p256dh, auth: sub.auth },
           },
           payload,
-          { TTL: 3600 }
+          { TTL: 86400, urgency: 'high' }
         );
         sent += 1;
         await svc.entities.PushSubscription.update(sub.id, { last_used_at: now }).catch(() => {});
@@ -121,6 +121,99 @@ export async function sendPushToRecipients(
   );
 
   return { configured: true, sent, failed, deactivated };
+}
+
+/**
+ * Resolves every active school administrator email & user ID (school owner,
+ * primary admin_email, and all active SchoolAdmin rows), deduplicated.
+ */
+export async function resolveSchoolAdminRecipients(
+  svc: any,
+  schoolId: string
+): Promise<{ emails: string[]; userIds: string[]; schoolName: string }> {
+  const [schools, admins] = await Promise.all([
+    svc.entities.School.filter({ id: schoolId }).then(toArray).catch(() => []),
+    svc.entities.SchoolAdmin.filter({ school_id: schoolId, status: 'active' })
+      .then(toArray)
+      .catch(() => []),
+  ]);
+
+  const school = schools[0] || null;
+  const emailSet = new Set<string>();
+  const userIdSet = new Set<string>();
+
+  if (school?.owner_email) emailSet.add(lower(school.owner_email));
+  if (school?.admin_email) emailSet.add(lower(school.admin_email));
+  if (school?.created_by_id) userIdSet.add(String(school.created_by_id).trim());
+
+  for (const a of admins) {
+    if (a?.email) emailSet.add(lower(a.email));
+    if (a?.user_id) userIdSet.add(String(a.user_id).trim());
+  }
+
+  // Fallback: look up owner user email by created_by_id if none found
+  if (emailSet.size === 0 && school?.created_by_id) {
+    const ownerRows = toArray(
+      await svc.entities.User.filter({ id: school.created_by_id }).catch(() => [])
+    );
+    if (ownerRows[0]?.email) emailSet.add(lower(ownerRows[0].email));
+  }
+
+  return {
+    emails: [...emailSet].filter(Boolean),
+    userIds: [...userIdSet].filter(Boolean),
+    schoolName: school?.name || 'your school',
+  };
+}
+
+/**
+ * Creates in-app Notification records AND sends immediate high-urgency Web Push
+ * to every active administrator of a school in parallel.
+ */
+export async function notifySchoolAdmins(
+  svc: any,
+  opts: {
+    schoolId: string;
+    type: string;
+    title: string;
+    message: string;
+    link?: string;
+    refId?: string;
+    tag?: string;
+  }
+) {
+  const { emails, userIds } = await resolveSchoolAdminRecipients(svc, opts.schoolId);
+  if (emails.length === 0 && userIds.length === 0) {
+    return { notified: 0, push: { sent: 0, failed: 0 } };
+  }
+
+  const link = opts.link || '/admin/alerts';
+  const createTasks = emails.map((email) =>
+    svc.entities.Notification.create({
+      school_id: opts.schoolId,
+      recipient_email: email,
+      recipient_role: 'admin',
+      type: opts.type,
+      title: opts.title,
+      message: opts.message,
+      ref_id: opts.refId || '',
+      link,
+      is_read: false,
+    }).catch(() => null)
+  );
+
+  const pushTask = sendPushToRecipients(svc, {
+    schoolId: opts.schoolId,
+    emails,
+    userIds,
+    title: opts.title,
+    body: opts.message,
+    url: link,
+    tag: opts.tag || `admin-${opts.type}`,
+  }).catch(() => ({ sent: 0, failed: 0 }));
+
+  const [, pushResult] = await Promise.all([Promise.allSettled(createTasks), pushTask]);
+  return { notified: emails.length, push: pushResult };
 }
 
 export async function deactivateUserSchoolPush(
