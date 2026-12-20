@@ -574,7 +574,7 @@ export async function executeWithAiCredits(params: ExecuteAiParams): Promise<{
           ((inTokens / 1000) * USD_PER_1K_INPUT + (outTokens / 1000) * USD_PER_1K_OUTPUT).toFixed(6)
         );
   const modelUsed =
-    (usageMeta && usageMeta.model) || params.modelUsed || 'gemini-2.5-flash';
+    (usageMeta && usageMeta.model) || params.modelUsed || 'gemini-3.5-flash-lite';
 
   const latestWallet = toArray(
     await svc.entities.AiWallet.filter({ id: wallet.id }).catch(() => [])
