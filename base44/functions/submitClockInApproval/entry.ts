@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { notifySchoolAdmins } from '../../shared/webPush.ts';
 import { isR2Key, keyBelongsTo } from '../../shared/r2Storage.ts';
 
 // Teacher submits a pending clock-in approval request when face verification
@@ -76,34 +77,16 @@ export default async function(req: Request): Promise<Response> {
       status: 'pending',
     });
 
-    // Notify all school admins
-    const [schools, admins] = await Promise.all([
-      base44.asServiceRole.entities.School.filter({ id: teacher.school_id }),
-      base44.asServiceRole.entities.SchoolAdmin.filter({
-        school_id: teacher.school_id,
-        status: 'active',
-      }),
-    ]);
-
-    const schoolName = schools[0]?.name || 'your school';
-    const adminEmails = admins.map((a) => a.email).filter(Boolean);
-    if (adminEmails.length === 0 && schools[0]?.admin_email) {
-      adminEmails.push(schools[0].admin_email);
-    }
-
-    for (const email of adminEmails) {
-      await base44.asServiceRole.entities.Notification.create({
-        school_id: teacher.school_id,
-        recipient_email: email,
-        recipient_role: 'admin',
-        type: 'attendance',
-        title: 'Clock-in approval needed',
-        message: `${teacher.full_name} could not verify their face in time and requested manual clock-in approval for ${date} at ${requested_time}.`,
-        ref_id: approval.id,
-        link: '/admin/teacher-attendance',
-        is_read: false,
-      }).catch((e) => console.warn(`Admin notification failed: ${e.message}`));
-    }
+    // Notify all school admins immediately (in-app + high-urgency Web Push)
+    await notifySchoolAdmins(base44.asServiceRole, {
+      schoolId: teacher.school_id,
+      type: 'attendance',
+      title: 'Clock-in approval needed',
+      message: `${teacher.full_name} could not verify their face in time and requested manual clock-in approval for ${date} at ${requested_time}.`,
+      refId: approval.id,
+      link: '/admin/teacher-attendance',
+      tag: `clock-in-approval-${approval.id}`,
+    }).catch((e) => console.warn(`Admin notification failed: ${e.message}`));
 
     return Response.json({ status: 'pending', approval_id: approval.id });
   } catch (error) {
