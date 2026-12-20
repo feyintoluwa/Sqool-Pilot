@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 const ALLOWED_DURATION_HOURS = new Set([24, 168, 720]); // 24h, 7d, 30d
 
@@ -77,6 +78,8 @@ export default async function (req: Request): Promise<Response> {
     const nowIso = now.toISOString();
 
     if (action === 'generate') {
+      const blocked = await requireSchoolFeature(svc, school.id, 'tempTeacherInviteLinks', 'Temporary teacher registration links');
+      if (blocked) return blocked;
       const requestedHours = Number(body.duration_hours);
       const durationHours = ALLOWED_DURATION_HOURS.has(requestedHours) ? requestedHours : 168;
       const teacherName = String(body.teacher_name || '').trim().slice(0, 120);
