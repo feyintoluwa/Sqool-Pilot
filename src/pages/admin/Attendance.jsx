@@ -14,7 +14,9 @@ import {
 import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { hasPermission } from "@/lib/authorization/model";
@@ -102,6 +104,9 @@ async function fetchAllSchoolAttendance(schoolId) {
 
 export default function AdminAttendance() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const canExportAttendance = canUse("attendanceAnalyticsExport");
+  const [showExportUpgrade, setShowExportUpgrade] = useState(false);
   const { calendarData } = useSchoolCalendar();
   const { totalUnread } = useNotifications();
   const { context } = useAuthorization();
@@ -489,6 +494,7 @@ export default function AdminAttendance() {
 
   // ── Export Handlers (NO arrival/clock-in timestamps!) ────────────────────
   const handleExportRegisterExcel = () => {
+    if (!canExportAttendance) { setShowExportUpgrade(true); return; }
     exportToExcel({
       filename: `student-attendance-${date}.xls`,
       sheetName: "Attendance Register",
@@ -508,6 +514,7 @@ export default function AdminAttendance() {
   };
 
   const handleExportRegisterPdf = () => {
+    if (!canExportAttendance) { setShowExportUpgrade(true); return; }
     exportToPdf({
       filename: `student-attendance-${date}.pdf`,
       schoolName: school?.name,
@@ -533,6 +540,7 @@ export default function AdminAttendance() {
   };
 
   const handleExportAnalyticsExcel = () => {
+    if (!canExportAttendance) { setShowExportUpgrade(true); return; }
     exportToExcel({
       filename: `attendance-analytics-${analyticsPeriod}-${analyticsRange.start}.xls`,
       sheetName: "Attendance Analytics",
@@ -553,6 +561,7 @@ export default function AdminAttendance() {
   };
 
   const handleExportAnalyticsPdf = () => {
+    if (!canExportAttendance) { setShowExportUpgrade(true); return; }
     exportToPdf({
       filename: `attendance-analytics-${analyticsPeriod}-${analyticsRange.start}.pdf`,
       schoolName: school?.name,
@@ -1721,6 +1730,12 @@ export default function AdminAttendance() {
 
         <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
       </div>
+      <UpgradeModal
+        open={showExportUpgrade}
+        onClose={() => setShowExportUpgrade(false)}
+        featureKey="attendanceAnalyticsExport"
+        currentPlan={subscription?.current_plan}
+      />
     </PullToRefresh>
   );
 }
