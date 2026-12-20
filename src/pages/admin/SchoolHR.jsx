@@ -5,7 +5,9 @@ import { format, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { useNotifications } from "@/hooks/useNotifications";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { useAuth } from "@/lib/AuthContext";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import VacancyFormModal from "@/components/hr/VacancyFormModal";
@@ -65,6 +67,11 @@ const STATUS_BADGE = {
 
 export default function SchoolHR() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse, getLimit } = useSubscription(school?.id);
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  const canJobBoard = canUse("jobBoardListing");
+  const canPublicCareers = canUse("publicCareersPage");
+  const jobBoardLimit = getLimit("jobBoardListings"); // 0 | 2 | null (unlimited)
   const { user } = useAuth();
   const { totalUnread } = useNotifications();
   const outletCtx = useOutletContext() || {};
@@ -187,6 +194,23 @@ export default function SchoolHR() {
   const saveVacancyMutation = useMutation({
     mutationFn: async (payload) => {
       if (!school?.id) throw new Error("School not loaded");
+      if (payload.show_on_careers_page !== false && payload.status === "published" && !canPublicCareers) {
+        setUpgradeFeature("publicCareersPage");
+        throw new Error("Publishing vacancies to your public careers page requires the Pro or Max plan.");
+      }
+      if (payload.show_on_job_board && payload.status === "published") {
+        if (!canJobBoard || jobBoardLimit === 0) {
+          setUpgradeFeature("jobBoardListing");
+          throw new Error("Publishing to the Sqool Pilot Job Board requires the Pro or Max plan.");
+        }
+        const activeJobBoardCount = vacancies.filter(
+          (v) => v.status === "published" && v.show_on_job_board && v.id !== editingVacancy?.id
+        ).length;
+        if (jobBoardLimit != null && activeJobBoardCount >= jobBoardLimit) {
+          setUpgradeFeature("embeddableCareersWidget");
+          throw new Error(`Your plan allows up to ${jobBoardLimit} active Sqool Pilot Job Board listings. Upgrade to Max for unlimited listings.`);
+        }
+      }
       const nowIso = new Date().toISOString();
       if (editingVacancy?.id) {
         return base44.entities.Vacancy.update(editingVacancy.id, payload);
@@ -210,7 +234,7 @@ export default function SchoolHR() {
             : "Vacancy saved as draft"
       );
     },
-    onError: () => toast.error("Could not save vacancy. Please try again."),
+    onError: (err) => toast.error(err?.message || "Could not save vacancy. Please try again."),
   });
 
   const statusMutation = useMutation({
@@ -779,6 +803,12 @@ export default function SchoolHR() {
 
         <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />
       </div>
+      <UpgradeModal
+        open={Boolean(upgradeFeature)}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature || "jobBoardListing"}
+        currentPlan={subscription?.current_plan}
+      />
     </PullToRefresh>
   );
 }
