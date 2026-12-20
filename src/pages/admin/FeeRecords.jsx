@@ -254,6 +254,10 @@ export default function FeeRecords() {
       const amountNum = parseFloat(payData.amount);
       const newPaid = (record.amount_paid || 0) + amountNum;
       const balance = (record.amount_due || 0) - newPaid;
+      if (!canInstallments && balance > 0 && newPaid > 0) {
+        setUpgradeFeature("feeInstallmentTracking");
+        throw new Error("Partial/installment payments require the Pro or Max plan. Record the full balance or upgrade your plan.");
+      }
       const newStatus = balance <= 0 ? "paid" : newPaid > 0 ? "partial" : "unpaid";
 
       let receiptUrl = "";
