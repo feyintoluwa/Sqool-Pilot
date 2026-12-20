@@ -124,17 +124,18 @@ export default function ManualSubscriptionDialog({ open, onOpenChange }) {
           {/* Plan selection */}
           <div>
             <Label className="text-xs">Plan</Label>
-            <div className="grid grid-cols-2 gap-2 mt-1.5">
+            <div className="grid grid-cols-3 gap-2 mt-1.5">
               {Object.values(PLANS).map((p) => (
                 <button
                   key={p.id}
+                  type="button"
                   onClick={() => setPlan(p.id)}
-                  className={`rounded-lg border p-3 text-left transition-all ${
+                  className={`rounded-lg border p-2.5 text-left transition-all ${
                     plan === p.id ? "border-primary bg-primary/5 ring-1 ring-primary" : "border-border hover:bg-muted/30"
                   }`}
                 >
                   <div className="font-semibold text-sm">{p.name}</div>
-                  <div className="text-xs text-muted-foreground">{p.currency}{p.price.monthly.toLocaleString()}/mo</div>
+                  <div className="text-[11px] text-muted-foreground">{p.currency}{p.price.monthly.toLocaleString()}/mo</div>
                 </button>
               ))}
             </div>
