@@ -271,6 +271,11 @@
       "format": "date-time",
       "description": "When this school was last saved to Google Contacts"
     },
+    "storage_used_bytes": {
+      "type": "number",
+      "default": 0,
+      "description": "Approximate total private Cloudflare R2 file storage used by this school in bytes"
+    },
     "_delete_code": {
       "type": "string",
       "description": "Temporary deletion verification code",
