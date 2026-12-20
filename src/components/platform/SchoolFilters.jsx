@@ -16,6 +16,7 @@ const PLAN_OPTIONS = [
   { value: "all", label: "All plans" },
   { value: "basic", label: "Basic" },
   { value: "pro", label: "Pro" },
+  { value: "max", label: "Max" },
 ];
 
 const SORT_OPTIONS = [
