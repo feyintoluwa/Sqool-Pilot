@@ -74,6 +74,7 @@ export const PLANS = {
 
       // AI Teaching Assistant & credits
       aiUsageDashboard: false,
+      aiUsageExport: false,
       aiTeacherAllowances: false,
       aiTopUps: true,
 
@@ -151,6 +152,7 @@ export const PLANS = {
 
       // AI Teaching Assistant & credits
       aiUsageDashboard: true,
+      aiUsageExport: false,
       aiTeacherAllowances: true,
       aiTopUps: true,
 
@@ -227,6 +229,7 @@ export const PLANS = {
 
       // AI Teaching Assistant & credits
       aiUsageDashboard: true,
+      aiUsageExport: true,
       aiTeacherAllowances: true,
       aiTopUps: true,
 
@@ -295,6 +298,7 @@ export const FEATURE_LABELS = {
   // AI Teaching Assistant
   pilotAI: "AI Teaching Assistant (Gemini Flash)",
   aiUsageDashboard: "AI Usage Dashboard & Transaction Ledger",
+  aiUsageExport: "AI Transaction Ledger CSV Export",
   aiTeacherAllowances: "Per-Teacher AI Credit Allowances",
   aiTopUps: "AI Credit Top-Up Packs",
 
@@ -367,6 +371,7 @@ export const FEATURE_GROUPS = [
     keys: [
       "pilotAI",
       "aiUsageDashboard",
+      "aiUsageExport",
       "aiTeacherAllowances",
       "aiTopUps",
       "support247",
