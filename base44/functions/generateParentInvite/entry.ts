@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -65,6 +66,9 @@ export default async function (req: Request): Promise<Response> {
     const { ok, school } = await isSchoolAdminFor(svc, schoolId, user);
     if (!school) return Response.json({ error: 'School not found' }, { status: 404 });
     if (!ok) return Response.json({ error: 'You do not have permission to generate parent invites for this school.' }, { status: 403 });
+
+    const inviteBlocked = await requireSchoolFeature(svc, schoolId, 'parentInviteCodesAutoMatch', 'Parent invite codes & auto-matching');
+    if (inviteBlocked) return inviteBlocked;
 
     let students: any[] = [];
     if (studentId) {
