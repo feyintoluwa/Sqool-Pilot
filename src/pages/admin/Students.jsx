@@ -401,6 +401,12 @@ export default function Students() {
     const existingAdm = new Set(students.filter((s) => s.admission_number).map((s) => s.admission_number));
     const batchAdm = new Set();
     for (const row of rows) {
+      const limitCheck = checkStudentLimit(subscription, students.length + success);
+      if (limitCheck) {
+        failed++;
+        errors.push(`Row skipped: ${limitCheck.message}`);
+        continue;
+      }
       const first = (row.first_name || "").trim();
       const last = (row.surname || row.last_name || "").trim();
       const name = upperName(`${first} ${last}`.trim() || (row.full_name || row.name || "").trim());
