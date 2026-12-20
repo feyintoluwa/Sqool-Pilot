@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { buildPhotoKey, buildStudentPhotoKey, presignObject, MAX_PHOTO_BYTES } from '../../shared/r2Storage.ts';
+import { requireSchoolStorageQuota, recordSchoolStorageDelta } from '../../shared/subscriptionGates.ts';
 
 // Uploads a teacher photo through the server. Browsers block a direct PUT to
 // private storage unless the bucket allows this app's origin, so the photo is
@@ -43,6 +44,7 @@ export default async function (req: Request): Promise<Response> {
 
     const isPlatformAdmin = user.role === 'admin';
     let key = '';
+    let targetSchoolId = '';
 
     if (studentId) {
       const students = await base44.asServiceRole.entities.Student.filter({ id: studentId });
@@ -61,6 +63,7 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Not authorized to upload a photo for this student' }, { status: 403 });
       }
       key = buildStudentPhotoKey(student.school_id, student.id);
+      targetSchoolId = student.school_id;
     } else {
       const teachers = await base44.asServiceRole.entities.Teacher.filter({ id: teacherId });
       const teacher = teachers?.[0];
@@ -72,6 +75,7 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Not authorized to upload a photo for this teacher' }, { status: 403 });
       }
       key = buildPhotoKey(teacher.school_id, teacher.id);
+      targetSchoolId = teacher.school_id;
     }
 
     // Accept either a bare base64 payload or a data URL.
@@ -85,6 +89,11 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'That photo is too large. Please use an image under 2MB.' }, { status: 400 });
     }
 
+    if (targetSchoolId && !isPlatformAdmin) {
+      const quotaBlocked = await requireSchoolStorageQuota(base44.asServiceRole, targetSchoolId, bytes.length);
+      if (quotaBlocked) return quotaBlocked;
+    }
+
     const uploadUrl = await presignObject(key, 'PUT', 120, 'image/jpeg');
     const put = await fetch(uploadUrl, {
       method: 'PUT',
@@ -94,6 +103,10 @@ export default async function (req: Request): Promise<Response> {
     });
     if (!put.ok) {
       return Response.json({ error: 'The photo could not be saved. Please try again.' }, { status: 502 });
+    }
+
+    if (targetSchoolId) {
+      await recordSchoolStorageDelta(base44.asServiceRole, targetSchoolId, bytes.length);
     }
 
     return Response.json({ key });
