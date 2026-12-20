@@ -1,8 +1,9 @@
 import { checkReferralConversion } from "./referralReward.ts";
 
 export const subscriptionPrices = {
-  basic: { monthly: 8000, annual: 60000 },
-  pro: { monthly: 20000, annual: 150000 }
+  basic: { monthly: 8000, annual: 75000 },
+  pro: { monthly: 20000, annual: 190000 },
+  max: { monthly: 45000, annual: 420000 },
 };
 
 export class PaymentError extends Error {
