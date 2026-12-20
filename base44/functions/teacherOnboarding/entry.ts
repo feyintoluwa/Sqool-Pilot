@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
   MAX_FILE_BYTES,
@@ -106,6 +107,11 @@ export default async function (req: Request): Promise<Response> {
 
     const body = await req.json().catch(() => ({}));
     const action = String(body.action || 'list').trim().toLowerCase();
+
+    if (['upload_item_file', 'submit_item', 'init_checklist', 'add_document'].includes(action) && teacher.school_id && user.role !== 'admin') {
+      const blocked = await requireSchoolFeature(svc, teacher.school_id, 'teacherOnboardingDocs', 'Teacher onboarding document uploads');
+      if (blocked) return blocked;
+    }
 
     if (action === 'upload_item_file') {
       const itemId = String(body.itemId || '').trim();
