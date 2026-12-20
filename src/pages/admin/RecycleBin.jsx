@@ -1,9 +1,12 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import { checkStudentLimit, checkStaffLimit } from "@/components/subscription/LimitGuard";
+import LimitReachedModal from "@/components/subscription/LimitReachedModal";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
@@ -18,6 +21,7 @@ import { toast } from "sonner";
 import {
   restoreFromBin,
   permanentlyDeleteFromBin,
+  purgeExpiredFromBin,
 } from "@/lib/recycleBin";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -40,6 +44,9 @@ const ENTITY_LABELS = {
   CalendarEvent: "Calendar event",
   CalendarOverride: "Calendar override",
   InvitationCode: "Invite code",
+  Department: "Department",
+  Vacancy: "Vacancy",
+  TimetableVersion: "Timetable",
 };
 
 const FILTER_TABS = [
@@ -82,13 +89,29 @@ export default function RecycleBinPage() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, userRole } = useSubscription(school?.id);
   const qc = useQueryClient();
+  const purgedRef = useRef(false);
 
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
-  const [restoreConfirm, setRestoreConfirm] = useState(null); // { id, name }
+  const [restoreConfirm, setRestoreConfirm] = useState(null); // { id, name, entityType }
   const [purgeConfirm, setPurgeConfirm] = useState(null); // { type: 'one'|'all', id?, name?, count? }
+  const [limitModal, setLimitModal] = useState(null);
   const [busy, setBusy] = useState(false);
+
+  // Auto-purge items older than 30 days once per visit
+  useEffect(() => {
+    if (!school?.id || purgedRef.current) return;
+    purgedRef.current = true;
+    purgeExpiredFromBin(school.id, RETENTION_DAYS)
+      .then((count) => {
+        if (count > 0) {
+          qc.invalidateQueries({ queryKey: ["recycle-bin"] });
+        }
+      })
+      .catch(() => {});
+  }, [school?.id, qc]);
 
   const { data: binItems = [], isLoading } = useQuery({
     queryKey: ["recycle-bin", school?.id],
@@ -171,6 +194,7 @@ export default function RecycleBinPage() {
     qc.invalidateQueries({ queryKey: ["recycle-bin"] });
     qc.invalidateQueries({ queryKey: ["classes"] });
     qc.invalidateQueries({ queryKey: ["subjects"] });
+    qc.invalidateQueries({ queryKey: ["departments"] });
     qc.invalidateQueries({ queryKey: ["students"] });
     qc.invalidateQueries({ queryKey: ["teachers"] });
     qc.invalidateQueries({ queryKey: ["parent-links"] });
@@ -178,14 +202,44 @@ export default function RecycleBinPage() {
     qc.invalidateQueries({ queryKey: ["fees"] });
     qc.invalidateQueries({ queryKey: ["academic-years"] });
     qc.invalidateQueries({ queryKey: ["calendar-events"] });
+    qc.invalidateQueries({ queryKey: ["hr-vacancies"] });
+    qc.invalidateQueries({ queryKey: ["tt-versions"] });
   };
 
-  const handleRestoreOne = async (id, name) => {
+  const handleRestoreOne = async (id, name, entityType) => {
     setBusy(true);
     try {
-      await restoreFromBin(id);
+      // Enforce subscription capacity limits before restoring Student or Teacher
+      if (entityType === "Student" && school?.id) {
+        const res = await base44.entities.Student.filter({ school_id: school.id }).catch(() => []);
+        const activeCount = (res?.items || res || []).filter((s) => !s.is_archived).length;
+        const limitCheck = checkStudentLimit(subscription, activeCount);
+        if (limitCheck) {
+          setBusy(false);
+          setRestoreConfirm(null);
+          setLimitModal(limitCheck.message);
+          return;
+        }
+      } else if (entityType === "Teacher" && school?.id) {
+        const res = await base44.entities.Teacher.filter({ school_id: school.id }).catch(() => []);
+        const activeCount = (res?.items || res || []).filter((t) => !t.is_archived).length;
+        const limitCheck = checkStaffLimit(subscription, activeCount);
+        if (limitCheck) {
+          setBusy(false);
+          setRestoreConfirm(null);
+          setLimitModal(limitCheck.message);
+          return;
+        }
+      }
+
+      const result = await restoreFromBin(id);
       invalidateAllActiveLists();
-      toast.success(`Restored "${name || "record"}"`);
+      const relinked = result?._relinkedCount || 0;
+      toast.success(
+        relinked > 0
+          ? `Restored "${name || "record"}" and reconnected ${relinked} related record${relinked === 1 ? "" : "s"}`
+          : `Restored "${name || "record"}"`
+      );
     } catch (err) {
       toast.error(err?.message || "Could not restore record");
     }
@@ -485,7 +539,11 @@ export default function RecycleBinPage() {
                         type="button"
                         disabled={busy}
                         onClick={() =>
-                          setRestoreConfirm({ id: item.id, name: item.display_name })
+                          setRestoreConfirm({
+                            id: item.id,
+                            name: item.display_name,
+                            entityType: item.entity_type,
+                          })
                         }
                         className="flex-1 inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0A52D4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 disabled:opacity-50"
                       >
@@ -550,7 +608,13 @@ export default function RecycleBinPage() {
             <button
               type="button"
               disabled={busy}
-              onClick={() => handleRestoreOne(restoreConfirm?.id, restoreConfirm?.name)}
+              onClick={() =>
+                handleRestoreOne(
+                  restoreConfirm?.id,
+                  restoreConfirm?.name,
+                  restoreConfirm?.entityType
+                )
+              }
               className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
             >
               {busy ? "Restoring…" : "Restore"}
@@ -610,6 +674,13 @@ export default function RecycleBinPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <LimitReachedModal
+        open={Boolean(limitModal)}
+        onClose={() => setLimitModal(null)}
+        message={limitModal || ""}
+        userRole={userRole}
+      />
     </div>
   );
 }
