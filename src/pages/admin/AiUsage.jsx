@@ -5,9 +5,11 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -38,10 +40,14 @@ export default function AdminAiUsage() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
   const schoolId = school?.id;
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState("overview");
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  const canExportCsv = canUse("aiUsageExport");
+  const canManageAllowances = canUse("aiTeacherAllowances");
   const [defaultDaily, setDefaultDaily] = useState(15);
   const [defaultMonthly, setDefaultMonthly] = useState(100);
   const [teacherEdits, setTeacherEdits] = useState({});
@@ -475,6 +481,10 @@ export default function AdminAiUsage() {
                 <button
                   type="button"
                   onClick={() => {
+                    if (!canExportCsv) {
+                      setUpgradeFeature("aiUsageExport");
+                      return;
+                    }
                     const esc = (v) => {
                       const s = String(v ?? "");
                       return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
@@ -506,7 +516,7 @@ export default function AdminAiUsage() {
                   }}
                   className="inline-flex items-center gap-1.5 px-3 h-8 border border-[#0A52D4] text-[#0A52D4] dark:text-[#B4C5FF] dark:border-[#B4C5FF] hover:bg-[#DBE1FF]/30 text-[11px] font-semibold uppercase tracking-[0.4px] rounded-none"
                 >
-                  <Icon name="download" style={{ fontSize: "15px" }} />
+                  <Icon name={canExportCsv ? "download" : "lock"} style={{ fontSize: "15px" }} />
                   <span>Export CSV</span>
                 </button>
               )}
@@ -629,6 +639,13 @@ export default function AdminAiUsage() {
           </div>
         )}
       </main>
+
+      <UpgradeModal
+        open={Boolean(upgradeFeature)}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature || "aiUsageExport"}
+        currentPlan={subscription?.current_plan}
+      />
     </div>
   );
 }
