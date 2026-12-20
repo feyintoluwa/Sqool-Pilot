@@ -1,5 +1,6 @@
 // Centralized AI Credit Wallet, Pricing, Allowance, Reservation & Ledger service.
 // Every teacher-facing AI generation in Sqool Pilot routes through executeWithAiCredits.
+import { notifySchoolAdmins } from './webPush.ts';
 
 const LAGOS_TZ = 'Africa/Lagos';
 const STALE_RESERVATION_MS = 5 * 60 * 1000; // 5 minutes
@@ -317,15 +318,13 @@ async function maybeNotifyThreshold(svc: any, wallet: any, schoolId: string) {
       ? `Your school has used 100% of its monthly AI credit allowance. Saved teaching materials remain accessible, and new AI generations are paused until renewal or top-up.`
       : `Your school has used ${pct}% (${used}/${totalAllowance}) of its monthly AI credit allowance. Review usage or top up credits in AI Usage Dashboard.`;
 
-  await svc.entities.Notification.create({
-    school_id: schoolId,
-    recipient_email: adminEmail,
-    recipient_role: 'admin',
+  await notifySchoolAdmins(svc, {
+    schoolId,
     type: 'system',
     title,
     message,
     link: '/admin/ai-usage',
-    is_read: false,
+    tag: `ai-credits-${highest}-${schoolId}`,
   }).catch(() => {});
 }
 
