@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireSchoolLimit } from '../../shared/subscriptionGates.ts';
 
 const PERMISSION_KEYS = [
   'can_manage_teachers',
@@ -102,6 +103,9 @@ export default async function (req) {
       if (existing.some((r) => sameEmail(r.email, email))) {
         return Response.json({ error: 'That email already has admin access to this school.' }, { status: 409 });
       }
+      const activeSubAdminCount = existing.filter((r) => !r.is_owner && r.status !== 'removed' && r.status !== 'suspended').length;
+      const limitBlocked = await requireSchoolLimit(svc, schoolId, 'subAdmins', activeSubAdminCount, 'Sub-admin accounts');
+      if (limitBlocked) return limitBlocked;
 
       // Promoting an existing staff member links them straight to their account.
       const linkedUserId = typeof body.user_id === 'string' && body.user_id.trim() ? body.user_id.trim() : '';
