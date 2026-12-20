@@ -5,7 +5,7 @@ import StatusPill from "./StatusPill";
 
 const dash = "—";
 
-const PLAN_LABEL = { basic: "Basic", pro: "Pro" };
+const PLAN_LABEL = { basic: "Basic", pro: "Pro", max: "Max" };
 
 const expiryLabel = (date) => (date ? format(new Date(date), "d MMM yyyy") : dash);
 const changeLabel = (date) => (date ? format(new Date(date), "d MMM yy") : dash);
