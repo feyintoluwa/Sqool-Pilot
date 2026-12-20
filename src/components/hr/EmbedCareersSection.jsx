@@ -1,6 +1,8 @@
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { useSubscription } from "@/hooks/useSubscription";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
@@ -22,6 +24,9 @@ function Icon({ name, className = "", style = {} }) {
 
 export default function EmbedCareersSection({ school, schoolSlug }) {
   const [copiedKey, setCopiedKey] = useState("");
+  const [showUpgrade, setShowUpgrade] = useState(false);
+  const { subscription, canUse } = useSubscription(school?.id);
+  const canEmbed = canUse("embeddableCareersWidget");
 
   const origin =
     typeof window !== "undefined" ? window.location.origin : "https://app.sqoolpilot.com";
@@ -50,6 +55,10 @@ export default function EmbedCareersSection({ school, schoolSlug }) {
   };
 
   const handleCopy = async (key, text, label) => {
+    if (!canEmbed) {
+      setShowUpgrade(true);
+      return;
+    }
     ensureSlugSaved();
     try {
       await navigator.clipboard.writeText(text);
@@ -186,6 +195,12 @@ export default function EmbedCareersSection({ school, schoolSlug }) {
           </pre>
         </div>
       </div>
+      <UpgradeModal
+        open={showUpgrade}
+        onClose={() => setShowUpgrade(false)}
+        featureKey="embeddableCareersWidget"
+        currentPlan={subscription?.current_plan}
+      />
     </section>
   );
 }
