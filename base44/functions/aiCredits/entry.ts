@@ -8,6 +8,7 @@ import {
   toArray,
   todayLagos,
 } from '../../shared/aiCredits.ts';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 async function isSchoolAdminFor(svc: any, schoolId: string, user: any): Promise<boolean> {
   if (user.role === 'admin') return true;
@@ -140,6 +141,10 @@ export default async function (req: Request): Promise<Response> {
       }
 
       if (action === 'update_school_defaults') {
+        if (user.role !== 'admin') {
+          const blocked = await requireSchoolFeature(svc, schoolId, 'aiTeacherAllowances', 'Per-teacher AI allowances');
+          if (blocked) return blocked;
+        }
         const daily = Math.max(0, Number(body.default_teacher_daily_limit) || 0);
         const monthly = Math.max(0, Number(body.default_teacher_monthly_limit) || 0);
         const updated = await svc.entities.AiWallet.update(wallet.id, {
@@ -150,6 +155,10 @@ export default async function (req: Request): Promise<Response> {
       }
 
       if (action === 'update_teacher_allowance') {
+        if (user.role !== 'admin') {
+          const blocked = await requireSchoolFeature(svc, schoolId, 'aiTeacherAllowances', 'Per-teacher AI allowances');
+          if (blocked) return blocked;
+        }
         const teacherId = String(body.teacher_id || '').trim();
         if (!teacherId) return Response.json({ error: 'teacher_id is required' }, { status: 400 });
 
