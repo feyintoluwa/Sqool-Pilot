@@ -5,10 +5,12 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { useNotifications } from "@/hooks/useNotifications";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { DEFAULT_GRADING_KEY } from "@/lib/reportCardPdf";
 import {
   removeSignatureBackground,
@@ -39,6 +41,9 @@ function getSchoolInitials(name) {
 
 export default function ReportCardSettings() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const canCustomizeReportCard = canUse("reportCardCustomization");
+  const [showCustomizeUpgrade, setShowCustomizeUpgrade] = useState(false);
   const { totalUnread } = useNotifications();
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
@@ -348,6 +353,10 @@ export default function ReportCardSettings() {
 
   // ── Save letterhead & term report details ──────────────────────────────────
   const handleSaveDetails = async () => {
+    if (!canCustomizeReportCard) {
+      setShowCustomizeUpgrade(true);
+      return;
+    }
     if (!school?.id) return;
     setSavingDetails(true);
     try {
@@ -379,6 +388,10 @@ export default function ReportCardSettings() {
 
   // ── Save assessment weights & grading key ──────────────────────────────────
   const handleSaveGradingKey = async () => {
+    if (!canCustomizeReportCard) {
+      setShowCustomizeUpgrade(true);
+      return;
+    }
     if (!school?.id) return;
     const totalWeight =
       (Number(weights.ca1_weight) || 0) +
@@ -1273,6 +1286,13 @@ export default function ReportCardSettings() {
       </div>
 
       <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} allowDesktop />
+
+      <UpgradeModal
+        open={showCustomizeUpgrade}
+        onClose={() => setShowCustomizeUpgrade(false)}
+        featureKey="reportCardCustomization"
+        currentPlan={subscription?.current_plan}
+      />
     </div>
   );
 }
