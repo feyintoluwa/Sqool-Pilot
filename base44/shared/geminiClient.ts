@@ -3,7 +3,7 @@
 //
 // Secrets (in Base44 Dashboard -> Settings -> Environment Variables / Secrets):
 //   GEMINI_API_KEY  (required to activate direct Gemini Flash calls)
-//   GEMINI_MODEL    (optional, defaults to "gemini-2.5-flash")
+//   GEMINI_MODEL    (optional, defaults to "gemini-3.5-flash-lite")
 
 export interface AiUsageMeta {
   model: string;
@@ -20,6 +20,7 @@ export interface AiJsonResult {
 
 // Per-1M token pricing (USD) for cost tracking estimates
 const MODEL_RATES: Record<string, { inPer1M: number; outPer1M: number }> = {
+  'gemini-3.5-flash-lite': { inPer1M: 0.10, outPer1M: 0.40 },
   'gemini-2.5-flash': { inPer1M: 0.30, outPer1M: 2.50 },
   'gemini-2.0-flash': { inPer1M: 0.10, outPer1M: 0.40 },
   'gemini-2.0-flash-lite': { inPer1M: 0.075, outPer1M: 0.30 },
@@ -56,7 +57,7 @@ function estimateTokens(val: any): number {
 }
 
 function computeCostUsd(model: string, inputTokens: number, outputTokens: number): number {
-  const rates = MODEL_RATES[model] || MODEL_RATES['gemini-2.5-flash'];
+  const rates = MODEL_RATES[model] || MODEL_RATES['gemini-3.5-flash-lite'];
   return Number(
     ((inputTokens / 1_000_000) * rates.inPer1M + (outputTokens / 1_000_000) * rates.outPer1M).toFixed(6)
   );
@@ -75,7 +76,7 @@ export async function callAiJson(
   }
 ): Promise<AiJsonResult> {
   const apiKey = (Deno.env.get('GEMINI_API_KEY') || '').trim();
-  const model = (Deno.env.get('GEMINI_MODEL') || 'gemini-2.5-flash').trim();
+  const model = (Deno.env.get('GEMINI_MODEL') || 'gemini-3.5-flash-lite').trim();
 
   if (apiKey) {
     const schemaInstruction = params.response_json_schema
