@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { notifySchoolAdmins } from '../../shared/webPush.ts';
 import {
   findSchoolByUsername,
   findStudentByCredentials,
@@ -54,7 +55,7 @@ export default async function(req: Request): Promise<Response> {
 
     // 4. Record the request. It stays pending until the school approves it —
     // knowing the admission number and date of birth is not proof of guardianship.
-    await base44.asServiceRole.entities.ParentStudentLink.create({
+    const createdLink = await base44.asServiceRole.entities.ParentStudentLink.create({
       school_id: school.id,
       parent_id: user.id,
       parent_email: user.email.toLowerCase().trim(),
@@ -69,6 +70,18 @@ export default async function(req: Request): Promise<Response> {
 
     // Access is rebuilt from approved links only, so this request grants nothing yet
     await syncParentStudentIds(base44, { id: user.id, email: user.email });
+
+    // Alert all school admins immediately (in-app + high-urgency Web Push)
+    const parentLabel = user.full_name || user.email;
+    await notifySchoolAdmins(base44.asServiceRole, {
+      schoolId: school.id,
+      type: 'parent_link',
+      title: 'Parent link approval needed',
+      message: `${parentLabel} requested to link with ${student.full_name}. Tap to review and approve.`,
+      link: '/admin/parent-links',
+      refId: createdLink?.id || '',
+      tag: `parent-link-${createdLink?.id || student.id}`,
+    }).catch((e) => console.warn(`Parent link admin alert failed: ${e.message}`));
 
     return Response.json({
       success: true,
