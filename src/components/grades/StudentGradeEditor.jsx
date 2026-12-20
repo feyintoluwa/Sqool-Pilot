@@ -25,6 +25,7 @@ import {
   normalizeSubjectKey,
 } from "@/lib/subjectEnrollment";
 import { generateAutomatedTeacherComments } from "@/lib/automatedTeacherComments";
+import { canUseFeature } from "@/lib/subscriptionConfig";
 import { toast } from "sonner";
 
 function hasScoreInput(row) {
@@ -52,6 +53,7 @@ export default function StudentGradeEditor({
   const [rows, setRows] = useState([]);
   const [busy, setBusy] = useState(false);
   const [confirmUnlock, setConfirmUnlock] = useState(false);
+  const canAutoComments = canUseFeature(subscription, "automatedTeacherComments");
 
   const filter = useMemo(() => {
     const f = { school_id: school?.id, student_id: student?.id, term };
@@ -566,7 +568,14 @@ export default function StudentGradeEditor({
                   Teacher&apos;s comment (Use automated or overwrite)
                 </label>
               </div>
-              {automatedComments.length > 0 && isEditable && (
+              {!canAutoComments && isEditable ? (
+                <div className="p-2.5 border border-border bg-muted/30 flex items-center gap-2 text-[11px] text-muted-foreground">
+                  <Lock className="h-3.5 w-3.5 shrink-0 text-primary" />
+                  <span>
+                    Automated comment suggestions require the <strong>Pro</strong> or <strong>Max</strong> plan. Enter a custom comment below.
+                  </span>
+                </div>
+              ) : automatedComments.length > 0 && isEditable && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {automatedComments.map((opt, idx) => {
                     const selected = commentText.trim() === opt.text.trim();
