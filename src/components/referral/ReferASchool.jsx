@@ -17,6 +17,7 @@ import PageSkeleton from "@/components/shared/PageSkeleton";
 import { toast } from "sonner";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
 const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
 
 function formatReferralDate(dateStr) {
@@ -145,7 +146,10 @@ export default function ReferASchool() {
   const activePlanName = PLANS[currentPlan]?.name || "current plan";
 
   return (
-    <div className="min-h-full bg-background text-foreground flex flex-col">
+    <div
+      style={FONT_BODY}
+      className="min-h-screen w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col"
+    >
       {/* Top Royal Blue Administrative Header */}
       <header
         className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-5 shrink-0"
@@ -185,36 +189,36 @@ export default function ReferASchool() {
         </div>
       </header>
 
-      <main className="flex-1 flex flex-col gap-3 pb-8">
+      <main className="flex-1 flex flex-col gap-3 pb-10 lg:px-6 lg:pt-5 max-w-4xl w-full lg:mx-auto">
         {/* Section 1: Referral Stats Summary */}
-        <section className="bg-card border-b border-border px-4 lg:px-6 py-4 flex flex-col gap-3">
-          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+        <section className="bg-white dark:bg-[#1D1F27] border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
             REFERRAL REWARDS
           </span>
 
           <div className="grid grid-cols-2 gap-2 sm:gap-3">
-            <div className="border border-border bg-muted/40 p-3 flex flex-col gap-1 rounded-none">
-              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-1 rounded-none">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
                 TOTAL REFERRALS
               </span>
               <span
                 style={FONT_HEADLINE}
-                className="text-[24px] leading-[30px] font-bold text-foreground tabular-nums"
+                className="text-[24px] leading-[30px] tracking-[-0.25px] font-bold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
               >
                 {stats.total}
               </span>
-              <span className="text-[12px] leading-[16px] text-muted-foreground">
+              <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
                 {stats.activeCount} active · {stats.pendingCount} pending
               </span>
             </div>
 
-            <div className="border border-[#15803D]/40 bg-[#DCFCE7]/40 dark:bg-emerald-950/30 p-3 flex flex-col gap-1 rounded-none">
+            <div className="border border-[#15803D]/40 bg-[#DCFCE7]/30 dark:bg-emerald-950/30 p-3 flex flex-col gap-1 rounded-none">
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#14532D] dark:text-emerald-200">
                 FREE MONTHS EARNED
               </span>
               <span
                 style={FONT_HEADLINE}
-                className="text-[24px] leading-[30px] font-bold text-[#15803D] dark:text-emerald-400 tabular-nums"
+                className="text-[24px] leading-[30px] tracking-[-0.25px] font-bold text-[#15803D] dark:text-emerald-400 tabular-nums"
               >
                 {stats.freeMonths} mo
               </span>
@@ -226,21 +230,21 @@ export default function ReferASchool() {
         </section>
 
         {/* Section 2: Copy Referral Code & Link */}
-        <section className="bg-card border-t border-b border-border px-4 lg:px-6 py-4 flex flex-col gap-4">
-          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3.5">
+          <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
             SHARE YOUR INVITE
           </span>
 
           {/* Referral Code */}
-          <div className="flex flex-col gap-1.5">
-            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+          <div className="flex flex-col gap-1">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
               REFERRAL CODE
             </span>
-            <div className="flex items-stretch border border-border bg-muted/40 rounded-none">
+            <div className="flex items-stretch border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] rounded-none">
               <div className="flex-1 px-3 py-2 flex items-center min-w-0">
                 <span
                   style={FONT_MONO}
-                  className="text-[13px] leading-[18px] font-semibold text-foreground tracking-wider select-all truncate"
+                  className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tracking-wider select-all truncate"
                 >
                   {referralCode || "Generating…"}
                 </span>
@@ -249,7 +253,7 @@ export default function ReferASchool() {
                 type="button"
                 disabled={!referralCode}
                 onClick={() => handleCopy(referralCode, "code")}
-                className="px-3 border-l border-border bg-card text-[#003CA4] dark:text-primary font-semibold text-[14px] leading-[18px] inline-flex items-center gap-1.5 hover:bg-muted/60 transition-colors rounded-none shrink-0 disabled:opacity-50"
+                className="px-3 border-l border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#003CA4] dark:text-[#B4C5FF] font-semibold text-[14px] leading-[18px] inline-flex items-center gap-1.5 hover:bg-[#DBE1FF]/40 dark:hover:bg-[#334477]/40 transition-colors duration-100 rounded-none shrink-0 disabled:opacity-50"
               >
                 <Icon
                   name={copiedTarget === "code" ? "check" : "content_copy"}
@@ -261,24 +265,24 @@ export default function ReferASchool() {
           </div>
 
           {/* Referral Link */}
-          <div className="flex flex-col gap-2">
-            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+          <div className="flex flex-col gap-1.5">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
               REFERRAL LINK
             </span>
-            <div className="border border-border bg-muted/40 px-3 py-2 rounded-none">
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 rounded-none">
               <span
                 style={FONT_MONO}
-                className="text-[12px] leading-[16px] text-foreground break-all select-all"
+                className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] break-all select-all"
               >
                 {referralLink || "Preparing referral link…"}
               </span>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-0.5">
               <button
                 type="button"
                 disabled={!referralLink}
                 onClick={() => handleCopy(referralLink, "link")}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 bg-[#0A52D4] text-white font-semibold text-[14px] leading-[18px] rounded-none hover:bg-[#003CA4] transition-colors disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0A52D4] text-white font-semibold text-[14px] leading-[18px] tracking-[0.1px] rounded-none hover:bg-[#003CA4] transition-colors duration-100 disabled:opacity-50"
               >
                 <Icon
                   name={copiedTarget === "link" ? "check" : "link"}
@@ -291,7 +295,7 @@ export default function ReferASchool() {
                 type="button"
                 disabled={!referralLink}
                 onClick={handleWhatsAppShare}
-                className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border border-border bg-card text-foreground font-semibold text-[14px] leading-[18px] rounded-none hover:bg-muted/60 transition-colors disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] font-semibold text-[14px] leading-[18px] tracking-[0.1px] rounded-none hover:bg-[#EDEDF8] dark:hover:bg-[#282A32] transition-colors duration-100 disabled:opacity-50"
               >
                 <Icon name="share" style={{ fontSize: "18px" }} />
                 <span>Share on WhatsApp</span>
@@ -300,30 +304,30 @@ export default function ReferASchool() {
           </div>
 
           {/* How it works */}
-          <div className="border border-border bg-muted/40 p-3 flex flex-col gap-1 rounded-none">
-            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground mb-0.5">
+          <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-1 rounded-none">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] mb-0.5">
               HOW IT WORKS
             </span>
-            <p className="text-[12px] leading-[18px] text-foreground">
+            <p className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED]">
               1. Share your code or link with another school admin.
             </p>
-            <p className="text-[12px] leading-[18px] text-foreground">
+            <p className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED]">
               2. They subscribe to any monthly or annual plan.
             </p>
-            <p className="text-[12px] leading-[18px] text-foreground">
+            <p className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED]">
               3. You automatically receive 1 free month.
             </p>
           </div>
         </section>
 
         {/* Section 3: Referred Schools List */}
-        <section className="bg-card border-t border-b border-border px-4 lg:px-6 py-4 flex flex-col gap-3">
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2 flex-wrap">
-            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-muted-foreground">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
               REFERRED SCHOOLS ({referrals.length})
             </span>
 
-            <div className="flex items-center border border-border divide-x divide-border rounded-none">
+            <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] rounded-none">
               {[
                 { id: "all", label: "All" },
                 { id: "earned", label: "Earned" },
@@ -338,7 +342,7 @@ export default function ReferASchool() {
                     className={`px-2.5 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none transition-colors ${
                       active
                         ? "bg-[#0A52D4] text-white"
-                        : "bg-card text-muted-foreground hover:text-foreground"
+                        : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white"
                     }`}
                   >
                     {tab.label}
@@ -349,40 +353,40 @@ export default function ReferASchool() {
           </div>
 
           {referralsLoading ? (
-            <div className="border border-border divide-y divide-border">
+            <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654]">
               {[1, 2, 3].map((idx) => (
                 <div key={idx} className="p-3 animate-pulse flex items-center justify-between gap-3">
                   <div className="space-y-1.5 flex-1">
-                    <div className="h-4 bg-muted w-40" />
-                    <div className="h-3 bg-muted w-28" />
+                    <div className="h-4 bg-[#EDEDF8] dark:bg-[#282A32] w-40" />
+                    <div className="h-3 bg-[#EDEDF8] dark:bg-[#282A32] w-28" />
                   </div>
-                  <div className="h-6 bg-muted w-14" />
+                  <div className="h-6 bg-[#EDEDF8] dark:bg-[#282A32] w-14" />
                 </div>
               ))}
             </div>
           ) : referralsError ? (
-            <div className="border border-destructive/40 bg-destructive/10 p-4 flex items-center justify-between gap-3 rounded-none">
-              <p className="text-[13px] text-destructive font-medium">
+            <div className="border border-[#BA1A1A]/40 bg-[#FFDAD6]/40 dark:bg-[#93000A]/30 p-4 flex items-center justify-between gap-3 rounded-none">
+              <p className="text-[13px] text-[#93000A] dark:text-[#FFDAD6] font-medium">
                 Could not load referred schools.
               </p>
               <button
                 type="button"
                 onClick={() => refetchReferrals()}
-                className="px-3 py-1.5 border border-destructive/40 bg-card text-destructive text-[12px] font-semibold rounded-none hover:bg-destructive/10"
+                className="px-3 py-1.5 border border-[#BA1A1A]/40 bg-white dark:bg-[#1D1F27] text-[#BA1A1A] dark:text-[#FFB4AB] text-[12px] font-semibold rounded-none hover:bg-[#FFDAD6]/40"
               >
                 Retry
               </button>
             </div>
           ) : filteredReferrals.length === 0 ? (
-            <div className="border border-border bg-muted/30 p-6 text-center rounded-none">
-              <p className="text-[13px] text-muted-foreground">
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-6 text-center rounded-none">
+              <p className="text-[13px] text-[#434654] dark:text-[#C3C6D7]">
                 {filter === "all"
                   ? "No referred schools yet. Share your code or link above to earn free months."
                   : `No ${filter} referrals found.`}
               </p>
             </div>
           ) : (
-            <div className="border border-border divide-y divide-border rounded-none">
+            <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654] rounded-none">
               {filteredReferrals.map((r) => {
                 const earned = isReferralEarned(r);
                 const rejected = r.status === "rejected";
@@ -403,11 +407,11 @@ export default function ReferASchool() {
                     <div className="min-w-0">
                       <p
                         style={FONT_HEADLINE}
-                        className="text-[16px] leading-[22px] font-semibold text-foreground truncate"
+                        className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
                       >
                         {r.referred_school_name || "Invited School"}
                       </p>
-                      <p className="text-[12px] leading-[16px] text-muted-foreground mt-0.5 truncate">
+                      <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] mt-0.5 truncate">
                         {dateLabel ? `${datePrefix} ${dateLabel} · ` : ""}
                         {planOrTier}
                       </p>
