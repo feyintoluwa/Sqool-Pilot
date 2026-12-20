@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { bulkCreateGrades, bulkDeleteGrades, bulkUpdateGrades } from "@/lib/bulkWrites";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -68,6 +69,8 @@ function hasEnteredScore(entry) {
 
 export default function TeacherGrades() {
   const { school, teacher, loading } = useSchoolContext();
+  const { canUse } = useSubscription(school?.id);
+  const canAutoComments = canUse("automatedTeacherComments");
   const { departments: schoolDepartments } = useSchoolDepartments(school?.id);
   const qc = useQueryClient();
 
@@ -547,14 +550,16 @@ export default function TeacherGrades() {
       qc.invalidateQueries({ queryKey: ["grade-entries"] });
       setJustRecordedGrades(true);
 
-      // If no comment has been drafted or saved yet, pre-fill the first automated suggestion so the teacher can use it or overwrite it immediately
-      if (!commentDraft.trim() && automatedComments.length > 0) {
+      // If no comment has been drafted or saved yet, pre-fill the first automated suggestion on Pro/Max
+      if (canAutoComments && !commentDraft.trim() && automatedComments.length > 0) {
         setCommentDraft(automatedComments[0].text);
       }
 
       toast.success(
         savedCount > 0
-          ? `Recorded ${savedCount} subject score(s) for ${activeStudent?.full_name}. Choose or overwrite the automated Teacher's Comment below.`
+          ? canAutoComments
+            ? `Recorded ${savedCount} subject score(s) for ${activeStudent?.full_name}. Choose or overwrite the automated Teacher's Comment below.`
+            : `Recorded ${savedCount} subject score(s) for ${activeStudent?.full_name}. Enter a Teacher's Comment below.`
           : `Updated grades for ${activeStudent?.full_name}`
       );
 
@@ -1280,7 +1285,14 @@ export default function TeacherGrades() {
                     </div>
 
                     <div className="p-4 space-y-4">
-                      {automatedComments.length === 0 ? (
+                      {!canAutoComments ? (
+                        <div className="p-3 border border-border bg-muted/30 flex items-center gap-2.5 text-xs text-muted-foreground">
+                          <Lock className="h-4 w-4 shrink-0 text-primary" />
+                          <span>
+                            Automated comment suggestions are available on the <strong>Pro</strong> and <strong>Max</strong> plans. You can still write and save a custom Teacher&apos;s Comment below.
+                          </span>
+                        </div>
+                      ) : automatedComments.length === 0 ? (
                         <div className="p-4 border border-dashed border-border bg-muted/20 text-xs text-muted-foreground text-center">
                           Enter at least one subject score above for{" "}
                           <strong>{activeStudent.full_name}</strong> to automatically generate
