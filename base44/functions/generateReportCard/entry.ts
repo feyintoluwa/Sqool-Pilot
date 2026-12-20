@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { isApprovedLink } from '../../shared/parentStudentIds.ts';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 import {
   resolveStudentEnrolledSubjectsServer,
   computeComparableRanking,
@@ -137,6 +138,16 @@ Deno.serve(async (req) => {
         { error: "Forbidden: you do not have access to this student's report card" },
         { status: 403 }
       );
+    }
+
+    if (!isPlatformAdmin) {
+      const blocked = await requireSchoolFeature(
+        base44.asServiceRole,
+        school_id,
+        'reportCardPdfExport',
+        'Report card PDF export'
+      );
+      if (blocked) return blocked;
     }
 
     const [
