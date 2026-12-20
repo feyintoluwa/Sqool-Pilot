@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
@@ -157,6 +158,11 @@ export default async function (req: Request): Promise<Response> {
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
     const body = await req.json().catch(() => ({}));
+    const schoolId = String(body.school_id || user.school_id || user.data?.school_id || '').trim();
+    if (schoolId && user.role !== 'admin') {
+      const blocked = await requireSchoolFeature(base44.asServiceRole, schoolId, 'autoTimetable', 'Automatic timetable solver');
+      if (blocked) return blocked;
+    }
     const text = String(body.text || '').trim();
     const teachers = Array.isArray(body.teachers) ? body.teachers : [];
     const classes = Array.isArray(body.classes) ? body.classes : [];
