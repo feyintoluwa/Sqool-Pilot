@@ -9,7 +9,8 @@
       "type": "string",
       "enum": [
         "basic",
-        "pro"
+        "pro",
+        "max"
       ],
       "default": "basic"
     },
@@ -66,7 +67,8 @@
       "type": "string",
       "enum": [
         "basic",
-        "pro"
+        "pro",
+        "max"
       ]
     },
     "notes": {
