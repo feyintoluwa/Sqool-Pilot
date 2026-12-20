@@ -582,3 +582,410 @@
     background-size: 72px 72px;
   }
 }
+
+/* ─────────────────────────────────────────────────────────────────────────────
+   Sqool Pilot brand components — ported from the workspace design system
+   (Buttons, Badges, Cards). Square 0px geometry, 1px hairlines, flat tonal
+   steps, 100ms ease-out state changes. Every rule below carries its states.
+   ───────────────────────────────────────────────────────────────────────────── */
+:root {
+  --brand-primary: #003ca4;
+  --brand-on-primary: #ffffff;
+  --brand-secondary: #4b5c91;
+  --brand-accent: #0a52d4;
+  --brand-background: #f4f7fc;
+  --brand-surface: #ffffff;
+  --brand-text: #191b23;
+  --brand-muted: #f3f3fe;
+  --brand-muted-foreground: #434654;
+  --brand-border: #c3c6d7;
+  --brand-destructive: #ba1a1a;
+  --brand-success: #15803d;
+  --brand-warning: #d97706;
+  --brand-secondary-container: #dbe1ff;
+  --brand-outline: #737686;
+  --brand-font-heading: "Red Hat Text", sans-serif;
+  --brand-font-body: "Instrument Sans", sans-serif;
+  --brand-font-weight-semibold: 600;
+  --brand-font-weight-bold: 700;
+  --brand-radius-none: 0px;
+  --brand-sp-1: 4px;
+  --brand-sp-2: 8px;
+  --brand-sp-3: 12px;
+  --brand-sp-4: 16px;
+  --brand-sp-5: 24px;
+}
+
+/* Buttons · Primary (+ with icon) */
+.sp-btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+  border: 1px solid var(--brand-primary);
+  border-radius: var(--brand-radius-none);
+  box-shadow: none;
+  font-family: var(--brand-font-body);
+  font-size: 14px;
+  font-weight: var(--brand-font-weight-semibold);
+  line-height: 18px;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+.sp-btn-primary svg {
+  display: block;
+  flex: none;
+  transition: transform 100ms ease-out;
+}
+.sp-btn-primary:hover {
+  background: var(--brand-accent);
+  border-color: var(--brand-accent);
+}
+.sp-btn-primary:hover svg {
+  transform: translateX(2px);
+}
+.sp-btn-primary:active {
+  background: #002a78;
+  border-color: #002a78;
+}
+.sp-btn-primary:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+.sp-btn-primary:disabled {
+  background: #e7e7f2;
+  color: var(--brand-outline);
+  border-color: #e7e7f2;
+  cursor: not-allowed;
+}
+
+/* Buttons · Secondary · Outline */
+.sp-btn-outline {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 20px;
+  background: var(--brand-surface);
+  color: var(--brand-primary);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--brand-radius-none);
+  font-family: var(--brand-font-body);
+  font-size: 14px;
+  font-weight: var(--brand-font-weight-semibold);
+  line-height: 18px;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+.sp-btn-outline svg {
+  display: block;
+  flex: none;
+}
+.sp-btn-outline:hover {
+  background: var(--brand-muted);
+  border-color: var(--brand-primary);
+}
+.sp-btn-outline:active {
+  background: var(--brand-secondary-container);
+  border-color: var(--brand-primary);
+}
+.sp-btn-outline:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+/* Buttons · Text */
+.sp-btn-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 32px;
+  padding: 0 4px;
+  background: transparent;
+  color: var(--brand-primary);
+  border: 0;
+  border-bottom: 1px solid transparent;
+  border-radius: var(--brand-radius-none);
+  font-family: var(--brand-font-body);
+  font-size: 14px;
+  font-weight: var(--brand-font-weight-semibold);
+  line-height: 18px;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 100ms ease-out, border-color 100ms ease-out;
+}
+.sp-btn-text svg {
+  display: block;
+  flex: none;
+}
+.sp-btn-text:hover {
+  color: var(--brand-accent);
+  border-bottom-color: var(--brand-accent);
+}
+.sp-btn-text:active {
+  color: #002a78;
+  border-bottom-color: #002a78;
+}
+.sp-btn-text:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
+
+/* Buttons · Icon button · On header */
+.sp-icon-btn-header {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  background: transparent;
+  color: var(--brand-on-primary);
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: var(--brand-radius-none);
+  cursor: pointer;
+  transition: background-color 100ms ease-out, border-color 100ms ease-out;
+}
+.sp-icon-btn-header svg {
+  display: block;
+}
+.sp-icon-btn-header:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: var(--brand-on-primary);
+}
+.sp-icon-btn-header:active {
+  background: var(--brand-primary);
+  border-color: var(--brand-on-primary);
+}
+.sp-icon-btn-header:focus-visible {
+  outline: 2px solid var(--brand-on-primary);
+  outline-offset: 2px;
+}
+
+/* Badges */
+.sp-badge-num {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  background: var(--brand-destructive);
+  color: var(--brand-on-primary);
+  border-radius: var(--brand-radius-none);
+  font-family: "Spline Sans Mono", ui-monospace, monospace;
+  font-size: 11px;
+  font-weight: var(--brand-font-weight-semibold);
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.sp-badge-dot {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 20px;
+  padding: 0 6px;
+  background: #dcfce7;
+  color: #14532d;
+  border: 1px solid var(--brand-success);
+  border-radius: var(--brand-radius-none);
+  font-family: var(--brand-font-body);
+  font-size: 11px;
+  font-weight: var(--brand-font-weight-semibold);
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.sp-badge-dot i {
+  display: block;
+  width: 6px;
+  height: 6px;
+  background: var(--brand-success);
+  border-radius: var(--brand-radius-none);
+}
+.sp-badge-quiet {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  background: var(--brand-muted);
+  color: var(--brand-muted-foreground);
+  border: 1px solid var(--brand-border);
+  border-radius: var(--brand-radius-none);
+  font-family: var(--brand-font-body);
+  font-size: 11px;
+  font-weight: var(--brand-font-weight-semibold);
+  line-height: 14px;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Cards · Live metric strip */
+.sp-metric {
+  background: var(--brand-surface);
+  border: 1px solid var(--brand-border);
+  border-top: 3px solid var(--brand-accent);
+  border-radius: var(--brand-radius-none);
+  font-family: var(--brand-font-body);
+  color: var(--brand-text);
+}
+.sp-metric .sp-metric-h {
+  padding: var(--brand-sp-3) var(--brand-sp-4);
+  font-size: 11px;
+  font-weight: var(--brand-font-weight-semibold);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--brand-muted-foreground);
+  border-bottom: 1px solid var(--brand-border);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--brand-sp-3);
+}
+.sp-metric .sp-metric-g {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+}
+.sp-metric .sp-metric-c {
+  padding: var(--brand-sp-3) var(--brand-sp-4);
+  border-right: 1px solid var(--brand-border);
+  transition: background 100ms ease-out;
+  min-width: 0;
+}
+.sp-metric .sp-metric-c:last-child {
+  border-right: 0;
+}
+.sp-metric .sp-metric-c:hover {
+  background: var(--brand-muted);
+}
+.sp-metric .sp-metric-n {
+  font-family: var(--brand-font-heading);
+  font-weight: var(--brand-font-weight-bold);
+  font-size: 24px;
+  line-height: 30px;
+  letter-spacing: -0.25px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.sp-metric .sp-metric-l {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--brand-muted-foreground);
+}
+.sp-metric .sp-ok {
+  color: var(--brand-success);
+}
+.sp-metric .sp-wr {
+  color: var(--brand-warning);
+}
+.sp-metric .sp-er {
+  color: var(--brand-destructive);
+}
+
+/* Cards · Priority alert */
+.sp-alert {
+  display: flex;
+  gap: var(--brand-sp-3);
+  padding: var(--brand-sp-3) var(--brand-sp-4);
+  background: var(--brand-surface);
+  border: 1px solid var(--brand-border);
+  border-left: 3px solid var(--brand-warning);
+  border-radius: var(--brand-radius-none);
+  font-family: var(--brand-font-body);
+  color: var(--brand-text);
+  transition: background 100ms ease-out;
+}
+.sp-alert:hover {
+  background: var(--brand-muted);
+}
+.sp-alert .sp-alert-t {
+  font-size: 11px;
+  font-weight: var(--brand-font-weight-semibold);
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--brand-warning);
+}
+.sp-alert .sp-alert-ti {
+  font-family: var(--brand-font-heading);
+  font-weight: var(--brand-font-weight-semibold);
+  font-size: 16px;
+  line-height: 22px;
+  margin-top: var(--brand-sp-1);
+}
+.sp-alert .sp-alert-b {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--brand-muted-foreground);
+}
+.sp-alert .sp-alert-tm {
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--brand-font-weight-semibold);
+  font-size: 13px;
+  color: var(--brand-text);
+  white-space: nowrap;
+}
+.sp-alert.sp-danger {
+  border-left-color: var(--brand-destructive);
+}
+.sp-alert.sp-danger .sp-alert-t {
+  color: var(--brand-destructive);
+}
+
+/* Segmented control (billing cycle) */
+.sp-seg {
+  display: inline-flex;
+  border: 1px solid var(--brand-border);
+  background: var(--brand-muted);
+  padding: 4px;
+  gap: 4px;
+  border-radius: var(--brand-radius-none);
+}
+.sp-seg button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 16px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--brand-radius-none);
+  color: var(--brand-muted-foreground);
+  font-family: var(--brand-font-body);
+  font-size: 13px;
+  font-weight: var(--brand-font-weight-semibold);
+  line-height: 18px;
+  letter-spacing: 0.1px;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 100ms ease-out, color 100ms ease-out, border-color 100ms ease-out;
+}
+.sp-seg button:hover {
+  background: var(--brand-surface);
+  color: var(--brand-text);
+}
+.sp-seg button[aria-pressed="true"] {
+  background: var(--brand-primary);
+  border-color: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+.sp-seg button[aria-pressed="true"]:hover {
+  background: var(--brand-primary);
+  color: var(--brand-on-primary);
+}
+.sp-seg button:focus-visible {
+  outline: 2px solid var(--brand-accent);
+  outline-offset: 2px;
+}
