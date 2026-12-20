@@ -16,10 +16,31 @@ export function useNotifications() {
 
   const { data: notifications = [] } = useQuery({
     queryKey: ["notifications", user?.email],
-    queryFn: () =>
-      base44.entities.Notification.filter({ recipient_email: user.email }, "-created_date", 50),
+    queryFn: async () => {
+      const rawEmail = String(user.email || "").trim();
+      const lowerEmail = rawEmail.toLowerCase();
+      const results = await Promise.all([
+        base44.entities.Notification.filter({ recipient_email: lowerEmail }, "-created_date", 50).catch(() => []),
+        rawEmail !== lowerEmail
+          ? base44.entities.Notification.filter({ recipient_email: rawEmail }, "-created_date", 50).catch(() => [])
+          : Promise.resolve([]),
+      ]);
+      const byId = new Map();
+      for (const list of results) {
+        const arr = Array.isArray(list) ? list : list?.items || [];
+        for (const n of arr) {
+          if (n?.id && !byId.has(n.id)) byId.set(n.id, n);
+        }
+      }
+      return [...byId.values()].sort((a, b) =>
+        String(b.created_date || "").localeCompare(String(a.created_date || ""))
+      );
+    },
     enabled: !!user?.email,
-    refetchInterval: 30000,
+    refetchInterval: 15000,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    staleTime: 5000,
   });
 
   const unreadNotifications = notifications.filter((n) => !n.is_read);
