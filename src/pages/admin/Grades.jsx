@@ -10,7 +10,7 @@ import {
   resolveStudentEnrolledSubjects,
   normalizeSubjectKey,
 } from "@/lib/subjectEnrollment";
-import { DEFAULT_GRADING_KEY } from "@/lib/reportCardPdf";
+import { DEFAULT_GRADING_KEY, downloadBulkReportCardsPdf } from "@/lib/reportCardPdf";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -81,7 +81,82 @@ export default function AdminGrades() {
   const [lastPublishMessage, setLastPublishMessage] = useState("");
   const [editStudent, setEditStudent] = useState(null);
   const [enrollModalStudent, setEnrollModalStudent] = useState(null);
+  const [bulkPdfProgress, setBulkPdfProgress] = useState(null); // { done, total } | null
   const qc = useQueryClient();
+
+  const handleBulkExportPdf = async () => {
+    if (!school?.id || selectedClass === "all" || bulkPdfProgress) return;
+    const targetIds = searchedStudents.filter((sid) => {
+      const st = studentStatusMap.get(sid)?.student || studentById.get(sid);
+      return st?.class_id;
+    });
+    if (targetIds.length === 0) {
+      toast.error("No active students to export in this class.");
+      return;
+    }
+
+    setBulkPdfProgress({ done: 0, total: targetIds.length });
+    const cards = [];
+    let failed = 0;
+    const CONCURRENCY = 3;
+    let cursor = 0;
+
+    const worker = async () => {
+      while (cursor < targetIds.length) {
+        const idx = cursor++;
+        const sid = targetIds[idx];
+        const st = studentStatusMap.get(sid)?.student || studentById.get(sid);
+        try {
+          const res = await base44.functions.invoke("generateReportCard", {
+            student_id: sid,
+            class_id: st?.class_id || selectedClass,
+            school_id: school.id,
+            term: termFilter,
+            academic_year_id: academicYearId || null,
+          });
+          if (res?.data?.report_card) {
+            cards[idx] = res.data.report_card;
+          } else {
+            failed++;
+          }
+        } catch {
+          failed++;
+        } finally {
+          setBulkPdfProgress((prev) =>
+            prev ? { done: prev.done + 1, total: prev.total } : null
+          );
+        }
+      }
+    };
+
+    try {
+      await Promise.all(
+        Array.from({ length: Math.min(CONCURRENCY, targetIds.length) }, () => worker())
+      );
+      const validCards = cards.filter(Boolean);
+      if (validCards.length === 0) {
+        toast.error("Could not generate report cards for this class.");
+        return;
+      }
+      const clsName = (classes.find((c) => c.id === selectedClass)?.name || "Class")
+        .trim()
+        .replace(/[^a-zA-Z0-9]+/g, "_");
+      const termLbl = TERM_OPTIONS.find((t) => t.value === termFilter)?.label || termFilter;
+      await downloadBulkReportCardsPdf(
+        validCards,
+        `Report_Cards_${clsName}_${termLbl.replace(/\s+/g, "_")}.pdf`
+      );
+      toast.success(
+        failed > 0
+          ? `Downloaded ${validCards.length} report cards (${failed} skipped)`
+          : `Downloaded ${validCards.length} report cards in one PDF`
+      );
+    } catch (err) {
+      toast.error(err?.message || "Bulk PDF export failed.");
+    } finally {
+      setBulkPdfProgress(null);
+    }
+  };
 
   const { data: grades = [], isLoading } = useQuery({
     queryKey: ["grade-entries", school?.id, termFilter, selectedClass, academicYearId],
@@ -1212,7 +1287,7 @@ export default function AdminGrades() {
               ref={publishSectionRef}
               className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3"
             >
-              <div className="flex items-end justify-between gap-2">
+              <div className="flex flex-wrap items-end justify-between gap-2">
                 <div>
                   <span className={LABEL_CLS}>INDIVIDUAL REPORT CARDS</span>
                   <h2
@@ -1222,9 +1297,26 @@ export default function AdminGrades() {
                     Student completeness &amp; publishing
                   </h2>
                 </div>
-                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums">
-                  {searchedStudents.length} shown
-                </span>
+                <div className="flex items-center gap-2">
+                  {selectedClass !== "all" && searchedStudents.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleBulkExportPdf}
+                      disabled={Boolean(bulkPdfProgress)}
+                      className="inline-flex items-center gap-1.5 px-3 h-8 border border-[#0A52D4] text-[#0A52D4] dark:text-[#B4C5FF] dark:border-[#B4C5FF] hover:bg-[#DBE1FF]/30 disabled:opacity-60 text-[11px] font-semibold uppercase tracking-[0.4px] rounded-none"
+                    >
+                      <Icon name="picture_as_pdf" style={{ fontSize: "15px" }} />
+                      <span>
+                        {bulkPdfProgress
+                          ? `Exporting ${bulkPdfProgress.done}/${bulkPdfProgress.total}…`
+                          : "Bulk PDF"}
+                      </span>
+                    </button>
+                  )}
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                    {searchedStudents.length} shown
+                  </span>
+                </div>
               </div>
 
               {searchedStudents.length === 0 ? (
