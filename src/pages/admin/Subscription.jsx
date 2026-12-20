@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
-import { PLAN_ORDER, PLANS } from "@/lib/subscriptionConfig";
+import { PLAN_ORDER, PLANS, formatLimitValue } from "@/lib/subscriptionConfig";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { CheckCircle, Clock, AlertTriangle } from "@/lib/icons";
@@ -65,6 +65,10 @@ export default function Subscription() {
   const statusConf = STATUS_CONFIG[status] || STATUS_CONFIG.trial;
   const StatusIcon = statusConf.icon;
   const currentPlanLabel = PLANS[currentPlan]?.name || currentPlan || "Basic";
+  const storageLimitGB = PLANS[currentPlan]?.limits?.storageGB ?? 1;
+  const storageUsedBytes = Math.max(0, Number(school?.storage_used_bytes) || 0);
+  const storageUsedMB = (storageUsedBytes / (1024 * 1024)).toFixed(storageUsedBytes >= 100 * 1024 * 1024 ? 0 : 1);
+  const storagePct = Math.min(100, Math.round((storageUsedBytes / (storageLimitGB * 1024 * 1024 * 1024)) * 100));
 
   return (
     <div className="space-y-6 pb-8">
@@ -108,6 +112,23 @@ export default function Subscription() {
             {subscription.expiry_date}
           </span>
         )}
+        <div className="w-full sm:w-auto flex items-center gap-2.5 pt-1 sm:pt-0 border-t sm:border-t-0 border-[#C3C6D7]/60 dark:border-[#434654]/60">
+          <span className="text-[10px] font-semibold uppercase tracking-[0.6px] text-[#434654] dark:text-[#C3C6D7]">
+            R2 Storage:
+          </span>
+          <div className="w-24 h-2 bg-[#E7E7F2] dark:bg-[#2A2D38] overflow-hidden">
+            <div
+              className={`h-full ${storagePct >= 90 ? "bg-[#BA1A1A]" : "bg-[#0A52D4]"}`}
+              style={{ width: `${Math.max(storagePct, storageUsedBytes > 0 ? 3 : 0)}%` }}
+            />
+          </div>
+          <span
+            style={{ fontFamily: "'Spline Sans Mono', monospace" }}
+            className="text-[11px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+          >
+            {storageUsedMB} MB / {formatLimitValue("storageGB", storageLimitGB)}
+          </span>
+        </div>
       </div>
 
       {/* Pending Payment Banner */}
