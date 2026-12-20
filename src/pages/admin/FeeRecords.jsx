@@ -5,11 +5,13 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import FeeReportPanel from "@/components/fees/FeeReportPanel";
 import PaymentApprovalsQueue from "@/components/fees/PaymentApprovalsQueue";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -44,6 +46,11 @@ export default function FeeRecords() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  const canApprovals = canUse("parentPaymentApprovals");
+  const canFeePdf = canUse("feePdfExport");
+  const canInstallments = canUse("feeInstallmentTracking");
   const schoolId = school?.id;
   const qc = useQueryClient();
 
@@ -901,22 +908,56 @@ export default function FeeRecords() {
       {/* TAB 2: PAYMENT APPROVALS */}
       {activeTab === "approvals" && (
         <main className="flex-1 w-full max-w-5xl px-4 lg:px-6 pt-4">
-          <PaymentApprovalsQueue />
+          {canApprovals ? (
+            <PaymentApprovalsQueue />
+          ) : (
+            <section className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-8 text-center space-y-3 rounded-none">
+              <Icon name="lock" className="text-[#0A52D4] dark:text-[#B4C5FF]" style={{ fontSize: "28px" }} />
+              <h2 style={FONT_HEADLINE} className="text-lg font-bold">Payment Approval Queue is a Pro Feature</h2>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Review parent-uploaded transfer receipts and approve fee payments in one queue on the Pro and Max plans.
+              </p>
+              <button
+                type="button"
+                onClick={() => setUpgradeFeature("parentPaymentApprovals")}
+                className="inline-flex items-center gap-1.5 px-4 h-10 bg-[#0A52D4] text-white text-xs font-bold uppercase tracking-[0.4px] rounded-none hover:bg-[#003CA4]"
+              >
+                Upgrade to Pro
+              </button>
+            </section>
+          )}
         </main>
       )}
 
       {/* TAB 3: FEE REPORTS & PDF */}
       {activeTab === "report" && (
         <main className="flex-1 w-full max-w-5xl px-4 lg:px-6 pt-4">
-          <FeeReportPanel
-            records={allRecords}
-            students={students}
-            classes={classes}
-            fees={fees}
-            academicYears={academicYears}
-            school={school}
-            adminEmail={school?.admin_email}
-          />
+          {canFeePdf ? (
+            <FeeReportPanel
+              records={allRecords}
+              students={students}
+              classes={classes}
+              fees={fees}
+              academicYears={academicYears}
+              school={school}
+              adminEmail={school?.admin_email}
+            />
+          ) : (
+            <section className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-8 text-center space-y-3 rounded-none">
+              <Icon name="lock" className="text-[#0A52D4] dark:text-[#B4C5FF]" style={{ fontSize: "28px" }} />
+              <h2 style={FONT_HEADLINE} className="text-lg font-bold">Fee PDF Reports &amp; Statements are a Pro Feature</h2>
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                Generate downloadable PDF fee summaries and student statements on the Pro and Max plans.
+              </p>
+              <button
+                type="button"
+                onClick={() => setUpgradeFeature("feePdfExport")}
+                className="inline-flex items-center gap-1.5 px-4 h-10 bg-[#0A52D4] text-white text-xs font-bold uppercase tracking-[0.4px] rounded-none hover:bg-[#003CA4]"
+              >
+                Upgrade to Pro
+              </button>
+            </section>
+          )}
         </main>
       )}
 
@@ -1109,6 +1150,13 @@ export default function FeeRecords() {
           )}
         </DialogContent>
       </Dialog>
+
+      <UpgradeModal
+        open={Boolean(upgradeFeature)}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature || "feePdfExport"}
+        currentPlan={subscription?.current_plan}
+      />
     </div>
   );
 }
