@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.44';
+import { notifySchoolAdmins } from "../../shared/webPush.ts";
 import { validateImageUrl } from "../../shared/faceVerification.ts";
 import { isR2Key, keyBelongsTo, headObject, deleteObject, MAX_PHOTO_BYTES } from "../../shared/r2Storage.ts";
 import { getTeacherDescriptor, saveTeacherDescriptor } from "../../shared/faceDescriptors.ts";
@@ -122,22 +123,18 @@ export default async function(req: Request): Promise<Response> {
       }).catch((e) => console.warn(`Teacher notification failed: ${e.message}`));
     }
 
-    // In-app notification for all admins
-    for (const email of adminEmails) {
-      await base44.asServiceRole.entities.Notification.create({
-        school_id: teacher.school_id,
-        recipient_email: email,
-        recipient_role: 'admin',
-        type: 'photo',
-        title: 'New photo awaiting approval',
-        message: hasApprovedPhoto
-          ? `${teacher.full_name} submitted a replacement face reference photo for review.`
-          : `${teacher.full_name} submitted a face reference photo for review.`,
-        ref_id: teacher.id,
-        link: '/admin/teacher-attendance',
-        is_read: false,
-      }).catch((e) => console.warn(`Admin notification failed: ${e.message}`));
-    }
+    // In-app + high-urgency Web Push notification for all school admins
+    await notifySchoolAdmins(base44.asServiceRole, {
+      schoolId: teacher.school_id,
+      type: 'photo',
+      title: 'New photo awaiting approval',
+      message: hasApprovedPhoto
+        ? `${teacher.full_name} submitted a replacement face reference photo for review.`
+        : `${teacher.full_name} submitted a face reference photo for review.`,
+      refId: teacher.id,
+      link: '/admin/teacher-attendance',
+      tag: `teacher-photo-${teacher.id}`,
+    }).catch((e) => console.warn(`Admin notification failed: ${e.message}`));
 
     return Response.json({ status: hasApprovedPhoto ? 'pending_update' : 'pending_approval' });
   } catch (error) {
