@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { getTeacherDescriptor } from '../../shared/faceDescriptors.ts';
 import { compareDescriptor, euclideanDistance, isValidDescriptor, validateImageUrl } from '../../shared/faceVerification.ts';
 import { isR2Key, keyBelongsTo, headObject, presignObject, deleteObject } from '../../shared/r2Storage.ts';
+import { notifySchoolAdmins } from '../../shared/webPush.ts';
 
 // Records a teacher's clock-in only after the server has verified the capture itself.
 //
@@ -494,6 +495,18 @@ export default async function (req: Request): Promise<Response> {
         request_ip: forwarded.split(',')[0].trim(),
       }),
     }).catch((e: any) => console.warn(`Clock-in audit log failed: ${e.message}`));
+
+    // Notify all school admins immediately (in-app + high-urgency Web Push)
+    const statusLabel = attendanceStatus === 'late' ? 'late' : 'on time';
+    await notifySchoolAdmins(base44.asServiceRole, {
+      schoolId: teacher.school_id,
+      type: 'attendance',
+      title: `${teacher.full_name} clocked in (${statusLabel})`,
+      message: `${teacher.full_name} clocked in at ${now.time.slice(0, 5)} on ${now.date}.`,
+      link: '/admin/teacher-attendance',
+      refId: record.id,
+      tag: `clock-in-${teacher.id}-${now.date}`,
+    }).catch((e: any) => console.warn(`Clock-in admin alert failed: ${e.message}`));
 
     return Response.json({
       status: 'clocked_in',
