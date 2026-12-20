@@ -100,6 +100,8 @@ export default function TeacherAiAssistant() {
   // Results state
   const [topicsResult, setTopicsResult] = useState(null);
   const [topicsCached, setTopicsCached] = useState(false);
+  const [savedSchemes, setSavedSchemes] = useState([]);
+  const [checkingTopicsCache, setCheckingTopicsCache] = useState(false);
   const [guideResult, setGuideResult] = useState(null);
   const [guideCached, setGuideCached] = useState(false);
   const [noteResult, setNoteResult] = useState(null);
@@ -153,10 +155,55 @@ export default function TeacherAiAssistant() {
       .catch(() => {});
   };
 
-  // Load wallet, pricing & quota once
+  const loadSavedSchemes = () => {
+    if (!schoolId) return;
+    base44.functions
+      .invoke("teacherAiAssistant", { action: "list_saved_topics", school_id: schoolId })
+      .then((res) => {
+        const list = res?.data?.saved || res?.saved || [];
+        if (Array.isArray(list)) setSavedSchemes(list);
+      })
+      .catch(() => {});
+  };
+
+  // Load wallet, pricing, quota & saved schemes once
   useEffect(() => {
     loadWalletSummary();
+    loadSavedSchemes();
   }, [schoolId]);
+
+  // Automatically display an already-saved Scheme of Work when class/subject/term changes (0 credits)
+  useEffect(() => {
+    if (activeTab !== "topics" || !schoolId || !classLevel.trim() || !subjectName.trim()) return;
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      setCheckingTopicsCache(true);
+      base44.functions
+        .invoke("teacherAiAssistant", {
+          action: "check_topics_cache",
+          school_id: schoolId,
+          class_level: classLevel.trim(),
+          subject_name: subjectName.trim(),
+          term,
+        })
+        .then((res) => {
+          if (cancelled) return;
+          const d = res?.data || res;
+          if (d?.cached && d?.data?.weeks?.length > 0) {
+            setTopicsResult(d.data);
+            setTopicsCached(true);
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          if (!cancelled) setCheckingTopicsCache(false);
+        });
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [activeTab, schoolId, classLevel, subjectName, term]);
 
   const classOptions = useMemo(() => {
     const names = classes.map((c) => c.name).filter(Boolean);
@@ -284,7 +331,12 @@ export default function TeacherAiAssistant() {
       setTopicsResult(d.data);
       setTopicsCached(Boolean(d.cached));
       updateQuota(d);
-      toast.success(d.cached ? "Loaded cached curriculum topics" : "Topics generated");
+      if (!d.cached) loadSavedSchemes();
+      toast.success(
+        d.cached
+          ? "Loaded saved scheme of work (0 credits)"
+          : "Scheme of work generated & saved for future reuse"
+      );
     },
     onError: (e) => toast.error(e?.response?.data?.error || e?.message || "Could not load topics."),
   });
@@ -681,8 +733,9 @@ export default function TeacherAiAssistant() {
           <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
-                Generates a 12-week NERDC/WAEC/BECE scheme of work. Common topics are cached so they
-                open instantly.
+                {checkingTopicsCache
+                  ? "Checking saved schemes of work…"
+                  : "Every generated scheme is saved automatically — searching it again opens instantly at 0 credits."}
               </p>
               <button
                 type="button"
@@ -697,10 +750,35 @@ export default function TeacherAiAssistant() {
                 <span>
                   {topicsMutation.isPending
                     ? "Finding topics…"
-                    : `Find topics (${costOf("scheme_of_work", 15)} cr · 0 if cached)`}
+                    : `Find topics (${costOf("scheme_of_work", 15)} cr · 0 if saved)`}
                 </span>
               </button>
             </div>
+
+            {savedSchemes.length > 0 && (
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE]/60 dark:bg-[#191B23] p-2.5 flex flex-col gap-1.5">
+                <span className="text-[10px] font-semibold uppercase tracking-[0.6px] text-[#434654] dark:text-[#C3C6D7]">
+                  Saved schemes of work ({savedSchemes.length}) · Click to open free (0 cr)
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {savedSchemes.slice(0, 12).map((sc) => (
+                    <button
+                      key={sc.id}
+                      type="button"
+                      onClick={() => {
+                        setClassLevel(sc.class_level);
+                        setSubjectName(sc.subject_name);
+                        setTerm(sc.term);
+                      }}
+                      className="px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[11px] font-semibold hover:border-[#0A52D4] hover:text-[#0A52D4] rounded-none"
+                    >
+                      {sc.class_level} · {sc.subject_name} ·{" "}
+                      {sc.term === "term_2" ? "T2" : sc.term === "term_3" ? "T3" : "T1"}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {topicsResult?.weeks?.length > 0 && (
               <div className="flex flex-col gap-2.5 pt-2 border-t border-[#C3C6D7] dark:border-[#434654]">
@@ -717,10 +795,13 @@ export default function TeacherAiAssistant() {
                     <button
                       type="button"
                       disabled={topicsMutation.isPending}
-                      onClick={() => topicsMutation.mutate(true)}
+                      onClick={() => {
+                        if (!confirmExpensive("Regenerate Scheme of Work", costOf("scheme_of_work", 15))) return;
+                        topicsMutation.mutate(true);
+                      }}
                       className="text-[11px] font-semibold text-[#0A52D4] hover:underline"
                     >
-                      Refresh
+                      Regenerate
                     </button>
                   </div>
                 </div>
