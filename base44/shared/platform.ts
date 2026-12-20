@@ -6,8 +6,9 @@
 // staff. Nothing here reads a route, a request body or a client claim.
 
 export const PLAN_CATALOG = {
-  basic: { id: 'basic', name: 'Basic', monthly: 8000, annual: 60000 },
-  pro: { id: 'pro', name: 'Pro', monthly: 20000, annual: 150000 },
+  basic: { id: 'basic', name: 'Basic', monthly: 8000, annual: 75000 },
+  pro: { id: 'pro', name: 'Pro', monthly: 20000, annual: 190000 },
+  max: { id: 'max', name: 'Max', monthly: 45000, annual: 420000 },
 };
 
 export const PLATFORM_ACTION_LABELS = {
