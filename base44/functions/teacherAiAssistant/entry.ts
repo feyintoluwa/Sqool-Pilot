@@ -8,6 +8,7 @@ import {
   toArray,
 } from '../../shared/aiCredits.ts';
 import { callAiJson } from '../../shared/geminiClient.ts';
+import { getSchoolSubscription, getSchoolPlanLimit, isSubActive } from '../../shared/subscriptionGates.ts';
 
 const LAGOS_TZ = 'Africa/Lagos';
 
@@ -755,8 +756,23 @@ Include behavioral objectives, instructional materials, previous knowledge, intr
 
     // ── 4. Question Generator (10q = 3 credits, 50q = 12 credits batched 2×25)
     if (action === 'generate_questions') {
+      const sub = await getSchoolSubscription(svc, schoolId);
+      const maxQ = sub && isSubActive(sub) ? (getSchoolPlanLimit(sub, 'aiQuestionsMax') ?? 50) : 10;
       const questionType = String(body.question_type || 'mixed').trim();
-      const requestedCount = Math.min(Math.max(Number(body.count) || 10, 3), 50);
+      const requestedRaw = Math.max(Number(body.count) || 10, 3);
+      if (requestedRaw > maxQ) {
+        return Response.json(
+          {
+            error: `Your current plan supports up to ${maxQ} AI-generated questions per set. Upgrade to Pro or Max to generate up to 50 questions at once.`,
+            code: 'feature_locked',
+            limit_key: 'aiQuestionsMax',
+            limit: maxQ,
+            required_plan: 'pro',
+          },
+          { status: 403 }
+        );
+      }
+      const requestedCount = Math.min(requestedRaw, 50);
       const isLargeSet = requestedCount > 20;
       const featureKey = isLargeSet ? 'questions_50' : 'questions_10';
       const difficulty = String(body.difficulty || 'medium').trim();
