@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireSchoolStorageQuota, recordSchoolStorageDelta } from '../../shared/subscriptionGates.ts';
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
   enforceRateLimits,
@@ -140,6 +141,12 @@ export default async function (req: Request): Promise<Response> {
       );
     }
 
+    // Enforce school file storage quota before writing to R2
+    if (schoolId) {
+      const quotaBlocked = await requireSchoolStorageQuota(base44.asServiceRole, schoolId, bytes.length);
+      if (quotaBlocked) return quotaBlocked;
+    }
+
     // Store directly in private Cloudflare R2 bucket (no Base44 file storage used)
     const contentType = canonicalMimeForExt(ext);
     const key = buildApplicationMediaKey(schoolId, scopeId, ext);
@@ -156,6 +163,10 @@ export default async function (req: Request): Promise<Response> {
         { error: 'Could not save file to cloud storage. Please try again.' },
         { status: 502 }
       );
+    }
+
+    if (schoolId) {
+      await recordSchoolStorageDelta(base44.asServiceRole, schoolId, bytes.length);
     }
 
     return Response.json(
