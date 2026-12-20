@@ -42,7 +42,7 @@ Deno.serve(async (req) => {
       if (!school_id || !plan) {
         return Response.json({ error: 'school_id and plan are required for activate' }, { status: 400 });
       }
-      if (!['basic', 'pro'].includes(plan)) {
+      if (!['basic', 'pro', 'max'].includes(plan)) {
         return Response.json({ error: 'Invalid plan' }, { status: 400 });
       }
 
