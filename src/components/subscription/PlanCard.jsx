@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Lock, Crown, Sparkles, ArrowRight, ChevronDown, ChevronUp } from "@/lib/icons";
+import Icon from "@/components/ui/icon";
 import {
   PLANS,
   PLAN_ORDER,
@@ -8,6 +8,10 @@ import {
   FEATURE_GROUPS,
   formatLimitValue,
 } from "@/lib/subscriptionConfig";
+
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
 
 const DISPLAY_LIMIT_KEYS = [
   "students",
@@ -20,10 +24,22 @@ const DISPLAY_LIMIT_KEYS = [
   "auditLogRetentionDays",
 ];
 
-const PLAN_BADGES = {
-  basic: null,
-  pro: { label: "RECOMMENDED", icon: Sparkles, cls: "bg-[#0A52D4] text-white" },
-  max: { label: "FLAGSHIP", icon: Crown, cls: "bg-[#191B23] text-white dark:bg-[#B4C5FF] dark:text-[#002D7E]" },
+const QUICK_HIGHLIGHTS = {
+  basic: [
+    "Up to 200 students, 15 staff & 1 sub-admin",
+    "1GB R2 storage & 150 monthly AI credits",
+    "Attendance, grades, fees & parent/teacher portals",
+  ],
+  pro: [
+    "Up to 800 students, 60 staff & 3 sub-admins",
+    "10GB storage, 500 AI credits/mo & Web Push alerts",
+    "Clean PDFs, geofence clock-in, timetable & HR careers",
+  ],
+  max: [
+    "Unlimited students & staff · 10 sub-admins",
+    "50GB storage & 1,500 monthly AI credits",
+    "Bulk term PDFs, substitutions, embeds & CSV exports",
+  ],
 };
 
 export default function PlanCard({
@@ -32,9 +48,8 @@ export default function PlanCard({
   status,
   billingMode = "monthly",
   onSelect,
-  index = 0,
 }) {
-  const [showAllFeatures, setShowAllFeatures] = useState(false);
+  const [expanded, setExpanded] = useState(false);
   const plan = PLANS[planId];
   if (!plan) return null;
 
@@ -42,225 +57,224 @@ export default function PlanCard({
   const isPro = planId === "pro";
   const isMax = planId === "max";
   const price = plan.price?.[billingMode] ?? plan.price?.monthly ?? 0;
-  const badge = PLAN_BADGES[planId];
-  const BadgeIcon = badge?.icon;
 
   const currentIdx = PLAN_ORDER.indexOf(currentPlan);
   const targetIdx = PLAN_ORDER.indexOf(planId);
+  const isUpgrade =
+    (status === "active" && currentIdx >= 0 && targetIdx > currentIdx) ||
+    (!isCurrent && status !== "active" && (isPro || isMax));
+  const isSwitchDown = status === "active" && currentIdx >= 0 && targetIdx < currentIdx;
 
-  let ctaLabel = "Start a two weeks free trial";
+  let ctaLabel = `Start ${plan.name} trial`;
   if (isCurrent && status === "active") {
-    ctaLabel = "Renew plan";
-  } else if (status === "active" && currentIdx >= 0 && targetIdx > currentIdx) {
+    ctaLabel = "Active plan · Renew";
+  } else if (isCurrent && status === "trial") {
+    ctaLabel = `Activate ${plan.name}`;
+  } else if (isUpgrade) {
     ctaLabel = `Upgrade to ${plan.name}`;
-  } else if (status === "active" && currentIdx >= 0 && targetIdx < currentIdx) {
+  } else if (isSwitchDown) {
     ctaLabel = `Switch to ${plan.name}`;
   }
 
+  const highlights = QUICK_HIGHLIGHTS[planId] || [];
+  const totalFeatureCount = FEATURE_GROUPS.reduce((sum, g) => sum + g.keys.length, 0);
   const includedCount = FEATURE_GROUPS.reduce(
     (sum, g) => sum + g.keys.filter((k) => plan.features?.[k]).length,
     0
   );
-  const totalCount = FEATURE_GROUPS.reduce((sum, g) => sum + g.keys.length, 0);
 
-  const visibleGroups = showAllFeatures ? FEATURE_GROUPS : FEATURE_GROUPS.slice(0, 2);
+  // Match Stitch button variants:
+  // 1) Current active plan -> secondary container (#DBE1FF / #1B2E5F) with Royal Blue border
+  // 2) Upgrade -> solid Royal Blue (#0A52D4)
+  // 3) Switch / lower -> low surface container (#F3F3FE) with hairline outline
+  const ctaClass =
+    isCurrent && status === "active"
+      ? "w-full py-2.5 px-3 border border-[#0A52D4] bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] hover:bg-[#C7D3FF] dark:hover:bg-[#3F528C] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100"
+      : isUpgrade || (isCurrent && status === "trial")
+      ? "w-full py-2.5 px-3 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100"
+      : "w-full py-2.5 px-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] hover:bg-[#EDEDF8] dark:hover:bg-[#282A32] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100";
 
   return (
     <div
-      style={{ animationDelay: `${index * 60}ms` }}
-      className={`relative flex flex-col border bg-white dark:bg-[#1D1F27] rounded-none transition-colors ${
-        isPro
-          ? "border-[#0A52D4] ring-1 ring-[#0A52D4] shadow-sm"
-          : isMax
-          ? "border-[#191B23] dark:border-[#B4C5FF]/60"
-          : "border-[#C3C6D7] dark:border-[#434654]"
-      } ${isCurrent ? "ring-2 ring-emerald-600 ring-offset-2 dark:ring-offset-[#11131B]" : ""}`}
+      style={FONT_BODY}
+      className={`p-3.5 sm:p-4 flex flex-col gap-3 rounded-none transition-colors ${
+        isCurrent
+          ? "border-2 border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23]"
+          : "border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27]"
+      }`}
     >
-      {/* Top Tier Badge Strip */}
-      {badge && (
-        <div
-          className={`px-3 py-1 text-[10px] font-bold tracking-[0.8px] uppercase flex items-center justify-center gap-1.5 ${badge.cls}`}
-        >
-          {BadgeIcon && <BadgeIcon className="h-3 w-3" />}
-          <span>{badge.label}</span>
+      {/* Top Row: Plan Title + Tagline (left) | Price + Unit (right) */}
+      <div className="flex items-start justify-between gap-2.5">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <p
+              style={FONT_HEADLINE}
+              className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED]"
+            >
+              {plan.name}
+            </p>
+            {isCurrent && (
+              <span className="px-1.5 py-0.5 bg-[#0A52D4] text-white text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none">
+                {status === "trial" ? "Trial" : "Current"}
+              </span>
+            )}
+            {!isCurrent && plan.recommended && (
+              <span className="px-1.5 py-0.5 bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none">
+                Recommended
+              </span>
+            )}
+            {!isCurrent && isMax && (
+              <span className="px-1.5 py-0.5 bg-[#191B23] dark:bg-[#E1E2ED] text-white dark:text-[#11131B] text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none">
+                Flagship
+              </span>
+            )}
+          </div>
+          <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+            {plan.tagline}
+          </p>
+        </div>
+
+        <div className="text-right shrink-0">
+          <span
+            style={FONT_MONO}
+            className={`text-[14px] leading-[18px] font-semibold tabular-nums ${
+              isCurrent
+                ? "text-[#0A52D4] dark:text-[#B4C5FF]"
+                : "text-[#191B23] dark:text-[#E1E2ED]"
+            }`}
+          >
+            {plan.currency}
+            {Number(price).toLocaleString("en-NG")}
+          </span>
+          <span className="block text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+            / {billingMode === "annual" ? "year" : "month"}
+          </span>
+        </div>
+      </div>
+
+      {/* Stitch-style concise checkmark highlights */}
+      <ul className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 flex flex-col gap-1.5">
+        {highlights.map((item) => (
+          <li key={item} className="flex items-start gap-2">
+            <Icon
+              name="check"
+              className="text-[#15803D] dark:text-emerald-400 shrink-0 mt-0.5"
+              style={{ fontSize: "16px" }}
+            />
+            <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED]">
+              {item}
+            </span>
+          </li>
+        ))}
+      </ul>
+
+      {/* Expandable full limits & features comparison */}
+      {expanded && (
+        <div className="border-t border-[#C3C6D7] dark:border-[#434654] pt-3 space-y-3">
+          <div>
+            <p className="text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] mb-1.5">
+              CAPACITY LIMITS
+            </p>
+            <dl className="space-y-1">
+              {DISPLAY_LIMIT_KEYS.map((key) => {
+                if (!(key in (plan.limits || {}))) return null;
+                const rawVal = plan.limits[key];
+                const display =
+                  key === "aiQuestionsMax"
+                    ? `Up to ${rawVal}`
+                    : key === "jobBoardListings" && rawVal === 0
+                    ? "—"
+                    : formatLimitValue(key, rawVal);
+                return (
+                  <div key={key} className="flex items-center justify-between gap-2 text-[12px]">
+                    <dt className="text-[#434654] dark:text-[#C3C6D7]">
+                      {LIMIT_LABELS[key] || key}
+                    </dt>
+                    <dd
+                      style={FONT_MONO}
+                      className={`text-[12px] font-semibold tabular-nums ${
+                        rawVal === null
+                          ? "text-[#0A52D4] dark:text-[#B4C5FF]"
+                          : "text-[#191B23] dark:text-[#E1E2ED]"
+                      }`}
+                    >
+                      {display}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+          </div>
+
+          <div className="space-y-2.5 border-t border-[#C3C6D7]/70 dark:border-[#434654]/70 pt-2.5">
+            <div className="flex items-center justify-between">
+              <p className="text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                INCLUDED FEATURES
+              </p>
+              <span
+                style={FONT_MONO}
+                className="text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] tabular-nums"
+              >
+                {includedCount}/{totalFeatureCount}
+              </span>
+            </div>
+            {FEATURE_GROUPS.map((group) => (
+              <div key={group.id}>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#737686] dark:text-[#8D90A0] mb-1">
+                  {group.label}
+                </p>
+                <ul className="space-y-1">
+                  {group.keys.map((key) => {
+                    const allowed = Boolean(plan.features?.[key]);
+                    return (
+                      <li key={key} className="flex items-start gap-2 text-[12px] leading-[16px]">
+                        <Icon
+                          name={allowed ? "check" : "lock"}
+                          className={
+                            allowed
+                              ? "text-[#15803D] dark:text-emerald-400 shrink-0 mt-0.5"
+                              : "text-[#737686]/70 shrink-0 mt-0.5"
+                          }
+                          style={{ fontSize: "14px" }}
+                        />
+                        <span
+                          className={
+                            allowed
+                              ? "text-[#191B23] dark:text-[#E1E2ED]"
+                              : "text-[#737686] dark:text-[#8D90A0] line-through decoration-[#737686]/40"
+                          }
+                        >
+                          {FEATURE_LABELS[key] || key}
+                        </span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
-      <div className="p-5 sm:p-6 flex flex-col flex-1">
-        {/* Plan header */}
-        <div className="flex items-start justify-between gap-2 mb-3">
-          <div>
-            <h3
-              style={{ fontFamily: "'Red Hat Text', sans-serif" }}
-              className="text-xl font-bold tracking-[-0.2px] text-[#191B23] dark:text-[#E1E2ED]"
-            >
-              {plan.name}
-            </h3>
-            {plan.tagline && (
-              <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-0.5 leading-snug">
-                {plan.tagline}
-              </p>
-            )}
-          </div>
-          {isCurrent && (
-            <span className="shrink-0 px-2 py-0.5 bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/60 dark:text-emerald-300 text-[10px] font-bold uppercase tracking-[0.5px] rounded-none">
-              Current
-            </span>
-          )}
-        </div>
-
-        {/* Price */}
-        <div className="mb-5 pb-5 border-b border-[#C3C6D7] dark:border-[#434654]">
-          <div className="flex items-baseline gap-1">
-            <span
-              style={{ fontFamily: "'Spline Sans Mono', monospace" }}
-              className="text-[28px] leading-none font-bold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
-            >
-              {plan.currency}
-              {Number(price).toLocaleString("en-NG")}
-            </span>
-            <span className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
-              /{billingMode === "annual" ? "year" : "month"}
-            </span>
-          </div>
-          {billingMode === "annual" && plan.price?.monthly && (
-            <p className="text-[11px] text-[#15803D] dark:text-emerald-400 font-medium mt-1 tabular-nums">
-              Equivalent to {plan.currency}
-              {Math.round(price / 12).toLocaleString("en-NG")}/mo — save{" "}
-              {plan.currency}
-              {(plan.price.monthly * 12 - price).toLocaleString("en-NG")}/yr
-            </p>
-          )}
-        </div>
-
-        {/* CTA Button (above dense specs for instant conversion on mobile) */}
+      {/* Subtle expand/collapse link + Stitch full-width action button */}
+      <div className="mt-auto flex flex-col gap-2">
         <button
           type="button"
-          onClick={() => onSelect?.(planId)}
-          className={`w-full h-11 mb-5 px-4 flex items-center justify-center gap-2 text-[13px] font-bold uppercase tracking-[0.4px] rounded-none transition-colors ${
-            isCurrent && status === "active"
-              ? "bg-[#E7E7F2] dark:bg-[#2A2D38] text-[#191B23] dark:text-[#E1E2ED] border border-[#C3C6D7] dark:border-[#434654] hover:bg-[#DBE1FF]/60"
-              : isPro
-              ? "bg-[#0A52D4] hover:bg-[#003CA4] text-white"
-              : isMax
-              ? "bg-[#191B23] hover:bg-[#2B2F3C] text-white dark:bg-[#B4C5FF] dark:text-[#002D7E] dark:hover:bg-[#DBE1FF]"
-              : "bg-white dark:bg-[#191B23] hover:bg-[#F3F3FE] dark:hover:bg-[#2A2D38] text-[#0A52D4] dark:text-[#B4C5FF] border border-[#0A52D4] dark:border-[#B4C5FF]"
-          }`}
+          onClick={() => setExpanded((v) => !v)}
+          className="inline-flex items-center justify-center gap-1 py-1 text-[11px] leading-[14px] tracking-[0.5px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
         >
-          <span>{ctaLabel}</span>
-          <ArrowRight className="h-4 w-4" />
+          <span>
+            {expanded ? "Hide full specs" : `View all limits & features (${includedCount}/${totalFeatureCount})`}
+          </span>
+          <Icon
+            name={expanded ? "expand_less" : "expand_more"}
+            style={{ fontSize: "16px" }}
+          />
         </button>
 
-        {/* Plan Limits */}
-        <div className="mb-5 pb-5 border-b border-[#C3C6D7] dark:border-[#434654]">
-          <p className="text-[10px] font-bold uppercase tracking-[0.7px] text-[#434654] dark:text-[#C3C6D7] mb-2.5">
-            Included Capacity
-          </p>
-          <dl className="space-y-1.5">
-            {DISPLAY_LIMIT_KEYS.map((key) => {
-              if (!(key in (plan.limits || {}))) return null;
-              const rawVal = plan.limits[key];
-              const display =
-                key === "aiQuestionsMax"
-                  ? `Up to ${rawVal}`
-                  : key === "jobBoardListings" && rawVal === 0
-                  ? "—"
-                  : formatLimitValue(key, rawVal);
-              return (
-                <div key={key} className="flex items-center justify-between gap-2 text-[12px]">
-                  <dt className="text-[#434654] dark:text-[#C3C6D7]">
-                    {LIMIT_LABELS[key] || key}
-                  </dt>
-                  <dd
-                    style={{ fontFamily: "'Spline Sans Mono', monospace" }}
-                    className={`font-semibold tabular-nums ${
-                      display === "—"
-                        ? "text-muted-foreground"
-                        : rawVal === null
-                        ? "text-[#0A52D4] dark:text-[#B4C5FF]"
-                        : "text-[#191B23] dark:text-[#E1E2ED]"
-                    }`}
-                  >
-                    {display}
-                  </dd>
-                </div>
-              );
-            })}
-          </dl>
-        </div>
-
-        {/* Grouped Features */}
-        <div className="flex-1 space-y-4">
-          <div className="flex items-center justify-between">
-            <p className="text-[10px] font-bold uppercase tracking-[0.7px] text-[#434654] dark:text-[#C3C6D7]">
-              Feature Access
-            </p>
-            <span
-              style={{ fontFamily: "'Spline Sans Mono', monospace" }}
-              className="text-[10px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] tabular-nums"
-            >
-              {includedCount}/{totalCount}
-            </span>
-          </div>
-
-          {visibleGroups.map((group) => (
-            <div key={group.id}>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-muted-foreground mb-1.5">
-                {group.label}
-              </p>
-              <ul className="space-y-1.5">
-                {group.keys.map((key) => {
-                  const allowed = Boolean(plan.features?.[key]);
-                  return (
-                    <li key={key} className="flex items-start gap-2 text-[12px] leading-snug">
-                      {allowed ? (
-                        <Check
-                          className={`h-3.5 w-3.5 mt-0.5 shrink-0 ${
-                            isPro
-                              ? "text-[#0A52D4] dark:text-[#B4C5FF]"
-                              : "text-emerald-600 dark:text-emerald-400"
-                          }`}
-                        />
-                      ) : (
-                        <Lock className="h-3.5 w-3.5 mt-0.5 shrink-0 text-muted-foreground/60" />
-                      )}
-                      <span
-                        className={
-                          allowed
-                            ? "text-[#191B23] dark:text-[#E1E2ED]"
-                            : "text-muted-foreground/75 line-through decoration-muted-foreground/30"
-                        }
-                      >
-                        {FEATURE_LABELS[key] || key}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        {/* Toggle Full Feature List */}
-        {FEATURE_GROUPS.length > 2 && (
-          <button
-            type="button"
-            onClick={() => setShowAllFeatures((v) => !v)}
-            className="mt-4 pt-3 border-t border-[#C3C6D7] dark:border-[#434654] w-full flex items-center justify-center gap-1 text-[11px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
-          >
-            {showAllFeatures ? (
-              <>
-                <span>Show fewer features</span>
-                <ChevronUp className="h-3.5 w-3.5" />
-              </>
-            ) : (
-              <>
-                <span>Compare all {totalCount} features</span>
-                <ChevronDown className="h-3.5 w-3.5" />
-              </>
-            )}
-          </button>
-        )}
+        <button type="button" onClick={() => onSelect?.(planId)} className={ctaClass}>
+          {ctaLabel}
+        </button>
       </div>
     </div>
   );
