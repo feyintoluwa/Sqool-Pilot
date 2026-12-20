@@ -8,10 +8,10 @@ import { useTheme } from "@/lib/ThemeContext";
 import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
-import { hasPermission, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
+import { hasPermission, isSchoolAdministrator, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
-const ROOT_PATHS = new Set(["/admin", "/teacher", "/parent", "/platform"]);
+const EXACT_PATHS = new Set(["/admin", "/admin/hr", "/teacher", "/parent", "/platform"]);
 
 function getInitials(name, fallback = "SP") {
   const words = (name || "").trim().split(/\s+/).filter(Boolean);
@@ -26,9 +26,20 @@ const roleNavSections = {
       section: "School",
       items: [
         { label: "Dashboard", icon: "dashboard", path: "/admin" },
-        { label: "Teachers", icon: "group", path: "/admin/teachers", perm: "can_manage_teachers" },
         { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
+        { label: "Teachers", icon: "group", path: "/admin/teachers", perm: "can_manage_teachers" },
         { label: "Classes", icon: "meeting_room", path: "/admin/classes", perm: "can_manage_students" },
+      ],
+    },
+    {
+      section: "Academics",
+      items: [
+        { label: "Student Attendance", icon: "fact_check", path: "/admin/attendance", perm: "can_manage_students" },
+        { label: "Grades & Results", icon: "grade", path: "/admin/grades", perm: "can_manage_reports" },
+        { label: "Report Card Settings", icon: "description", path: "/admin/report-card-settings", perm: "can_manage_reports" },
+        { label: "Departments & Subjects", icon: "menu_book", path: "/admin/subjects", perm: "can_manage_teachers" },
+        { label: "Academic Years", icon: "calendar_today", path: "/admin/academic-years", perm: "can_manage_reports" },
+        { label: "School Calendar", icon: "event_note", path: "/admin/calendar" },
       ],
     },
     {
@@ -36,47 +47,42 @@ const roleNavSections = {
       items: [
         { label: "Hiring & Onboarding", icon: "work", path: "/admin/hr", perm: "can_manage_teachers" },
         { label: "Staff Records & Credentials", icon: "badge", path: "/admin/hr/staff-records", perm: "can_manage_teachers" },
-        { label: "Timetable Management", icon: "calendar_view_week", path: "/admin/hr/timetable", perm: "can_manage_teachers" },
+        { label: "Staff Attendance", icon: "schedule", path: "/admin/teacher-attendance", perm: "can_manage_teachers" },
         { label: "Staff Attendance Setup", icon: "tune", path: "/admin/teacher-attendance-config", perm: "can_manage_teachers" },
+        { label: "Timetable Management", icon: "calendar_view_week", path: "/admin/hr/timetable", perm: "can_manage_teachers" },
+        { label: "Teacher Invite Codes", icon: "vpn_key", path: "/admin/invite-codes", perm: "can_manage_teachers" },
       ],
     },
     {
-      section: "Academics",
-      items: [
-        { label: "Student Attendance", icon: "fact_check", path: "/admin/attendance", perm: "can_manage_students" },
-        { label: "Teacher Attendance", icon: "schedule", path: "/admin/teacher-attendance", perm: "can_manage_teachers" },
-        { label: "Grades", icon: "grade", path: "/admin/grades", perm: "can_manage_reports" },
-        { label: "Academic Years", icon: "calendar_today", path: "/admin/academic-years", perm: "can_manage_reports" },
-        { label: "Departments & Subjects", icon: "menu_book", path: "/admin/subjects", perm: "can_manage_teachers" },
-        { label: "School Calendar", icon: "event_note", path: "/admin/calendar" },
-      ],
-    },
-    {
-      section: "Finance",
+      section: "Fees & Finance",
       items: [
         { label: "Fee Structure", icon: "account_balance_wallet", path: "/admin/fee-structure", perm: "can_manage_fees" },
         { label: "Fee Records", icon: "receipt_long", path: "/admin/fee-records", perm: "can_manage_fees" },
-        { label: "Subscription", icon: "credit_card", path: "/admin/subscription", ownerOnly: true },
-        { label: "AI Usage & Credits", icon: "auto_awesome", path: "/admin/ai-usage" },
       ],
     },
     {
       section: "Communication",
       items: [
+        { label: "Alerts", icon: "notifications", path: "/admin/alerts" },
         { label: "Notices", icon: "campaign", path: "/admin/notices" },
         { label: "Parent Links", icon: "link", path: "/admin/parent-links", perm: "can_manage_parents" },
+      ],
+    },
+    {
+      section: "Billing & AI",
+      items: [
+        { label: "Subscription", icon: "credit_card", path: "/admin/subscription", ownerOnly: true },
+        { label: "AI Usage & Credits", icon: "auto_awesome", path: "/admin/ai-usage" },
+        { label: "Refer a School", icon: "person_add", path: "/admin/refer" },
       ],
     },
     {
       section: "System",
       items: [
         { label: "Admin Management", icon: "admin_panel_settings", path: "/admin/admin-management", perm: "can_manage_admins" },
-        { label: "Invite Codes", icon: "vpn_key", path: "/admin/invite-codes", perm: "can_manage_teachers" },
-        { label: "School Archive", icon: "inventory_2", path: "/admin/archive" },
+        { label: "School Archive", icon: "inventory_2", path: "/admin/archive", schoolAdminOnly: true },
         { label: "Recycle Bin", icon: "delete_sweep", path: "/admin/recycle-bin", perm: "can_delete_records" },
-        { label: "Refer a School", icon: "person_add", path: "/admin/refer" },
-        { label: "Settings", icon: "tune", path: "/admin/settings" },
-        { label: "School Report Card Settings", icon: "description", path: "/admin/report-card-settings" },
+        { label: "Settings", icon: "settings", path: "/admin/settings" },
       ],
     },
   ],
@@ -192,6 +198,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
       items: section.items.filter((item) => {
         if (item.platformOnly && context?.account_type !== "platform_admin") return false;
         if (item.ownerOnly && context?.role !== "owner") return false;
+        if (item.schoolAdminOnly && !isSchoolAdministrator(context)) return false;
         if (item.perm && !hasPermission(context, item.perm)) return false;
         return true;
       }),
@@ -205,12 +212,14 @@ export default function Sidebar({ role, isOpen, onToggle }) {
       items: [
         { label: "My Class", icon: "meeting_room", path: "/teacher/class" },
         { label: "My Attendance", icon: "schedule", path: "/teacher/my-attendance" },
+        { label: "My Timetable", icon: "calendar_view_week", path: "/teacher/timetable" },
         { label: "My Grades", icon: "grade", path: "/teacher/grades" },
+        { label: "AI Teaching Assistant", icon: "auto_awesome", path: "/teacher/ai-assistant" },
       ],
     });
   }
 
-  const { countByType, markRead } = useNotifications();
+  const { countByType, totalUnread, markRead } = useNotifications();
   const { count: pendingPhotoCount } = usePendingPhotoApprovals(role === "admin");
 
   const schoolInitials = getInitials(schoolName, "SP");
@@ -285,12 +294,17 @@ export default function Sidebar({ role, isOpen, onToggle }) {
               </div>
               <ul className="flex flex-col">
                 {section.items.map((item) => {
-                  const isActive = ROOT_PATHS.has(item.path)
+                  const isActive = EXACT_PATHS.has(item.path)
                     ? location.pathname === item.path
                     : location.pathname === item.path ||
                       location.pathname.startsWith(`${item.path}/`);
                   const notifType = pathToNotifType[item.path];
-                  const unread = notifType ? countByType[notifType] || 0 : 0;
+                  const unread =
+                    item.path === "/admin/alerts"
+                      ? totalUnread || 0
+                      : notifType
+                        ? countByType[notifType] || 0
+                        : 0;
                   const photoBadge =
                     item.path === "/admin/teacher-attendance" ? pendingPhotoCount : 0;
                   const totalBadge = unread + photoBadge;
