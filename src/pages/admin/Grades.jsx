@@ -45,6 +45,8 @@ import {
 import StudentReportCardButton from "@/components/grades/StudentReportCardButton";
 import StudentGradeEditor from "@/components/grades/StudentGradeEditor";
 import StudentSubjectEnrollmentModal from "@/components/students/StudentSubjectEnrollmentModal";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
+import { canUseFeature } from "@/lib/subscriptionConfig";
 import { toast } from "sonner";
 
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
@@ -82,9 +84,16 @@ export default function AdminGrades() {
   const [editStudent, setEditStudent] = useState(null);
   const [enrollModalStudent, setEnrollModalStudent] = useState(null);
   const [bulkPdfProgress, setBulkPdfProgress] = useState(null); // { done, total } | null
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
   const qc = useQueryClient();
 
+  const canBulkPdf = canUseFeature(subscription, "reportCardBulkExport");
+
   const handleBulkExportPdf = async () => {
+    if (!canBulkPdf) {
+      setUpgradeFeature("reportCardBulkExport");
+      return;
+    }
     if (!school?.id || selectedClass === "all" || bulkPdfProgress) return;
     const targetIds = searchedStudents.filter((sid) => {
       const st = studentStatusMap.get(sid)?.student || studentById.get(sid);
@@ -1305,7 +1314,7 @@ export default function AdminGrades() {
                       disabled={Boolean(bulkPdfProgress)}
                       className="inline-flex items-center gap-1.5 px-3 h-8 border border-[#0A52D4] text-[#0A52D4] dark:text-[#B4C5FF] dark:border-[#B4C5FF] hover:bg-[#DBE1FF]/30 disabled:opacity-60 text-[11px] font-semibold uppercase tracking-[0.4px] rounded-none"
                     >
-                      <Icon name="picture_as_pdf" style={{ fontSize: "15px" }} />
+                      <Icon name={canBulkPdf ? "picture_as_pdf" : "lock"} style={{ fontSize: "15px" }} />
                       <span>
                         {bulkPdfProgress
                           ? `Exporting ${bulkPdfProgress.done}/${bulkPdfProgress.total}…`
@@ -1557,6 +1566,13 @@ export default function AdminGrades() {
         academicYears={academicYears}
         defaultAcademicYearId={academicYearId}
         defaultTerm={termFilter}
+      />
+
+      <UpgradeModal
+        open={Boolean(upgradeFeature)}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature || "reportCardBulkExport"}
+        currentPlan={subscription?.current_plan}
       />
       </div>
     </PullToRefresh>
