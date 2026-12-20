@@ -253,3 +253,66 @@ export async function requireSchoolLimit(
     { status: 403 }
   );
 }
+
+const BYTES_PER_GB = 1024 * 1024 * 1024;
+
+/**
+ * Checks whether uploading `incomingBytes` would exceed the school's plan storageGB quota.
+ * Returns null if within quota, or a 403 Response if storage quota would be exceeded.
+ */
+export async function requireSchoolStorageQuota(
+  svc: any,
+  schoolId: string,
+  incomingBytes: number
+): Promise<Response | null> {
+  if (!schoolId || incomingBytes <= 0) return null;
+  const [subscription, schools] = await Promise.all([
+    getSchoolSubscription(svc, schoolId),
+    svc.entities.School.filter({ id: schoolId }).catch(() => []),
+  ]);
+  const school = asList(schools)[0] || null;
+  const usedBytes = Math.max(0, Number(school?.storage_used_bytes) || 0);
+  const limitGB = getSchoolPlanLimit(subscription, 'storageGB');
+  if (limitGB === null) return null; // Unlimited
+  const effectiveGB = limitGB > 0 ? limitGB : 1; // Safe floor for basic
+  const limitBytes = effectiveGB * BYTES_PER_GB;
+
+  if (usedBytes + incomingBytes <= limitBytes) return null;
+
+  const planId = resolvePlanId(subscription);
+  const planName = planId.charAt(0).toUpperCase() + planId.slice(1);
+  const nextPlan = planId === 'basic' ? 'Pro' : planId === 'pro' ? 'Max' : null;
+  const usedMB = Math.round(usedBytes / (1024 * 1024));
+  return Response.json(
+    {
+      error: `School file storage limit reached (${usedMB} MB used of ${effectiveGB} GB on ${planName} plan).${nextPlan ? ` Upgrade to ${nextPlan} for more storage.` : ''}`,
+      code: 'limit_reached',
+      limit_key: 'storageGB',
+      limit_gb: effectiveGB,
+      used_bytes: usedBytes,
+      current_plan: planId,
+    },
+    { status: 403 }
+  );
+}
+
+/**
+ * Best-effort update to School.storage_used_bytes after an R2 upload (+bytes) or delete (-bytes).
+ */
+export async function recordSchoolStorageDelta(
+  svc: any,
+  schoolId: string,
+  deltaBytes: number
+): Promise<void> {
+  if (!schoolId || !Number.isFinite(deltaBytes) || deltaBytes === 0) return;
+  try {
+    const schools = asList(await svc.entities.School.filter({ id: schoolId }).catch(() => []));
+    const school = schools[0];
+    if (!school?.id) return;
+    const prev = Math.max(0, Number(school.storage_used_bytes) || 0);
+    const next = Math.max(0, Math.round(prev + deltaBytes));
+    await svc.entities.School.update(school.id, { storage_used_bytes: next });
+  } catch {
+    // Non-fatal: never block a completed upload if metering update fails
+  }
+}
