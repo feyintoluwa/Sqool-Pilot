@@ -4,6 +4,8 @@ import BackLink from "@/components/shared/BackLink";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -56,6 +58,9 @@ function linkMethodLabel(link) {
 
 export default function ParentLinks() {
   const { school } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const canParentInviteCodes = canUse("parentInviteCodesAutoMatch");
+  const [showInviteUpgrade, setShowInviteUpgrade] = useState(false);
   const { user } = useAuth();
   const qc = useQueryClient();
 
@@ -503,12 +508,16 @@ export default function ParentLinks() {
               <button
                 type="button"
                 onClick={() => {
+                  if (!canParentInviteCodes) {
+                    setShowInviteUpgrade(true);
+                    return;
+                  }
                   setGeneratedInvites([]);
                   setShowInviteDialog(true);
                 }}
                 className="w-full inline-flex items-center justify-center gap-2 px-3 py-2.5 border border-[#0A52D4] bg-white dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#D9E2FF]/35 dark:hover:bg-[#0A52D4]/15 transition-colors duration-100"
               >
-                <MatIcon name="vpn_key" style={{ fontSize: "18px" }} />
+                <MatIcon name={canParentInviteCodes ? "vpn_key" : "lock"} style={{ fontSize: "18px" }} />
                 <span>Generate invite codes</span>
               </button>
             </div>
@@ -1173,6 +1182,12 @@ export default function ParentLinks() {
           </DialogContent>
         </Dialog>
       </div>
+      <UpgradeModal
+        open={showInviteUpgrade}
+        onClose={() => setShowInviteUpgrade(false)}
+        featureKey="parentInviteCodesAutoMatch"
+        currentPlan={subscription?.current_plan}
+      />
     </PullToRefresh>
   );
 }
