@@ -4,8 +4,11 @@
 
 @layer base {
   :root {
-    --font-inter: 'IBM Plex Sans', sans-serif;
-    --font-mono: 'IBM Plex Mono', monospace;
+    --font-display: 'Red Hat Text', sans-serif;
+    --font-headline: 'Red Hat Text', sans-serif;
+    --font-body: 'Instrument Sans', sans-serif;
+    --font-inter: 'Instrument Sans', sans-serif;
+    --font-mono: 'Spline Sans Mono', monospace;
     /* Matches <meta name="theme-color"> and the manifest exactly (#F4F7FC), so the
        canvas, the safe-area backdrop and the phone chrome are the same colour. */
     --background: 218 57% 97%;
@@ -144,13 +147,23 @@
     color-scheme: dark;
   }
   body {
-    @apply bg-background text-foreground font-inter;
+    @apply bg-background text-foreground;
+    font-family: var(--font-body);
     height: 100%;
     min-height: -webkit-fill-available;
     min-height: 100dvh;
     overflow-x: hidden;
     overscroll-behavior-y: none;
     -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3, h4, h5, h6 {
+    font-family: var(--font-headline);
+  }
+  code, pre, kbd, samp {
+    font-family: var(--font-mono);
+  }
+  button, input, select, textarea {
+    font-family: inherit;
   }
   #root {
     height: 100%;
