@@ -19,11 +19,11 @@ const FAQS = [
   },
   {
     q: "How does staff clock-in work?",
-    a: "Staff clock in from a phone within a set distance of the school, and the capture is checked against the reference photo the school approved before it is accepted. If verification does not pass, a school administrator can review and approve the entry. Geofenced clock-in is part of the Pro plan.",
+    a: "Staff clock in from a phone within a set distance of the school, with optional per-level schedules for Primary and Secondary, and the capture is checked against the school-approved reference photo. If verification does not pass, a school administrator can review and approve the entry. Geofenced and face-verified clock-in are included on Pro and Max.",
   },
   {
     q: "Can schools manage results and report cards with Sqool Pilot?",
-    a: "Yes. Teachers enter CA and exam scores once, grades are computed from the school's grading scale, and report cards are generated with the teacher's comment. Report card PDF export is part of the Pro plan.",
+    a: "Yes. Teachers enter CA and exam scores once, grades are computed from the school's grading scale, and report cards are generated with automated teacher comment suggestions you can customize. Clean single-student PDF export is included on Pro, and bulk term report card PDF export is included on Max.",
   },
   {
     q: "How does Sqool Pilot handle school fees?",
@@ -35,11 +35,11 @@ const FAQS = [
   },
   {
     q: "Does Sqool Pilot cover staff records and recruitment?",
-    a: "Yes. Staff records hold employment details, documents, credentials and an onboarding checklist. For recruitment, a school can publish vacancies to a public job board and its own careers page, then move applicants through shortlisting, interview and hiring.",
+    a: "Yes. Staff records hold employment details, documents, credentials and an onboarding checklist. On Pro and Max, schools get a public careers page, applicant pipeline, and 1-click hiring; Max also unlocks the embeddable website careers widget and unlimited Sqool Pilot job board listings.",
   },
   {
     q: "How much does Sqool Pilot cost?",
-    a: "₦8,000 a month on Basic, for up to 200 students, 15 staff accounts, 1 sub-admin account and 0.5GB of storage. ₦20,000 a month on Pro, for up to 800 students, 60 staff accounts, 2 sub-admin accounts and 5GB of storage. It is a flat monthly price, not per student.",
+    a: "₦8,000/month on Basic (up to 200 students, 15 staff, 1 sub-admin, 1GB storage, 150 AI credits/mo). ₦20,000/month on Pro (up to 800 students, 60 staff, 3 sub-admins, 10GB storage, 500 AI credits/mo). ₦45,000/month on Max (unlimited students and staff, 10 sub-admins, 50GB storage, 1,500 AI credits/mo). Annual billing saves ~21%, and every plan is a flat school price—not per student.",
   },
   {
     q: "Does Sqool Pilot work on a phone?",
