@@ -42,7 +42,7 @@ export default async function (req: Request): Promise<Response> {
 
     // Subscription-based filters resolve to a set of school ids first.
     const subscriptionQuery = {};
-    if (plan === 'basic' || plan === 'pro') subscriptionQuery.current_plan = plan;
+    if (['basic', 'pro', 'max'].includes(plan)) subscriptionQuery.current_plan = plan;
     if (STATUS_TO_SUBSCRIPTION[status]) subscriptionQuery.subscription_status = STATUS_TO_SUBSCRIPTION[status];
 
     let restrictToSchoolIds = null;
