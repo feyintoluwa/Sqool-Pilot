@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Lock, Sparkles, ArrowRight, X, PhoneCall } from "@/lib/icons";
 
-import { PLANS, FEATURE_LABELS, getRequiredPlan } from "@/lib/subscriptionConfig";
+import { PLANS, FEATURE_LABELS, getRequiredPlan, formatLimitValue } from "@/lib/subscriptionConfig";
 import { useNavigate } from "react-router-dom";
 
 /**
@@ -109,11 +109,19 @@ export default function UpgradeModal({ open, onClose, featureKey, currentPlan = 
                   ))}
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />
-                  <span>Up to {requiredPlanInfo.limits.students} students</span>
+                  <span>
+                    {requiredPlanInfo.limits.students == null
+                      ? "Unlimited students"
+                      : `Up to ${formatLimitValue("students", requiredPlanInfo.limits.students)} students`}
+                  </span>
                 </div>
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                   <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />
-                  <span>{requiredPlanInfo.limits.storageGB}GB storage</span>
+                  <span>{formatLimitValue("storageGB", requiredPlanInfo.limits.storageGB)} storage</span>
+                </div>
+                <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                  <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />
+                  <span>{formatLimitValue("aiCreditsMonthly", requiredPlanInfo.limits.aiCreditsMonthly)} AI credits / month</span>
                 </div>
               </div>
             </div>
