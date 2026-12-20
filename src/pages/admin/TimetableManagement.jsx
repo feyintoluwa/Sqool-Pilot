@@ -7,6 +7,8 @@ import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useNotifications } from "@/hooks/useNotifications";
+import { useAuth } from "@/lib/AuthContext";
+import { archiveAndDelete } from "@/lib/recycleBin";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import AppLoader from "@/components/shared/AppLoader";
@@ -37,6 +39,7 @@ export default function TimetableManagement() {
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
   const { school, schoolLoading } = useSchoolContext();
+  const { user } = useAuth();
   const { subscription, canUse } = useSubscription(school?.id);
   const [upgradeFeature, setUpgradeFeature] = useState(null);
   const canAutoTimetable = canUse("autoTimetable");
@@ -312,10 +315,15 @@ export default function TimetableManagement() {
   const handleDeleteVersion = async (ver) => {
     if (!ver) return;
     try {
-      await base44.entities.TimetableVersion.delete(ver.id);
+      if (ver.school_id || school?.id) {
+        await archiveAndDelete("TimetableVersion", { ...ver, school_id: ver.school_id || school.id }, user);
+      } else {
+        await base44.entities.TimetableVersion.delete(ver.id);
+      }
       if (selectedVersionId === ver.id) setSelectedVersionId("");
       qc.invalidateQueries({ queryKey: ["tt-versions", school?.id] });
-      toast.success("Timetable version deleted");
+      qc.invalidateQueries({ queryKey: ["recycle-bin"] });
+      toast.success("Timetable version moved to Recycle Bin");
     } catch {
       toast.error("Could not delete version.");
     }
