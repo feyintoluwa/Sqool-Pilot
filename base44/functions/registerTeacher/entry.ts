@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { requireSchoolLimit } from '../../shared/subscriptionGates.ts';
 
 function isExpired(record: any): boolean {
   if (record?.expires_at) {
@@ -130,6 +131,22 @@ export default async function(req: Request): Promise<Response> {
         { error: 'You are already registered as a teacher in this school', field: 'inviteCode' },
         { status: 400 }
       );
+    }
+
+    // 4b. Enforce school staff account capacity BEFORE consuming the invitation code
+    if (!existing) {
+      const allSchoolTeachers = await base44.asServiceRole.entities.Teacher.filter({ school_id: school.id }).catch(() => []);
+      const activeStaffCount = (Array.isArray(allSchoolTeachers) ? allSchoolTeachers : (allSchoolTeachers as any)?.items || []).filter(
+        (t: any) => !t.is_archived
+      ).length;
+      const staffBlocked = await requireSchoolLimit(
+        base44.asServiceRole,
+        school.id,
+        'staff',
+        activeStaffCount,
+        'Staff accounts'
+      );
+      if (staffBlocked) return staffBlocked;
     }
 
     // 5. Re-verify invitation has not been consumed or revoked concurrently right before consuming
