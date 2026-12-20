@@ -4,7 +4,9 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { isSchoolAdministrator } from "@/lib/authorization/model";
 import AccessDenied from "@/components/admin/AccessDenied";
 import Icon from "@/components/ui/icon";
@@ -43,6 +45,10 @@ function formatArchiveDate(iso) {
 
 export default function SchoolArchive() {
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse } = useSubscription(school?.id);
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
+  const canExportArchive = canUse("schoolArchiveBulkExport");
+  const canRestoreArchive = canUse("schoolArchiveFull");
   const { context } = useAuthorization();
   const outletCtx = useOutletContext() || {};
   const navigate = useNavigate();
@@ -260,10 +266,16 @@ export default function SchoolArchive() {
               <button
                 type="button"
                 disabled={exporting || filteredRecords.length === 0}
-                onClick={handleExportCsv}
+                onClick={() => {
+                  if (!canExportArchive) {
+                    setUpgradeFeature("schoolArchiveBulkExport");
+                    return;
+                  }
+                  handleExportCsv();
+                }}
                 className="inline-flex items-center gap-1.5 px-2.5 h-10 border border-white/40 text-white bg-[#0A52D4] text-[12px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors disabled:opacity-50"
               >
-                <Icon name="download" style={{ fontSize: "18px" }} />
+                <Icon name={canExportArchive ? "download" : "lock"} style={{ fontSize: "18px" }} />
                 <span>{exporting ? "Exporting..." : "Export CSV"}</span>
               </button>
               <button
@@ -724,6 +736,12 @@ export default function SchoolArchive() {
           </div>
         )}
       </div>
+      <UpgradeModal
+        open={Boolean(upgradeFeature)}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature || "schoolArchiveBulkExport"}
+        currentPlan={subscription?.current_plan}
+      />
     </PullToRefresh>
   );
 }
