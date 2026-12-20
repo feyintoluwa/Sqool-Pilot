@@ -20,6 +20,63 @@ function normKey(s: string): string {
     .slice(0, 80);
 }
 
+// Canonical class normalizer so "SS 2", "SS2", "SSS 2", "Primary 5", "Pry 5",
+// and "Basic 5" all share the exact same saved Scheme of Work.
+function normClassKey(s: string): string {
+  const raw = String(s || '').trim().toLowerCase().replace(/[^a-z0-9]/g, '');
+  let m = raw.match(/^(?:sss|ss)(\d)$/);
+  if (m) return `ss${m[1]}`;
+  m = raw.match(/^(?:jss|js)(\d)$/);
+  if (m) return `jss${m[1]}`;
+  m = raw.match(/^(?:primary|pry|basic|p)(\d)$/);
+  if (m) return `primary${m[1]}`;
+  m = raw.match(/^(?:nursery|nur|n)(\d)$/);
+  if (m) return `nursery${m[1]}`;
+  return normKey(s);
+}
+
+function normSubjectKey(s: string): string {
+  const k = normKey(s);
+  const aliases: Record<string, string> = {
+    math: 'mathematics',
+    maths: 'mathematics',
+    'general-mathematics': 'mathematics',
+    eng: 'english-language',
+    english: 'english-language',
+    'english-studies': 'english-language',
+    crk: 'christian-religious-studies',
+    crs: 'christian-religious-studies',
+    irk: 'islamic-religious-studies',
+    irs: 'islamic-religious-studies',
+    agric: 'agricultural-science',
+    'agric-science': 'agricultural-science',
+    econs: 'economics',
+    govt: 'government',
+    lit: 'literature-in-english',
+    'literature': 'literature-in-english',
+    'phe': 'physical-and-health-education',
+    'civic': 'civic-education',
+    'comp': 'computer-studies',
+    'ict': 'computer-studies',
+  };
+  return aliases[k] || k;
+}
+
+function topicsCacheKeys(classLevel: string, subjectName: string, term: string): string[] {
+  const canonical = `topics|${normClassKey(classLevel)}|${normSubjectKey(subjectName)}|${term}`;
+  const legacy = `topics|${normKey(classLevel)}|${normKey(subjectName)}|${term}`;
+  return canonical === legacy ? [canonical] : [canonical, legacy];
+}
+
+async function findCachedTopics(svc: any, classLevel: string, subjectName: string, term: string) {
+  const keys = topicsCacheKeys(classLevel, subjectName, term);
+  for (const k of keys) {
+    const rows = toArray(await svc.entities.CurriculumTopic.filter({ cache_key: k }).catch(() => []));
+    if (rows[0]?.payload?.weeks?.length > 0) return rows[0];
+  }
+  return null;
+}
+
 function termLabel(term: string): string {
   if (term === 'term_2') return 'Second Term';
   if (term === 'term_3') return 'Third Term';
@@ -328,20 +385,56 @@ ${sourceText}`;
       return Response.json({ error: 'Class level and subject are required.' }, { status: 400 });
     }
 
+    // ── List all saved Schemes of Work (0 credits) ─────────────────────────
+    if (action === 'list_saved_topics') {
+      const rows = toArray(
+        await svc.entities.CurriculumTopic.filter({ entry_type: 'topics' }).catch(() => [])
+      );
+      const saved = rows
+        .filter((r: any) => r?.payload?.weeks?.length > 0)
+        .map((r: any) => ({
+          id: r.id,
+          cache_key: r.cache_key,
+          class_level: r.class_level || r.payload?.class_level || '',
+          subject_name: r.subject_name || r.payload?.subject || '',
+          term: r.term || 'term_1',
+          week_count: r.payload.weeks.length,
+        }))
+        .sort((a: any, b: any) =>
+          `${a.class_level} ${a.subject_name} ${a.term}`.localeCompare(
+            `${b.class_level} ${b.subject_name} ${b.term}`
+          )
+        );
+      return Response.json({ saved });
+    }
+
+    // ── Instant auto-check if Scheme of Work is already saved (0 credits) ──
+    if (action === 'check_topics_cache') {
+      const classLevelArg = String(body.class_level || '').trim();
+      const subjectArg = String(body.subject_name || '').trim();
+      const termArg = ['term_1', 'term_2', 'term_3'].includes(body.term) ? body.term : 'term_1';
+      if (!classLevelArg || !subjectArg) {
+        return Response.json({ cached: false, data: null });
+      }
+      const hit = await findCachedTopics(svc, classLevelArg, subjectArg, termArg);
+      if (hit?.payload) {
+        return Response.json({ cached: true, data: hit.payload });
+      }
+      return Response.json({ cached: false, data: null });
+    }
+
     // ── 1. Scheme of Work / Find Topics (15 credits; cached = 0 credits!) ───
     if (action === 'list_topics') {
-      const cacheKey = `topics|${normKey(classLevel)}|${normKey(subjectName)}|${term}`;
+      const cacheKey = topicsCacheKeys(classLevel, subjectName, term)[0];
       if (!body.refresh) {
-        const cachedRows = toArray(
-          await svc.entities.CurriculumTopic.filter({ cache_key: cacheKey }).catch(() => [])
-        );
-        if (cachedRows[0]?.payload) {
+        const hit = await findCachedTopics(svc, classLevel, subjectName, term);
+        if (hit?.payload) {
           const wallet = await ensureSchoolWallet(svc, schoolId);
           const allowance = await getTeacherAllowanceInfo(svc, wallet, schoolId, teacher?.id || null, user.email || '');
           return Response.json({
             cached: true,
             credits_charged: 0,
-            data: cachedRows[0].payload,
+            data: hit.payload,
             wallet_available: getWalletAvailable(wallet),
             allowance,
           });
