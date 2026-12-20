@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { requireSchoolFeature, requireSchoolStorageQuota, recordSchoolStorageDelta } from '../../shared/subscriptionGates.ts';
 import {
   ALLOWED_UPLOAD_EXTENSIONS,
   MAX_FILE_BYTES,
@@ -161,6 +161,11 @@ export default async function (req: Request): Promise<Response> {
         );
       }
 
+      if (teacher.school_id && user.role !== 'admin') {
+        const quotaBlocked = await requireSchoolStorageQuota(svc, teacher.school_id, bytes.length);
+        if (quotaBlocked) return quotaBlocked;
+      }
+
       const contentType = canonicalMimeForExt(ext);
       const key = buildOnboardingMediaKey(teacher.school_id, teacher.id, ext);
       const uploadUrl = await presignObject(key, 'PUT', 120, contentType);
@@ -175,6 +180,10 @@ export default async function (req: Request): Promise<Response> {
           { error: 'Could not save file to cloud storage. Please try again.' },
           { status: 502 }
         );
+      }
+
+      if (teacher.school_id) {
+        await recordSchoolStorageDelta(svc, teacher.school_id, bytes.length);
       }
 
       // Clean up previous R2 file if teacher is replacing an earlier upload
@@ -310,6 +319,10 @@ export default async function (req: Request): Promise<Response> {
             { status: 400 }
           );
         }
+        if (teacher.school_id && user.role !== 'admin') {
+          const quotaBlocked = await requireSchoolStorageQuota(svc, teacher.school_id, bytes.length);
+          if (quotaBlocked) return quotaBlocked;
+        }
         const contentType = canonicalMimeForExt(ext);
         const key = buildOnboardingMediaKey(teacher.school_id, teacher.id, ext);
         const uploadUrl = await presignObject(key, 'PUT', 120, contentType);
@@ -324,6 +337,9 @@ export default async function (req: Request): Promise<Response> {
             { error: 'Could not save file to cloud storage. Please try again.' },
             { status: 502 }
           );
+        }
+        if (teacher.school_id) {
+          await recordSchoolStorageDelta(svc, teacher.school_id, bytes.length);
         }
         uploadedKey = key;
         storedFileName = fileName;
