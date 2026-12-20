@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 import {
@@ -66,6 +67,8 @@ export default function TeacherAiAssistant() {
   const outletCtx = useOutletContext() || {};
   const { school, teacher } = useSchoolContext();
   const schoolId = school?.id || teacher?.school_id;
+  const { getLimit } = useSubscription(schoolId);
+  const maxAiQuestions = getLimit("aiQuestionsMax") || 10;
   const qc = useQueryClient();
 
   const [activeTab, setActiveTab] = useState("topics");
@@ -1282,18 +1285,23 @@ export default function TeacherAiAssistant() {
               </div>
               <div className="flex flex-col gap-1">
                 <label htmlFor="q-count" className={LABEL_CLS}>
-                  COUNT
+                  COUNT (MAX {maxAiQuestions})
                 </label>
                 <input
                   id="q-count"
                   type="number"
                   min="3"
-                  max="50"
-                  value={questionCount}
-                  onChange={(e) => setQuestionCount(Number(e.target.value) || 10)}
+                  max={maxAiQuestions}
+                  value={Math.min(questionCount, maxAiQuestions)}
+                  onChange={(e) => setQuestionCount(Math.min(Math.max(Number(e.target.value) || 3, 3), maxAiQuestions))}
                   style={FONT_MONO}
                   className={INPUT_CLS}
                 />
+                {maxAiQuestions < 50 && (
+                  <span className="text-[10px] text-muted-foreground">
+                    Up to 50 questions per set on Pro &amp; Max plans.
+                  </span>
+                )}
               </div>
               <div className="flex flex-col gap-1">
                 <label htmlFor="q-diff" className={LABEL_CLS}>
