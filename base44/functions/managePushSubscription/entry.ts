@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { getVapidConfig, sendPushToRecipients } from '../../shared/webPush.ts';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 const toArray = (res: any) => (Array.isArray(res) ? res : res?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -69,10 +70,16 @@ export default async function (req: Request): Promise<Response> {
         await svc.entities.PushSubscription.filter({ endpoint }).catch(() => [])
       );
 
+      const pushSchoolId = String(body.school_id || user.school_id || user.data?.school_id || '').trim();
+      if (pushSchoolId && user.role !== 'admin') {
+        const blocked = await requireSchoolFeature(svc, pushSchoolId, 'webPushNotifications', 'Web Push notifications');
+        if (blocked) return blocked;
+      }
+
       const recordData = {
         user_id: user.id,
         email: lower(user.email),
-        school_id: String(body.school_id || user.school_id || '').trim(),
+        school_id: pushSchoolId,
         app_role: String(user.app_role || '').trim(),
         endpoint,
         p256dh,
