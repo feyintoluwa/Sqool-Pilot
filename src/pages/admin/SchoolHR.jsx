@@ -9,6 +9,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useNotifications } from "@/hooks/useNotifications";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { useAuth } from "@/lib/AuthContext";
+import { archiveAndDelete } from "@/lib/recycleBin";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import VacancyFormModal from "@/components/hr/VacancyFormModal";
 import EmbedCareersSection from "@/components/hr/EmbedCareersSection";
@@ -282,10 +283,18 @@ export default function SchoolHR() {
   });
 
   const deleteMutation = useMutation({
-    mutationFn: (id) => base44.entities.Vacancy.delete(id),
+    mutationFn: async (id) => {
+      const record = vacancies.find((v) => v.id === id);
+      if (record && record.school_id) {
+        await archiveAndDelete("Vacancy", record, user);
+      } else {
+        await base44.entities.Vacancy.delete(id);
+      }
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["hr-vacancies", school?.id] });
-      toast.success("Vacancy deleted");
+      qc.invalidateQueries({ queryKey: ["recycle-bin"] });
+      toast.success("Vacancy moved to Recycle Bin");
     },
     onError: () => toast.error("Could not delete vacancy."),
   });
