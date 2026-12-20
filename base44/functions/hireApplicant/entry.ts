@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { requireSchoolLimit } from '../../shared/subscriptionGates.ts';
 
 const DEFAULT_CHECKLIST = [
   'Signed contract',
@@ -133,6 +134,14 @@ export default async function (req: Request): Promise<Response> {
     const inviteExpiry = addDaysIsoDate(30);
 
     if (!teacher) {
+      if (!isPlatformAdmin) {
+        const allSchoolTeachers = await svc.entities.Teacher.filter({ school_id: school.id }).catch(() => []);
+        const activeStaffCount = (Array.isArray(allSchoolTeachers) ? allSchoolTeachers : (allSchoolTeachers as any)?.items || []).filter(
+          (t: any) => !t.is_archived
+        ).length;
+        const staffBlocked = await requireSchoolLimit(svc, school.id, 'staff', activeStaffCount, 'Staff accounts');
+        if (staffBlocked) return staffBlocked;
+      }
       teacher = await svc.entities.Teacher.create({
         full_name: String(app.applicant_name || '').trim().toUpperCase(),
         email: app.email,
