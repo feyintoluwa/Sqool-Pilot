@@ -40,6 +40,7 @@ const roleNavSections = {
       items: [
         { label: "Student Attendance", icon: "fact_check", path: "/admin/attendance", perm: "can_manage_students" },
         { label: "Grades & Results", icon: "grade", path: "/admin/grades", perm: "can_manage_reports" },
+        { label: "CBT & Homework", icon: "quiz", path: "/admin/cbt", perm: "can_manage_reports" },
         { label: "Report Card Settings", icon: "description", path: "/admin/report-card-settings", perm: "can_manage_reports" },
         { label: "Departments & Subjects", icon: "menu_book", path: "/admin/subjects", perm: "can_manage_teachers" },
         { label: "Academic Years", icon: "calendar_today", path: "/admin/academic-years", perm: "can_manage_reports" },
@@ -132,6 +133,7 @@ const roleNavSections = {
         { label: "My Timetable", icon: "calendar_view_week", path: "/teacher/timetable" },
         { label: "My Onboarding", icon: "checklist", path: "/teacher/onboarding" },
         { label: "Grades", icon: "grade", path: "/teacher/grades" },
+        { label: "CBT & Homework", icon: "quiz", path: "/teacher/cbt" },
         { label: "AI Teaching Assistant", icon: "auto_awesome", path: "/teacher/ai-assistant" },
         { label: "Safe Pickup Gate", icon: "verified_user", path: "/teacher/pickup" },
       ],
@@ -162,6 +164,7 @@ const roleNavSections = {
       items: [
         { label: "Attendance", icon: "fact_check", path: "/parent/attendance" },
         { label: "Grades", icon: "grade", path: "/parent/grades" },
+        { label: "CBT & Homework", icon: "quiz", path: "/parent/cbt" },
         { label: "Timetable", icon: "calendar_view_week", path: "/parent/timetable" },
       ],
     },
@@ -230,6 +233,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         { label: "My Attendance", icon: "schedule", path: "/teacher/my-attendance" },
         { label: "My Timetable", icon: "calendar_view_week", path: "/teacher/timetable" },
         { label: "My Grades", icon: "grade", path: "/teacher/grades" },
+        { label: "CBT & Homework", icon: "quiz", path: "/teacher/cbt" },
         { label: "AI Teaching Assistant", icon: "auto_awesome", path: "/teacher/ai-assistant" },
       ],
     });
