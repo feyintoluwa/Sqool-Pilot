@@ -10,11 +10,11 @@ export default function CtaBand({
       <Container>
         <div className="grid gap-8 py-16 sm:py-20 md:grid-cols-[1.4fr_1fr] md:items-end">
           <div className="max-w-xl">
-            <Eyebrow className="text-primary-tint-strong">Registration</Eyebrow>
+            <Eyebrow className="text-white/80">Registration</Eyebrow>
             <h2 className="mt-4 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] sm:text-[2.125rem]">
               {title}
             </h2>
-            <p className="mt-4 text-[1.0625rem] leading-relaxed text-band-foreground/65">
+            <p className="mt-4 text-[1.0625rem] leading-relaxed text-white/85">
               {body}
             </p>
           </div>
@@ -22,10 +22,7 @@ export default function CtaBand({
             <AppButton {...authLinkProps("/create-account")} variant="inverse">
               Create an account
             </AppButton>
-            <AppButton
-              {...authLinkProps("/login")}
-              className="border border-band-foreground/25 bg-transparent text-band-foreground hover:border-band-foreground hover:bg-transparent"
-            >
+            <AppButton {...authLinkProps("/login")} variant="inverseOutline">
               Log in
             </AppButton>
           </div>
