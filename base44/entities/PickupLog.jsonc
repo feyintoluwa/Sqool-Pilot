@@ -1,0 +1,75 @@
+{
+  "name": "PickupLog",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "student_id": {
+      "type": "string"
+    },
+    "student_name": {
+      "type": "string"
+    },
+    "class_name": {
+      "type": "string"
+    },
+    "pickup_person_name": {
+      "type": "string"
+    },
+    "pickup_relationship": {
+      "type": "string"
+    },
+    "pickup_phone": {
+      "type": "string"
+    },
+    "authorized_pickup_id": {
+      "type": "string"
+    },
+    "verification_method": {
+      "type": "string",
+      "enum": [
+        "daily_code",
+        "authorized_list",
+        "emergency_override"
+      ],
+      "default": "daily_code"
+    },
+    "verified_by_email": {
+      "type": "string"
+    },
+    "verified_by_name": {
+      "type": "string"
+    },
+    "picked_up_at": {
+      "type": "string"
+    },
+    "date": {
+      "type": "string",
+      "format": "date"
+    },
+    "notes": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "school_id",
+    "student_id",
+    "pickup_person_name",
+    "date"
+  ],
+  "rls": {
+    "create": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "read": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "update": {
+      "data.school_id": "{{user.data.school_id}}"
+    },
+    "delete": {
+      "data.school_id": "{{user.data.school_id}}"
+    }
+  }
+}
