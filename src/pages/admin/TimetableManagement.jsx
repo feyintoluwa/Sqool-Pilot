@@ -10,6 +10,7 @@ import { useNotifications } from "@/hooks/useNotifications";
 import { useAuth } from "@/lib/AuthContext";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import AppLoader from "@/components/shared/AppLoader";
 import GlobalSearch from "@/components/shared/GlobalSearch";
@@ -312,8 +313,12 @@ export default function TimetableManagement() {
     }
   };
 
+  const [confirmDeleteVersion, setConfirmDeleteVersion] = useState(null);
+  const [deletingVersion, setDeletingVersion] = useState(false);
+
   const handleDeleteVersion = async (ver) => {
     if (!ver) return;
+    setDeletingVersion(true);
     try {
       if (ver.school_id || school?.id) {
         await archiveAndDelete("TimetableVersion", { ...ver, school_id: ver.school_id || school.id }, user);
@@ -323,9 +328,12 @@ export default function TimetableManagement() {
       if (selectedVersionId === ver.id) setSelectedVersionId("");
       qc.invalidateQueries({ queryKey: ["tt-versions", school?.id] });
       qc.invalidateQueries({ queryKey: ["recycle-bin"] });
+      setConfirmDeleteVersion(null);
       toast.success("Timetable version moved to Recycle Bin");
     } catch {
       toast.error("Could not delete version.");
+    } finally {
+      setDeletingVersion(false);
     }
   };
 
@@ -496,7 +504,7 @@ export default function TimetableManagement() {
               onSelectVersion={setSelectedVersionId}
               onUpdateLessons={handleUpdateLessons}
               onPublishVersion={handlePublishVersion}
-              onDeleteVersion={handleDeleteVersion}
+              onDeleteVersion={(ver) => setConfirmDeleteVersion(ver)}
               onResolveWithLocks={handleResolveWithLocks}
               resolving={generating}
               classes={classes}
@@ -646,6 +654,15 @@ export default function TimetableManagement() {
         onClose={() => setUpgradeFeature(null)}
         featureKey={upgradeFeature || "autoTimetable"}
         currentPlan={subscription?.current_plan}
+      />
+      <ConfirmDeleteDialog
+        open={!!confirmDeleteVersion}
+        onOpenChange={(o) => { if (!o && !deletingVersion) setConfirmDeleteVersion(null); }}
+        onConfirm={() => handleDeleteVersion(confirmDeleteVersion)}
+        loading={deletingVersion}
+        title="Delete timetable version?"
+        description={`"${confirmDeleteVersion?.name || "This timetable"}" will be moved to the Recycle Bin where it can be restored within 30 days.`}
+        confirmLabel="Move to Recycle Bin"
       />
     </PullToRefresh>
   );
