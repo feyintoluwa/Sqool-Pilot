@@ -1,0 +1,208 @@
+{
+  "name": "StudentAdmission",
+  "type": "object",
+  "properties": {
+    "school_id": {
+      "type": "string"
+    },
+    "application_number": {
+      "type": "string",
+      "description": "Human-readable tracking number e.g. ADM-4821"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "new",
+        "reviewing",
+        "interview",
+        "approved",
+        "enrolled",
+        "rejected"
+      ],
+      "default": "new"
+    },
+    "first_name": {
+      "type": "string"
+    },
+    "last_name": {
+      "type": "string"
+    },
+    "full_name": {
+      "type": "string"
+    },
+    "date_of_birth": {
+      "type": "string",
+      "format": "date"
+    },
+    "gender": {
+      "type": "string",
+      "enum": [
+        "male",
+        "female"
+      ]
+    },
+    "religion": {
+      "type": "string"
+    },
+    "blood_group": {
+      "type": "string"
+    },
+    "home_address": {
+      "type": "string"
+    },
+    "previous_school": {
+      "type": "string"
+    },
+    "applying_class_id": {
+      "type": "string"
+    },
+    "applying_class_name": {
+      "type": "string"
+    },
+    "academic_year_id": {
+      "type": "string"
+    },
+    "academic_year_name": {
+      "type": "string"
+    },
+    "student_photo_url": {
+      "type": "string",
+      "description": "Cloudflare R2 key for applicant passport photo"
+    },
+    "birth_certificate_url": {
+      "type": "string",
+      "description": "Cloudflare R2 key for applicant birth certificate / previous result"
+    },
+    "parent_name": {
+      "type": "string"
+    },
+    "parent_email": {
+      "type": "string"
+    },
+    "parent_phone": {
+      "type": "string"
+    },
+    "parent_relationship": {
+      "type": "string",
+      "default": "Parent"
+    },
+    "application_fee_amount": {
+      "type": "number",
+      "default": 0
+    },
+    "payment_reference": {
+      "type": "string"
+    },
+    "payment_proof_url": {
+      "type": "string",
+      "description": "Cloudflare R2 key for optional application fee payment receipt"
+    },
+    "admin_notes": {
+      "type": "string"
+    },
+    "reviewed_by": {
+      "type": "string"
+    },
+    "reviewed_at": {
+      "type": "string"
+    },
+    "enrolled_student_id": {
+      "type": "string"
+    },
+    "enrolled_admission_number": {
+      "type": "string"
+    }
+  },
+  "required": [
+    "school_id",
+    "full_name",
+    "parent_name",
+    "parent_phone"
+  ],
+  "rls": {
+    "create": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "update": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    },
+    "delete": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
+        }
+      ]
+    }
+  }
+}
