@@ -10,7 +10,7 @@ const navLinks = [
 { label: "Product", href: "#product" },
 { label: "Solutions", href: "#how" },
 { label: "Pricing", href: "#pricing" },
-{ label: "Resources", href: "#faq" },
+{ label: "FAQ", href: "#faq" },
 { label: "Jobs", to: "/jobs" },
 { label: "Careers", to: "/careers" },
 { label: "About", to: "/about" },
