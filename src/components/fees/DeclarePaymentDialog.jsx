@@ -16,6 +16,8 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
   const [method, setMethod] = useState("bank_transfer");
   const [reference, setReference] = useState("");
   const [receiptUrl, setReceiptUrl] = useState("");
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState("");
+  const [receiptName, setReceiptName] = useState("");
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
@@ -27,6 +29,8 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
     setMethod("bank_transfer");
     setReference("");
     setReceiptUrl("");
+    setReceiptPreviewUrl("");
+    setReceiptName("");
   };
 
   const handleClose = () => {
@@ -38,12 +42,14 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
     if (!file) return;
     setUploading(true);
     try {
-      const { file_url } = await uploadSchoolFileToR2({
+      const { file_url, view_url } = await uploadSchoolFileToR2({
         file,
         schoolId: feeRecord?.school_id,
         category: "fee-receipts",
       });
       setReceiptUrl(file_url);
+      setReceiptPreviewUrl(view_url || "");
+      setReceiptName(file.name || "Receipt");
       toast.success("Receipt uploaded");
     } catch (e) {
       toast.error(e?.message || "Upload failed. Please try again.");
@@ -69,7 +75,7 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
 
     setSubmitting(true);
     try {
-      await base44.entities.FeePayment.create({
+      const created = await base44.entities.FeePayment.create({
         fee_record_id: feeRecord.id,
         student_id: feeRecord.student_id,
         school_id: feeRecord.school_id,
@@ -81,6 +87,11 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
         submitted_by_email: parentEmail,
         verification_status: "pending",
       });
+      if (created?.id) {
+        base44.functions
+          .invoke("verifyFeePayment", { payment_id: created.id, action: "notify_submitted" })
+          .catch(() => {});
+      }
       toast.success("Payment submitted for verification");
       resetForm();
       onSuccess?.();
@@ -163,7 +174,7 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
                   )}
                   <input
                     type="file"
-                    accept="image/*"
+                    accept="image/*,application/pdf"
                     className="hidden"
                     disabled={uploading}
                     onChange={e => handleUpload(e.target.files?.[0])}
@@ -171,9 +182,21 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
                 </label>
               ) : (
                 <div className="mt-1.5 relative rounded-xl border overflow-hidden">
-                  <img src={receiptUrl} alt="Receipt" className="w-full h-28 object-cover" />
+                  {receiptPreviewUrl && !/\.pdf$/i.test(receiptName || receiptUrl) ? (
+                    <img src={receiptPreviewUrl} alt="Receipt" className="w-full h-28 object-cover" />
+                  ) : (
+                    <div className="w-full h-24 bg-muted/50 flex flex-col items-center justify-center gap-1 px-4 text-center">
+                      <ImageIcon className="h-5 w-5 text-primary" />
+                      <span className="text-xs font-medium truncate max-w-full">{receiptName || "Receipt uploaded"}</span>
+                    </div>
+                  )}
                   <button
-                    onClick={() => setReceiptUrl("")}
+                    type="button"
+                    onClick={() => {
+                      setReceiptUrl("");
+                      setReceiptPreviewUrl("");
+                      setReceiptName("");
+                    }}
                     className="absolute top-1.5 right-1.5 h-7 w-7 rounded-lg bg-background/90 flex items-center justify-center hover:bg-background"
                     aria-label="Remove receipt"
                   >
