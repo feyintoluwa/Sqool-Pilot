@@ -6,6 +6,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Upload, X, ImageIcon } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
+import { uploadSchoolFileToR2 } from "@/lib/r2Client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
@@ -37,11 +38,15 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
     if (!file) return;
     setUploading(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const { file_url } = await uploadSchoolFileToR2({
+        file,
+        schoolId: feeRecord?.school_id,
+        category: "fee-receipts",
+      });
       setReceiptUrl(file_url);
       toast.success("Receipt uploaded");
     } catch (e) {
-      toast.error("Upload failed. Please try again.");
+      toast.error(e?.message || "Upload failed. Please try again.");
     } finally {
       setUploading(false);
     }
