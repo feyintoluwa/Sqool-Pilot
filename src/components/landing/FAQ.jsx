@@ -39,7 +39,7 @@ const FAQS = [
   },
   {
     q: "How much does Sqool Pilot cost?",
-    a: "₦8,000/month on Basic (up to 200 students, 15 staff, 1 sub-admin, 1GB storage, 150 AI credits/mo). ₦20,000/month on Pro (up to 800 students, 60 staff, 3 sub-admins, 10GB storage, 500 AI credits/mo). ₦45,000/month on Max (unlimited students and staff, 10 sub-admins, 50GB storage, 1,500 AI credits/mo). Annual billing saves ~21%, and every plan is a flat school price—not per student.",
+    a: "Every new school starts with a 7-day free trial (no card needed). After that, plans are ₦8,000/month on Basic (up to 200 students, 15 staff, 1 sub-admin, 1GB storage, 150 AI credits/mo), ₦20,000/month on Pro (up to 800 students, 60 staff, 3 sub-admins, 10GB storage, 500 AI credits/mo), and ₦45,000/month on Max (unlimited students and staff, 10 sub-admins, 50GB storage, 1,500 AI credits/mo). Annual billing saves ~21%, and every plan is a flat school price—not per student.",
   },
   {
     q: "Does Sqool Pilot work on a phone?",
