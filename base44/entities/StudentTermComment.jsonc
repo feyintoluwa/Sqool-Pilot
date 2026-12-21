@@ -53,9 +53,16 @@
           }
         },
         {
-          "user_condition": {
-            "data.app_role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
         },
         {
           "$and": [
@@ -126,9 +133,16 @@
           }
         },
         {
-          "user_condition": {
-            "data.app_role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
         },
         {
           "$and": [
@@ -152,9 +166,16 @@
           }
         },
         {
-          "user_condition": {
-            "data.app_role": "admin"
-          }
+          "$and": [
+            {
+              "user_condition": {
+                "data.app_role": "admin"
+              }
+            },
+            {
+              "data.school_id": "{{user.data.school_id}}"
+            }
+          ]
         },
         {
           "$and": [
