@@ -25,6 +25,7 @@ const TeacherOnboarding = lazy(() => import("./pages/TeacherOnboarding"));
 
 // Admin
 const AdminDashboard = lazy(() => import("./pages/admin/Dashboard"));
+const ExecutiveBrief = lazy(() => import("./pages/admin/ExecutiveBrief"));
 const Teachers = lazy(() => import("./pages/admin/Teachers"));
 const SchoolHR = lazy(() => import("./pages/admin/SchoolHR"));
 const StaffRecordsCredentials = lazy(() => import("./pages/admin/StaffRecordsCredentials"));
@@ -206,6 +207,7 @@ function AppRoutes() {
         {/* School Admin/Management Shell — owners and permitted sub-admins */}
         <Route element={<ShellGuard shell="school"><DashboardLayout /></ShellGuard>}>
           <Route path="/admin" element={<AdminDashboard />} />
+          <Route path="/admin/executive-brief" element={<ExecutiveBrief />} />
           <Route path="/admin/teachers" element={<Teachers />} />
           <Route path="/admin/hr" element={<SchoolHR />} />
           <Route path="/admin/hr/staff-records" element={<StaffRecordsCredentials />} />
