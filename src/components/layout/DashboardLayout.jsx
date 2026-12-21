@@ -95,6 +95,7 @@ export default function DashboardLayout() {
         location.pathname === "/admin/alerts" ||
         location.pathname === "/admin/attendance" ||
         location.pathname === "/admin/grades" ||
+        location.pathname === "/admin/cbt" ||
         location.pathname === "/admin/teachers" ||
         location.pathname === "/admin/hr" ||
         location.pathname.startsWith("/admin/hr/") ||
@@ -118,12 +119,14 @@ export default function DashboardLayout() {
     (role === "teacher" &&
       (location.pathname === "/teacher" ||
         location.pathname === "/teacher/ai-assistant" ||
+        location.pathname === "/teacher/cbt" ||
         location.pathname === "/teacher/pickup" ||
         location.pathname === "/teacher/support")) ||
     (role === "parent" &&
       (location.pathname === "/parent" ||
         location.pathname === "/parent/attendance" ||
         location.pathname === "/parent/grades" ||
+        location.pathname === "/parent/cbt" ||
         location.pathname === "/parent/fees" ||
         location.pathname === "/parent/notices" ||
         location.pathname === "/parent/pickup" ||
