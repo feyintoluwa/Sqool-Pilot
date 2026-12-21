@@ -14,6 +14,7 @@ import AttendanceOverview from "@/components/teacher/AttendanceOverview";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
+import SchoolLogoMark from "@/components/shared/SchoolLogoMark";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -314,11 +315,13 @@ export default function TeacherDashboard() {
         >
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
-                <span className="text-[14px] leading-[18px] tracking-tight font-semibold">
-                  {schoolInitials}
-                </span>
-              </div>
+              <SchoolLogoMark
+                schoolId={schoolId}
+                schoolName={schoolName}
+                sizeClass="w-9 h-9"
+                fallbackClassName="bg-white text-[#0A52D4]"
+                textClassName="text-[14px] leading-[18px] tracking-tight font-semibold"
+              />
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
                   {schoolName}
