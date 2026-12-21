@@ -85,6 +85,7 @@ export default function DashboardLayout() {
   const isAdminDashboard =
     (role === "admin" &&
       (location.pathname === "/admin" ||
+        location.pathname === "/admin/executive-brief" ||
         location.pathname === "/admin/students" ||
         location.pathname.startsWith("/admin/students/") ||
         location.pathname === "/admin/admissions" ||
