@@ -97,13 +97,16 @@ export default function SchoolRegister() {
       can_manage_admins: true
     });
 
-    // Create a trial subscription for the new school
-    const today = new Date().toISOString().split("T")[0];
+    // Create a 7-day free trial subscription for the new school
+    const now = new Date();
+    const today = now.toISOString().split("T")[0];
+    const trialExpiry = new Date(now.getTime() + 7 * 86400000).toISOString().split("T")[0];
     await base44.entities.Subscription.create({
       school_id: newSchool.id,
       current_plan: "basic",
       subscription_status: "trial",
       start_date: today,
+      expiry_date: trialExpiry,
       billing_mode: "monthly"
     });
 
