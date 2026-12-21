@@ -43,7 +43,11 @@ const FAQS = [
   },
   {
     q: "Does Sqool Pilot work on a phone?",
-    a: "Yes. Every view is built for a phone first, so teachers can mark attendance, enter scores and clock in from a phone, and owners can check the school from anywhere. It also runs in a browser on a laptop or tablet, with nothing to install.",
+    a: "Yes. Every view is built for a phone first, so teachers can mark attendance, enter scores and clock in from a phone, and owners and parents can check the school from anywhere. It also runs in a browser on a laptop or tablet, and you can install it straight to your home screen with no App Store or Play Store download required.",
+  },
+  {
+    q: "How do I install Sqool Pilot on iPhone and Android?",
+    a: "On iPhone (Safari): open sqoolpilot.com, tap the Share button (the square with an upward arrow), scroll down and tap \"Add to Home Screen\", then tap \"Add\". On Android (Chrome): open sqoolpilot.com, tap the top-right menu icon (⋮), select \"Add to Home screen\" or \"Install app\" to create your shortcut, and tap \"Add\" or \"Install\". Once installed, Sqool Pilot opens full-screen from its own app icon, delivers push notifications, and works just like a native app — there is no difference in experience, and you always stay on the latest version automatically.",
   },
 ];
 
