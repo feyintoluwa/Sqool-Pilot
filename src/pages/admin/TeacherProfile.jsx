@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { uploadSchoolFileToR2, resolveR2Urls } from "@/lib/r2Client";
 import Icon from "@/components/ui/icon";
 import { Pencil, Camera, Upload, Loader2, ShieldCheck, Trash2 } from "@/lib/icons";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -346,7 +347,11 @@ export default function TeacherProfile() {
     }
     setDocUploading(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file });
+      const { file_url } = await uploadSchoolFileToR2({
+        file,
+        schoolId: teacher.school_id || school?.id,
+        category: "staff-docs",
+      });
       const existingDocs = Array.isArray(teacher.staff_documents) ? teacher.staff_documents : [];
       const newDoc = {
         id: `doc_${Date.now()}`,
@@ -361,8 +366,8 @@ export default function TeacherProfile() {
       setDocTitle("");
       qc.invalidateQueries({ queryKey: ["teacher-profile", id] });
       toast.success("Document added to staff profile");
-    } catch {
-      toast.error("Could not upload document. Please try again.");
+    } catch (err) {
+      toast.error(err?.message || "Could not upload document. Please try again.");
     } finally {
       setDocUploading(false);
     }
