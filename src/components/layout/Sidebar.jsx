@@ -9,6 +9,7 @@ import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { hasPermission, isSchoolAdministrator, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
+import SchoolLogoMark from "@/components/shared/SchoolLogoMark";
 
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
 const EXACT_PATHS = new Set(["/admin", "/admin/hr", "/teacher", "/parent", "/platform"]);
@@ -260,11 +261,14 @@ export default function Sidebar({ role, isOpen, onToggle }) {
           style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
         >
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-9 h-9 bg-[#0A52D4] text-white flex items-center justify-center rounded-none shrink-0">
-              <span className="text-[14px] leading-[18px] tracking-[0.1px] font-semibold">
-                {schoolInitials}
-              </span>
-            </div>
+            <SchoolLogoMark
+              schoolId={context?.account_type === "platform_admin" ? null : context?.school_id}
+              schoolName={schoolName}
+              sizeClass="w-9 h-9"
+              fallbackClassName="bg-[#0A52D4] text-white"
+              textClassName="text-[14px] leading-[18px] tracking-[0.1px] font-semibold"
+              className="border border-[#C3C6D7]/60 dark:border-[#434654]"
+            />
             <div className="flex flex-col min-w-0">
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#191B23] dark:text-[#E1E2ED] truncate">
                 {schoolName}
