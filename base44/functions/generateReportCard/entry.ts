@@ -236,6 +236,53 @@ Deno.serve(async (req) => {
       null;
     const effectiveYearId = academic_year_id || matchedYear?.id || "";
 
+    // Smart Fee Clearance Gate: enforce for parents when enabled by the school (unless overridden for this student)
+    if (
+      !isPlatformAdmin &&
+      appRole === "parent" &&
+      school.require_fee_clearance_for_reports === true &&
+      !student.fee_clearance_override
+    ) {
+      const feeRowsRaw = await base44.asServiceRole.entities.FeeRecord.filter({
+        school_id,
+        student_id,
+        term,
+      }).catch(() => []);
+      const termFeeRows = toArr(feeRowsRaw).filter(
+        (f: any) => !effectiveYearId || !f.academic_year_id || f.academic_year_id === effectiveYearId
+      );
+      const totalDue = termFeeRows.reduce((sum: number, f: any) => sum + (Number(f.amount_due) || 0), 0);
+      const totalPaid = termFeeRows.reduce((sum: number, f: any) => sum + (Number(f.amount_paid) || 0), 0);
+      if (totalDue > 0) {
+        const paidPct = Math.round((totalPaid / totalDue) * 100);
+        const requiredPct = Math.min(100, Math.max(1, Number(school.fee_clearance_min_pct ?? 100)));
+        if (paidPct < requiredPct) {
+          const balance = Math.max(0, totalDue - totalPaid);
+          const customMsg = String(school.fee_clearance_message || "").trim();
+          return Response.json(
+            {
+              error:
+                customMsg ||
+                `Please settle at least ${requiredPct}% of ${student.full_name}'s term fees to unlock this report card.`,
+              code: "fee_clearance_required",
+              student_name: student.full_name,
+              school_name: school.name,
+              total_due: totalDue,
+              total_paid: totalPaid,
+              balance,
+              paid_pct: paidPct,
+              required_pct: requiredPct,
+              bank_name: school.bank_name || "",
+              bank_account_number: school.bank_account_number || "",
+              bank_account_name: school.bank_account_name || "",
+              bank_payment_note: school.bank_payment_note || "",
+            },
+            { status: 402 }
+          );
+        }
+      }
+    }
+
     const scopeGradesByYear = (entries: any[]) => {
       if (!academic_year_id) return entries;
       const exact = entries.filter((g) => g.academic_year_id === academic_year_id);
