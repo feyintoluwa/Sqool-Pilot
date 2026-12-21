@@ -37,8 +37,14 @@ Deno.serve(async (req) => {
       updates.approved_at = new Date().toISOString();
       if (!existing.payment_method) updates.payment_method = 'manual_whatsapp';
 
-      // Set expiry based on billing mode
-      const expiry = new Date();
+      // Set expiry based on billing mode — preserve remaining days when renewing an active plan early
+      const today = new Date();
+      const existingExpiry =
+        existing.subscription_status === 'active' && existing.expiry_date
+          ? new Date(existing.expiry_date)
+          : null;
+      const baseDate = existingExpiry && existingExpiry > today ? existingExpiry : today;
+      const expiry = new Date(baseDate.getTime());
       if (existing.billing_mode === 'annual') expiry.setFullYear(expiry.getFullYear() + 1);
       else expiry.setMonth(expiry.getMonth() + 1);
       updates.expiry_date = expiry.toISOString().split('T')[0];
