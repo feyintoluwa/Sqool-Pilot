@@ -31,6 +31,7 @@ const StaffRecordsCredentials = lazy(() => import("./pages/admin/StaffRecordsCre
 const TimetableManagement = lazy(() => import("./pages/admin/TimetableManagement"));
 const Students = lazy(() => import("./pages/admin/Students"));
 const AdminAdmissions = lazy(() => import("./pages/admin/Admissions"));
+const AdminIdCards = lazy(() => import("./pages/admin/IdCards"));
 const EnrollStudent = lazy(() => import("./pages/admin/EnrollStudent"));
 const Classes = lazy(() => import("./pages/admin/Classes"));
 const AdminAttendance = lazy(() => import("./pages/admin/Attendance"));
@@ -79,6 +80,7 @@ const EmbedCareers = lazy(() => import("./pages/public/EmbedCareers"));
 const JobBoard = lazy(() => import("./pages/public/JobBoard"));
 const ApplicationStatus = lazy(() => import("./pages/public/ApplicationStatus"));
 const PublicAdmissionsForm = lazy(() => import("./pages/public/PublicAdmissionsForm"));
+const VerifyIdCard = lazy(() => import("./pages/public/VerifyIdCard"));
 
 // Auth
 const Login = lazy(() => import("./pages/Login"));
@@ -207,6 +209,7 @@ function AppRoutes() {
           <Route path="/admin/hr/timetable" element={<TimetableManagement />} />
           <Route path="/admin/students" element={<Students />} />
           <Route path="/admin/admissions" element={<AdminAdmissions />} />
+          <Route path="/admin/id-cards" element={<AdminIdCards />} />
           <Route path="/admin/classes" element={<Classes />} />
           <Route path="/admin/attendance" element={<AdminAttendance />} />
           <Route path="/admin/grades" element={<AdminGrades />} />
@@ -327,6 +330,7 @@ function AppShellRouter() {
     pathname === "/careers" ||
     pathname.startsWith("/careers/") ||
     pathname.startsWith("/apply/") ||
+    pathname.startsWith("/verify-id/") ||
     pathname.startsWith("/application-status/")
   ) {
     return (
@@ -338,6 +342,7 @@ function AppShellRouter() {
             <Route path="/careers/:schoolSlug" element={<SchoolCareers />} />
             <Route path="/careers/:schoolSlug/:vacancyId" element={<VacancyDetail />} />
             <Route path="/apply/:schoolSlug" element={<PublicAdmissionsForm />} />
+            <Route path="/verify-id/:type/:id" element={<VerifyIdCard />} />
             <Route path="/application-status/:token" element={<ApplicationStatus />} />
             <Route path="*" element={<PageNotFound />} />
           </Routes>
