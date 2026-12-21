@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { uploadSchoolFileToR2, useR2Url } from "@/lib/r2Client";
 import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
+import { buildFeeReminderWhatsAppText, openWhatsAppShare } from "@/lib/whatsappShare";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
@@ -1095,15 +1096,40 @@ export default function FeeRecords() {
                               <span>{Number(r.discount_amount) > 0 ? "Edit discount" : "Discount"}</span>
                             </button>
                             {bal > 0 && (
-                              <button
-                                type="button"
-                                disabled={sendingReminderId === r.id}
-                                onClick={() => handleSendReminders([r.id], false)}
-                                className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4] hover:text-[#0A52D4] rounded-none disabled:opacity-50"
-                              >
-                                <Icon name="notifications_active" style={{ fontSize: "13px" }} />
-                                <span>{sendingReminderId === r.id ? "Sending…" : "Remind"}</span>
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={sendingReminderId === r.id}
+                                  onClick={() => handleSendReminders([r.id], false)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4] hover:text-[#0A52D4] rounded-none disabled:opacity-50"
+                                >
+                                  <Icon name="notifications_active" style={{ fontSize: "13px" }} />
+                                  <span>{sendingReminderId === r.id ? "Sending…" : "Remind"}</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openWhatsAppShare({
+                                      phone: student?.parent_phone,
+                                      text: buildFeeReminderWhatsAppText({
+                                        record: r,
+                                        student,
+                                        className: clsName,
+                                        school,
+                                        termLabel: selectedTermLabel,
+                                        appOrigin:
+                                          typeof window !== "undefined"
+                                            ? window.location.origin
+                                            : "https://sqoolpilot.com",
+                                      }),
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-1 border border-[#15803D]/50 bg-[#ECFDF5] dark:bg-emerald-950/50 text-[11px] font-semibold text-[#14532D] dark:text-emerald-300 hover:bg-[#DCFCE7] rounded-none"
+                                >
+                                  <Icon name="chat" style={{ fontSize: "13px" }} />
+                                  <span>WhatsApp</span>
+                                </button>
+                              </>
                             )}
                             {r.due_date && (
                               <span
