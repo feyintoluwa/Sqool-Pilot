@@ -175,6 +175,20 @@
       "default": 0,
       "description": "Optional application form fee in Naira shown on the public admissions form"
     },
+    "require_fee_clearance_for_reports": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, parents must meet fee_clearance_min_pct before viewing/downloading term report cards"
+    },
+    "fee_clearance_min_pct": {
+      "type": "number",
+      "default": 100,
+      "description": "Minimum percentage of term fees paid required to unlock parent report card access (e.g. 70 or 100)"
+    },
+    "fee_clearance_message": {
+      "type": "string",
+      "description": "Optional custom notice shown to parents when a report card is gated by unpaid fees"
+    },
     "principal_signature_url": {
       "type": "string",
       "description": "URL of the principal's signature image for report cards"
