@@ -17,6 +17,7 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { hasPermission } from "@/lib/authorization/model";
@@ -484,10 +485,13 @@ export default function AdminAttendance() {
     },
   });
 
+  const [confirmRemoveUnlock, setConfirmRemoveUnlock] = useState(null);
+
   const deleteUnlockMutation = useMutation({
     mutationFn: (id) => base44.entities.AttendanceUnlock.delete(id),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["attendance-unlocks"] });
+      setConfirmRemoveUnlock(null);
       toast.success("Unlock removed");
     },
   });
@@ -1675,7 +1679,7 @@ export default function AdminAttendance() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => deleteUnlockMutation.mutate(u.id)}
+                          onClick={() => setConfirmRemoveUnlock(u)}
                           className="text-[#BA1A1A] font-semibold hover:underline"
                         >
                           Remove
@@ -1735,6 +1739,15 @@ export default function AdminAttendance() {
         onClose={() => setShowExportUpgrade(false)}
         featureKey="attendanceAnalyticsExport"
         currentPlan={subscription?.current_plan}
+      />
+      <ConfirmDeleteDialog
+        open={!!confirmRemoveUnlock}
+        onOpenChange={(o) => { if (!o && !deleteUnlockMutation.isPending) setConfirmRemoveUnlock(null); }}
+        onConfirm={() => confirmRemoveUnlock && deleteUnlockMutation.mutate(confirmRemoveUnlock.id)}
+        loading={deleteUnlockMutation.isPending}
+        title="Remove attendance unlock?"
+        description={`Re-lock ${confirmRemoveUnlock?.date || "this date"} so teachers can no longer submit backdated attendance for it?`}
+        confirmLabel="Remove unlock"
       />
     </PullToRefresh>
   );
