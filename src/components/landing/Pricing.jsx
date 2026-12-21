@@ -81,7 +81,7 @@ export default function Pricing() {
         </div>
 
         <p className="text-[0.9375rem] font-medium text-ink">
-          Every school starts with a free trial, no card needed.
+          Every school starts with a 7-day free trial, no card needed.
         </p>
 
         <div className="grid gap-5 md:grid-cols-3">
