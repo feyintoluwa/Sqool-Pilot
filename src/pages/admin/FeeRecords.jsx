@@ -91,6 +91,26 @@ export default function FeeRecords() {
 
   const [sendingReminderId, setSendingReminderId] = useState(null);
   const [sendingBulkReminders, setSendingBulkReminders] = useState(false);
+  const [togglingOverrideId, setTogglingOverrideId] = useState(null);
+
+  const handleToggleFeeOverride = async (student) => {
+    if (!student?.id) return;
+    const nextVal = !student.fee_clearance_override;
+    setTogglingOverrideId(student.id);
+    try {
+      await base44.entities.Student.update(student.id, { fee_clearance_override: nextVal });
+      qc.invalidateQueries({ queryKey: ["students", schoolId] });
+      toast.success(
+        nextVal
+          ? `Report card unlocked for ${student.full_name} (fee clearance overridden)`
+          : `Fee clearance gate restored for ${student.full_name}`
+      );
+    } catch (e) {
+      toast.error(e?.message || "Could not update report card override.");
+    } finally {
+      setTogglingOverrideId(null);
+    }
+  };
 
   const { data: fees = [] } = useQuery({
     queryKey: ["fees", schoolId],
@@ -1129,6 +1149,26 @@ export default function FeeRecords() {
                                   <Icon name="chat" style={{ fontSize: "13px" }} />
                                   <span>WhatsApp</span>
                                 </button>
+                                {school?.require_fee_clearance_for_reports && student && (
+                                  <button
+                                    type="button"
+                                    disabled={togglingOverrideId === student.id}
+                                    onClick={() => handleToggleFeeOverride(student)}
+                                    className={`inline-flex items-center gap-1 px-2 py-1 border text-[11px] font-semibold rounded-none disabled:opacity-50 ${
+                                      student.fee_clearance_override
+                                        ? "border-[#0A52D4] bg-[#EEF3FF] text-[#0A52D4] dark:bg-[#0A52D4]/20 dark:text-[#93B4FF]"
+                                        : "border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4]"
+                                    }`}
+                                  >
+                                    <Icon
+                                      name={student.fee_clearance_override ? "lock_open" : "lock"}
+                                      style={{ fontSize: "13px" }}
+                                    />
+                                    <span>
+                                      {student.fee_clearance_override ? "Report Unlocked" : "Unlock Report"}
+                                    </span>
+                                  </button>
+                                )}
                               </>
                             )}
                             {r.due_date && (
