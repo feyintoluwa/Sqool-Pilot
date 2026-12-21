@@ -56,6 +56,8 @@ const PlatformSchools = lazy(() => import("./pages/platform/Schools"));
 const PlatformSchoolDetail = lazy(() => import("./pages/platform/SchoolDetail"));
 const PlatformAuditLog = lazy(() => import("./pages/platform/AuditLog"));
 const PlatformFlaggedVacancies = lazy(() => import("./pages/platform/FlaggedVacancies"));
+const PlatformSupportInbox = lazy(() => import("./pages/platform/SupportInbox"));
+const SupportCenter = lazy(() => import("./pages/shared/SupportCenter"));
 const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
 const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
@@ -190,6 +192,7 @@ function AppRoutes() {
           <Route path="/platform/subscriptions" element={<PlatformSubscriptions />} />
           <Route path="/platform/ai-credits" element={<PlatformAiCredits />} />
           <Route path="/platform/referrals" element={<Referrals />} />
+          <Route path="/platform/support" element={<PlatformSupportInbox />} />
         </Route>
 
         {/* School Admin/Management Shell — owners and permitted sub-admins */}
@@ -224,6 +227,7 @@ function AppRoutes() {
           <Route path="/admin/refer" element={<ReferSchool />} />
           <Route path="/admin/recycle-bin" element={<RecycleBin />} />
           <Route path="/admin/archive" element={<SchoolArchive />} />
+          <Route path="/admin/support" element={<SupportCenter />} />
           <Route path="/admin/students/enroll" element={<EnrollStudent />} />
           <Route path="/admin/students/:id" element={<StudentProfile />} />
           <Route path="/admin/teachers/:id" element={<TeacherProfile />} />
@@ -241,6 +245,7 @@ function AppRoutes() {
           <Route path="/teacher/ai-assistant" element={<TeacherAiAssistant />} />
           <Route path="/teacher/notices" element={<TeacherNotices />} />
           <Route path="/teacher/settings" element={<TeacherSettings />} />
+          <Route path="/teacher/support" element={<SupportCenter />} />
         </Route>
 
         {/* Parent Shell */}
@@ -252,6 +257,7 @@ function AppRoutes() {
           <Route path="/parent/notices" element={<ParentNotices />} />
           <Route path="/parent/fees" element={<ParentFees />} />
           <Route path="/parent/settings" element={<ParentSettings />} />
+          <Route path="/parent/support" element={<SupportCenter />} />
         </Route>
 
         {/* Student Shell */}
