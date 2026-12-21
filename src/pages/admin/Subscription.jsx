@@ -6,6 +6,7 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import { PLAN_ORDER, PLANS, formatLimitValue } from "@/lib/subscriptionConfig";
+import { syncSchoolR2Storage } from "@/lib/r2Client";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import PlanCard from "@/components/subscription/PlanCard";
@@ -71,6 +72,31 @@ export default function Subscription() {
 
   const [billingMode, setBillingMode] = useState("annual");
   const [selectedPlan, setSelectedPlan] = useState(null);
+  const [liveStorage, setLiveStorage] = useState(null); // { storage_used_bytes, object_count }
+  const [syncingStorage, setSyncingStorage] = useState(false);
+  const storageSyncedRef = useRef(false);
+
+  const handleSyncStorage = async () => {
+    if (!school?.id || syncingStorage) return;
+    setSyncingStorage(true);
+    try {
+      const res = await syncSchoolR2Storage(school.id);
+      setLiveStorage({
+        storage_used_bytes: Number(res?.storage_used_bytes) || 0,
+        object_count: Number(res?.object_count) || 0,
+      });
+    } catch {
+      // keep existing School.storage_used_bytes fallback
+    } finally {
+      setSyncingStorage(false);
+    }
+  };
+
+  useEffect(() => {
+    if (!school?.id || storageSyncedRef.current) return;
+    storageSyncedRef.current = true;
+    handleSyncStorage();
+  }, [school?.id]);
 
   const prevStatusRef = useRef(status);
   useEffect(() => {
@@ -100,7 +126,10 @@ export default function Subscription() {
 
   const remainingDays = getRemainingDays(subscription?.expiry_date);
   const storageLimitGB = activePlanObj?.limits?.storageGB ?? 1;
-  const storageUsedBytes = Math.max(0, Number(school?.storage_used_bytes) || 0);
+  const storageUsedBytes = Math.max(
+    0,
+    Number(liveStorage?.storage_used_bytes ?? school?.storage_used_bytes) || 0
+  );
   const storageUsedMB = (storageUsedBytes / (1024 * 1024)).toFixed(
     storageUsedBytes >= 100 * 1024 * 1024 ? 0 : 1
   );
@@ -288,14 +317,32 @@ export default function Subscription() {
 
               <div className="col-span-2 sm:col-span-1 flex flex-col gap-1 border-t sm:border-t-0 pt-2 sm:pt-0 border-[#C3C6D7]/70 dark:border-[#434654]/70">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                    R2 STORAGE
-                  </span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                      R2 STORAGE
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleSyncStorage}
+                      disabled={syncingStorage}
+                      title="Recalculate live Cloudflare R2 storage"
+                      aria-label="Sync R2 storage"
+                      className="inline-flex items-center justify-center text-[#0A52D4] dark:text-[#B4C5FF] hover:opacity-80 disabled:opacity-40"
+                    >
+                      <Icon
+                        name="sync"
+                        className={syncingStorage ? "animate-spin" : ""}
+                        style={{ fontSize: "14px" }}
+                      />
+                    </button>
+                  </div>
                   <span
                     style={FONT_MONO}
                     className="text-[11px] leading-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
                   >
-                    {storageUsedMB} MB / {formatLimitValue("storageGB", storageLimitGB)}
+                    {syncingStorage && liveStorage === null
+                      ? "Syncing…"
+                      : `${storageUsedMB} MB / ${formatLimitValue("storageGB", storageLimitGB)}`}
                   </span>
                 </div>
                 <div className="w-full h-1.5 bg-[#E1E2ED] dark:bg-[#282A32] overflow-hidden">
@@ -304,6 +351,11 @@ export default function Subscription() {
                     style={{ width: `${Math.max(storagePct, storageUsedBytes > 0 ? 4 : 0)}%` }}
                   />
                 </div>
+                {liveStorage && (
+                  <span className="text-[10px] leading-[14px] text-[#434654] dark:text-[#C3C6D7] tabular-nums">
+                    {liveStorage.object_count} {liveStorage.object_count === 1 ? "file" : "files"} in Cloudflare R2
+                  </span>
+                )}
               </div>
             </div>
           </div>
