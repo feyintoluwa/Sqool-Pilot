@@ -58,6 +58,7 @@ export default function PaymentApprovalsQueue() {
       });
       toast.success("Payment approved and applied to fee record");
       qc.invalidateQueries({ queryKey: ["fee_payments_pending"] });
+      qc.invalidateQueries({ queryKey: ["fee_payments"] });
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
     } catch (e) {
@@ -78,6 +79,7 @@ export default function PaymentApprovalsQueue() {
       });
       toast.success("Payment rejected. Parent will be notified.");
       qc.invalidateQueries({ queryKey: ["fee_payments_pending"] });
+      qc.invalidateQueries({ queryKey: ["fee_payments"] });
       setRejectDialog(null);
       setRejectReason("");
     } catch (e) {
