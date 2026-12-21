@@ -1,11 +1,14 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import {
   buildSchoolFileKey,
-  getSignedGetUrl,
   isR2Key,
-  putObject,
+  presignObject,
 } from '../../shared/r2Storage.ts';
-import { requireSchoolWithinLimit } from '../../shared/subscriptionGates.ts';
+import {
+  recordSchoolStorageDelta,
+  requireSchoolLimit,
+  requireSchoolStorageQuota,
+} from '../../shared/subscriptionGates.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 
 const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
@@ -153,7 +156,7 @@ export default async function (req: Request): Promise<Response> {
         svc.entities.Class.filter({ school_id: school.id }).catch(() => []),
         svc.entities.AcademicYear.filter({ school_id: school.id }).catch(() => []),
         school.logo_url && isR2Key(school.logo_url)
-          ? getSignedGetUrl(school.logo_url, 1800).catch(() => '')
+          ? presignObject({ method: 'GET', key: school.logo_url, expiresSeconds: 1800 }).catch(() => '')
           : Promise.resolve(school.logo_url || ''),
       ]);
 
@@ -210,14 +213,28 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'File must be under 5 MB.' }, { status: 400 });
       }
 
-      const key = buildSchoolFileKey(schoolId, 'admissions', fileName);
-      await putObject(key, bytes, contentType);
-      const viewUrl = await getSignedGetUrl(key, 900).catch(() => '');
+      const quotaBlocked = await requireSchoolStorageQuota(svc, schoolId, bytes.byteLength);
+      if (quotaBlocked) return quotaBlocked;
 
-      const prevBytes = Number(school.storage_used_bytes || 0);
-      await svc.entities.School.update(schoolId, {
-        storage_used_bytes: prevBytes + bytes.byteLength,
-      }).catch(() => {});
+      const extMatch = fileName.toLowerCase().match(/\.([a-z0-9]+)$/);
+      const ext = extMatch ? extMatch[1] : contentType === 'application/pdf' ? 'pdf' : 'jpg';
+      const key = buildSchoolFileKey(schoolId, 'admissions', ext);
+      const putUrl = await presignObject({
+        method: 'PUT',
+        key,
+        contentType,
+        expiresSeconds: 180,
+      });
+      const putRes = await fetch(putUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': contentType },
+        body: bytes,
+      });
+      if (!putRes.ok) {
+        return Response.json({ error: 'Could not upload file to storage.' }, { status: 502 });
+      }
+      const viewUrl = await presignObject({ method: 'GET', key, expiresSeconds: 900 }).catch(() => '');
+      await recordSchoolStorageDelta(svc, schoolId, bytes.byteLength).catch(() => {});
 
       return Response.json({ key, file_url: key, view_url: viewUrl, size_bytes: bytes.byteLength });
     }
@@ -436,7 +453,7 @@ export default async function (req: Request): Promise<Response> {
       const activeStudents = toArray(
         await svc.entities.Student.filter({ school_id: schoolId, status: 'active' }).catch(() => [])
       ).filter((s: any) => !s.is_archived);
-      const limitBlocked = await requireSchoolWithinLimit(
+      const limitBlocked = await requireSchoolLimit(
         svc,
         schoolId,
         'students',
