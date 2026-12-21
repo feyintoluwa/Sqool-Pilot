@@ -89,6 +89,7 @@ export default function DashboardLayout() {
         location.pathname.startsWith("/admin/students/") ||
         location.pathname === "/admin/admissions" ||
         location.pathname === "/admin/id-cards" ||
+        location.pathname === "/admin/pickup" ||
         location.pathname === "/admin/classes" ||
         location.pathname === "/admin/parent-links" ||
         location.pathname === "/admin/alerts" ||
@@ -117,6 +118,7 @@ export default function DashboardLayout() {
     (role === "teacher" &&
       (location.pathname === "/teacher" ||
         location.pathname === "/teacher/ai-assistant" ||
+        location.pathname === "/teacher/pickup" ||
         location.pathname === "/teacher/support")) ||
     (role === "parent" &&
       (location.pathname === "/parent" ||
@@ -124,6 +126,7 @@ export default function DashboardLayout() {
         location.pathname === "/parent/grades" ||
         location.pathname === "/parent/fees" ||
         location.pathname === "/parent/notices" ||
+        location.pathname === "/parent/pickup" ||
         location.pathname === "/parent/support"));
 
   // Always paint the iOS status bar & Dynamic Island solid Sqool Pilot Royal Blue (#0A52D4)
