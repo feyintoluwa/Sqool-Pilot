@@ -19,6 +19,7 @@ const ALLOWED_CATEGORIES = new Set([
   'staff-docs',
   'billing-proofs',
   'support',
+  'admissions',
   'general',
 ]);
 const ALLOWED_EXTS = new Set(['jpg', 'jpeg', 'png', 'webp', 'pdf', 'docx', 'doc']);
