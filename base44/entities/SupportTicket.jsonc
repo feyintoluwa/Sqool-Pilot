@@ -138,17 +138,26 @@
   ],
   "rls": {
     "create": {
-      "data.user_id": "{{user.id}}"
-    },
-    "read": {
       "$or": [
+        {
+          "data.user_id": "{{user.id}}"
+        },
         {
           "user_condition": {
             "role": "admin"
           }
+        }
+      ]
+    },
+    "read": {
+      "$or": [
+        {
+          "data.user_id": "{{user.id}}"
         },
         {
-          "user_id": "{{user.id}}"
+          "user_condition": {
+            "role": "admin"
+          }
         }
       ]
     },
