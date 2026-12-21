@@ -145,6 +145,22 @@
       "type": "string",
       "description": "URL of the school logo image"
     },
+    "bank_name": {
+      "type": "string",
+      "description": "School bank name for fee transfers (shown to parents)"
+    },
+    "bank_account_number": {
+      "type": "string",
+      "description": "School bank account number for fee transfers (shown to parents)"
+    },
+    "bank_account_name": {
+      "type": "string",
+      "description": "School bank account name for fee transfers (shown to parents)"
+    },
+    "bank_payment_note": {
+      "type": "string",
+      "description": "Optional payment instructions shown to parents (e.g. include student name as narration)"
+    },
     "principal_signature_url": {
       "type": "string",
       "description": "URL of the principal's signature image for report cards"
