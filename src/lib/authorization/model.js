@@ -108,6 +108,7 @@ const ROUTE_RULES = [
   { path: "/admin/classes", permission: "can_manage_students" },
   { path: "/admin/attendance", permission: "can_manage_students" },
   { path: "/admin/grades", permission: "can_manage_reports" },
+  { path: "/admin/cbt", permission: "can_manage_reports" },
   { path: "/admin/academic-years", permission: "can_manage_reports" },
   { path: "/admin/fee-structure", permission: "can_manage_fees" },
   { path: "/admin/fee-records", permission: "can_manage_fees" },
