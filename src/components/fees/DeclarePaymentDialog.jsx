@@ -10,7 +10,7 @@ import { uploadSchoolFileToR2 } from "@/lib/r2Client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
-export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, student, parentEmail, onSuccess }) {
+export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, student, parentEmail, school, onSuccess }) {
   const [amount, setAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [method, setMethod] = useState("bank_transfer");
@@ -116,6 +116,35 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
               <p className="text-muted-foreground">{feeRecord.fee_name}</p>
               <p className="text-muted-foreground mt-1">Outstanding balance: <span className="font-semibold font-mono text-warning">₦{balance.toLocaleString()}</span></p>
             </div>
+
+            {school?.bank_name && school?.bank_account_number && (
+              <div className="p-3 border border-[#0A52D4]/30 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 text-xs space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold uppercase tracking-wider text-[#0A52D4] dark:text-[#93B4FF]">
+                    School Bank Details
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(school.bank_account_number);
+                      toast.success("Account number copied");
+                    }}
+                    className="px-2 py-0.5 bg-[#0A52D4] text-white font-semibold hover:bg-[#0844B3]"
+                  >
+                    Copy No.
+                  </button>
+                </div>
+                <p className="font-semibold text-foreground">
+                  {school.bank_name} · <span className="font-mono">{school.bank_account_number}</span>
+                </p>
+                {school.bank_account_name && (
+                  <p className="text-muted-foreground">{school.bank_account_name}</p>
+                )}
+                {school.bank_payment_note && (
+                  <p className="text-muted-foreground italic">{school.bank_payment_note}</p>
+                )}
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-3">
               <div>
