@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { base44 } from "@/api/base44Client";
+import { uploadSchoolFileToR2 } from "@/lib/r2Client";
 import { Copy, Upload, Send, ArrowLeft, CheckCircle, Building2, CreditCard, Hash } from "@/lib/icons";
 import { PLANS, PAYMENT_INFO } from "@/lib/subscriptionConfig";
 import { toast } from "sonner";
@@ -40,8 +41,18 @@ export default function PaymentInstructions({ selectedPlan, billingMode = "month
     setSubmitting(true);
     let proofUrl = "";
     if (proofFile) {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: proofFile });
-      proofUrl = file_url;
+      try {
+        const { file_url } = await uploadSchoolFileToR2({
+          file: proofFile,
+          schoolId,
+          category: "billing-proofs",
+        });
+        proofUrl = file_url;
+      } catch (err) {
+        toast.error(err?.message || "Could not upload payment proof.");
+        setSubmitting(false);
+        return;
+      }
     }
     const today = new Date().toISOString().split("T")[0];
     let subId = subscription?.id;
