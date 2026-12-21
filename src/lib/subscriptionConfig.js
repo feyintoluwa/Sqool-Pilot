@@ -5,6 +5,9 @@
  */
 
 export const PLAN_ORDER = ["basic", "pro", "max"];
+export const TRIAL_DURATION_DAYS = 7;
+export const PAID_GRACE_DAYS = 3;
+export const RENEWAL_WARNING_DAYS = 7;
 
 export const PLANS = {
   basic: {
@@ -406,11 +409,199 @@ export function getRequiredPlan(featureKey) {
   return "pro";
 }
 
-/** Check if a subscription is considered active/usable */
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseDateOnlyUtc(value) {
+  if (!value) return null;
+  const iso = String(value).slice(0, 10);
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+function formatUtcDate(dt) {
+  return dt ? dt.toISOString().slice(0, 10) : null;
+}
+
+export function addDaysIso(baseIso, days) {
+  const dt = parseDateOnlyUtc(baseIso) || new Date();
+  const next = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() + days));
+  return formatUtcDate(next);
+}
+
+/**
+ * Resolves the effective expiry date (YYYY-MM-DD) for a subscription.
+ * For legacy free-trial records with no expiry_date, defaults to start_date (or created_date) + 7 days.
+ */
+export function computeEffectiveExpiryDate(subscription) {
+  if (!subscription) return null;
+  if (subscription.expiry_date) return String(subscription.expiry_date).slice(0, 10);
+  if (subscription.subscription_status === "trial") {
+    const anchor = subscription.start_date || subscription.created_date;
+    if (anchor) return addDaysIso(anchor, TRIAL_DURATION_DAYS);
+  }
+  return null;
+}
+
+/**
+ * Computes real-time subscription lifecycle state:
+ * - Free trials: 7 days, hard-locked immediately after expiry_date (0 grace days).
+ * - Paid plans ("active"): 3-day grace period after expiry_date, then hard-locked ("expired").
+ */
+export function getSubscriptionLifecycle(subscription, nowDate = new Date()) {
+  if (!subscription) {
+    return {
+      effectiveStatus: "none",
+      expiryDate: null,
+      graceEndDate: null,
+      daysRemaining: null,
+      graceDaysRemaining: null,
+      isLocked: false,
+      inGracePeriod: false,
+      isExpiringSoon: false,
+      needsServerSync: false,
+      wasTrial: false,
+    };
+  }
+
+  const rawStatus = subscription.subscription_status || "trial";
+  const expiryDate = computeEffectiveExpiryDate(subscription);
+  const todayUtc = new Date(
+    Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate())
+  );
+  const expiryUtc = parseDateOnlyUtc(expiryDate);
+  const daysRemaining =
+    expiryUtc !== null ? Math.round((expiryUtc.getTime() - todayUtc.getTime()) / DAY_MS) : null;
+
+  if (rawStatus === "suspended") {
+    return {
+      effectiveStatus: "suspended",
+      expiryDate,
+      graceEndDate: null,
+      daysRemaining,
+      graceDaysRemaining: null,
+      isLocked: true,
+      inGracePeriod: false,
+      isExpiringSoon: false,
+      needsServerSync: false,
+      wasTrial: false,
+    };
+  }
+
+  if (rawStatus === "expired") {
+    return {
+      effectiveStatus: "expired",
+      expiryDate,
+      graceEndDate: null,
+      daysRemaining,
+      graceDaysRemaining: 0,
+      isLocked: true,
+      inGracePeriod: false,
+      isExpiringSoon: false,
+      needsServerSync: false,
+      wasTrial: !subscription.payment_method && !subscription.last_paystack_paid_at,
+    };
+  }
+
+  if (rawStatus === "pending_payment") {
+    // Allow access only if they still have an unexpired paid/trial window; otherwise wait for approval
+    const stillValid = daysRemaining !== null && daysRemaining >= 0;
+    return {
+      effectiveStatus: "pending_payment",
+      expiryDate,
+      graceEndDate: null,
+      daysRemaining,
+      graceDaysRemaining: null,
+      isLocked: !stillValid && Boolean(expiryDate),
+      inGracePeriod: false,
+      isExpiringSoon: false,
+      needsServerSync: false,
+      wasTrial: false,
+    };
+  }
+
+  if (rawStatus === "trial") {
+    const missingExpiryInDb = !subscription.expiry_date && Boolean(expiryDate);
+    if (daysRemaining !== null && daysRemaining < 0) {
+      return {
+        effectiveStatus: "expired",
+        expiryDate,
+        graceEndDate: null,
+        daysRemaining,
+        graceDaysRemaining: 0,
+        isLocked: true,
+        inGracePeriod: false,
+        isExpiringSoon: false,
+        needsServerSync: true,
+        wasTrial: true,
+      };
+    }
+    return {
+      effectiveStatus: "trial",
+      expiryDate,
+      graceEndDate: null,
+      daysRemaining,
+      graceDaysRemaining: null,
+      isLocked: false,
+      inGracePeriod: false,
+      isExpiringSoon: true,
+      needsServerSync: missingExpiryInDb,
+      wasTrial: true,
+    };
+  }
+
+  // rawStatus === "active" (paid plan)
+  const graceEndDate = expiryDate ? addDaysIso(expiryDate, PAID_GRACE_DAYS) : null;
+  if (daysRemaining !== null && daysRemaining < 0) {
+    const daysPast = Math.abs(daysRemaining);
+    if (daysPast <= PAID_GRACE_DAYS) {
+      return {
+        effectiveStatus: "grace",
+        expiryDate,
+        graceEndDate,
+        daysRemaining,
+        graceDaysRemaining: PAID_GRACE_DAYS - daysPast + 1,
+        isLocked: false,
+        inGracePeriod: true,
+        isExpiringSoon: true,
+        needsServerSync: false,
+        wasTrial: false,
+      };
+    }
+    return {
+      effectiveStatus: "expired",
+      expiryDate,
+      graceEndDate,
+      daysRemaining,
+      graceDaysRemaining: 0,
+      isLocked: true,
+      inGracePeriod: false,
+      isExpiringSoon: false,
+      needsServerSync: true,
+      wasTrial: false,
+    };
+  }
+
+  return {
+    effectiveStatus: "active",
+    expiryDate,
+    graceEndDate,
+    daysRemaining,
+    graceDaysRemaining: null,
+    isLocked: false,
+    inGracePeriod: false,
+    isExpiringSoon: daysRemaining !== null && daysRemaining <= RENEWAL_WARNING_DAYS,
+    needsServerSync: false,
+    wasTrial: false,
+  };
+}
+
+/** Check if a subscription is considered active/usable (respects 7-day trial & 3-day paid grace) */
 export function isSubscriptionActive(subscription) {
   if (!subscription) return false;
-  const { subscription_status } = subscription;
-  return ["trial", "active"].includes(subscription_status);
+  const { effectiveStatus } = getSubscriptionLifecycle(subscription);
+  return ["trial", "active", "grace"].includes(effectiveStatus);
 }
 
 /** Check if school can use a specific feature */
@@ -425,6 +616,7 @@ export function canUseFeature(subscription, featureKey) {
 /** Check if school is within a usage limit (null/Infinity = unlimited) */
 export function isWithinLimit(subscription, limitKey, currentCount) {
   if (!subscription) return false;
+  if (!isSubscriptionActive(subscription)) return false;
   const plan = PLANS[subscription.current_plan];
   if (!plan) return false;
   const limit = plan.limits[limitKey];
