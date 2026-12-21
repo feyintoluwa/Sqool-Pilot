@@ -43,7 +43,9 @@ const btnStyles = {
   outline:
     "border border-border-strong bg-surface text-ink hover:border-primary hover:text-primary active:translate-y-px",
   ghost: "text-ink hover:text-primary",
-  inverse: "bg-band-foreground text-band hover:bg-primary-tint-strong active:translate-y-px",
+  inverse: "bg-white text-[#0A52D4] hover:bg-[#EEF3FF] active:translate-y-px",
+  inverseOutline:
+    "border border-white/40 bg-transparent text-white hover:border-white hover:bg-white/10 active:translate-y-px",
 };
 
 export function AppButton({ href, to, children, variant = "primary", className, onClick }) {
