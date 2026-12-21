@@ -2,7 +2,9 @@ import { useState, useEffect, useMemo } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, parseISO } from "date-fns";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
 import Icon from "@/components/ui/icon";
 import { useParentContext } from "@/hooks/useParentContext";
 import { useNotifications } from "@/hooks/useNotifications";
@@ -79,6 +81,7 @@ export default function ParentFees() {
   const [receiptDialog, setReceiptDialog] = useState(null);
   const [declareDialog, setDeclareDialog] = useState(null);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [downloadingPdfId, setDownloadingPdfId] = useState(null);
 
   useEffect(() => {
     markRead("fee");
@@ -452,6 +455,44 @@ export default function ParentFees() {
               )}
             </section>
 
+            {/* School Bank Account Details (when configured by school) */}
+            {schools[0]?.bank_name && schools[0]?.bank_account_number && (
+              <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#0A52D4]/35 px-4 lg:px-6 py-3.5 flex flex-col gap-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#93B4FF]">
+                    SCHOOL BANK ACCOUNT FOR FEE TRANSFERS
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(schools[0].bank_account_number);
+                      toast.success("Account number copied");
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0A52D4] text-white text-[11px] font-semibold rounded-none hover:bg-[#0844B3] shrink-0"
+                  >
+                    <Icon name="content_copy" style={{ fontSize: "13px" }} />
+                    <span>Copy</span>
+                  </button>
+                </div>
+                <p className="text-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                  {schools[0].bank_name} ·{" "}
+                  <span style={FONT_MONO} className="text-[#0A52D4] dark:text-[#93B4FF]">
+                    {schools[0].bank_account_number}
+                  </span>
+                </p>
+                {schools[0].bank_account_name && (
+                  <p className="text-[12.5px] text-[#434654] dark:text-[#C3C6D7]">
+                    Account Name: {schools[0].bank_account_name}
+                  </p>
+                )}
+                {schools[0].bank_payment_note && (
+                  <p className="text-[12px] text-[#5B5F70] dark:text-[#A3A8BD] italic">
+                    {schools[0].bank_payment_note}
+                  </p>
+                )}
+              </section>
+            )}
+
             {/* Section 2: Open Invoices */}
             <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 flex flex-col gap-3">
               <div className="flex items-end justify-between gap-3">
@@ -553,6 +594,9 @@ export default function ParentFees() {
                               {selectedClassName}
                               {record.due_date ? ` · Due ${formatShortDate(record.due_date)}` : ""}
                               {paid > 0 && balance > 0 ? ` · Paid ${formatNaira(paid)}` : ""}
+                              {Number(record.discount_amount) > 0
+                                ? ` · Discount -${formatNaira(record.discount_amount)}`
+                                : ""}
                               {hasPending ? " · Pending verification" : ""}
                             </span>
                           </div>
@@ -630,8 +674,10 @@ export default function ParentFees() {
                     const matchedRecord = feeRecords.find((r) => r.id === p.fee_record_id);
                     const methodLabel = (p.payment_method || "Bank transfer").replace(/_/g, " ");
                     const vStatus = p.verification_status;
-                    const pill =
-                      vStatus === "pending"
+                    const isVoided = Boolean(p.is_voided);
+                    const pill = isVoided
+                      ? { label: "Voided", cls: "bg-[#FFDAD6] text-[#93000A]" }
+                      : vStatus === "pending"
                         ? { label: "Pending", cls: "bg-[#FEF3C7] text-[#78350F]" }
                         : vStatus === "rejected"
                           ? { label: "Rejected", cls: "bg-[#FFDAD6] text-[#93000A]" }
@@ -691,20 +737,59 @@ export default function ParentFees() {
                   </p>
                 </div>
                 <div className="space-y-2">
-                  {paymentsForRecord(receiptDialog.id).map((p, i) => (
-                    <div key={p.id || i} className="p-3 border border-[#C3C6D7] dark:border-[#434654] text-sm">
-                      <div className="flex justify-between">
-                        <span style={FONT_MONO} className="font-semibold text-[#15803D]">
-                          {formatNaira(p.amount)}
-                        </span>
-                        <span className="text-muted-foreground">{p.payment_date}</span>
+                  {paymentsForRecord(receiptDialog.id).map((p, i) => {
+                    const isVoided = Boolean(p.is_voided);
+                    const canDownload = p.verification_status === "approved" && !isVoided;
+                    return (
+                      <div key={p.id || i} className="p-3 border border-[#C3C6D7] dark:border-[#434654] text-sm space-y-1.5">
+                        <div className="flex justify-between items-center">
+                          <span
+                            style={FONT_MONO}
+                            className={`font-semibold ${isVoided ? "line-through text-muted-foreground" : "text-[#15803D]"}`}
+                          >
+                            {formatNaira(p.amount)}
+                          </span>
+                          <span className="text-xs text-muted-foreground">
+                            {isVoided ? "Voided" : p.payment_date}
+                          </span>
+                        </div>
+                        <div className="flex justify-between text-xs text-muted-foreground">
+                          <span className="capitalize">{p.payment_method?.replace(/_/g, " ")}</span>
+                          {p.reference_number && <span>Ref: {p.reference_number}</span>}
+                        </div>
+                        {canDownload && (
+                          <button
+                            type="button"
+                            disabled={downloadingPdfId === p.id}
+                            onClick={async () => {
+                              setDownloadingPdfId(p.id);
+                              try {
+                                await downloadPaymentReceiptPdf({
+                                  payment: p,
+                                  record: receiptDialog,
+                                  student: selectedStudent,
+                                  className: selectedClassName,
+                                  sessionName: activeYear?.name || "",
+                                  termLabel: TERMS.find((t) => t.value === receiptDialog.term)?.label || "",
+                                  school: schools[0] || {},
+                                });
+                              } catch (e) {
+                                toast.error(e?.message || "Could not generate receipt PDF.");
+                              } finally {
+                                setDownloadingPdfId(null);
+                              }
+                            }}
+                            className="mt-1 inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0A52D4] text-white text-xs font-semibold rounded-none hover:bg-[#0844B3] disabled:opacity-50"
+                          >
+                            <Icon name="download" style={{ fontSize: "14px" }} />
+                            <span>
+                              {downloadingPdfId === p.id ? "Generating PDF…" : "Download Receipt PDF"}
+                            </span>
+                          </button>
+                        )}
                       </div>
-                      <div className="flex justify-between text-xs text-muted-foreground mt-1">
-                        <span className="capitalize">{p.payment_method?.replace(/_/g, " ")}</span>
-                        {p.reference_number && <span>Ref: {p.reference_number}</span>}
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
                 <div className="p-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] flex justify-between text-sm font-semibold">
                   <span>Total Paid</span>
@@ -724,6 +809,7 @@ export default function ParentFees() {
           feeRecord={declareDialog}
           student={selectedStudent}
           parentEmail={user?.email}
+          school={schools[0]}
           onSuccess={() => {
             qc.invalidateQueries({ queryKey: ["fee_payments_parent"] });
             qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
