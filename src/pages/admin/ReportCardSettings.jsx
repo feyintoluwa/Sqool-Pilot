@@ -86,6 +86,9 @@ export default function ReportCardSettings() {
     next_term_resumption_date: "",
     report_issue_date: "",
     auto_rate_attendance_skills: true,
+    require_fee_clearance_for_reports: false,
+    fee_clearance_min_pct: 100,
+    fee_clearance_message: "",
   });
   const [savingDetails, setSavingDetails] = useState(false);
 
@@ -134,6 +137,9 @@ export default function ReportCardSettings() {
         next_term_resumption_date: school.next_term_resumption_date || "",
         report_issue_date: school.report_issue_date || "",
         auto_rate_attendance_skills: school.auto_rate_attendance_skills !== false,
+        require_fee_clearance_for_reports: Boolean(school.require_fee_clearance_for_reports),
+        fee_clearance_min_pct: Number(school.fee_clearance_min_pct ?? 100),
+        fee_clearance_message: school.fee_clearance_message || "",
       });
     }
   }, [school]);
@@ -383,6 +389,9 @@ export default function ReportCardSettings() {
         next_term_resumption_date: form.next_term_resumption_date.trim(),
         report_issue_date: form.report_issue_date.trim(),
         auto_rate_attendance_skills: Boolean(form.auto_rate_attendance_skills),
+        require_fee_clearance_for_reports: Boolean(form.require_fee_clearance_for_reports),
+        fee_clearance_min_pct: Math.min(100, Math.max(1, Number(form.fee_clearance_min_pct || 100))),
+        fee_clearance_message: String(form.fee_clearance_message || "").trim(),
       });
       qc.invalidateQueries({ queryKey: ["school"] });
       toast.success("Report card details saved");
@@ -1079,6 +1088,65 @@ export default function ReportCardSettings() {
               </span>
             </div>
           </label>
+
+          {/* Smart Fee Clearance Gate for Report Cards */}
+          <div className="border border-[#0A52D4]/35 bg-[#EEF3FF]/60 dark:bg-[#0A52D4]/10 p-3.5 space-y-3">
+            <label className="flex items-start gap-3 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={Boolean(form.require_fee_clearance_for_reports)}
+                onChange={(e) =>
+                  setForm({ ...form, require_fee_clearance_for_reports: e.target.checked })
+                }
+                className="w-4 h-4 mt-0.5 rounded-none border-[#737686] text-[#0A52D4] focus:ring-0"
+              />
+              <div className="flex flex-col min-w-0">
+                <span className="text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                  Require fee clearance before parents can view/download report cards
+                </span>
+                <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                  Admins and teachers can always view report cards. Parents with unpaid balances see their balance &amp; bank details instead. You can still override individual students in Fee Records.
+                </span>
+              </div>
+            </label>
+
+            {form.require_fee_clearance_for_reports && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#C3C6D7] dark:border-[#434654]">
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    Minimum Fees Paid Required
+                  </label>
+                  <select
+                    value={String(form.fee_clearance_min_pct ?? 100)}
+                    onChange={(e) =>
+                      setForm({ ...form, fee_clearance_min_pct: Number(e.target.value) })
+                    }
+                    className={sharpInputClass}
+                  >
+                    <option value="100">100% (Paid in Full)</option>
+                    <option value="80">80% Paid</option>
+                    <option value="70">70% Paid</option>
+                    <option value="50">50% Paid</option>
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    Custom Parent Notice (Optional)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.fee_clearance_message || ""}
+                    onChange={(e) =>
+                      setForm({ ...form, fee_clearance_message: e.target.value })
+                    }
+                    placeholder="e.g. Please clear term fees to view report card."
+                    maxLength={220}
+                    className={sharpInputClass}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
 
           <div className="flex justify-end">
             <button
