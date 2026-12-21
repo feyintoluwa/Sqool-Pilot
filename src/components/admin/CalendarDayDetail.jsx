@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { STATUS_LABELS, STATUS_COLORS, DAY_STATUS } from "@/lib/schoolCalendar";
 import { ShieldCheck, Ban, Trash2, Calendar } from "@/lib/icons";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { archiveAndDelete } from "@/lib/recycleBin";
 import { useAuth } from "@/lib/AuthContext";
 import { toast } from "sonner";
@@ -20,6 +21,7 @@ export default function CalendarDayDetail({ dateStr, classification, existingOve
   const qc = useQueryClient();
   const { user } = useAuth();
   const [reason, setReason] = useState("");
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   useEffect(() => {
     setReason(existingOverride?.reason || "");
@@ -58,6 +60,7 @@ export default function CalendarDayDetail({ dateStr, classification, existingOve
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["calendar-overrides"] });
       qc.invalidateQueries({ queryKey: ["school-calendar"] });
+      setConfirmRemove(false);
       onOpenChange(false);
       toast.success("Override moved to Recycle Bin");
     },
@@ -68,6 +71,7 @@ export default function CalendarDayDetail({ dateStr, classification, existingOve
   const isOverride = status === DAY_STATUS.OVERRIDE_OPEN || status === DAY_STATUS.OVERRIDE_CLOSED;
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-sm">
         <DialogHeader>
@@ -99,7 +103,7 @@ export default function CalendarDayDetail({ dateStr, classification, existingOve
                 variant="outline"
                 size="sm"
                 className="rounded-lg w-full text-destructive hover:text-destructive"
-                onClick={() => deleteOverride.mutate()}
+                onClick={() => setConfirmRemove(true)}
                 disabled={deleteOverride.isPending}
               >
                 <Trash2 className="h-3.5 w-3.5 mr-1.5" />
@@ -148,5 +152,15 @@ export default function CalendarDayDetail({ dateStr, classification, existingOve
         </div>
       </DialogContent>
     </Dialog>
+    <ConfirmDeleteDialog
+      open={confirmRemove}
+      onOpenChange={(o) => { if (!o && !deleteOverride.isPending) setConfirmRemove(false); }}
+      onConfirm={() => deleteOverride.mutate()}
+      loading={deleteOverride.isPending}
+      title="Remove calendar override?"
+      description={`Remove the admin override for ${dateStr} and restore automatic school day detection?`}
+      confirmLabel="Remove override"
+    />
+    </>
   );
 }
