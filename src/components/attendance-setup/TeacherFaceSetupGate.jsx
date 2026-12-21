@@ -104,33 +104,25 @@ export default function TeacherFaceSetupGate({ teacher }) {
       className="-mx-4 sm:-mx-6 lg:mx-0 -mt-4 lg:mt-0 min-h-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] pb-24 lg:pb-12 antialiased"
     >
       {/* Top Royal Blue Header Band */}
-      <header className="bg-[#0A52D4] text-white px-4 sm:px-6 pt-3 lg:pt-6 pb-6 border-b border-[#003CA4]">
-        <div className="max-w-2xl mx-auto flex flex-col gap-5">
-          <div className="flex items-center justify-between gap-3">
+      <header className="bg-[#0A52D4] text-white px-4 sm:px-6 pt-3 lg:pt-6 pb-5 border-b border-[#003CA4]">
+        <div className="max-w-2xl mx-auto flex flex-col gap-3.5">
+          <div className="flex items-center">
             <button
               type="button"
               onClick={() => navigate(-1)}
               aria-label="Back"
-              className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
+              className="inline-flex items-center gap-1.5 h-9 px-3 border border-white/40 text-white bg-[#0A52D4] text-[12.5px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
             >
-              <Icon name="arrow_back" style={{ fontSize: "20px" }} />
+              <Icon name="arrow_back" style={{ fontSize: "17px" }} />
+              <span>Back</span>
             </button>
-            <div className="flex flex-col text-right">
-              <span
-                style={FONT_MONO}
-                className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white/90"
-              >
-                SQOOL PILOT
-              </span>
-              <span className="text-[12px] leading-[16px] text-white/85">Staff Attendance</span>
-            </div>
           </div>
 
           <div className="flex flex-col gap-1">
             <span className="text-[12px] leading-[16px] text-white/85">Identity verification</span>
             <h1
               style={FONT_HEADLINE}
-              className="text-[28px] leading-[34px] tracking-[-0.25px] font-bold text-white"
+              className="text-[26px] sm:text-[28px] leading-[32px] tracking-[-0.25px] font-bold text-white"
             >
               Facial recognition setup
             </h1>
