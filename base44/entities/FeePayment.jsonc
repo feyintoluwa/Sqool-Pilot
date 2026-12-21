@@ -66,6 +66,23 @@
     "rejection_reason": {
       "type": "string",
       "description": "Reason given by admin when rejecting a parent-declared payment"
+    },
+    "is_voided": {
+      "type": "boolean",
+      "default": false,
+      "description": "True if an approved/recorded payment was later voided/reversed by an admin"
+    },
+    "void_reason": {
+      "type": "string",
+      "description": "Reason why the payment was voided"
+    },
+    "voided_by": {
+      "type": "string",
+      "description": "Admin email who voided the payment"
+    },
+    "voided_at": {
+      "type": "string",
+      "description": "ISO datetime when the payment was voided"
     }
   },
   "required": [
