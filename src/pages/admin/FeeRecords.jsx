@@ -5,6 +5,7 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { uploadSchoolFileToR2, useR2Url } from "@/lib/r2Client";
+import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
@@ -75,6 +76,20 @@ export default function FeeRecords() {
   const [receiptView, setReceiptView] = useState(null);
   const resolvedReceiptUrl = useR2Url(receiptView);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
+
+  const [discountDialog, setDiscountDialog] = useState(null);
+  const [discountAmount, setDiscountAmount] = useState("");
+  const [discountReason, setDiscountReason] = useState("");
+  const [savingDiscount, setSavingDiscount] = useState(false);
+
+  const [historyDialog, setHistoryDialog] = useState(null);
+  const [voidTarget, setVoidTarget] = useState(null);
+  const [voidReason, setVoidReason] = useState("");
+  const [voiding, setVoiding] = useState(false);
+  const [downloadingPdfId, setDownloadingPdfId] = useState(null);
+
+  const [sendingReminderId, setSendingReminderId] = useState(null);
+  const [sendingBulkReminders, setSendingBulkReminders] = useState(false);
 
   const { data: fees = [] } = useQuery({
     queryKey: ["fees", schoolId],
@@ -407,6 +422,130 @@ export default function FeeRecords() {
     const start = (page - 1) * PAGE_SIZE;
     return filteredRecords.slice(start, start + PAGE_SIZE);
   }, [filteredRecords, page]);
+
+  const unpaidFilteredIds = useMemo(
+    () =>
+      filteredRecords
+        .filter((r) => (Number(r.amount_due) || 0) - (Number(r.amount_paid) || 0) > 0)
+        .map((r) => r.id),
+    [filteredRecords]
+  );
+
+  const handleSendReminders = async (recordIds, isBulk = false) => {
+    if (!recordIds?.length || !schoolId) return;
+    if (isBulk) setSendingBulkReminders(true);
+    else setSendingReminderId(recordIds[0]);
+    try {
+      const res = await base44.functions.invoke("feeOperations", {
+        action: "send_reminders",
+        school_id: schoolId,
+        fee_record_ids: recordIds,
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      const sent = data?.sent_count || 0;
+      const skipped = data?.skipped_count || 0;
+      if (sent > 0) {
+        toast.success(
+          `Sent ${sent} fee reminder${sent === 1 ? "" : "s"}${
+            skipped > 0 ? ` (${skipped} had no parent email)` : ""
+          }`
+        );
+      } else {
+        toast.error("No linked parent email found for the selected student(s).");
+      }
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+    } catch (e) {
+      toast.error(e?.message || "Could not send fee reminder.");
+    } finally {
+      if (isBulk) setSendingBulkReminders(false);
+      else setSendingReminderId(null);
+    }
+  };
+
+  const openDiscountDialog = (record) => {
+    setDiscountDialog(record);
+    setDiscountAmount(String(record.discount_amount || 0));
+    setDiscountReason(record.discount_reason || "");
+  };
+
+  const handleSaveDiscount = async () => {
+    if (!discountDialog || !schoolId) return;
+    const amt = parseFloat(String(discountAmount || "0").replace(/,/g, ""));
+    if (Number.isNaN(amt) || amt < 0) {
+      toast.error("Enter a valid discount amount (0 or more).");
+      return;
+    }
+    setSavingDiscount(true);
+    try {
+      const res = await base44.functions.invoke("feeOperations", {
+        action: "apply_discount",
+        school_id: schoolId,
+        fee_record_id: discountDialog.id,
+        discount_amount: amt,
+        discount_reason: discountReason.trim(),
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      toast.success(amt > 0 ? `Discount of ₦${amt.toLocaleString("en-NG")} applied` : "Discount removed");
+      setDiscountDialog(null);
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+    } catch (e) {
+      toast.error(e?.message || "Could not apply discount.");
+    } finally {
+      setSavingDiscount(false);
+    }
+  };
+
+  const handleVoidPayment = async () => {
+    if (!voidTarget || !schoolId) return;
+    if (voidReason.trim().length < 3) {
+      toast.error("Enter a brief reason for voiding this payment.");
+      return;
+    }
+    setVoiding(true);
+    try {
+      const res = await base44.functions.invoke("feeOperations", {
+        action: "void_payment",
+        school_id: schoolId,
+        payment_id: voidTarget.id,
+        void_reason: voidReason.trim(),
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      toast.success("Payment voided and balance recalculated");
+      setVoidTarget(null);
+      setVoidReason("");
+      qc.invalidateQueries({ queryKey: ["fee_payments"] });
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+    } catch (e) {
+      toast.error(e?.message || "Could not void payment.");
+    } finally {
+      setVoiding(false);
+    }
+  };
+
+  const handleDownloadReceiptPdf = async (payment, record) => {
+    setDownloadingPdfId(payment.id);
+    try {
+      await downloadPaymentReceiptPdf({
+        payment,
+        record,
+        student: studentMap[record.student_id],
+        className: classMap[record.class_id]?.name || "—",
+        sessionName: yearMap[record.academic_year_id]?.name || selectedSessionLabel,
+        termLabel: TERMS.find((t) => t.value === record.term)?.label || selectedTermLabel,
+        school,
+      });
+    } catch (e) {
+      toast.error(e?.message || "Could not generate receipt PDF.");
+    } finally {
+      setDownloadingPdfId(null);
+    }
+  };
 
   const totalDue = useMemo(
     () => filteredRecords.reduce((s, r) => s + (r.amount_due || 0), 0),
@@ -760,6 +899,21 @@ export default function FeeRecords() {
                     Reset filters
                   </button>
                 )}
+                {unpaidFilteredIds.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={sendingBulkReminders}
+                    onClick={() => handleSendReminders(unpaidFilteredIds, true)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#0A52D4] bg-[#EEF3FF] dark:bg-[#0A52D4]/20 text-[#0A52D4] dark:text-[#93B4FF] text-[11px] font-semibold rounded-none hover:bg-[#DBE6FF] disabled:opacity-50"
+                  >
+                    <Icon name="notifications_active" style={{ fontSize: "14px" }} />
+                    <span>
+                      {sendingBulkReminders
+                        ? "Sending…"
+                        : `Remind debtors (${unpaidFilteredIds.length})`}
+                    </span>
+                  </button>
+                )}
                 <span
                   style={FONT_MONO}
                   className="text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums"
@@ -898,40 +1052,66 @@ export default function FeeRecords() {
                           </div>
                         </div>
 
-                        {/* Footer row: Receipts / Due date + Record payment CTA */}
-                        <div className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 min-w-0">
-                            {recReceipts.length > 0 ? (
-                              <div className="flex items-center gap-1.5 flex-wrap">
-                                {recReceipts.map((p, idx) => (
-                                  <button
-                                    key={p.id || idx}
-                                    type="button"
-                                    onClick={() => setReceiptView(p.receipt_url)}
-                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
-                                  >
-                                    <Icon name="receipt" style={{ fontSize: "14px" }} />
-                                    <span>
-                                      {recReceipts.length > 1
-                                        ? `Receipt ${idx + 1}`
-                                        : "View receipt"}
-                                    </span>
-                                  </button>
-                                ))}
-                              </div>
-                            ) : r.flagged ? (
-                              <span className="text-[11px] font-semibold text-[#BA1A1A]">
-                                Flagged overdue
+                        {/* Discount / Reminder chips */}
+                        {(Number(r.discount_amount) > 0 || r.reminder_sent) && (
+                          <div className="flex items-center flex-wrap gap-1.5">
+                            {Number(r.discount_amount) > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#0A52D4]/30 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 text-[10.5px] font-semibold text-[#0A52D4] dark:text-[#93B4FF]">
+                                <Icon name="sell" style={{ fontSize: "12px" }} />
+                                -₦{Number(r.discount_amount).toLocaleString("en-NG")}
+                                {r.discount_reason ? ` · ${r.discount_reason}` : ""}
                               </span>
-                            ) : r.due_date ? (
+                            )}
+                            {r.reminder_sent && bal > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[10.5px] font-medium text-[#434654] dark:text-[#C3C6D7]">
+                                <Icon name="mark_email_read" style={{ fontSize: "12px" }} />
+                                Reminder sent
+                              </span>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Footer row: Due / Payments History / Discount / Remind / Record payment */}
+                        <div className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap min-w-0">
+                            {(paymentsByRecordMap.get(r.id) || []).length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setHistoryDialog(r)}
+                                className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:border-[#0A52D4] rounded-none"
+                              >
+                                <Icon name="receipt_long" style={{ fontSize: "14px" }} />
+                                <span>
+                                  Payments ({(paymentsByRecordMap.get(r.id) || []).length})
+                                </span>
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => openDiscountDialog(r)}
+                              className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4] hover:text-[#0A52D4] rounded-none"
+                            >
+                              <Icon name="sell" style={{ fontSize: "13px" }} />
+                              <span>{Number(r.discount_amount) > 0 ? "Edit discount" : "Discount"}</span>
+                            </button>
+                            {bal > 0 && (
+                              <button
+                                type="button"
+                                disabled={sendingReminderId === r.id}
+                                onClick={() => handleSendReminders([r.id], false)}
+                                className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4] hover:text-[#0A52D4] rounded-none disabled:opacity-50"
+                              >
+                                <Icon name="notifications_active" style={{ fontSize: "13px" }} />
+                                <span>{sendingReminderId === r.id ? "Sending…" : "Remind"}</span>
+                              </button>
+                            )}
+                            {r.due_date && (
                               <span
                                 style={FONT_MONO}
-                                className="text-[11px] text-[#434654] dark:text-[#C3C6D7]"
+                                className="text-[10.5px] text-[#434654] dark:text-[#C3C6D7]"
                               >
                                 Due {r.due_date}
                               </span>
-                            ) : (
-                              <span className="text-[11px] text-[#737686]">No receipt</span>
                             )}
                           </div>
 
@@ -1230,6 +1410,222 @@ export default function FeeRecords() {
                   <Icon name="download" style={{ fontSize: "17px" }} />
                   <span>Download receipt</span>
                 </a>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Discount / Scholarship / Waiver Dialog */}
+      <Dialog open={!!discountDialog} onOpenChange={(o) => { if (!o) setDiscountDialog(null); }}>
+        <DialogContent className="max-w-md rounded-none border-[#C3C6D7] dark:border-[#434654]">
+          <DialogHeader>
+            <DialogTitle style={FONT_HEADLINE} className="text-[18px]">
+              Discount / Scholarship / Waiver
+            </DialogTitle>
+          </DialogHeader>
+          {discountDialog && (
+            <div className="space-y-3 py-1">
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 text-[12.5px]">
+                <p className="font-semibold">{studentMap[discountDialog.student_id]?.full_name || "Student"}</p>
+                <p className="text-[#434654] dark:text-[#C3C6D7]">
+                  {discountDialog.fee_name} · Base fee:{" "}
+                  <span style={FONT_MONO} className="font-semibold text-[#191B23] dark:text-white">
+                    ₦{Number(discountDialog.original_amount_due || discountDialog.amount_due || 0).toLocaleString("en-NG")}
+                  </span>
+                </p>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className={LABEL_CLS}>DISCOUNT AMOUNT (₦)</label>
+                <input
+                  type="number"
+                  min="0"
+                  value={discountAmount}
+                  onChange={(e) => setDiscountAmount(e.target.value)}
+                  placeholder="e.g. 10000 (enter 0 to remove)"
+                  className={INPUT_CLS}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className={LABEL_CLS}>REASON</label>
+                <input
+                  type="text"
+                  value={discountReason}
+                  onChange={(e) => setDiscountReason(e.target.value)}
+                  placeholder="e.g. Sibling discount, Merit scholarship, Staff child"
+                  className={INPUT_CLS}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter className="gap-2">
+            <button
+              type="button"
+              onClick={() => setDiscountDialog(null)}
+              className="px-3.5 py-2 border border-[#C3C6D7] dark:border-[#434654] text-[13px] font-semibold rounded-none"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingDiscount}
+              onClick={handleSaveDiscount}
+              className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#0844B3] disabled:opacity-60"
+            >
+              {savingDiscount ? "Saving…" : "Apply Discount"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Payments History, Receipt PDF & Void Dialog */}
+      <Dialog
+        open={!!historyDialog}
+        onOpenChange={(o) => {
+          if (!o) {
+            setHistoryDialog(null);
+            setVoidTarget(null);
+            setVoidReason("");
+          }
+        }}
+      >
+        <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto rounded-none border-[#C3C6D7] dark:border-[#434654]">
+          <DialogHeader>
+            <DialogTitle style={FONT_HEADLINE} className="text-[18px]">
+              Payment History &amp; Receipts
+            </DialogTitle>
+          </DialogHeader>
+          {historyDialog && (
+            <div className="space-y-3 py-1">
+              <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 text-[12.5px]">
+                <p className="font-semibold">{studentMap[historyDialog.student_id]?.full_name || "Student"}</p>
+                <p className="text-[#434654] dark:text-[#C3C6D7]">
+                  {historyDialog.fee_name} · Paid ₦{Number(historyDialog.amount_paid || 0).toLocaleString("en-NG")} of ₦{Number(historyDialog.amount_due || 0).toLocaleString("en-NG")}
+                </p>
+              </div>
+
+              {(paymentsByRecordMap.get(historyDialog.id) || []).length === 0 ? (
+                <p className="text-[13px] text-[#434654] dark:text-[#C3C6D7] py-4 text-center">
+                  No payments recorded yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-[#C3C6D7] dark:divide-[#434654] border border-[#C3C6D7] dark:border-[#434654]">
+                  {(paymentsByRecordMap.get(historyDialog.id) || []).map((p) => {
+                    const isVoided = Boolean(p.is_voided);
+                    const isApproved = p.verification_status === "approved";
+                    return (
+                      <div key={p.id} className="p-3 space-y-2 bg-white dark:bg-[#1D1F27]">
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <p
+                              style={FONT_MONO}
+                              className={`text-[14px] font-bold ${
+                                isVoided ? "line-through text-[#737686]" : "text-[#191B23] dark:text-white"
+                              }`}
+                            >
+                              ₦{Number(p.amount || 0).toLocaleString("en-NG")}
+                            </p>
+                            <p className="text-[11.5px] text-[#434654] dark:text-[#C3C6D7]">
+                              {p.payment_date || "—"} · {(p.payment_method || "cash").replace("_", " ")}
+                              {p.reference_number ? ` · Ref: ${p.reference_number}` : ""}
+                            </p>
+                          </div>
+                          <span
+                            className={`px-2 py-0.5 text-[10px] font-semibold uppercase ${
+                              isVoided
+                                ? "bg-[#FFDAD6] text-[#93000A]"
+                                : isApproved
+                                  ? "bg-[#DCFCE7] text-[#14532D]"
+                                  : p.verification_status === "rejected"
+                                    ? "bg-[#FFDAD6] text-[#93000A]"
+                                    : "bg-[#FEF3C7] text-[#78350F]"
+                            }`}
+                          >
+                            {isVoided ? "Voided" : p.verification_status || "approved"}
+                          </span>
+                        </div>
+
+                        {isVoided && p.void_reason && (
+                          <p className="text-[11.5px] text-[#93000A] dark:text-[#FFB4AB]">
+                            Void reason: {p.void_reason} ({p.voided_by || "admin"})
+                          </p>
+                        )}
+
+                        <div className="flex items-center flex-wrap gap-2 pt-1">
+                          {isApproved && !isVoided && (
+                            <button
+                              type="button"
+                              disabled={downloadingPdfId === p.id}
+                              onClick={() => handleDownloadReceiptPdf(p, historyDialog)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0A52D4] text-white text-[11px] font-semibold rounded-none hover:bg-[#0844B3] disabled:opacity-50"
+                            >
+                              <Icon name="download" style={{ fontSize: "13px" }} />
+                              <span>{downloadingPdfId === p.id ? "Generating…" : "Receipt PDF"}</span>
+                            </button>
+                          )}
+                          {p.receipt_url && (
+                            <button
+                              type="button"
+                              onClick={() => setReceiptView(p.receipt_url)}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 border border-[#C3C6D7] dark:border-[#434654] text-[11px] font-semibold rounded-none hover:border-[#0A52D4]"
+                            >
+                              <Icon name="receipt" style={{ fontSize: "13px" }} />
+                              <span>View upload</span>
+                            </button>
+                          )}
+                          {isApproved && !isVoided && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setVoidTarget(p);
+                                setVoidReason("");
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 border border-red-300 dark:border-red-800 text-red-700 dark:text-red-400 text-[11px] font-semibold rounded-none hover:bg-red-50 dark:hover:bg-red-950/40 ml-auto"
+                            >
+                              <Icon name="undo" style={{ fontSize: "13px" }} />
+                              <span>Void</span>
+                            </button>
+                          )}
+                        </div>
+
+                        {voidTarget?.id === p.id && (
+                          <div className="mt-2 border border-red-300 dark:border-red-800 bg-red-50/60 dark:bg-red-950/30 p-2.5 space-y-2">
+                            <p className="text-[11.5px] font-semibold text-red-800 dark:text-red-300">
+                              Void this ₦{Number(p.amount || 0).toLocaleString("en-NG")} payment? The student&apos;s balance will be recalculated.
+                            </p>
+                            <input
+                              type="text"
+                              value={voidReason}
+                              onChange={(e) => setVoidReason(e.target.value)}
+                              placeholder="Reason (e.g. Entered on wrong student / duplicate entry)"
+                              className={INPUT_CLS}
+                            />
+                            <div className="flex justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setVoidTarget(null);
+                                  setVoidReason("");
+                                }}
+                                className="px-2.5 py-1 border border-[#C3C6D7] bg-white dark:bg-[#191B23] text-[11.5px] font-semibold rounded-none"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={voiding}
+                                onClick={handleVoidPayment}
+                                className="px-3 py-1 bg-red-600 text-white text-[11.5px] font-semibold rounded-none hover:bg-red-700 disabled:opacity-50"
+                              >
+                                {voiding ? "Voiding…" : "Confirm Void"}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
           )}
