@@ -98,7 +98,7 @@ export default function Pricing() {
                   plan.recommended
                     ? "border-primary ring-1 ring-primary"
                     : planId === "max"
-                    ? "border-ink"
+                    ? "border-border-strong"
                     : "border-border"
                 }`}
               >
@@ -109,7 +109,7 @@ export default function Pricing() {
                       Recommended
                     </span>
                   ) : planId === "max" ? (
-                    <span className="bg-ink px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-surface">
+                    <span className="border border-primary/30 bg-primary-tint px-2 py-0.5 font-mono text-[0.625rem] uppercase tracking-wider text-primary dark:text-[#93B4FF]">
                       Flagship
                     </span>
                   ) : null}
