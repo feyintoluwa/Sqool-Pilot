@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useR2Url } from "@/lib/r2Client";
 import PageHeader from "@/components/shared/PageHeader";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import { Badge } from "@/components/ui/badge";
@@ -29,6 +30,7 @@ export default function PlatformSubscriptions() {
   const qc = useQueryClient();
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState(null);
+  const resolvedProofUrl = useR2Url(selected?.payment_proof_url);
   const [notes, setNotes] = useState("");
   const [filterStatus, setFilterStatus] = useState("all");
   const [showManualDialog, setShowManualDialog] = useState(false);
@@ -239,14 +241,18 @@ export default function PlatformSubscriptions() {
               {selected.payment_proof_url && (
                 <div>
                   <p className="text-xs font-medium text-muted-foreground mb-1.5">Payment Proof</p>
-                  <a
-                    href={selected.payment_proof_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-2 text-primary text-sm hover:underline"
-                  >
-                    <ExternalLink className="h-4 w-4" /> View Payment Proof
-                  </a>
+                  {resolvedProofUrl ? (
+                    <a
+                      href={resolvedProofUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2 text-primary text-sm hover:underline"
+                    >
+                      <ExternalLink className="h-4 w-4" /> View Payment Proof
+                    </a>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">Loading secure proof link…</span>
+                  )}
                 </div>
               )}
 
