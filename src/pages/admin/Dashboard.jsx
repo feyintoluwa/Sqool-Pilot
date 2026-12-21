@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { addDays, format, parseISO, startOfWeek, subDays } from "date-fns";
@@ -9,7 +9,7 @@ import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import { classifyDate, filterExpectedSchoolDayRecords, getClosedLabel } from "@/lib/schoolCalendar";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
-import { SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
+import { hasPermission, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 import { useNotifications } from "@/hooks/useNotifications";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
@@ -58,6 +58,59 @@ export default function AdminDashboard() {
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
   const [notifOpen, setNotifOpen] = useState(false);
+  const [quickAddOpen, setQuickAddOpen] = useState(false);
+  const quickAddRef = useRef(null);
+
+  useEffect(() => {
+    if (!quickAddOpen) return;
+    const onPointerDown = (e) => {
+      if (quickAddRef.current && !quickAddRef.current.contains(e.target)) {
+        setQuickAddOpen(false);
+      }
+    };
+    const onKeyDown = (e) => {
+      if (e.key === "Escape") setQuickAddOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [quickAddOpen]);
+
+  const quickActions = useMemo(() => {
+    const items = [
+      {
+        label: "Enroll Student",
+        sub: "Add a new student record",
+        icon: "person_add",
+        to: "/admin/students/enroll",
+        perm: "can_manage_students",
+      },
+      {
+        label: "Record Fee Payment",
+        sub: "Log payment or verify proofs",
+        icon: "payments",
+        to: "/admin/fee-records",
+        perm: "can_manage_fees",
+      },
+      {
+        label: "Post a Notice",
+        sub: "Broadcast to staff & parents",
+        icon: "campaign",
+        to: "/admin/notices",
+      },
+      {
+        label: "Teacher Invite",
+        sub: "Generate invite link or code",
+        icon: "vpn_key",
+        to: "/admin/invite-codes",
+        perm: "can_manage_teachers",
+      },
+    ];
+    return items.filter((item) => !item.perm || hasPermission(context, item.perm));
+  }, [context]);
   // The royal blue band runs behind the phone's status bar.
   useStatusBarTint("#0A52D4");
 
@@ -573,20 +626,56 @@ export default function AdminDashboard() {
               </h1>
             </div>
 
-            <div className="relative shrink-0">
-              <Link
-                to="/admin/alerts"
-                aria-label={hasAlertDot ? "Notifications, unread alerts" : "Notifications"}
+            <div ref={quickAddRef} className="relative shrink-0">
+              <button
+                type="button"
+                onClick={() => setQuickAddOpen((v) => !v)}
+                aria-label="Quick add"
+                aria-expanded={quickAddOpen}
+                aria-haspopup="menu"
                 className="inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 ease-out focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
               >
-                <Icon name="notifications" style={{ fontSize: "20px" }} />
-              </Link>
-              {hasAlertDot && (
-                <span
-                  role="status"
-                  aria-label="Unread alerts"
-                  className="absolute top-1.5 right-1.5 inline-block w-2 h-2 bg-[#D97706] rounded-none pointer-events-none"
-                />
+                <Icon name={quickAddOpen ? "close" : "add"} style={{ fontSize: "22px" }} />
+              </button>
+
+              {quickAddOpen && (
+                <div
+                  role="menu"
+                  aria-label="Quick actions"
+                  className="absolute right-0 mt-2 w-64 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#ECEEF6] shadow-lg z-50 rounded-none"
+                >
+                  <div className="px-3.5 py-2 border-b border-[#E3E6F0] dark:border-[#2E313E] bg-[#F4F7FC] dark:bg-[#191B23]">
+                    <span
+                      style={FONT_MONO}
+                      className="text-[10px] font-semibold uppercase tracking-[0.1em] text-[#5B5F70] dark:text-[#A3A8BD]"
+                    >
+                      Quick Add
+                    </span>
+                  </div>
+                  <div className="divide-y divide-[#E3E6F0] dark:divide-[#2E313E]">
+                    {quickActions.map((act) => (
+                      <Link
+                        key={act.to}
+                        to={act.to}
+                        role="menuitem"
+                        onClick={() => setQuickAddOpen(false)}
+                        className="flex items-center gap-3 px-3.5 py-2.5 hover:bg-[#EEF3FF] dark:hover:bg-[#0A52D4]/20 transition-colors"
+                      >
+                        <div className="w-8 h-8 bg-[#EEF3FF] dark:bg-[#0A52D4]/20 text-[#0A52D4] dark:text-[#7AA7FF] flex items-center justify-center shrink-0">
+                          <Icon name={act.icon} style={{ fontSize: "18px" }} />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[13px] font-semibold leading-tight text-[#191B23] dark:text-white">
+                            {act.label}
+                          </p>
+                          <p className="text-[11px] text-[#5B5F70] dark:text-[#A3A8BD] truncate mt-0.5">
+                            {act.sub}
+                          </p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
               )}
             </div>
           </div>
