@@ -33,6 +33,10 @@ const STATUS_BADGE = {
     label: "Active",
     cls: "bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/70 dark:text-emerald-200",
   },
+  grace: {
+    label: "Grace Period",
+    cls: "bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A] dark:text-[#FFDAD6]",
+  },
   pending_payment: {
     label: "Pending",
     cls: "bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/70 dark:text-amber-200",
