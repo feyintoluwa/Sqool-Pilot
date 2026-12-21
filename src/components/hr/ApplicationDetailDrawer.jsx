@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { isSafeFileUrl } from "@/lib/safeFileUrl";
 import ApplicationMessageModal from "./ApplicationMessageModal";
 
 const STAGES = [
@@ -72,6 +73,10 @@ export default function ApplicationDetailDrawer({
       const resolvedUrl = await resolveMediaUrl(doc.file_url);
       if (!resolvedUrl) {
         toast.error("Could not load file link from cloud storage.");
+        return;
+      }
+      if (!isSafeFileUrl(resolvedUrl)) {
+        toast.error("This document link is not valid. Ask the applicant to upload it again.");
         return;
       }
       if (mode === "newtab") {

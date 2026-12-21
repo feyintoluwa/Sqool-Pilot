@@ -28,6 +28,21 @@ export function buildApplicationMediaKey(schoolId: string, scopeId: string, ext:
   return `${PREFIX}/${schoolId}/hr-applications/${scopeId}/${crypto.randomUUID()}.${safeExt}`;
 }
 
+// Applicant-supplied document references must be keys this app created for that
+// application (or its vacancy), never a URL chosen by the caller: a stored
+// "javascript:" or phishing link would otherwise be opened by school admins.
+export function isApplicationMediaKey(
+  value: unknown,
+  schoolId: string,
+  scopeIds: (string | undefined | null)[]
+): boolean {
+  if (!isR2Key(value) || !schoolId) return false;
+  const key = String(value);
+  return scopeIds
+    .filter(Boolean)
+    .some((scopeId) => key.startsWith(`${PREFIX}/${schoolId}/hr-applications/${scopeId}/`));
+}
+
 export function buildOnboardingMediaKey(schoolId: string, staffId: string, ext: string): string {
   const safeExt = String(ext || 'pdf').toLowerCase().replace(/[^a-z0-9]/g, '') || 'pdf';
   return `${PREFIX}/${schoolId}/hr-onboarding/${staffId}/${crypto.randomUUID()}.${safeExt}`;

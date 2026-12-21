@@ -4,6 +4,7 @@ import {
   extractClientIp,
   MAX_FILES_PER_APPLICATION,
 } from '../../shared/recruitmentSecurity.ts';
+import { isApplicationMediaKey } from '../../shared/r2Storage.ts';
 
 function normalizeEmail(value: unknown): string {
   return String(value || '').trim().toLowerCase();
@@ -269,6 +270,21 @@ export default async function (req: Request): Promise<Response> {
     const referenceNumber = generateReferenceNumber();
     const statusToken = randomHex(32);
     const nowIso = new Date().toISOString();
+
+    // Every file reference must be a key this app created for this vacancy, never
+    // a URL chosen by the applicant — admins open these references later.
+    const hasUntrustedFile =
+      !isApplicationMediaKey(cvFileUrl, school.id, [vacancy.id]) ||
+      documentEntries.some((d: any) => !isApplicationMediaKey(d.file_url, school.id, [vacancy.id]));
+    if (hasUntrustedFile) {
+      return Response.json(
+        {
+          error:
+            'One of your uploaded files could not be verified. Please upload your documents again.',
+        },
+        { status: 400 }
+      );
+    }
 
     const otherDocumentUrls = documentEntries.map((d: any) => d.file_url);
     const allDocumentEntries = [

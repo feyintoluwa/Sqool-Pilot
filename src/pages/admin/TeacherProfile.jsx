@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { uploadSchoolFileToR2, resolveR2Urls } from "@/lib/r2Client";
+import { isSafeFileUrl } from "@/lib/safeFileUrl";
 import Icon from "@/components/ui/icon";
 import { Pencil, Camera, Upload, Loader2, ShieldCheck, Trash2 } from "@/lib/icons";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -1241,7 +1242,8 @@ export default function TeacherProfile() {
                         try {
                           const map = await resolveR2Urls([doc.file_url]);
                           const url = map[doc.file_url] || doc.file_url;
-                          if (url) window.open(url, "_blank", "noopener,noreferrer");
+                          if (!isSafeFileUrl(url)) throw new Error("Unsafe URL");
+                          window.open(url, "_blank", "noopener,noreferrer");
                         } catch {
                           toast.error("Could not open document.");
                         }

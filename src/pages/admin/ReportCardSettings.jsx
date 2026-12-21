@@ -460,14 +460,16 @@ export default function ReportCardSettings() {
     setGradeScale((prev) => [...prev, { grade: "", min: 0, max: 0, remark: "" }]);
   };
 
+  // Hooks must run on every render, before any early return.
+  const resolvedLogoUrl = useR2Url(logoUrl);
+  const resolvedSigUrl = useR2Url(signatureUrl);
+
   if (schoolLoading)
     return <PageSkeleton variant="band" rows={4} label="Loading report card settings" />;
 
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);
   const previewName = form.report_school_name.trim() || schoolName;
-  const resolvedLogoUrl = useR2Url(logoUrl);
-  const resolvedSigUrl = useR2Url(signatureUrl);
   const previewLogo = pendingLogoPreview || resolvedLogoUrl;
   const previewSig = pendingSignaturePreview || resolvedSigUrl;
   const previewContact = [

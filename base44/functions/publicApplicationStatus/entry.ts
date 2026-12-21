@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
-import { deleteObject, isR2Key } from '../../shared/r2Storage.ts';
+import { deleteObject, isApplicationMediaKey, isR2Key } from '../../shared/r2Storage.ts';
 
 const STAGE_LABELS: Record<string, string> = {
   applied: 'Application Received',
@@ -211,6 +211,20 @@ export default async function (req: Request): Promise<Response> {
 
       if (!fileUrl) {
         return Response.json({ error: 'Uploaded file URL is required.' }, { status: 400 });
+      }
+
+      // The applicant may only reference a file this app stored for this very
+      // application (uploadPublicApplicationFile returns that key). Any other
+      // value — a javascript: URL or an external site — is refused here, because
+      // admins later open these references.
+      if (!isApplicationMediaKey(fileUrl, app.school_id, [app.id, app.vacancy_id])) {
+        return Response.json(
+          {
+            error:
+              'That file was not uploaded through your status link. Please upload the document again.',
+          },
+          { status: 400 }
+        );
       }
 
       const nowIso = new Date().toISOString();

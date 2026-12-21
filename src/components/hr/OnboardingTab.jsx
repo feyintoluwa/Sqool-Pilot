@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import ArchiveRecordDialog from "@/components/admin/ArchiveRecordDialog";
 import { base44 } from "@/api/base44Client";
+import { isSafeFileUrl } from "@/lib/safeFileUrl";
 
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
@@ -42,6 +43,10 @@ export default function OnboardingTab({
   const handleViewFile = async (fileKeyOrUrl) => {
     if (!fileKeyOrUrl) return;
     if (!String(fileKeyOrUrl).startsWith("r2/")) {
+      if (!isSafeFileUrl(fileKeyOrUrl)) {
+        toast.error("This document link is not valid.");
+        return;
+      }
       window.open(fileKeyOrUrl, "_blank", "noopener,noreferrer");
       return;
     }
@@ -50,6 +55,7 @@ export default function OnboardingTab({
       const res = await base44.functions.invoke("hrMediaViewUrl", { keys: [fileKeyOrUrl] });
       const url = res?.data?.urls?.[fileKeyOrUrl] || res?.urls?.[fileKeyOrUrl];
       if (!url) throw new Error("No URL returned");
+      if (!isSafeFileUrl(url)) throw new Error("Unsafe URL");
       window.open(url, "_blank", "noopener,noreferrer");
     } catch {
       toast.error("Could not open file from cloud storage.");
