@@ -84,6 +84,44 @@ export default function FeeStructure() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [initializedSession, setInitializedSession] = useState(false);
 
+  const [showBankForm, setShowBankForm] = useState(false);
+  const [bankForm, setBankForm] = useState({
+    bank_name: "",
+    bank_account_number: "",
+    bank_account_name: "",
+    bank_payment_note: "",
+  });
+
+  useEffect(() => {
+    if (!school) return;
+    setBankForm({
+      bank_name: school.bank_name || "",
+      bank_account_number: school.bank_account_number || "",
+      bank_account_name: school.bank_account_name || "",
+      bank_payment_note: school.bank_payment_note || "",
+    });
+  }, [school?.id, school?.bank_name, school?.bank_account_number, school?.bank_account_name, school?.bank_payment_note]);
+
+  const saveBankMutation = useMutation({
+    mutationFn: async (payload) => {
+      if (!schoolId) throw new Error("School not loaded");
+      await base44.entities.School.update(schoolId, {
+        bank_name: payload.bank_name.trim(),
+        bank_account_number: payload.bank_account_number.trim(),
+        bank_account_name: payload.bank_account_name.trim(),
+        bank_payment_note: payload.bank_payment_note.trim(),
+      });
+    },
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["school"] });
+      qc.invalidateQueries({ queryKey: ["schools"] });
+      qc.invalidateQueries({ queryKey: ["school-parent-header"] });
+      setShowBankForm(false);
+      toast.success("School bank details saved — parents will see them on the Fees page.");
+    },
+    onError: (e) => toast.error(e?.message || "Could not save bank details."),
+  });
+
   const { data: fees = [], isLoading } = useQuery({
     queryKey: ["fees", schoolId],
     queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }).then(toArray),
@@ -953,6 +991,119 @@ export default function FeeStructure() {
           </div>
         </section>
 
+        {/* Section 2B: School Bank Account Details (Shown to Parents) */}
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-3.5 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <span className={LABEL_CLS}>PARENT TRANSFER DETAILS</span>
+              {school?.bank_name && school?.bank_account_number ? (
+                <p className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] mt-0.5 truncate">
+                  {school.bank_name} ·{" "}
+                  <span style={FONT_MONO} className="text-[#0A52D4] dark:text-[#B4C5FF]">
+                    {school.bank_account_number}
+                  </span>
+                  {school.bank_account_name ? ` · ${school.bank_account_name}` : ""}
+                </p>
+              ) : (
+                <p className="text-[12.5px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+                  Add your school bank account so parents can copy it when paying fees.
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowBankForm((v) => !v)}
+              className="px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:border-[#0A52D4] rounded-none shrink-0"
+            >
+              {showBankForm
+                ? "Close"
+                : school?.bank_account_number
+                  ? "Edit Bank Details"
+                  : "Add Bank Details"}
+            </button>
+          </div>
+
+          {showBankForm && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (!bankForm.bank_name.trim() || !bankForm.bank_account_number.trim()) {
+                  toast.error("Enter both bank name and account number");
+                  return;
+                }
+                saveBankMutation.mutate(bankForm);
+              }}
+              className="border-t border-[#C3C6D7] dark:border-[#434654] pt-3 grid grid-cols-1 sm:grid-cols-2 gap-2.5"
+            >
+              <div className="flex flex-col gap-1">
+                <label className={LABEL_CLS}>BANK NAME *</label>
+                <input
+                  type="text"
+                  placeholder="e.g. GTBank / Access Bank / Zenith Bank"
+                  value={bankForm.bank_name}
+                  onChange={(e) => setBankForm((b) => ({ ...b, bank_name: e.target.value }))}
+                  className={INPUT_CLS}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className={LABEL_CLS}>ACCOUNT NUMBER *</label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="e.g. 0123456789"
+                  value={bankForm.bank_account_number}
+                  onChange={(e) =>
+                    setBankForm((b) => ({ ...b, bank_account_number: e.target.value }))
+                  }
+                  className={INPUT_CLS}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className={LABEL_CLS}>ACCOUNT NAME</label>
+                <input
+                  type="text"
+                  placeholder={school?.name || "School account name"}
+                  value={bankForm.bank_account_name}
+                  onChange={(e) =>
+                    setBankForm((b) => ({ ...b, bank_account_name: e.target.value }))
+                  }
+                  className={INPUT_CLS}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <label className={LABEL_CLS}>PAYMENT NOTE (OPTIONAL)</label>
+                <input
+                  type="text"
+                  placeholder="e.g. Use student full name as transfer narration"
+                  value={bankForm.bank_payment_note}
+                  onChange={(e) =>
+                    setBankForm((b) => ({ ...b, bank_payment_note: e.target.value }))
+                  }
+                  className={INPUT_CLS}
+                />
+              </div>
+              <div className="sm:col-span-2 flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowBankForm(false)}
+                  className="px-3.5 py-2 border border-[#C3C6D7] dark:border-[#434654] text-[12.5px] font-semibold rounded-none"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={saveBankMutation.isPending}
+                  className="px-4 py-2 bg-[#0A52D4] text-white text-[12.5px] font-semibold rounded-none hover:bg-[#0844B3] disabled:opacity-60"
+                >
+                  {saveBankMutation.isPending ? "Saving…" : "Save Bank Details"}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+
         {/* Section 3: Configured Fee Structure List */}
         <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -1109,6 +1260,7 @@ export default function FeeStructure() {
                         <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] ml-0.5">
                           · {yrName ? `${yrName} · ` : ""}
                           {termShort(fee.term)}
+                          {fee.due_date ? ` · Due ${fee.due_date}` : ""}
                         </span>
                       </div>
 
