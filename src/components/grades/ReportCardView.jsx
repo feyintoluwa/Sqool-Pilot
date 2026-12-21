@@ -1,6 +1,8 @@
 import { useRef, useState, useEffect } from "react";
 import { createPortal } from "react-dom";
 import { Printer, Download, X, Loader2 } from "@/lib/icons";
+import Icon from "@/components/ui/icon";
+import { buildReportCardWhatsAppText, openWhatsAppShare } from "@/lib/whatsappShare";
 import {
   downloadReportCardPdf,
   DEFAULT_GRADING_KEY,
@@ -185,6 +187,23 @@ export default function ReportCardView({ reportCard, onClose }) {
               {zoomMode === "fit" ? "100%" : "Fit"}
             </button>
           )}
+          <button
+            type="button"
+            onClick={() =>
+              openWhatsAppShare({
+                phone: student.parent_phone,
+                text: buildReportCardWhatsAppText(
+                  reportCard,
+                  typeof window !== "undefined" ? window.location.origin : "https://sqoolpilot.com"
+                ),
+              })
+            }
+            aria-label="Share report card on WhatsApp"
+            className="inline-flex items-center gap-1.5 px-3 h-9 bg-[#15803D] hover:bg-[#14532D] text-white text-xs font-bold rounded-none transition-colors"
+          >
+            <Icon name="chat" className="h-3.5 w-3.5" />
+            <span>WhatsApp</span>
+          </button>
           <button
             type="button"
             onClick={handleDownloadPdf}
