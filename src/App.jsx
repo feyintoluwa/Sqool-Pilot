@@ -30,6 +30,7 @@ const SchoolHR = lazy(() => import("./pages/admin/SchoolHR"));
 const StaffRecordsCredentials = lazy(() => import("./pages/admin/StaffRecordsCredentials"));
 const TimetableManagement = lazy(() => import("./pages/admin/TimetableManagement"));
 const Students = lazy(() => import("./pages/admin/Students"));
+const AdminAdmissions = lazy(() => import("./pages/admin/Admissions"));
 const EnrollStudent = lazy(() => import("./pages/admin/EnrollStudent"));
 const Classes = lazy(() => import("./pages/admin/Classes"));
 const AdminAttendance = lazy(() => import("./pages/admin/Attendance"));
@@ -77,6 +78,7 @@ const VacancyDetail = lazy(() => import("./pages/public/VacancyDetail"));
 const EmbedCareers = lazy(() => import("./pages/public/EmbedCareers"));
 const JobBoard = lazy(() => import("./pages/public/JobBoard"));
 const ApplicationStatus = lazy(() => import("./pages/public/ApplicationStatus"));
+const PublicAdmissionsForm = lazy(() => import("./pages/public/PublicAdmissionsForm"));
 
 // Auth
 const Login = lazy(() => import("./pages/Login"));
@@ -204,6 +206,7 @@ function AppRoutes() {
           <Route path="/admin/hr/staff-records/:staffId" element={<StaffRecordsCredentials />} />
           <Route path="/admin/hr/timetable" element={<TimetableManagement />} />
           <Route path="/admin/students" element={<Students />} />
+          <Route path="/admin/admissions" element={<AdminAdmissions />} />
           <Route path="/admin/classes" element={<Classes />} />
           <Route path="/admin/attendance" element={<AdminAttendance />} />
           <Route path="/admin/grades" element={<AdminGrades />} />
@@ -318,11 +321,12 @@ function AppShellRouter() {
     );
   }
 
-  // Public careers, job board & application status routes: fast first paint without waiting on auth
+  // Public careers, job board, admissions & application status routes: fast first paint without waiting on auth
   if (
     pathname === "/jobs" ||
     pathname === "/careers" ||
     pathname.startsWith("/careers/") ||
+    pathname.startsWith("/apply/") ||
     pathname.startsWith("/application-status/")
   ) {
     return (
@@ -333,6 +337,7 @@ function AppShellRouter() {
             <Route path="/careers" element={<PublicCareersIndex />} />
             <Route path="/careers/:schoolSlug" element={<SchoolCareers />} />
             <Route path="/careers/:schoolSlug/:vacancyId" element={<VacancyDetail />} />
+            <Route path="/apply/:schoolSlug" element={<PublicAdmissionsForm />} />
             <Route path="/application-status/:token" element={<ApplicationStatus />} />
             <Route path="*" element={<PageNotFound />} />
           </Routes>
