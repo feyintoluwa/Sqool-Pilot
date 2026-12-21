@@ -16,6 +16,7 @@ import { Crown, Shield, UserPlus, Settings, PauseCircle, PlayCircle, Trash2, Ale
 import PageHeader from "@/components/shared/PageHeader";
 import AdminFormDialog from "@/components/admin-mgmt/AdminFormDialog";
 import EditPermissionsDialog from "@/components/admin-mgmt/EditPermissionsDialog";
+import ConfirmDeleteDialog from "@/components/shared/ConfirmDeleteDialog";
 import { PERMISSIONS } from "@/components/admin-mgmt/PermissionToggle";
 import { isPendingAdmin } from "@/lib/adminPermissions";
 import { format } from "date-fns";
@@ -29,6 +30,8 @@ export default function AdminManagement() {
 
   const [showAdd, setShowAdd] = useState(false);
   const [editAdmin, setEditAdmin] = useState(null);
+  const [confirmRemoveAdmin, setConfirmRemoveAdmin] = useState(null);
+  const [removingAdmin, setRemovingAdmin] = useState(false);
   const [saving, setSaving] = useState(false);
   const [limitModal, setLimitModal] = useState(null);
 
@@ -145,8 +148,10 @@ export default function AdminManagement() {
   };
 
   const handleDelete = async (admin) => {
+    if (!admin) return;
     if (admin.is_owner) { toast.error("Cannot delete the school owner"); return; }
     if (!isOwner) { toast.error("Only the owner can remove admins"); return; }
+    setRemovingAdmin(true);
     try {
       const user = await getUser();
       await base44.functions.invoke("manageSchoolAdmin", {
@@ -160,9 +165,12 @@ export default function AdminManagement() {
         targetId: admin.id, targetName: admin.full_name,
       });
       qc.invalidateQueries({ queryKey: ["school-admins"] });
+      setConfirmRemoveAdmin(null);
       toast.success(`${admin.full_name} moved to Recycle Bin`);
     } catch (err) {
       toast.error(err?.response?.data?.error || err?.message || "Could not remove this sub-admin.");
+    } finally {
+      setRemovingAdmin(false);
     }
   };
 
@@ -254,7 +262,7 @@ export default function AdminManagement() {
                       >
                         {admin.status === "suspended" ? <PlayCircle className="h-3.5 w-3.5" /> : <PauseCircle className="h-3.5 w-3.5" />}
                       </Button>
-                      <Button size="sm" variant="outline" className="rounded-lg text-destructive border-destructive/30 hover:bg-destructive hover:text-white" onClick={() => handleDelete(admin)}>
+                      <Button size="sm" variant="outline" className="rounded-lg text-destructive border-destructive/30 hover:bg-destructive hover:text-white" onClick={() => setConfirmRemoveAdmin(admin)}>
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
@@ -314,6 +322,15 @@ export default function AdminManagement() {
 
       <AdminFormDialog open={showAdd} onOpenChange={setShowAdd} onSubmit={handleAddAdmin} saving={saving} />
       <EditPermissionsDialog open={!!editAdmin} onOpenChange={(o) => { if (!o) setEditAdmin(null); }} admin={editAdmin} onSave={handleSavePermissions} saving={saving} />
+      <ConfirmDeleteDialog
+        open={!!confirmRemoveAdmin}
+        onOpenChange={(o) => { if (!o && !removingAdmin) setConfirmRemoveAdmin(null); }}
+        onConfirm={() => handleDelete(confirmRemoveAdmin)}
+        loading={removingAdmin}
+        title="Remove sub-admin?"
+        description={`${confirmRemoveAdmin?.full_name || "This administrator"} (${confirmRemoveAdmin?.email || ""}) will lose admin access and be moved to the Recycle Bin.`}
+        confirmLabel="Remove admin"
+      />
       <LimitReachedModal open={!!limitModal} onClose={() => setLimitModal(null)} message={limitModal || ""} userRole={userRole} />
     </div>
   );
