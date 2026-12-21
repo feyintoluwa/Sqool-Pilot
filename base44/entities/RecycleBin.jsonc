@@ -97,7 +97,7 @@
               }
             },
             {
-              "school_id": "{{user.data.school_id}}"
+              "data.school_id": "{{user.data.school_id}}"
             }
           ]
         }
@@ -118,7 +118,7 @@
               }
             },
             {
-              "school_id": "{{user.data.school_id}}"
+              "data.school_id": "{{user.data.school_id}}"
             }
           ]
         }
@@ -139,7 +139,7 @@
               }
             },
             {
-              "school_id": "{{user.data.school_id}}"
+              "data.school_id": "{{user.data.school_id}}"
             }
           ]
         }
