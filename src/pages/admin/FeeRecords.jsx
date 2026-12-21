@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import { Link, useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -179,37 +179,99 @@ export default function FeeRecords() {
     setPage(1);
   }, [academicYearFilter, termFilter, classFilter, statusFilter, searchQuery]);
 
+  const syncedOverdueIdsRef = useRef(new Set());
+
+  // Automatically transition past-due unpaid records to "overdue"
+  useEffect(() => {
+    if (!records.length) return;
+    const todayIso = format(new Date(), "yyyy-MM-dd");
+    const pastDue = records.filter(
+      (r) =>
+        r.status === "unpaid" &&
+        (r.amount_paid || 0) <= 0 &&
+        r.due_date &&
+        String(r.due_date).slice(0, 10) < todayIso &&
+        !syncedOverdueIdsRef.current.has(r.id)
+    );
+    if (pastDue.length === 0) return;
+    pastDue.forEach((r) => syncedOverdueIdsRef.current.add(r.id));
+    Promise.all(
+      pastDue.map((r) =>
+        base44.entities.FeeRecord.update(r.id, { status: "overdue" }).catch(() => {})
+      )
+    ).then(() => {
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+    });
+  }, [records, qc]);
+
   const getFeeClassIds = (fee) => {
     if (fee.apply_to_all_classes) return classes.map((c) => c.id);
     return mappings.filter((m) => m.fee_id === fee.id).map((m) => m.class_id);
   };
 
+  const studentMatchesFeeTargeting = (student, fee) => {
+    const gVal = fee.gender_filter_value || "all";
+    const gMode = fee.gender_filter_mode || "apply_to";
+    if (gVal !== "all") {
+      const sg = String(student.gender || "").toLowerCase();
+      if (gMode === "exclude" ? sg === gVal : sg !== gVal) return false;
+    }
+
+    const rVal = fee.religion_filter_value || "all";
+    const rMode = fee.religion_filter_mode || "apply_to";
+    if (rVal !== "all") {
+      const sr = String(student.religion || "").toLowerCase();
+      if (rMode === "exclude" ? sr === rVal : sr !== rVal) return false;
+    }
+
+    const deptValues = fee.department_filter_values || [];
+    if (deptValues.length > 0 && !deptValues.includes(student.department)) {
+      return false;
+    }
+
+    return true;
+  };
+
   const generateMutation = useMutation({
     mutationFn: async () => {
-      const publishedFees = fees.filter((f) => f.is_published && f.term === termFilter);
+      const targetYearId =
+        academicYearFilter && academicYearFilter !== "all"
+          ? academicYearFilter
+          : currentYear?.id || "";
+
+      const publishedFees = fees.filter(
+        (f) =>
+          f.is_published &&
+          f.term === termFilter &&
+          (!targetYearId || !f.academic_year_id || f.academic_year_id === targetYearId)
+      );
       if (publishedFees.length === 0) {
         throw new Error(
-          "No published fees for this term. Publish fees in Fee Structure first."
+          "No published fees for this session and term. Publish fees in Fee Structure first."
         );
       }
 
       const activeStudents = students.filter(
         (s) => s.status === "active" && !s.is_archived && s.school_id === schoolId
       );
+      const defaultDueDate = format(new Date(Date.now() + 14 * 86400000), "yyyy-MM-dd");
       const toCreate = [];
 
       for (const fee of publishedFees) {
         const applicableClassIds = getFeeClassIds(fee);
-        const eligibleStudents = activeStudents.filter((s) =>
-          applicableClassIds.includes(s.class_id)
+        const eligibleStudents = activeStudents.filter(
+          (s) => applicableClassIds.includes(s.class_id) && studentMatchesFeeTargeting(s, fee)
         );
+        const feeYearId = fee.academic_year_id || targetYearId;
 
         for (const student of eligibleStudents) {
           const existing = records.find(
             (r) =>
               r.student_id === student.id &&
               r.fee_id === fee.id &&
-              r.term === termFilter
+              r.term === termFilter &&
+              (!feeYearId || !r.academic_year_id || r.academic_year_id === feeYearId)
           );
           if (existing) continue;
 
@@ -220,14 +282,11 @@ export default function FeeRecords() {
             fee_id: fee.id,
             fee_name: fee.name,
             term: termFilter,
-            academic_year_id:
-              academicYearFilter && academicYearFilter !== "all"
-                ? academicYearFilter
-                : currentYear?.id || "",
+            academic_year_id: feeYearId,
             amount_due: fee.amount,
             amount_paid: 0,
             status: "unpaid",
-            due_date: format(new Date(Date.now() + 14 * 86400000), "yyyy-MM-dd"),
+            due_date: fee.due_date || defaultDueDate,
             parent_email: student.parent_email || "",
             parent_name: student.parent_name || "",
           });
@@ -363,8 +422,17 @@ export default function FeeRecords() {
     [filteredRecords]
   );
   const publishedCount = useMemo(
-    () => fees.filter((f) => f.is_published && f.term === termFilter).length,
-    [fees, termFilter]
+    () =>
+      fees.filter(
+        (f) =>
+          f.is_published &&
+          f.term === termFilter &&
+          (!academicYearFilter ||
+            academicYearFilter === "all" ||
+            !f.academic_year_id ||
+            f.academic_year_id === academicYearFilter)
+      ).length,
+    [fees, termFilter, academicYearFilter]
   );
   const collectionRate = totalDue > 0 ? Math.round((totalPaid / totalDue) * 100) : 0;
 
