@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { uploadSchoolFileToR2, useR2Url } from "@/lib/r2Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
@@ -263,9 +264,16 @@ export default function FeeRecords() {
       let receiptUrl = "";
       if (receipt) {
         setUploadingReceipt(true);
-        const { file_url } = await base44.integrations.Core.UploadFile({ file: receipt });
-        receiptUrl = file_url;
-        setUploadingReceipt(false);
+        try {
+          const { file_url } = await uploadSchoolFileToR2({
+            file: receipt,
+            schoolId: school?.id,
+            category: "fee-receipts",
+          });
+          receiptUrl = file_url;
+        } finally {
+          setUploadingReceipt(false);
+        }
       }
 
       await base44.entities.FeePayment.create({
