@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
 import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { isR2Key, getObjectDataUrl } from '../../shared/r2Storage.ts';
 import {
   resolveStudentEnrolledSubjectsServer,
   computeComparableRanking,
@@ -495,6 +496,15 @@ Deno.serve(async (req) => {
         resolved.departmentCode.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     }
 
+    const [resolvedLogoUrl, resolvedSigUrl] = await Promise.all([
+      school.logo_url && isR2Key(school.logo_url)
+        ? getObjectDataUrl(school.logo_url, 8 * 1024 * 1024).catch(() => null)
+        : Promise.resolve(school.logo_url || null),
+      school.principal_signature_url && isR2Key(school.principal_signature_url)
+        ? getObjectDataUrl(school.principal_signature_url, 8 * 1024 * 1024).catch(() => null)
+        : Promise.resolve(school.principal_signature_url || null),
+    ]);
+
     const reportCard = {
       student: {
         id: student.id,
@@ -513,8 +523,8 @@ Deno.serve(async (req) => {
         phone: (school.report_phone || "").trim() || (school.admin_phone || "").trim(),
         email: (school.report_email || "").trim() || (school.admin_email || "").trim(),
         motto: (school.motto || "").trim(),
-        logo_url: school.logo_url || null,
-        principal_signature_url: school.principal_signature_url || null,
+        logo_url: resolvedLogoUrl,
+        principal_signature_url: resolvedSigUrl,
         next_term_resumption_date: (school.next_term_resumption_date || "").trim(),
         issue_date: issueDate,
       },
