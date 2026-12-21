@@ -114,6 +114,11 @@
       "default": false,
       "description": "True when this student record is stored in the School Archive"
     },
+    "fee_clearance_override": {
+      "type": "boolean",
+      "default": false,
+      "description": "When true, parent can view report cards even if the school fee clearance gate is active"
+    },
     "archived_at": {
       "type": "string",
       "format": "date-time"
