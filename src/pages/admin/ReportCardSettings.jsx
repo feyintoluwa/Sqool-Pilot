@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { uploadSchoolFileToR2, useR2Url } from "@/lib/r2Client";
 import Icon from "@/components/ui/icon";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -225,7 +226,11 @@ export default function ReportCardSettings() {
     if (!pendingLogoFile || !school?.id) return;
     setSavingLogo(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({ file: pendingLogoFile });
+      const { file_url } = await uploadSchoolFileToR2({
+        file: pendingLogoFile,
+        schoolId: school.id,
+        category: "branding",
+      });
       await base44.entities.School.update(school.id, { logo_url: file_url });
       setLogoUrl(file_url);
       setRawLogoFile(null);
@@ -233,8 +238,8 @@ export default function ReportCardSettings() {
       setPendingLogoPreview("");
       qc.invalidateQueries({ queryKey: ["school"] });
       toast.success("School logo saved");
-    } catch {
-      toast.error("Could not upload logo. Please try again.");
+    } catch (err) {
+      toast.error(err?.message || "Could not upload logo. Please try again.");
     } finally {
       setSavingLogo(false);
     }
@@ -322,8 +327,10 @@ export default function ReportCardSettings() {
     if (!pendingSignatureFile || !school?.id) return;
     setSavingSignature(true);
     try {
-      const { file_url } = await base44.integrations.Core.UploadFile({
+      const { file_url } = await uploadSchoolFileToR2({
         file: pendingSignatureFile,
+        schoolId: school.id,
+        category: "branding",
       });
       await base44.entities.School.update(school.id, { principal_signature_url: file_url });
       setSignatureUrl(file_url);
@@ -332,8 +339,8 @@ export default function ReportCardSettings() {
       setPendingSignaturePreview("");
       qc.invalidateQueries({ queryKey: ["school"] });
       toast.success("Principal's signature saved");
-    } catch {
-      toast.error("Could not upload signature. Please try again.");
+    } catch (err) {
+      toast.error(err?.message || "Could not upload signature. Please try again.");
     } finally {
       setSavingSignature(false);
     }
