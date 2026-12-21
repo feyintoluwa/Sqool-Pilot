@@ -42,8 +42,8 @@ function Row({ name, meta, value, tone = "ok" }) {
       <span
         className={cn(
           "shrink-0 px-2 py-0.5 font-mono text-[0.6875rem] tabular-nums",
-          tone === "ok" && "bg-primary-tint text-primary-deep",
-          tone === "warn" && "bg-surface-sunken text-secondary-foreground",
+          tone === "ok" && "bg-primary-tint text-primary dark:text-[#93B4FF]",
+          tone === "warn" && "bg-amber-50 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300",
           tone === "flat" && "text-muted-foreground"
         )}
       >
