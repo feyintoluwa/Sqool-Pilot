@@ -33,6 +33,19 @@
     "amount_due": {
       "type": "number"
     },
+    "original_amount_due": {
+      "type": "number",
+      "description": "Base amount due before any discount or waiver"
+    },
+    "discount_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Discount, scholarship, or waiver amount deducted from original_amount_due"
+    },
+    "discount_reason": {
+      "type": "string",
+      "description": "Reason for discount or waiver (e.g. Sibling discount, Scholarship, Staff child)"
+    },
     "amount_paid": {
       "type": "number",
       "default": 0
