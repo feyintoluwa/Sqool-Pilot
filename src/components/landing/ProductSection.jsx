@@ -12,28 +12,28 @@ const CORE = [
     name: "Student attendance",
     blurb:
       "Teachers mark the daily register from a phone. The register follows the school calendar, so public holidays and approved exceptions are already accounted for.",
-    plan: "Both plans",
+    plan: "All plans",
   },
   {
     index: "03",
     name: "Staff attendance & clock-in",
     blurb:
       "Staff clock in on site within a set distance of the school, checked against the reference photo the school approved. Failed checks wait for an administrator.",
-    plan: "Pro",
+    plan: "Pro & Max",
   },
   {
     index: "04",
     name: "Results & report cards",
     blurb:
       "CA and exam scores are entered once, grades are computed from your grading scale, and report cards generate with the teacher's comment for the term.",
-    plan: "PDF export on Pro",
+    plan: "PDF export on Pro & Max",
   },
   {
     index: "05",
     name: "Fees & balances",
     blurb:
       "Fee structures for a class, department, gender or religion. Track part payments and balances, and approve payments parents declare with a receipt.",
-    plan: "PDF statements on Pro",
+    plan: "PDF statements on Pro & Max",
   },
   {
     index: "06",
@@ -79,7 +79,7 @@ export default function ProductSection() {
             </h3>
             <p className="text-[0.9375rem] leading-relaxed text-muted-foreground">{f.blurb}</p>
             <span className="font-mono text-[0.625rem] uppercase tracking-wider text-primary">
-              {f.plan ?? "Both plans"}
+              {f.plan ?? "All plans"}
             </span>
           </div>
         ))}
