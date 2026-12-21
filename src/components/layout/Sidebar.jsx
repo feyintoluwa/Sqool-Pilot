@@ -28,6 +28,7 @@ const roleNavSections = {
       items: [
         { label: "Dashboard", icon: "dashboard", path: "/admin" },
         { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
+        { label: "Admissions", icon: "how_to_reg", path: "/admin/admissions", perm: "can_manage_students" },
         { label: "Teachers", icon: "group", path: "/admin/teachers", perm: "can_manage_teachers" },
         { label: "Classes", icon: "meeting_room", path: "/admin/classes", perm: "can_manage_students" },
       ],
