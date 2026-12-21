@@ -1,0 +1,166 @@
+{
+  "name": "SupportTicket",
+  "type": "object",
+  "properties": {
+    "ticket_number": {
+      "type": "string",
+      "description": "Short human-readable reference e.g. SQP-1042"
+    },
+    "user_id": {
+      "type": "string",
+      "description": "ID of the user who submitted the ticket"
+    },
+    "user_name": {
+      "type": "string",
+      "description": "Display name of the submitter"
+    },
+    "user_email": {
+      "type": "string",
+      "description": "Email of the submitter"
+    },
+    "user_role": {
+      "type": "string",
+      "enum": [
+        "admin",
+        "teacher",
+        "parent",
+        "other"
+      ],
+      "default": "admin",
+      "description": "Portal role of the submitter"
+    },
+    "school_id": {
+      "type": "string",
+      "description": "School ID associated with the user"
+    },
+    "school_name": {
+      "type": "string",
+      "description": "School name at time of submission"
+    },
+    "plan_tier": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "pro",
+        "max",
+        "trial",
+        "none"
+      ],
+      "default": "basic",
+      "description": "School subscription tier at time of submission"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "bug",
+        "complaint",
+        "billing",
+        "feature_request",
+        "account_access",
+        "other"
+      ],
+      "default": "complaint",
+      "description": "Type of feedback or support issue"
+    },
+    "priority": {
+      "type": "string",
+      "enum": [
+        "low",
+        "normal",
+        "high",
+        "urgent"
+      ],
+      "default": "normal",
+      "description": "Ticket priority level"
+    },
+    "subject": {
+      "type": "string",
+      "maxLength": 180,
+      "description": "Short summary of the complaint or feedback"
+    },
+    "message": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Full description of the issue or feedback"
+    },
+    "screenshot_url": {
+      "type": "string",
+      "description": "Optional Cloudflare R2 key (r2/<school_id>/support/...) of an attached screenshot"
+    },
+    "page_url": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "In-app route where the user opened support"
+    },
+    "device_info": {
+      "type": "string",
+      "maxLength": 300,
+      "description": "Browser/device context captured automatically"
+    },
+    "status": {
+      "type": "string",
+      "enum": [
+        "open",
+        "in_progress",
+        "resolved",
+        "closed"
+      ],
+      "default": "open",
+      "description": "Current workflow status"
+    },
+    "admin_reply": {
+      "type": "string",
+      "maxLength": 4000,
+      "description": "Latest response from Sqool Pilot support team"
+    },
+    "replied_by": {
+      "type": "string",
+      "description": "Email/name of platform admin who replied"
+    },
+    "replied_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the latest support reply was sent"
+    },
+    "resolved_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "When the ticket was resolved or closed"
+    }
+  },
+  "required": [
+    "ticket_number",
+    "user_id",
+    "category",
+    "subject",
+    "message",
+    "status"
+  ],
+  "rls": {
+    "create": {
+      "data.user_id": "{{user.id}}"
+    },
+    "read": {
+      "$or": [
+        {
+          "user_condition": {
+            "role": "admin"
+          }
+        },
+        {
+          "user_id": "{{user.id}}"
+        }
+      ]
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  }
+}
