@@ -30,6 +30,7 @@ const roleNavSections = {
         { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
         { label: "Admissions", icon: "how_to_reg", path: "/admin/admissions", perm: "can_manage_students" },
         { label: "ID Cards & QR", icon: "badge", path: "/admin/id-cards", perm: "can_manage_students" },
+        { label: "Safe Pickup Gate", icon: "verified_user", path: "/admin/pickup", perm: "can_manage_students" },
         { label: "Teachers", icon: "group", path: "/admin/teachers", perm: "can_manage_teachers" },
         { label: "Classes", icon: "meeting_room", path: "/admin/classes", perm: "can_manage_students" },
       ],
@@ -132,6 +133,7 @@ const roleNavSections = {
         { label: "My Onboarding", icon: "checklist", path: "/teacher/onboarding" },
         { label: "Grades", icon: "grade", path: "/teacher/grades" },
         { label: "AI Teaching Assistant", icon: "auto_awesome", path: "/teacher/ai-assistant" },
+        { label: "Safe Pickup Gate", icon: "verified_user", path: "/teacher/pickup" },
       ],
     },
     {
@@ -150,7 +152,10 @@ const roleNavSections = {
   parent: [
     {
       section: "School",
-      items: [{ label: "Dashboard", icon: "dashboard", path: "/parent" }],
+      items: [
+        { label: "Dashboard", icon: "dashboard", path: "/parent" },
+        { label: "Safe Pickup Pass", icon: "verified_user", path: "/parent/pickup" },
+      ],
     },
     {
       section: "Academics",
