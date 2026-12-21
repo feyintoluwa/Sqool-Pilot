@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
+import { useR2Url } from "@/lib/r2Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -22,6 +23,7 @@ export default function PaymentApprovalsQueue() {
   const schoolId = school?.id;
   const qc = useQueryClient();
   const [receiptView, setReceiptView] = useState(null);
+  const resolvedReceiptView = useR2Url(receiptView);
   const [rejectDialog, setRejectDialog] = useState(null);
   const [rejectReason, setRejectReason] = useState("");
   const [processing, setProcessing] = useState(null);
@@ -179,7 +181,13 @@ export default function PaymentApprovalsQueue() {
         <DialogContent className="max-w-lg">
           <DialogHeader><DialogTitle>Payment receipt</DialogTitle></DialogHeader>
           {receiptView && (
-            <img src={receiptView} alt="Receipt" className="w-full rounded-xl border" />
+            !resolvedReceiptView ? (
+              <div className="py-10 text-center text-xs text-muted-foreground">Loading receipt…</div>
+            ) : receiptView.match(/\.(pdf)$/i) ? (
+              <iframe src={resolvedReceiptView} title="Receipt" className="w-full h-[60vh] border" />
+            ) : (
+              <img src={resolvedReceiptView} alt="Receipt" className="w-full rounded-xl border" />
+            )
           )}
         </DialogContent>
       </Dialog>
