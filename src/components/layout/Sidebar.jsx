@@ -27,6 +27,7 @@ const roleNavSections = {
       section: "School",
       items: [
         { label: "Dashboard", icon: "dashboard", path: "/admin" },
+        { label: "Executive Brief", icon: "summarize", path: "/admin/executive-brief", schoolAdminOnly: true },
         { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
         { label: "Admissions", icon: "how_to_reg", path: "/admin/admissions", perm: "can_manage_students" },
         { label: "ID Cards & QR", icon: "badge", path: "/admin/id-cards", perm: "can_manage_students" },
