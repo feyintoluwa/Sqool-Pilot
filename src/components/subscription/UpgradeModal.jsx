@@ -1,46 +1,119 @@
 import { Dialog, DialogContent } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Lock, Sparkles, ArrowRight, X, PhoneCall } from "@/lib/icons";
-
-import { PLANS, FEATURE_LABELS, getRequiredPlan, formatLimitValue } from "@/lib/subscriptionConfig";
+import Icon from "@/components/ui/icon";
+import {
+  PLANS,
+  FEATURE_LABELS,
+  getRequiredPlan,
+  formatLimitValue,
+} from "@/lib/subscriptionConfig";
 import { useNavigate } from "react-router-dom";
+
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
+
+const PLAN_BENEFITS = {
+  pro: [
+    "Clean report card & fee statement PDFs",
+    "Geofenced, per-level & face staff clock-in",
+    "Up to 800 students, 60 staff & 10GB storage",
+    "Automatic timetable, calendar & HR careers page",
+    "500 AI credits/mo, Web Push & priority WhatsApp support",
+  ],
+  max: [
+    "Unlimited students & staff · 10 sub-admins",
+    "Bulk term report card PDF export & CSV archive export",
+    "Timetable substitutions & multi-version drafts",
+    "Embeddable careers widget & unlimited job board listings",
+    "1,500 AI credits/mo, 50GB storage & dedicated onboarding",
+  ],
+};
 
 /**
  * UpgradeModal — shown when user tries to access a locked feature.
- * Props:
- *   open, onClose, featureKey, currentPlan, userRole
+ * Matches Stitch "Upgrade to Pro" sharp-edge modal design.
  */
-export default function UpgradeModal({ open, onClose, featureKey, currentPlan = "basic", userRole = "admin" }) {
+export default function UpgradeModal({
+  open,
+  onClose,
+  featureKey,
+  currentPlan = "basic",
+  userRole = "admin",
+}) {
   const navigate = useNavigate();
   const isAdmin = userRole === "admin";
   const requiredPlan = featureKey ? getRequiredPlan(featureKey) : "pro";
-  const featureLabel = featureKey ? (FEATURE_LABELS[featureKey] || featureKey) : "Premium Feature";
-  const requiredPlanInfo = PLANS[requiredPlan];
-  const currentPlanInfo = PLANS[currentPlan];
+  const featureLabel = featureKey
+    ? FEATURE_LABELS[featureKey] || featureKey
+    : "this feature";
+  const requiredPlanInfo = PLANS[requiredPlan] || PLANS.pro;
+  const currentPlanInfo = PLANS[currentPlan] || PLANS.basic;
+
+  const requiredPlanName = requiredPlanInfo?.name || "Pro";
+  const currentPlanName = currentPlanInfo?.name || "Basic";
+  const monthlyPrice = requiredPlanInfo?.price?.monthly ?? 20000;
+  const benefits = PLAN_BENEFITS[requiredPlan] || [
+    featureLabel,
+    requiredPlanInfo?.limits?.students == null
+      ? "Unlimited students & staff"
+      : `Up to ${formatLimitValue("students", requiredPlanInfo.limits.students)} students`,
+    `${formatLimitValue("storageGB", requiredPlanInfo?.limits?.storageGB)} private file storage`,
+    `${formatLimitValue("aiCreditsMonthly", requiredPlanInfo?.limits?.aiCreditsMonthly)} monthly AI credits`,
+  ];
 
   const handleUpgrade = () => {
     onClose?.();
     navigate("/admin/subscription");
   };
 
-  // Non-admins: show simple contact-admin dialog only
+  // Non-admins: same sharp-edge Stitch modal language with contact-admin notice
   if (!isAdmin) {
     return (
       <Dialog open={open} onOpenChange={(o) => { if (!o) onClose?.(); }}>
-        <DialogContent className="max-w-sm p-6 border-0 shadow-2xl">
-          <div className="flex flex-col items-center text-center">
-            <div className="h-14 w-14 rounded-2xl bg-amber-50 flex items-center justify-center mb-4">
-              <PhoneCall className="h-7 w-7 text-amber-500" />
-            </div>
-            <h2 className="text-lg font-bold mb-2">Feature Unavailable</h2>
-            <p className="text-sm text-muted-foreground mb-6">
-              This feature is not available on your school's current plan. Please contact your school administrator to unlock it.
-            </p>
-            <Button variant="outline" onClick={onClose} className="w-full h-10 rounded-xl">
-              Close
-            </Button>
+        <DialogContent
+          style={FONT_BODY}
+          className="max-w-[374px] w-[calc(100%-2rem)] p-4 sm:p-5 bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] border border-[#C3C6D7] dark:border-[#434654] border-t-4 border-t-[#0A52D4] rounded-none sm:rounded-none shadow-none [&>button.absolute]:hidden flex flex-col gap-4"
+        >
+          <div className="flex items-center justify-between gap-2">
+            <span className="px-2 py-1 bg-[#F3F3FE] dark:bg-[#191B23] border border-[#C3C6D7] dark:border-[#434654] text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] rounded-none">
+              Current plan: {currentPlanName}
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close modal"
+              className="w-8 h-8 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white flex items-center justify-center rounded-none"
+            >
+              <Icon name="close" style={{ fontSize: "18px" }} />
+            </button>
           </div>
+
+          <div className="flex items-start gap-3">
+            <div className="w-11 h-11 bg-[#DBE1FF] dark:bg-[#334477] text-[#0A52D4] dark:text-[#DBE1FF] border border-[#0A52D4]/20 flex items-center justify-center shrink-0 rounded-none">
+              <Icon name="lock" style={{ fontSize: "22px" }} />
+            </div>
+            <div className="flex-1 min-w-0 flex flex-col gap-1">
+              <h2
+                style={FONT_HEADLINE}
+                className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+              >
+                Feature unavailable
+              </h2>
+              <p className="text-[14px] leading-[20px] text-[#434654] dark:text-[#C3C6D7]">
+                <strong>{featureLabel}</strong> requires the Sqool Pilot{" "}
+                <strong>{requiredPlanName}</strong> plan. Please contact your school administrator to
+                unlock it.
+              </p>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full inline-flex items-center justify-center px-4 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100"
+          >
+            Close
+          </button>
         </DialogContent>
       </Dialog>
     );
@@ -48,102 +121,93 @@ export default function UpgradeModal({ open, onClose, featureKey, currentPlan = 
 
   return (
     <Dialog open={open} onOpenChange={(o) => { if (!o) onClose?.(); }}>
-      <DialogContent className="max-w-md p-0 overflow-hidden border-0 shadow-2xl">
-        {/* Header */}
-        <div className="bg-gradient-to-br from-primary to-primary-deep p-6 text-white relative">
+      <DialogContent
+        style={FONT_BODY}
+        className="max-w-[390px] w-[calc(100%-2rem)] p-4 sm:p-5 bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] border border-[#C3C6D7] dark:border-[#434654] border-t-4 border-t-[#0A52D4] rounded-none sm:rounded-none shadow-none [&>button.absolute]:hidden flex flex-col gap-4"
+      >
+        {/* Top Bar: Current Plan Badge + Dismiss */}
+        <div className="flex items-center justify-between gap-2">
+          <span className="px-2 py-1 bg-[#F3F3FE] dark:bg-[#191B23] border border-[#C3C6D7] dark:border-[#434654] text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] rounded-none">
+            Current plan: {currentPlanName}
+          </span>
           <button
+            type="button"
             onClick={onClose}
-            className="absolute top-4 right-4 h-7 w-7 rounded-full bg-white/20 hover:bg-white/30 flex items-center justify-center transition-colors"
+            aria-label="Close upgrade prompt"
+            className="w-8 h-8 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white flex items-center justify-center rounded-none transition-colors"
           >
-            <X className="h-3.5 w-3.5" />
+            <Icon name="close" style={{ fontSize: "18px" }} />
           </button>
-          <div className="h-12 w-12 rounded-2xl bg-white/15 backdrop-blur flex items-center justify-center mb-4">
-            <Lock className="h-6 w-6 text-white" />
-          </div>
-          <h2 className="text-xl font-bold mb-1">Feature Locked</h2>
-          <p className="text-white/70 text-sm">Upgrade your plan to access this feature</p>
         </div>
 
-        {/* Body */}
-        <div className="p-6 space-y-4">
-          {/* Feature being accessed */}
-          <div className="rounded-xl bg-primary-tint border border-primary-tint-strong p-4">
-            <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-xl bg-primary-tint-strong flex items-center justify-center shrink-0">
-                <Sparkles className="h-4 w-4 text-primary-deep" />
-              </div>
-              <div>
-                <p className="text-xs text-muted-foreground font-medium mb-0.5">Feature you're trying to access</p>
-                <p className="font-semibold text-sm text-foreground">{featureLabel}</p>
-              </div>
-            </div>
+        {/* Feature Lock Message */}
+        <div className="flex items-start gap-3">
+          <div className="w-11 h-11 bg-[#DBE1FF] dark:bg-[#334477] text-[#0A52D4] dark:text-[#DBE1FF] border border-[#0A52D4]/20 flex items-center justify-center shrink-0 rounded-none">
+            <Icon name="lock" style={{ fontSize: "22px" }} />
           </div>
-
-          {/* Plan comparison */}
-          <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-xl border border-border p-3.5">
-              <p className="text-[11px] text-muted-foreground mb-1 font-medium">Your current plan</p>
-              <Badge variant="secondary" className="text-xs capitalize">{currentPlanInfo?.name || currentPlan}</Badge>
-            </div>
-            <div className="rounded-xl bg-primary-tint border border-primary-tint-strong p-3.5">
-              <p className="text-[11px] text-primary-deep mb-1 font-medium">Required plan</p>
-              <Badge className="bg-primary text-primary-foreground text-xs capitalize">{requiredPlanInfo?.name || requiredPlan}</Badge>
-            </div>
-          </div>
-
-          {/* Benefits */}
-          {requiredPlanInfo && (
-            <div className="rounded-xl border border-border p-4">
-              <p className="text-xs font-semibold text-muted-foreground mb-2.5 uppercase tracking-wide">
-                {requiredPlanInfo.name} Plan Benefits
-              </p>
-              <div className="space-y-1.5">
-                {Object.entries(requiredPlanInfo.features)
-                  .filter(([, v]) => v)
-                  .slice(0, 5)
-                  .map(([key]) => (
-                    <div key={key} className="flex items-center gap-2 text-sm">
-                      <div className="h-1.5 w-1.5 rounded-full bg-primary shrink-0" />
-                      <span>{FEATURE_LABELS[key] || key}</span>
-                    </div>
-                  ))}
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />
-                  <span>
-                    {requiredPlanInfo.limits.students == null
-                      ? "Unlimited students"
-                      : `Up to ${formatLimitValue("students", requiredPlanInfo.limits.students)} students`}
-                  </span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />
-                  <span>{formatLimitValue("storageGB", requiredPlanInfo.limits.storageGB)} storage</span>
-                </div>
-                <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <div className="h-1.5 w-1.5 rounded-full bg-muted-foreground shrink-0" />
-                  <span>{formatLimitValue("aiCreditsMonthly", requiredPlanInfo.limits.aiCreditsMonthly)} AI credits / month</span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Buttons */}
-          <div className="space-y-2 pt-1">
-            <Button
-              onClick={handleUpgrade}
-              className="w-full h-11 rounded-xl bg-primary hover:bg-primary-deep text-primary-foreground font-semibold"
+          <div className="flex-1 min-w-0 flex flex-col gap-1">
+            <h2
+              style={FONT_HEADLINE}
+              className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED] text-balance"
             >
-              <Sparkles className="h-4 w-4 mr-2" />
-              Upgrade Now
-              <ArrowRight className="h-4 w-4 ml-2" />
-            </Button>
-            <button
-              onClick={onClose}
-              className="w-full text-sm text-muted-foreground hover:text-foreground transition-colors py-1"
-            >
-              Maybe Later
-            </button>
+              Upgrade to {requiredPlanName} to access this feature
+            </h2>
+            <p className="text-[14px] leading-[20px] text-[#434654] dark:text-[#C3C6D7] text-pretty">
+              You&apos;re on the {currentPlanName} plan. Upgrade to Sqool Pilot {requiredPlanName} to
+              unlock <strong className="text-[#191B23] dark:text-[#E1E2ED]">{featureLabel}</strong>{" "}
+              and full school operations.
+            </p>
           </div>
+        </div>
+
+        {/* Required Plan Benefits Box */}
+        <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 flex flex-col gap-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+              {requiredPlanName.toUpperCase()} PLAN BENEFITS
+            </span>
+            <span
+              style={FONT_MONO}
+              className="text-[11px] leading-[14px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] tabular-nums"
+            >
+              {requiredPlanInfo?.currency || "₦"}
+              {Number(monthlyPrice).toLocaleString("en-NG")}/mo
+            </span>
+          </div>
+
+          <ul className="border-t border-[#C3C6D7] dark:border-[#434654] pt-2 flex flex-col gap-1.5">
+            {benefits.map((item) => (
+              <li key={item} className="flex items-start gap-2">
+                <Icon
+                  name="check"
+                  className="text-[#15803D] dark:text-emerald-400 shrink-0 mt-0.5"
+                  style={{ fontSize: "16px" }}
+                />
+                <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED]">
+                  {item}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        {/* Actions */}
+        <div className="flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={handleUpgrade}
+            className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100"
+          >
+            <Icon name="workspace_premium" style={{ fontSize: "18px" }} />
+            <span>Upgrade to {requiredPlanName}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full inline-flex items-center justify-center px-4 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100"
+          >
+            Maybe later
+          </button>
         </div>
       </DialogContent>
     </Dialog>
