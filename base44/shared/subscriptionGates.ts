@@ -3,6 +3,8 @@
 
 export const PLAN_ORDER = ['basic', 'pro', 'max'] as const;
 export type PlanId = (typeof PLAN_ORDER)[number];
+export const TRIAL_DURATION_DAYS = 7;
+export const PAID_GRACE_DAYS = 3;
 
 export const PLAN_LIMITS: Record<PlanId, Record<string, number | null>> = {
   basic: {
@@ -157,9 +159,62 @@ export async function getSchoolSubscription(svc: any, schoolId: string): Promise
   return rows[0] || null;
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function parseDateOnlyUtc(value: any): Date | null {
+  if (!value) return null;
+  const iso = String(value).slice(0, 10);
+  const m = iso.match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!m) return null;
+  const dt = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+  return Number.isNaN(dt.getTime()) ? null : dt;
+}
+
+export function addDaysIso(baseIso: any, days: number): string {
+  const dt = parseDateOnlyUtc(baseIso) || new Date();
+  const next = new Date(Date.UTC(dt.getUTCFullYear(), dt.getUTCMonth(), dt.getUTCDate() + days));
+  return next.toISOString().slice(0, 10);
+}
+
+export function computeEffectiveExpiryDate(subscription: any): string | null {
+  if (!subscription) return null;
+  if (subscription.expiry_date) return String(subscription.expiry_date).slice(0, 10);
+  if (subscription.subscription_status === 'trial') {
+    const anchor = subscription.start_date || subscription.created_date;
+    if (anchor) return addDaysIso(anchor, TRIAL_DURATION_DAYS);
+  }
+  return null;
+}
+
+export function getEffectiveSubStatus(subscription: any, nowDate: Date = new Date()): string {
+  if (!subscription) return 'none';
+  const raw = String(subscription.subscription_status || 'trial');
+  if (raw === 'suspended' || raw === 'expired' || raw === 'pending_payment') return raw;
+
+  const expiryDate = computeEffectiveExpiryDate(subscription);
+  const expiryUtc = parseDateOnlyUtc(expiryDate);
+  if (!expiryUtc) return raw;
+
+  const todayUtc = new Date(
+    Date.UTC(nowDate.getUTCFullYear(), nowDate.getUTCMonth(), nowDate.getUTCDate())
+  );
+  const daysRemaining = Math.round((expiryUtc.getTime() - todayUtc.getTime()) / DAY_MS);
+
+  if (raw === 'trial') {
+    return daysRemaining < 0 ? 'expired' : 'trial';
+  }
+  if (raw === 'active') {
+    if (daysRemaining >= 0) return 'active';
+    const daysPast = Math.abs(daysRemaining);
+    return daysPast <= PAID_GRACE_DAYS ? 'grace' : 'expired';
+  }
+  return raw;
+}
+
 export function isSubActive(subscription: any): boolean {
   if (!subscription) return false;
-  return ['trial', 'active'].includes(subscription.subscription_status);
+  const effective = getEffectiveSubStatus(subscription);
+  return ['trial', 'active', 'grace'].includes(effective);
 }
 
 export function resolvePlanId(subscription: any): PlanId {
