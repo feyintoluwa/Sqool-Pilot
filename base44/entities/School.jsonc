@@ -161,6 +161,20 @@
       "type": "string",
       "description": "Optional payment instructions shown to parents (e.g. include student name as narration)"
     },
+    "admissions_open": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the school's public online admissions form (/apply/:slug) is accepting applications"
+    },
+    "admissions_intro": {
+      "type": "string",
+      "description": "Optional welcome message shown on the public admissions form"
+    },
+    "admissions_fee": {
+      "type": "number",
+      "default": 0,
+      "description": "Optional application form fee in Naira shown on the public admissions form"
+    },
     "principal_signature_url": {
       "type": "string",
       "description": "URL of the principal's signature image for report cards"
