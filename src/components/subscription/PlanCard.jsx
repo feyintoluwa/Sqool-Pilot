@@ -47,6 +47,7 @@ export default function PlanCard({
   currentPlan,
   status,
   billingMode = "monthly",
+  isSuggested = false,
   onSelect,
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -118,7 +119,12 @@ export default function PlanCard({
                 {status === "trial" ? "Trial" : "Current"}
               </span>
             )}
-            {!isCurrent && plan.recommended && (
+            {isSuggested && (
+              <span className="px-1.5 py-0.5 border border-[#0A52D4] bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none">
+                Chosen at sign-up
+              </span>
+            )}
+            {!isCurrent && !isSuggested && plan.recommended && (
               <span className="px-1.5 py-0.5 bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none">
                 Recommended
               </span>

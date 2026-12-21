@@ -2,10 +2,17 @@ import { useState, useEffect, useRef } from "react";
 import { useOutletContext } from "react-router-dom";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
+import { useAuth } from "@/lib/AuthContext";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import { PLAN_ORDER, PLANS, formatLimitValue } from "@/lib/subscriptionConfig";
+import {
+  readSelectedPlan,
+  clearSelectedPlan,
+  normalizePlanId,
+  normalizeBillingMode,
+} from "@/lib/planSelection";
 import { syncSchoolR2Storage } from "@/lib/r2Client";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
@@ -65,16 +72,36 @@ function getRemainingDays(dateStr) {
 export default function Subscription() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
+  const { user } = useAuth();
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription, loading: subLoading, refresh, currentPlan, status } = useSubscription(
     school?.id
   );
 
-  const [billingMode, setBillingMode] = useState("annual");
+  const localChoice = readSelectedPlan();
+  const userPlan = normalizePlanId(user?.preferred_plan);
+  const rememberedPlan = localChoice?.plan
+    ? localChoice
+    : userPlan
+    ? {
+        plan: userPlan,
+        billing: normalizeBillingMode(user?.preferred_billing_mode) || "monthly",
+      }
+    : null;
+
+  const [billingMode, setBillingMode] = useState(rememberedPlan?.billing || "annual");
+  const [dismissedSuggestion, setDismissedSuggestion] = useState(false);
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [liveStorage, setLiveStorage] = useState(null); // { storage_used_bytes, object_count }
   const [syncingStorage, setSyncingStorage] = useState(false);
   const storageSyncedRef = useRef(false);
+  const hasToggledBillingRef = useRef(false);
+
+  useEffect(() => {
+    if (!hasToggledBillingRef.current && rememberedPlan?.billing) {
+      setBillingMode(rememberedPlan.billing);
+    }
+  }, [rememberedPlan?.billing]);
 
   const handleSyncStorage = async () => {
     if (!school?.id || syncingStorage) return;
@@ -114,8 +141,19 @@ export default function Subscription() {
     setSelectedPlan(planId);
   };
 
+  const handleDismissSuggestion = () => {
+    setDismissedSuggestion(true);
+    clearSelectedPlan();
+    if (user?.preferred_plan) {
+      base44.auth
+        .updateMe({ preferred_plan: null, preferred_billing_mode: null })
+        .catch(() => {});
+    }
+  };
+
   const handlePaymentConfirmed = async () => {
     setSelectedPlan(null);
+    clearSelectedPlan();
     await refresh();
   };
 
@@ -382,7 +420,10 @@ export default function Subscription() {
               type="button"
               role="tab"
               aria-selected={billingMode === "monthly"}
-              onClick={() => setBillingMode("monthly")}
+              onClick={() => {
+                hasToggledBillingRef.current = true;
+                setBillingMode("monthly");
+              }}
               className={`py-2.5 px-3 text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none transition-colors duration-100 ${
                 billingMode === "monthly"
                   ? "bg-[#0A52D4] text-white"
@@ -395,7 +436,10 @@ export default function Subscription() {
               type="button"
               role="tab"
               aria-selected={billingMode === "annual"}
-              onClick={() => setBillingMode("annual")}
+              onClick={() => {
+                hasToggledBillingRef.current = true;
+                setBillingMode("annual");
+              }}
               className={`py-2.5 px-3 text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase border-l border-[#C3C6D7] dark:border-[#434654] rounded-none transition-colors duration-100 ${
                 billingMode === "annual"
                   ? "bg-[#0A52D4] text-white"
@@ -406,6 +450,38 @@ export default function Subscription() {
             </button>
           </div>
 
+          {status === "trial" && rememberedPlan?.plan && !dismissedSuggestion && PLANS[rememberedPlan.plan] && (
+            <div className="border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] px-3.5 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="min-w-0">
+                <p className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+                  CHOSEN AT SIGN-UP
+                </p>
+                <p className="text-[13px] leading-[18px] text-[#191B23] dark:text-[#E1E2ED] mt-0.5">
+                  You picked the{" "}
+                  <strong>{PLANS[rememberedPlan.plan].name}</strong> plan (
+                  {rememberedPlan.billing === "annual" ? "annual" : "monthly"}) when registering your school.
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => handleSelectPlan(rememberedPlan.plan)}
+                  className="px-3 py-2 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[12px] leading-[16px] font-semibold rounded-none transition-colors"
+                >
+                  Continue with {PLANS[rememberedPlan.plan].name}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDismissSuggestion}
+                  aria-label="Dismiss suggested plan"
+                  className="p-2 border border-[#C3C6D7] dark:border-[#434654] text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23] dark:hover:text-white rounded-none"
+                >
+                  <Icon name="close" style={{ fontSize: "16px" }} />
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 3-Tier Plan Cards: stacked on mobile like Stitch, 3-column on desktop */}
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-3 items-stretch">
             {PLAN_ORDER.map((planId) => (
@@ -415,6 +491,7 @@ export default function Subscription() {
                 currentPlan={currentPlan}
                 status={status}
                 billingMode={billingMode}
+                isSuggested={status === "trial" && !dismissedSuggestion && rememberedPlan?.plan === planId}
                 onSelect={handleSelectPlan}
               />
             ))}

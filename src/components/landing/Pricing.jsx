@@ -1,6 +1,8 @@
 import { useState } from "react";
-import { Section, SectionHead } from "./primitives";
+import { Section, SectionHead, AppButton } from "./primitives";
 import { PLANS, PLAN_ORDER, formatLimitValue } from "@/lib/subscriptionConfig";
+import { authLinkProps } from "@/lib/appDomain";
+import { saveSelectedPlan } from "@/lib/planSelection";
 
 function formatNaira(n) {
   return `₦${Number(n || 0).toLocaleString("en-NG")}`;
@@ -9,7 +11,7 @@ function formatNaira(n) {
 const PLAN_HIGHLIGHTS = {
   basic: [
     "Admin, teacher & parent portals (PWA)",
-    "Student records, R2 photos & auto admission numbers",
+    "Student records, student photos & auto admission numbers",
     "Daily student & manual staff attendance",
     "Grades, report cards & auto signature cleanup",
     "Fee structures, records & balances",
@@ -77,6 +79,10 @@ export default function Pricing() {
             ))}
           </div>
         </div>
+
+        <p className="text-[0.9375rem] font-medium text-ink">
+          Every school starts with a free trial, no card needed.
+        </p>
 
         <div className="grid gap-5 md:grid-cols-3">
           {PLAN_ORDER.map((planId) => {
@@ -147,6 +153,17 @@ export default function Pricing() {
                     </li>
                   ))}
                 </ul>
+
+                <div className="mt-6 pt-4 border-t border-border">
+                  <AppButton
+                    {...authLinkProps(`/school-register?plan=${plan.id}&billing=${billingMode}`)}
+                    variant={plan.recommended ? "primary" : "outline"}
+                    className="w-full min-h-[44px]"
+                    onClick={() => saveSelectedPlan(plan.id, billingMode)}
+                  >
+                    Start free with {plan.name}
+                  </AppButton>
+                </div>
               </div>
             );
           })}

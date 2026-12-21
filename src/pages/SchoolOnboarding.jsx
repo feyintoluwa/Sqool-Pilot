@@ -23,6 +23,7 @@ import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors"
 import { upperName } from "@/lib/nameCase";
 import { generateReferralCode, attributeReferral } from "@/lib/referral";
 import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
+import { captureSelectedPlanFromUrl, readSelectedPlan } from "@/lib/planSelection";
 
 export default function SchoolOnboarding() {
   const navigate = useNavigate();
@@ -42,6 +43,11 @@ export default function SchoolOnboarding() {
   const [resumed, setResumed] = useState(false);
   const [emailTaken, setEmailTaken] = useState(false);
   const hasResumedRef = useRef(false);
+
+  // Capture any plan chosen on the home page pricing section (?plan=...&billing=...)
+  useEffect(() => {
+    captureSelectedPlanFromUrl();
+  }, []);
 
   // Resume detection: check what setup records already exist and jump to the
   // first unfinished step. This handles users whose account was created and
@@ -122,6 +128,14 @@ export default function SchoolOnboarding() {
         });
       }
 
+      const chosenPlan = readSelectedPlan();
+      if (chosenPlan?.plan && !authUser?.preferred_plan) {
+        base44.auth.updateMe({
+          preferred_plan: chosenPlan.plan,
+          preferred_billing_mode: chosenPlan.billing,
+        }).catch(() => {});
+      }
+
       if (cancelled) return;
 
       // Check if AcademicYear exists — that's the checkpoint for "essential setup done"
@@ -200,6 +214,14 @@ export default function SchoolOnboarding() {
         school_id: newSchool.id, current_plan: "basic", subscription_status: "trial",
         start_date: today, billing_mode: "monthly",
       });
+    }
+
+    const chosenPlan = readSelectedPlan();
+    if (chosenPlan?.plan) {
+      base44.auth.updateMe({
+        preferred_plan: chosenPlan.plan,
+        preferred_billing_mode: chosenPlan.billing,
+      }).catch(() => {});
     }
 
     base44.analytics.track({ eventName: "school_registered" });
