@@ -61,6 +61,7 @@ const PlatformFlaggedVacancies = lazy(() => import("./pages/platform/FlaggedVaca
 const PlatformSupportInbox = lazy(() => import("./pages/platform/SupportInbox"));
 const SupportCenter = lazy(() => import("./pages/shared/SupportCenter"));
 const PickupGate = lazy(() => import("./pages/shared/PickupGate"));
+const CbtManager = lazy(() => import("./pages/shared/CbtManager"));
 const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
 const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
@@ -114,6 +115,7 @@ const ParentFees = lazy(() => import("./pages/parent/Fees"));
 const ParentSettings = lazy(() => import("./pages/parent/Settings"));
 const ParentTimetable = lazy(() => import("./pages/parent/Timetable"));
 const ParentSafePickup = lazy(() => import("./pages/parent/SafePickup"));
+const ParentCbtPortal = lazy(() => import("./pages/parent/CbtPortal"));
 
 // Student
 const StudentDashboard = lazy(() => import("./pages/student/Dashboard"));
@@ -216,6 +218,7 @@ function AppRoutes() {
           <Route path="/admin/classes" element={<Classes />} />
           <Route path="/admin/attendance" element={<AdminAttendance />} />
           <Route path="/admin/grades" element={<AdminGrades />} />
+          <Route path="/admin/cbt" element={<CbtManager />} />
           <Route path="/admin/notices" element={<AdminNotices />} />
           <Route path="/admin/alerts" element={<AdminAlerts />} />
           <Route path="/admin/settings" element={<AdminSettings />} />
@@ -248,6 +251,7 @@ function AppRoutes() {
           <Route path="/teacher/class" element={<MyClass />} />
           <Route path="/teacher/attendance" element={<TeacherAttendance />} />
           <Route path="/teacher/grades" element={<TeacherGrades />} />
+          <Route path="/teacher/cbt" element={<CbtManager />} />
           <Route path="/teacher/my-attendance" element={<TeacherAttendancePage />} />
           <Route path="/teacher/onboarding" element={<TeacherMyOnboarding />} />
           <Route path="/teacher/timetable" element={<TeacherTimetable />} />
@@ -263,6 +267,7 @@ function AppRoutes() {
           <Route path="/parent" element={<ParentDashboard />} />
           <Route path="/parent/attendance" element={<ParentAttendance />} />
           <Route path="/parent/grades" element={<ParentGrades />} />
+          <Route path="/parent/cbt" element={<ParentCbtPortal />} />
           <Route path="/parent/timetable" element={<ParentTimetable />} />
           <Route path="/parent/notices" element={<ParentNotices />} />
           <Route path="/parent/fees" element={<ParentFees />} />
