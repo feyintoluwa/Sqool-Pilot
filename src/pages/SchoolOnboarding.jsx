@@ -117,14 +117,16 @@ export default function SchoolOnboarding() {
         });
       }
 
-      // Ensure Subscription exists
+      // Ensure Subscription exists (7-day free trial)
       const subRecords = await base44.entities.Subscription.filter({ school_id: existingSchool.id });
       const subList = subRecords?.items || subRecords;
       if (subList.length === 0) {
-        const today = new Date().toISOString().split("T")[0];
+        const now = new Date();
+        const today = now.toISOString().split("T")[0];
+        const trialExpiry = new Date(now.getTime() + 7 * 86400000).toISOString().split("T")[0];
         await base44.entities.Subscription.create({
           school_id: existingSchool.id, current_plan: "basic", subscription_status: "trial",
-          start_date: today, billing_mode: "monthly",
+          start_date: today, expiry_date: trialExpiry, billing_mode: "monthly",
         });
       }
 
@@ -205,14 +207,16 @@ export default function SchoolOnboarding() {
       });
     }
 
-    // Ensure Subscription exists (skip if already created)
+    // Ensure Subscription exists (7-day free trial, skip if already created)
     const subRecords = await base44.entities.Subscription.filter({ school_id: newSchool.id });
     const subList = subRecords?.items || subRecords;
     if (subList.length === 0) {
-      const today = new Date().toISOString().split("T")[0];
+      const now = new Date();
+      const today = now.toISOString().split("T")[0];
+      const trialExpiry = new Date(now.getTime() + 7 * 86400000).toISOString().split("T")[0];
       await base44.entities.Subscription.create({
         school_id: newSchool.id, current_plan: "basic", subscription_status: "trial",
-        start_date: today, billing_mode: "monthly",
+        start_date: today, expiry_date: trialExpiry, billing_mode: "monthly",
       });
     }
 
