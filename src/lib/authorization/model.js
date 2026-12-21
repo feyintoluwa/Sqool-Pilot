@@ -104,6 +104,7 @@ const ROUTE_RULES = [
   { path: "/admin/departments", permission: "can_manage_teachers" },
   { path: "/admin/invite-codes", permission: "can_manage_teachers" },
   { path: "/admin/students", permission: "can_manage_students" },
+  { path: "/admin/admissions", permission: "can_manage_students" },
   { path: "/admin/classes", permission: "can_manage_students" },
   { path: "/admin/attendance", permission: "can_manage_students" },
   { path: "/admin/grades", permission: "can_manage_reports" },
