@@ -409,16 +409,65 @@ Deno.serve(async (req) => {
       isExpectedSchoolDay(a.date)
     );
 
-    // Attendance summary for the term
-    let scopedAttendance = openDayAttendanceAll.filter((a) => a.term === term);
-    if (scopedAttendance.length === 0 && matchedTermObj?.start_date && matchedTermObj?.end_date) {
-      scopedAttendance = openDayAttendanceAll.filter(
-        (a) => a.date >= matchedTermObj.start_date && a.date <= matchedTermObj.end_date
-      );
+    // Derive the selected academic year's date window to prevent cross-year mixing
+    const termDates = Array.isArray(matchedYear?.terms)
+      ? matchedYear.terms.flatMap((t: any) => [t?.start_date, t?.end_date]).filter(Boolean).map((d: any) => String(d).slice(0, 10)).sort()
+      : [];
+    let yearStart: string | null = matchedYear?.start_date
+      ? String(matchedYear.start_date).slice(0, 10)
+      : termDates[0] || null;
+    let yearEnd: string | null = matchedYear?.end_date
+      ? String(matchedYear.end_date).slice(0, 10)
+      : termDates[termDates.length - 1] || null;
+
+    if (!yearStart || !yearEnd) {
+      const ym = String(matchedYear?.name || "").match(/(\d{4})\s*[/\-]\s*(\d{4})/);
+      if (ym) {
+        if (!yearStart) yearStart = `${ym[1]}-08-01`;
+        if (!yearEnd) yearEnd = `${ym[2]}-08-31`;
+      }
     }
-    if (scopedAttendance.length === 0) {
-      scopedAttendance = openDayAttendanceAll;
+
+    const termStart = matchedTermObj?.start_date ? String(matchedTermObj.start_date).slice(0, 10) : null;
+    const termEnd = matchedTermObj?.end_date ? String(matchedTermObj.end_date).slice(0, 10) : null;
+
+    // Strictly scope attendance to the selected term AND academic year (no cross-term fallback)
+    let scopedAttendanceRaw: any[] = [];
+    if (termStart && termEnd) {
+      scopedAttendanceRaw = openDayAttendanceAll.filter((a: any) => {
+        const d = String(a.date || "").slice(0, 10);
+        if (!d || d < termStart || d > termEnd) return false;
+        if (a.term && a.term !== term) return false;
+        return true;
+      });
+    } else {
+      scopedAttendanceRaw = openDayAttendanceAll.filter((a: any) => {
+        if (a.term !== term) return false;
+        if (effectiveYearId && a.academic_year_id && a.academic_year_id !== effectiveYearId) {
+          return false;
+        }
+        const d = String(a.date || "").slice(0, 10);
+        if (d && yearStart && d < yearStart) return false;
+        if (d && yearEnd && d > yearEnd) return false;
+        return true;
+      });
     }
+
+    // Deduplicate by date (keep latest record per day so duplicate rows never double-count)
+    const attendanceByDate = new Map<string, any>();
+    for (const rec of scopedAttendanceRaw) {
+      const dateKey = String(rec.date || "").slice(0, 10);
+      if (!dateKey) continue;
+      const prev = attendanceByDate.get(dateKey);
+      if (!prev) {
+        attendanceByDate.set(dateKey, rec);
+      } else {
+        const prevTs = String(prev.updated_date || prev.submitted_at || prev.created_date || "");
+        const currTs = String(rec.updated_date || rec.submitted_at || rec.created_date || "");
+        if (currTs >= prevTs) attendanceByDate.set(dateKey, rec);
+      }
+    }
+    const scopedAttendance = Array.from(attendanceByDate.values());
 
     const timesPresentCount = scopedAttendance.filter(
       (a) => a.status === "present" || a.status === "late"
