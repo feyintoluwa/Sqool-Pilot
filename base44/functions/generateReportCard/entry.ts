@@ -565,6 +565,7 @@ Deno.serve(async (req) => {
         date_of_birth: student.date_of_birth || null,
         class_name: cls?.name || "—",
         department: departmentDisplay || null,
+        parent_phone: student.parent_phone || "",
       },
       school: {
         name: (school.report_school_name || "").trim() || school.name,
