@@ -33,17 +33,27 @@ export function buildOnboardingMediaKey(schoolId: string, staffId: string, ext: 
   return `${PREFIX}/${schoolId}/hr-onboarding/${staffId}/${crypto.randomUUID()}.${safeExt}`;
 }
 
+export function buildSchoolFileKey(schoolId: string, category: string, ext: string): string {
+  const safeCat = String(category || 'general').toLowerCase().replace(/[^a-z0-9-]/g, '') || 'general';
+  const safeExt = String(ext || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+  return `${PREFIX}/${schoolId}/${safeCat}/${crypto.randomUUID()}.${safeExt}`;
+}
+
 export function canonicalMimeForExt(ext: string): string {
   switch (String(ext || '').toLowerCase()) {
     case 'pdf':
       return 'application/pdf';
     case 'docx':
       return 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+    case 'doc':
+      return 'application/msword';
     case 'jpg':
     case 'jpeg':
       return 'image/jpeg';
     case 'png':
       return 'image/png';
+    case 'webp':
+      return 'image/webp';
     default:
       return 'application/octet-stream';
   }
@@ -204,4 +214,140 @@ export async function deleteObject(key: string): Promise<void> {
   } catch {
     // Failure to clean up must never break the user's flow.
   }
+}
+
+/**
+ * Signs an S3 ListObjectsV2 GET request for a bucket prefix using AWS SigV4
+ * and paginates through every object under `r2/<schoolId>/` to compute the
+ * exact live byte usage in Cloudflare R2.
+ */
+async function presignListBucket(prefix: string, continuationToken?: string): Promise<string> {
+  const { accountId, accessKeyId, secretAccessKey, bucket } = getConfig();
+  const host = `${accountId}.r2.cloudflarestorage.com`;
+  const canonicalUri = `/${bucket}`;
+
+  const amzDate = new Date().toISOString().replace(/[:-]|\.\d{3}/g, "");
+  const dateStamp = amzDate.slice(0, 8);
+  const scope = `${dateStamp}/${REGION}/${SERVICE}/aws4_request`;
+
+  const signedHeaders = "host";
+  const canonicalHeaders = `host:${host}\n`;
+
+  const query: Record<string, string> = {
+    "X-Amz-Algorithm": "AWS4-HMAC-SHA256",
+    "X-Amz-Credential": `${accessKeyId}/${scope}`,
+    "X-Amz-Date": amzDate,
+    "X-Amz-Expires": "120",
+    "X-Amz-SignedHeaders": signedHeaders,
+    "list-type": "2",
+    "max-keys": "1000",
+    "prefix": prefix,
+  };
+  if (continuationToken) {
+    query["continuation-token"] = continuationToken;
+  }
+
+  const canonicalQuery = Object.keys(query)
+    .sort()
+    .map((k) => `${encodeRfc3986(k)}=${encodeRfc3986(query[k])}`)
+    .join("&");
+
+  const canonicalRequest = [
+    "GET",
+    canonicalUri,
+    canonicalQuery,
+    canonicalHeaders,
+    signedHeaders,
+    "UNSIGNED-PAYLOAD",
+  ].join("\n");
+
+  const stringToSign = [
+    "AWS4-HMAC-SHA256",
+    amzDate,
+    scope,
+    await sha256Hex(canonicalRequest),
+  ].join("\n");
+
+  let signingKey = await hmac(new TextEncoder().encode(`AWS4${secretAccessKey}`), dateStamp);
+  signingKey = await hmac(signingKey, REGION);
+  signingKey = await hmac(signingKey, SERVICE);
+  signingKey = await hmac(signingKey, "aws4_request");
+  const signature = toHex(await hmac(signingKey, stringToSign));
+
+  return `https://${host}${canonicalUri}?${canonicalQuery}&X-Amz-Signature=${signature}`;
+}
+
+function decodeXmlEntities(str: string): string {
+  return str
+    .replace(/&amp;/g, "&")
+    .replace(/&lt;/g, "<")
+    .replace(/&gt;/g, ">")
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'");
+}
+
+export async function listSchoolStorageUsage(schoolId: string): Promise<{
+  total_bytes: number;
+  object_count: number;
+  breakdown: Record<string, number>;
+}> {
+  const prefix = `${PREFIX}/${schoolId}/`;
+  let totalBytes = 0;
+  let objectCount = 0;
+  const breakdown: Record<string, number> = {
+    photos: 0,
+    hr: 0,
+    receipts: 0,
+    branding: 0,
+    other: 0,
+  };
+
+  let token: string | undefined = undefined;
+  let pages = 0;
+
+  while (pages < 50) {
+    pages++;
+    const url = await presignListBucket(prefix, token);
+    const res = await fetch(url, { signal: AbortSignal.timeout(15000) });
+    if (!res.ok) {
+      throw new Error(`Could not list R2 storage objects (${res.status})`);
+    }
+    const xml = await res.text();
+
+    const contentRegex = /<Contents>([\s\S]*?)<\/Contents>/g;
+    let match: RegExpExecArray | null;
+    while ((match = contentRegex.exec(xml)) !== null) {
+      const block = match[1];
+      const keyMatch = /<Key>([\s\S]*?)<\/Key>/.exec(block);
+      const sizeMatch = /<Size>(\d+)<\/Size>/.exec(block);
+      const size = sizeMatch ? Number(sizeMatch[1]) : 0;
+      const key = keyMatch ? decodeXmlEntities(keyMatch[1]) : "";
+      if (!Number.isFinite(size)) continue;
+      totalBytes += size;
+      objectCount += 1;
+
+      const segment = key.split("/")[2] || "";
+      if (segment === "students" || (!["hr-applications", "hr-onboarding", "fee-receipts", "billing-proofs", "branding", "staff-docs"].includes(segment))) {
+        breakdown.photos += size;
+      } else if (segment === "hr-applications" || segment === "hr-onboarding" || segment === "staff-docs") {
+        breakdown.hr += size;
+      } else if (segment === "fee-receipts" || segment === "billing-proofs") {
+        breakdown.receipts += size;
+      } else if (segment === "branding") {
+        breakdown.branding += size;
+      } else {
+        breakdown.other += size;
+      }
+    }
+
+    const truncated = /<IsTruncated>\s*true\s*<\/IsTruncated>/i.test(xml);
+    const nextTokenMatch = /<NextContinuationToken>([\s\S]*?)<\/NextContinuationToken>/.exec(xml);
+    if (truncated && nextTokenMatch?.[1]) {
+      token = decodeXmlEntities(nextTokenMatch[1]);
+    } else {
+      break;
+    }
+  }
+
+  return { total_bytes: totalBytes, object_count: objectCount, breakdown };
 }
