@@ -466,8 +466,10 @@ export default function ReportCardSettings() {
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);
   const previewName = form.report_school_name.trim() || schoolName;
-  const previewLogo = pendingLogoPreview || logoUrl;
-  const previewSig = pendingSignaturePreview || signatureUrl;
+  const resolvedLogoUrl = useR2Url(logoUrl);
+  const resolvedSigUrl = useR2Url(signatureUrl);
+  const previewLogo = pendingLogoPreview || resolvedLogoUrl;
+  const previewSig = pendingSignaturePreview || resolvedSigUrl;
   const previewContact = [
     form.report_phone.trim() ? `Tel: ${form.report_phone.trim()}` : null,
     form.report_email.trim() ? `Email: ${form.report_email.trim()}` : null,
