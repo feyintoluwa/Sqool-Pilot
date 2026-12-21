@@ -577,7 +577,7 @@ export default function AdminDashboard() {
           <div className="flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
               <SchoolLogoMark
-                schoolId={schoolId}
+                schoolId={school?.id || context?.school_id}
                 logoUrl={school?.logo_url}
                 schoolName={schoolName}
                 sizeClass="w-9 h-9"
