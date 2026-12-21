@@ -73,6 +73,7 @@ export default function FeeRecords() {
   });
   const [receiptFile, setReceiptFile] = useState(null);
   const [receiptView, setReceiptView] = useState(null);
+  const resolvedReceiptUrl = useR2Url(receiptView);
   const [uploadingReceipt, setUploadingReceipt] = useState(false);
 
   const { data: fees = [] } = useQuery({
@@ -1135,29 +1136,33 @@ export default function FeeRecords() {
           </DialogHeader>
           {receiptView && (
             <div className="space-y-3">
-              {receiptView.match(/\.(pdf)$/i) ? (
+              {!resolvedReceiptUrl ? (
+                <div className="py-10 text-center text-xs text-muted-foreground">Loading receipt…</div>
+              ) : receiptView.match(/\.(pdf)$/i) ? (
                 <iframe
-                  src={receiptView}
+                  src={resolvedReceiptUrl}
                   className="w-full h-[60vh] border border-[#C3C6D7] rounded-none"
                   title="Receipt"
                 />
               ) : (
                 <img
-                  src={receiptView}
+                  src={resolvedReceiptUrl}
                   alt="Receipt"
                   className="w-full border border-[#C3C6D7] rounded-none"
                 />
               )}
-              <a
-                href={receiptView}
-                download
-                target="_blank"
-                rel="noreferrer"
-                className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[13px] font-semibold rounded-none hover:bg-[#DBE1FF]/40"
-              >
-                <Icon name="download" style={{ fontSize: "17px" }} />
-                <span>Download receipt</span>
-              </a>
+              {resolvedReceiptUrl && (
+                <a
+                  href={resolvedReceiptUrl}
+                  download
+                  target="_blank"
+                  rel="noreferrer"
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF] text-[13px] font-semibold rounded-none hover:bg-[#DBE1FF]/40"
+                >
+                  <Icon name="download" style={{ fontSize: "17px" }} />
+                  <span>Download receipt</span>
+                </a>
+              )}
             </div>
           )}
         </DialogContent>
