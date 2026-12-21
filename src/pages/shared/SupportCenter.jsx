@@ -1,5 +1,4 @@
 import { useState, useRef, useMemo } from "react";
-import { useOutletContext } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
 import { toast } from "sonner";
@@ -113,7 +112,6 @@ function TicketAttachmentLink({ fileKey }) {
 
 export default function SupportCenter() {
   useStatusBarTint("#0A52D4");
-  const outletCtx = useOutletContext() || {};
   const { context } = useAuthorization();
   const qc = useQueryClient();
   const fileInputRef = useRef(null);
@@ -257,52 +255,33 @@ export default function SupportCenter() {
       style={FONT_BODY}
       className="min-h-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#ECEEF6] pb-24 lg:pb-12"
     >
-      {/* Solid Royal Blue Stitch Header */}
-      <header
-        className="bg-[#0A52D4] text-white border-b border-[#0844B3]"
-        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 0.75rem)" }}
-      >
-        <div className="max-w-5xl mx-auto px-4 sm:px-6 pb-5">
-          <div className="flex items-center justify-between gap-3 mb-4">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {outletCtx.toggleSidebar && (
-                <button
-                  type="button"
-                  onClick={() => outletCtx.toggleSidebar?.()}
-                  aria-label="Open menu"
-                  className="lg:hidden h-9 w-9 border border-white/25 bg-white/10 hover:bg-white/20 flex items-center justify-center rounded-none shrink-0 transition-colors"
-                >
-                  <Icon name="menu" className="h-5 w-5 text-white" />
-                </button>
-              )}
-              <div className="min-w-0">
-                <p
-                  style={FONT_MONO}
-                  className="text-[10.5px] uppercase tracking-[0.12em] text-white/75 truncate"
-                >
-                  {schoolName ? `${schoolName} · Support` : "Sqool Pilot Support"}
-                </p>
-              </div>
-            </div>
-
-            {isPriorityPlan && (
-              <span
-                style={FONT_MONO}
-                className="inline-flex items-center gap-1.5 border border-white/30 bg-white/15 px-2.5 py-1 text-[10px] uppercase tracking-[0.1em] text-white shrink-0"
-              >
-                <Icon name="bolt" className="h-3.5 w-3.5" />
-                Priority Support
-              </span>
-            )}
-          </div>
-
+      {/* Solid Royal Blue Stitch Header Band (sits cleanly below DashboardLayout's fixed mobile bar) */}
+      <header className="bg-[#0A52D4] text-white border-b border-[#0844B3] pt-3 lg:pt-6 pb-5">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
             <div>
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <p
+                  style={FONT_MONO}
+                  className="text-[10.5px] uppercase tracking-[0.12em] text-white/75"
+                >
+                  Support &amp; Feedback
+                </p>
+                {isPriorityPlan && (
+                  <span
+                    style={FONT_MONO}
+                    className="inline-flex items-center gap-1 border border-white/30 bg-white/15 px-2 py-0.5 text-[9.5px] uppercase tracking-[0.1em] text-white"
+                  >
+                    <Icon name="bolt" className="h-3 w-3" />
+                    Priority Support
+                  </span>
+                )}
+              </div>
               <h1
                 style={FONT_HEADLINE}
-                className="text-[24px] sm:text-[28px] font-bold leading-tight tracking-[-0.02em]"
+                className="mt-1 text-[24px] sm:text-[28px] font-bold leading-tight tracking-[-0.02em]"
               >
-                Help & Support
+                Help &amp; Support
               </h1>
               <p className="mt-1 text-[13.5px] text-white/85 max-w-xl">
                 Report a problem, submit a complaint, or share feedback directly with the Sqool Pilot team.
