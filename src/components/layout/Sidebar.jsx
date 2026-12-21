@@ -83,6 +83,7 @@ const roleNavSections = {
         { label: "School Archive", icon: "inventory_2", path: "/admin/archive", schoolAdminOnly: true },
         { label: "Recycle Bin", icon: "delete_sweep", path: "/admin/recycle-bin", perm: "can_delete_records" },
         { label: "Settings", icon: "settings", path: "/admin/settings" },
+        { label: "Help & Support", icon: "support_agent", path: "/admin/support" },
       ],
     },
   ],
@@ -106,6 +107,7 @@ const roleNavSections = {
       items: [
         { label: "Activity & Audit Logs", icon: "admin_panel_settings", path: "/platform/audit" },
         { label: "Flagged Vacancies", icon: "flag", path: "/platform/flagged-vacancies" },
+        { label: "Support & Feedback", icon: "support_agent", path: "/platform/support" },
       ],
     },
   ],
@@ -135,7 +137,10 @@ const roleNavSections = {
     },
     {
       section: "Account",
-      items: [{ label: "Settings", icon: "tune", path: "/teacher/settings" }],
+      items: [
+        { label: "Settings", icon: "tune", path: "/teacher/settings" },
+        { label: "Help & Support", icon: "support_agent", path: "/teacher/support" },
+      ],
     },
   ],
 
@@ -162,7 +167,10 @@ const roleNavSections = {
     },
     {
       section: "Account",
-      items: [{ label: "Settings", icon: "tune", path: "/parent/settings" }],
+      items: [
+        { label: "Settings", icon: "tune", path: "/parent/settings" },
+        { label: "Help & Support", icon: "support_agent", path: "/parent/support" },
+      ],
     },
   ],
 };
