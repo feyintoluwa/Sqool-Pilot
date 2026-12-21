@@ -15,7 +15,6 @@ import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
-import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -515,7 +514,6 @@ export default function AdminDashboard() {
         className="w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased"
         style={FONT_BODY}
       >
-        <SubscriptionBanner subscription={subscription} />
 
         {/* Top Royal Blue Administrative Header */}
         <header
