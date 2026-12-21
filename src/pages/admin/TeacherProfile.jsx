@@ -1235,14 +1235,21 @@ export default function TeacherProfile() {
                     </p>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <a
-                      href={doc.file_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-2 py-1 bg-[#DBE1FF] text-[#1B2E5F] text-[11px] font-semibold rounded-none"
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          const map = await resolveR2Urls([doc.file_url]);
+                          const url = map[doc.file_url] || doc.file_url;
+                          if (url) window.open(url, "_blank", "noopener,noreferrer");
+                        } catch {
+                          toast.error("Could not open document.");
+                        }
+                      }}
+                      className="px-2 py-1 bg-[#DBE1FF] text-[#1B2E5F] text-[11px] font-semibold rounded-none hover:bg-[#C7D3FF]"
                     >
                       View
-                    </a>
+                    </button>
                     <button
                       type="button"
                       onClick={() => handleRemoveDocument(doc.id)}
