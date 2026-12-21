@@ -22,6 +22,11 @@
       "type": "number",
       "description": "Fee amount in Naira"
     },
+    "due_date": {
+      "type": "string",
+      "format": "date",
+      "description": "Optional due date for generated fee records (defaults to 14 days from publish if omitted)"
+    },
     "apply_to_all_classes": {
       "type": "boolean",
       "default": true,
