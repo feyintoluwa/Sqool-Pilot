@@ -1,7 +1,6 @@
 import { useRef, useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
-import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle, ShieldCheck } from "@/lib/icons";
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import Icon from "@/components/ui/icon";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
@@ -9,6 +8,10 @@ import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
+
+const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
+const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
+const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
 
 export default function SetupFaceReferenceModal({ open, onClose, teacher, onSaved }) {
   const videoRef = useRef(null);
@@ -93,6 +96,7 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
 
   const retake = () => {
     setCapturedUrl(null);
+    setError(null);
     setCameraStarted(false);
     setStep("camera");
   };
@@ -170,31 +174,58 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
   };
 
   return (
-    <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Camera className="h-5 w-5" />{isUpdate ? "Update Face Recognition" : "Set Up Face Recognition"}</DialogTitle>
-          <DialogDescription>{isUpdate ? "Take a new selfie. An admin will approve it before it replaces your current photo." : "Take a clear selfie for attendance verification. An admin will approve it before use."}</DialogDescription>
-        </DialogHeader>
-
-        {/* Privacy assurance */}
-        <div className="flex items-start gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-800">
-          <ShieldCheck className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
-          <div>
-            <p className="font-medium">Your photo is private</p>
-            <p className="text-xs text-emerald-700 mt-0.5">It is stored securely and used only to verify your identity when clocking in. It is never shared with anyone.</p>
+    <Dialog open={open} onOpenChange={(nextOpen) => { if (!nextOpen) handleClose(); }}>
+      <DialogContent
+        style={FONT_BODY}
+        className="w-[calc(100vw-2rem)] max-w-[390px] p-0 gap-0 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] rounded-none overflow-hidden [&>button.absolute]:hidden"
+      >
+        {/* Royal Blue Modal Header Band */}
+        <div className="bg-[#0A52D4] text-white px-4 py-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-1.5">
+            <Icon name="face" style={{ fontSize: "18px" }} />
+            <span
+              style={FONT_MONO}
+              className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white"
+            >
+              FACE VERIFICATION
+            </span>
           </div>
+          <button
+            type="button"
+            onClick={handleClose}
+            aria-label="Close popup"
+            className="w-8 h-8 border border-white/40 bg-[#0A52D4] text-white hover:bg-[#003CA4] flex items-center justify-center rounded-none transition-colors"
+          >
+            <Icon name="close" style={{ fontSize: "18px" }} />
+          </button>
         </div>
 
-        <div className="space-y-4">
+        {/* Modal Body */}
+        <div className="p-4 flex flex-col gap-3">
+          {/* Title & Instruction */}
+          <div className="flex flex-col gap-1">
+            <DialogTitle
+              style={FONT_HEADLINE}
+              className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+            >
+              {isUpdate ? "Update facial recognition" : "Start facial recognition"}
+            </DialogTitle>
+            <DialogDescription className="text-[12.5px] leading-[17px] text-[#434654] dark:text-[#C3C6D7]">
+              {isUpdate
+                ? "Capture a new front-facing photo. An administrator will review it before replacing your current reference photo."
+                : "Capture a clear front-facing photo for campus check-in. An administrator will review it before activation."}
+            </DialogDescription>
+          </div>
+
           {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
-              <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              {error}
+            <div className="border border-[#BA1A1A]/40 bg-[#FFDAD6] dark:bg-[#93000A]/50 text-[#93000A] dark:text-[#FFDAD6] px-3 py-2.5 flex items-start gap-2 text-[12px] leading-[16px]">
+              <Icon name="error" className="shrink-0 mt-0.5" style={{ fontSize: "16px" }} />
+              <span>{error}</span>
             </div>
           )}
 
-          <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
+          {/* Viewfinder Frame with Sharp Corner Reticle Brackets */}
+          <div className="relative w-full min-h-[240px] aspect-[4/3] bg-[#0C0E15] border border-[#C3C6D7] dark:border-[#434654] overflow-hidden rounded-none">
             <FaceCameraStage
               videoRef={videoRef}
               active={cameraActive}
@@ -203,64 +234,137 @@ export default function SetupFaceReferenceModal({ open, onClose, teacher, onSave
               lighting={readiness.lighting}
               lightingOk={readiness.lightingOk}
             />
+
+            {/* Sharp Corner Reticle Brackets */}
+            <span className="pointer-events-none absolute top-3 left-3 w-5 h-5 border-t-2 border-l-2 border-[#B4C5FF] z-10" aria-hidden="true" />
+            <span className="pointer-events-none absolute top-3 right-3 w-5 h-5 border-t-2 border-r-2 border-[#B4C5FF] z-10" aria-hidden="true" />
+            <span className="pointer-events-none absolute bottom-3 left-3 w-5 h-5 border-b-2 border-l-2 border-[#B4C5FF] z-10" aria-hidden="true" />
+            <span className="pointer-events-none absolute bottom-3 right-3 w-5 h-5 border-b-2 border-r-2 border-[#B4C5FF] z-10" aria-hidden="true" />
+
             {step === "camera" && !cameraStarted && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
-                <Camera className="h-10 w-10 opacity-60" />
-                <p className="text-sm opacity-70">Tap "Start Camera" to begin</p>
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
+                <Icon name="center_focus_strong" className="text-[#C3C6D7]" style={{ fontSize: "44px" }} />
+                <span
+                  style={FONT_MONO}
+                  className="text-[11px] leading-[14px] tracking-[0.8px] font-semibold uppercase text-[#C3C6D7]"
+                >
+                  Camera standby
+                </span>
+                <p className="text-[12px] leading-[16px] text-[#8D90A0]">
+                  Position your face inside the brackets
+                </p>
               </div>
             )}
+
             {(step === "preview" || step === "saving") && !!capturedUrl && (
               <img src={capturedUrl} alt="Captured selfie" className="w-full h-full object-cover" />
             )}
+
             {step === "saving" && (
-              <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-2 text-white">
-                <Loader2 className="h-8 w-8 animate-spin" />
-                <p className="text-sm font-medium">{statusText || "Saving…"}</p>
+              <div className="absolute inset-0 bg-[#0C0E15]/75 flex flex-col items-center justify-center gap-2 text-white z-20">
+                <Icon name="progress_activity" className="animate-spin text-[#B4C5FF]" style={{ fontSize: "30px" }} />
+                <p style={FONT_MONO} className="text-[11px] uppercase tracking-[0.6px]">
+                  {statusText || "Saving…"}
+                </p>
               </div>
             )}
           </div>
 
-          {cameraActive && readiness.status !== "dark" && (
-            <p className="text-center text-xs text-muted-foreground -mt-1">Position your face inside the oval.</p>
-          )}
-
           <canvas ref={canvasRef} className="hidden" />
 
-          <div className="flex gap-3">
+          {/* Privacy & Security Strip */}
+          <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 min-w-0">
+              <Icon name="verified_user" className="text-[#15803D] dark:text-emerald-400 shrink-0" style={{ fontSize: "16px" }} />
+              <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
+                Encrypted · Attendance use only
+              </span>
+            </div>
+            <span
+              style={FONT_MONO}
+              className="text-[10.5px] leading-[14px] font-semibold uppercase text-[#15803D] dark:text-emerald-400 shrink-0"
+            >
+              Private
+            </span>
+          </div>
+
+          {/* Stacked Sharp-Edge Action Buttons */}
+          <div className="flex flex-col gap-1.5">
             {step === "camera" && !cameraStarted && (
-              <Button className="flex-1 rounded-xl" onClick={startCamera}>
-                <Camera className="h-4 w-4 mr-2" />Start Camera
-              </Button>
+              <button
+                type="button"
+                onClick={startCamera}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors"
+              >
+                <Icon name="photo_camera" style={{ fontSize: "18px" }} />
+                <span>Start camera</span>
+              </button>
             )}
+
             {step === "camera" && cameraStarted && !error && (
-              <Button
-                className="flex-1 rounded-xl"
+              <button
+                type="button"
                 onClick={capturePhoto}
                 disabled={readiness.status === "ready"}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-[#0A52D4] hover:bg-[#003CA4] disabled:opacity-60 text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors"
               >
-                <Camera className="h-4 w-4 mr-2" />
-                {readiness.status === "ready" ? "Capturing…" : "Take Photo"}
-              </Button>
+                <Icon name="photo_camera" style={{ fontSize: "18px" }} />
+                <span>{readiness.status === "ready" ? "Capturing…" : "Capture photo"}</span>
+              </button>
             )}
+
             {step === "camera" && error && (
-              <Button className="flex-1 rounded-xl" variant="outline" onClick={startCamera}>
-                <RefreshCw className="h-4 w-4 mr-2" />Retry Camera
-              </Button>
+              <button
+                type="button"
+                onClick={startCamera}
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors"
+              >
+                <Icon name="refresh" style={{ fontSize: "18px" }} />
+                <span>Retry camera</span>
+              </button>
             )}
+
             {step === "preview" && (
               <>
-                <Button variant="outline" className="flex-1 rounded-xl" onClick={retake}>
-                  <RefreshCw className="h-4 w-4 mr-2" />Retake
-                </Button>
-                <Button className="flex-1 rounded-xl" onClick={save}>
-                  <CheckCircle2 className="h-4 w-4 mr-2" />Save Photo
-                </Button>
+                <button
+                  type="button"
+                  onClick={save}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors"
+                >
+                  <Icon name="check_circle" style={{ fontSize: "18px" }} />
+                  <span>Save &amp; submit photo</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={retake}
+                  className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] font-semibold rounded-none transition-colors"
+                >
+                  <Icon name="refresh" style={{ fontSize: "17px" }} />
+                  <span>Retake photo</span>
+                </button>
               </>
             )}
+
             {step === "saving" && (
-              <Button disabled className="flex-1 rounded-xl">
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />Saving…
-              </Button>
+              <button
+                type="button"
+                disabled
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-3 bg-[#0A52D4] opacity-70 text-white text-[14px] leading-[18px] font-semibold rounded-none"
+              >
+                <Icon name="progress_activity" className="animate-spin" style={{ fontSize: "18px" }} />
+                <span>{statusText || "Saving…"}</span>
+              </button>
+            )}
+
+            {step !== "preview" && (
+              <button
+                type="button"
+                onClick={handleClose}
+                disabled={step === "saving"}
+                className="w-full inline-flex items-center justify-center px-4 py-2.5 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] disabled:opacity-50 text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] font-semibold rounded-none transition-colors"
+              >
+                Cancel
+              </button>
             )}
           </div>
         </div>
