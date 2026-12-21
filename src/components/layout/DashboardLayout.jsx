@@ -17,6 +17,7 @@ import { resolveRouteAccess, SCHOOL_ROLE_LABELS } from "@/lib/authorization/mode
 import { useSubscription } from "@/hooks/useSubscription";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import SubscriptionLockedScreen from "@/components/subscription/SubscriptionLockedScreen";
+import SchoolLogoMark from "@/components/shared/SchoolLogoMark";
 
 function getSchoolInitials(name) {
   const words = String(name || "SP")
@@ -182,11 +183,13 @@ export default function DashboardLayout() {
         >
           <div className="h-14 px-3.5 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
-              <div className="w-8 h-8 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
-                <span className="text-[13px] leading-[16px] tracking-tight font-bold">
-                  {schoolInitials}
-                </span>
-              </div>
+              <SchoolLogoMark
+                schoolId={isPlatform ? null : context?.school_id}
+                schoolName={schoolName}
+                sizeClass="w-8 h-8"
+                fallbackClassName="bg-white text-[#0A52D4]"
+                textClassName="text-[13px] leading-[16px] tracking-tight font-bold"
+              />
               <div className="flex flex-col min-w-0">
                 <div className="flex items-center gap-1.5 min-w-0">
                   <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white truncate">
