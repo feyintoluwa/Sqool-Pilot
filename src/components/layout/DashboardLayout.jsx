@@ -14,6 +14,9 @@ import useStatusBarTint from "@/hooks/useStatusBarTint";
 import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { resolveRouteAccess, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
+import { useSubscription } from "@/hooks/useSubscription";
+import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
+import SubscriptionLockedScreen from "@/components/subscription/SubscriptionLockedScreen";
 
 function getSchoolInitials(name) {
   const words = String(name || "SP")
@@ -65,6 +68,19 @@ export default function DashboardLayout() {
 
   // Sub-admins only reach the areas granted to them — direct links included
   const access = resolveRouteAccess(context, location.pathname);
+
+  // Real-time subscription enforcement (7-day trial, 3-day grace on paid plans)
+  const isPlatform = role === "platform" || context?.account_type === "platform_admin";
+  const { subscription, isLocked: subLocked } = useSubscription(isPlatform ? null : context?.school_id);
+  const isSchoolOwner = role === "admin" && context?.role === "owner";
+  const isBillingOrSupportRoute =
+    location.pathname === "/admin/subscription" ||
+    location.pathname === "/admin/support" ||
+    location.pathname === "/teacher/support" ||
+    location.pathname === "/parent/support";
+  const showLockedWall = !isPlatform && subLocked && !isBillingOrSupportRoute;
+  const showSubBanner =
+    role === "admin" && !isPlatform && !showLockedWall && location.pathname !== "/admin/subscription";
   const isAdminDashboard =
     (role === "admin" &&
       (location.pathname === "/admin" ||
@@ -244,8 +260,18 @@ export default function DashboardLayout() {
             animate={{ opacity: 1 }}
             transition={{ duration: 0.12, ease: "easeOut" }}
           >
+            {showSubBanner && (
+              <SubscriptionBanner subscription={subscription} isOwner={isSchoolOwner} />
+            )}
             <Suspense fallback={<PageSkeleton variant={isAdminDashboard ? "band" : "plain"} />}>
-              {access.allowed ? (
+              {showLockedWall ? (
+                <SubscriptionLockedScreen
+                  subscription={subscription}
+                  role={role}
+                  isOwner={isSchoolOwner}
+                  schoolName={schoolName}
+                />
+              ) : access.allowed ? (
                 <Outlet context={{ toggleSidebar: () => setSidebarOpen((prev) => !prev), sidebarOpen }} />
               ) : (
                 <AccessDenied reason={access.reason} />
