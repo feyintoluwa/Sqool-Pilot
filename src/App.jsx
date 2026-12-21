@@ -60,6 +60,7 @@ const PlatformAuditLog = lazy(() => import("./pages/platform/AuditLog"));
 const PlatformFlaggedVacancies = lazy(() => import("./pages/platform/FlaggedVacancies"));
 const PlatformSupportInbox = lazy(() => import("./pages/platform/SupportInbox"));
 const SupportCenter = lazy(() => import("./pages/shared/SupportCenter"));
+const PickupGate = lazy(() => import("./pages/shared/PickupGate"));
 const ReferSchool = lazy(() => import("./pages/admin/ReferSchool"));
 const Referrals = lazy(() => import("./pages/admin/Referrals"));
 const RecycleBin = lazy(() => import("./pages/admin/RecycleBin"));
@@ -112,6 +113,7 @@ const ParentNotices = lazy(() => import("./pages/parent/Notices"));
 const ParentFees = lazy(() => import("./pages/parent/Fees"));
 const ParentSettings = lazy(() => import("./pages/parent/Settings"));
 const ParentTimetable = lazy(() => import("./pages/parent/Timetable"));
+const ParentSafePickup = lazy(() => import("./pages/parent/SafePickup"));
 
 // Student
 const StudentDashboard = lazy(() => import("./pages/student/Dashboard"));
@@ -210,6 +212,7 @@ function AppRoutes() {
           <Route path="/admin/students" element={<Students />} />
           <Route path="/admin/admissions" element={<AdminAdmissions />} />
           <Route path="/admin/id-cards" element={<AdminIdCards />} />
+          <Route path="/admin/pickup" element={<PickupGate />} />
           <Route path="/admin/classes" element={<Classes />} />
           <Route path="/admin/attendance" element={<AdminAttendance />} />
           <Route path="/admin/grades" element={<AdminGrades />} />
@@ -251,6 +254,7 @@ function AppRoutes() {
           <Route path="/teacher/ai-assistant" element={<TeacherAiAssistant />} />
           <Route path="/teacher/notices" element={<TeacherNotices />} />
           <Route path="/teacher/settings" element={<TeacherSettings />} />
+          <Route path="/teacher/pickup" element={<PickupGate />} />
           <Route path="/teacher/support" element={<SupportCenter />} />
         </Route>
 
@@ -262,6 +266,7 @@ function AppRoutes() {
           <Route path="/parent/timetable" element={<ParentTimetable />} />
           <Route path="/parent/notices" element={<ParentNotices />} />
           <Route path="/parent/fees" element={<ParentFees />} />
+          <Route path="/parent/pickup" element={<ParentSafePickup />} />
           <Route path="/parent/settings" element={<ParentSettings />} />
           <Route path="/parent/support" element={<SupportCenter />} />
         </Route>
