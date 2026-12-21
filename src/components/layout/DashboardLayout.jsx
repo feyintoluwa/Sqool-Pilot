@@ -93,16 +93,19 @@ export default function DashboardLayout() {
         location.pathname === "/admin/subscription" ||
         location.pathname === "/admin/refer" ||
         location.pathname === "/admin/recycle-bin" ||
-        location.pathname === "/admin/archive")) ||
+        location.pathname === "/admin/archive" ||
+        location.pathname === "/admin/support")) ||
     (role === "teacher" &&
       (location.pathname === "/teacher" ||
-        location.pathname === "/teacher/ai-assistant")) ||
+        location.pathname === "/teacher/ai-assistant" ||
+        location.pathname === "/teacher/support")) ||
     (role === "parent" &&
       (location.pathname === "/parent" ||
         location.pathname === "/parent/attendance" ||
         location.pathname === "/parent/grades" ||
         location.pathname === "/parent/fees" ||
-        location.pathname === "/parent/notices"));
+        location.pathname === "/parent/notices" ||
+        location.pathname === "/parent/support"));
 
   // Always paint the iOS status bar & Dynamic Island solid Sqool Pilot Royal Blue (#0A52D4)
   // across every authenticated dashboard so it blends seamlessly with the fixed mobile header.
