@@ -52,6 +52,7 @@ const EMPTY_FORM = {
   academic_year_id: "",
   term: "term_1",
   amount: "",
+  due_date: "",
   apply_to_all_classes: true,
   class_ids: [],
   description: "",
@@ -189,11 +190,11 @@ export default function FeeStructure() {
         term: fee.term,
       })
     );
-    const existingStudentIds = new Set(existingRecords.map((r) => r.student_id));
+    const existingByStudentId = new Map(existingRecords.map((r) => [r.student_id, r]));
 
-    const dueDate = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    const dueDate = fee.due_date || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
     const recordsToCreate = affectedStudents
-      .filter((s) => !existingStudentIds.has(s.id))
+      .filter((s) => !existingByStudentId.has(s.id))
       .map((s) => ({
         student_id: s.id,
         class_id: s.class_id || "",
@@ -212,6 +213,26 @@ export default function FeeStructure() {
 
     if (recordsToCreate.length > 0) {
       await base44.entities.FeeRecord.bulkCreate(recordsToCreate);
+    }
+
+    // Republish sync: update existing unpaid records if amount, name, or due_date changed
+    const unpaidToSync = existingRecords.filter(
+      (r) =>
+        (r.amount_paid || 0) <= 0 &&
+        (Number(r.amount_due) !== Number(fee.amount) ||
+          r.fee_name !== fee.name ||
+          (fee.due_date && r.due_date !== dueDate))
+    );
+    if (unpaidToSync.length > 0) {
+      await Promise.all(
+        unpaidToSync.map((r) =>
+          base44.entities.FeeRecord.update(r.id, {
+            fee_name: fee.name,
+            amount_due: fee.amount,
+            due_date: dueDate,
+          })
+        )
+      );
     }
 
     const affectedStudentIds = affectedStudents.map((s) => s.id);
@@ -326,6 +347,7 @@ export default function FeeStructure() {
         name: fee.name,
         term: fee.term,
         amount: fee.amount,
+        due_date: fee.due_date || undefined,
         apply_to_all_classes: false,
         school_id: schoolId,
         academic_year_id: fee.academic_year_id,
@@ -411,6 +433,7 @@ export default function FeeStructure() {
       academic_year_id: fee.academic_year_id || currentYear?.id || "",
       term: fee.term || "term_1",
       amount: fee.amount?.toString() || "",
+      due_date: fee.due_date || "",
       apply_to_all_classes: fee.apply_to_all_classes !== false,
       class_ids: existingClassIds,
       description: fee.description || "",
@@ -446,6 +469,7 @@ export default function FeeStructure() {
       name: feeName,
       term: form.term,
       amount: parsedAmount,
+      due_date: form.due_date || undefined,
       apply_to_all_classes: form.apply_to_all_classes,
       class_ids: form.class_ids,
       school_id: schoolId,
@@ -807,20 +831,34 @@ export default function FeeStructure() {
                 )}
               </div>
 
-              {/* Status */}
-              <div className="flex flex-col gap-1">
-                <label htmlFor="new-fee-status" className={LABEL_CLS}>
-                  STATUS
-                </label>
-                <select
-                  id="new-fee-status"
-                  value={form.status}
-                  onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
-                  className={INPUT_CLS}
-                >
-                  <option value="Published">Published (Visible to parents)</option>
-                  <option value="Draft">Draft (Admin only)</option>
-                </select>
+              {/* Status & Due Date */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div className="flex flex-col gap-1 min-w-0">
+                  <label htmlFor="new-fee-status" className={LABEL_CLS}>
+                    STATUS
+                  </label>
+                  <select
+                    id="new-fee-status"
+                    value={form.status}
+                    onChange={(e) => setForm((f) => ({ ...f, status: e.target.value }))}
+                    className={INPUT_CLS}
+                  >
+                    <option value="Published">Published (Visible to parents)</option>
+                    <option value="Draft">Draft (Admin only)</option>
+                  </select>
+                </div>
+                <div className="flex flex-col gap-1 min-w-0">
+                  <label htmlFor="new-fee-due-date" className={LABEL_CLS}>
+                    DUE DATE (OPTIONAL)
+                  </label>
+                  <input
+                    id="new-fee-due-date"
+                    type="date"
+                    value={form.due_date}
+                    onChange={(e) => setForm((f) => ({ ...f, due_date: e.target.value }))}
+                    className={INPUT_CLS}
+                  />
+                </div>
               </div>
 
               {/* Optional Targeting Controls (Gender, Religion, Department) */}
