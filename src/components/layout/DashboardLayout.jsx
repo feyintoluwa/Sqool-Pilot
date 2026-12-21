@@ -168,7 +168,9 @@ export default function DashboardLayout() {
         <header
           aria-label="Application header"
           className={`lg:hidden fixed top-0 left-0 right-0 z-40 bg-[#0A52D4] text-white ${
-            isAdminDashboard ? "" : "border-b border-[#003CA4]"
+            isAdminDashboard || location.pathname === "/teacher/my-attendance"
+              ? ""
+              : "border-b border-[#003CA4]"
           }`}
           style={{
             backgroundColor: "#0A52D4",
