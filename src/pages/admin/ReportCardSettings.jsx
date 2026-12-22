@@ -63,7 +63,7 @@ export default function ReportCardSettings() {
   const [savingLogo, setSavingLogo] = useState(false);
   const [logoError, setLogoError] = useState("");
 
-  // Signature upload state
+  // Signature upload state (Principal / Secondary)
   const signatureInputRef = useRef(null);
   const [signatureUrl, setSignatureUrl] = useState("");
   const [rawSignatureFile, setRawSignatureFile] = useState(null);
@@ -75,6 +75,18 @@ export default function ReportCardSettings() {
   const [savingSignature, setSavingSignature] = useState(false);
   const [signatureError, setSignatureError] = useState("");
 
+  // Primary Head Teacher signature upload state (multi-level schools)
+  const primarySigInputRef = useRef(null);
+  const [primarySigUrl, setPrimarySigUrl] = useState("");
+  const [rawPrimarySigFile, setRawPrimarySigFile] = useState(null);
+  const [pendingPrimarySigFile, setPendingPrimarySigFile] = useState(null);
+  const [pendingPrimarySigPreview, setPendingPrimarySigPreview] = useState("");
+  const [removePrimarySigBg, setRemovePrimarySigBg] = useState(true);
+  const [primarySigBgSensitivity, setPrimarySigBgSensitivity] = useState(50);
+  const [processingPrimarySig, setProcessingPrimarySig] = useState(false);
+  const [savingPrimarySig, setSavingPrimarySig] = useState(false);
+  const [primarySigError, setPrimarySigError] = useState("");
+
   // School report card details state
   const [form, setForm] = useState({
     report_school_name: "",
@@ -84,6 +96,10 @@ export default function ReportCardSettings() {
     report_session_override: "",
     times_school_opened: "",
     next_term_resumption_date: "",
+    primary_next_term_resumption_date: "",
+    secondary_next_term_resumption_date: "",
+    primary_signatory_title: "",
+    secondary_signatory_title: "",
     report_issue_date: "",
     auto_rate_attendance_skills: true,
     require_fee_clearance_for_reports: false,
@@ -124,6 +140,7 @@ export default function ReportCardSettings() {
     if (school) {
       setLogoUrl(school.logo_url || "");
       setSignatureUrl(school.principal_signature_url || "");
+      setPrimarySigUrl(school.primary_signature_url || "");
       setForm({
         report_school_name: school.report_school_name || school.name || "",
         address: school.address || "",
@@ -135,6 +152,10 @@ export default function ReportCardSettings() {
             ? String(school.times_school_opened)
             : "",
         next_term_resumption_date: school.next_term_resumption_date || "",
+        primary_next_term_resumption_date: school.primary_next_term_resumption_date || "",
+        secondary_next_term_resumption_date: school.secondary_next_term_resumption_date || "",
+        primary_signatory_title: school.primary_signatory_title || "",
+        secondary_signatory_title: school.secondary_signatory_title || "",
         report_issue_date: school.report_issue_date || "",
         auto_rate_attendance_skills: school.auto_rate_attendance_skills !== false,
         require_fee_clearance_for_reports: Boolean(school.require_fee_clearance_for_reports),
@@ -358,7 +379,112 @@ export default function ReportCardSettings() {
       await base44.entities.School.update(school.id, { principal_signature_url: "" });
       setSignatureUrl("");
       qc.invalidateQueries({ queryKey: ["school"] });
+      qc.invalidateQueries({ queryKey: ["school-context"] });
       toast.success("Principal's signature removed");
+    } catch {
+      toast.error("Could not remove signature.");
+    }
+  };
+
+  // ── Primary Head Teacher signature handlers (multi-level schools) ─────────
+  useEffect(() => {
+    if (!rawPrimarySigFile) {
+      setPendingPrimarySigFile(null);
+      setPendingPrimarySigPreview("");
+      return;
+    }
+    let cancelled = false;
+    let previewUrl = "";
+
+    const run = async () => {
+      setProcessingPrimarySig(true);
+      setPrimarySigError("");
+      try {
+        const finalFile = removePrimarySigBg
+          ? await removeSignatureBackground(rawPrimarySigFile, {
+              sensitivity: primarySigBgSensitivity,
+            })
+          : rawPrimarySigFile;
+        if (cancelled) return;
+        if (finalFile.size > 1.5 * 1024 * 1024) {
+          setPrimarySigError(
+            "Processed signature is still over 1.5MB. Please choose a smaller image."
+          );
+          setPendingPrimarySigFile(null);
+          setPendingPrimarySigPreview("");
+          return;
+        }
+        previewUrl = URL.createObjectURL(finalFile);
+        setPendingPrimarySigFile(finalFile);
+        setPendingPrimarySigPreview(previewUrl);
+      } catch {
+        if (!cancelled) {
+          setPrimarySigError("Could not process signature image. Try another PNG or JPEG.");
+        }
+      } finally {
+        if (!cancelled) setProcessingPrimarySig(false);
+      }
+    };
+    run();
+
+    return () => {
+      cancelled = true;
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [rawPrimarySigFile, removePrimarySigBg, primarySigBgSensitivity]);
+
+  const handlePrimarySigSelect = (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = "";
+    setPrimarySigError("");
+    if (!["image/png", "image/jpeg"].includes(file.type)) {
+      setPrimarySigError("Invalid file type. Only PNG or JPEG images are accepted.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setPrimarySigError(
+        `File is too large (${(file.size / 1024 / 1024).toFixed(2)}MB). Signature must be under 5MB.`
+      );
+      return;
+    }
+    setRemovePrimarySigBg(true);
+    setPrimarySigBgSensitivity(50);
+    setRawPrimarySigFile(file);
+  };
+
+  const handleSavePrimarySig = async () => {
+    if (!pendingPrimarySigFile || !school?.id) return;
+    setSavingPrimarySig(true);
+    try {
+      const { file_url } = await uploadSchoolFileToR2({
+        file: pendingPrimarySigFile,
+        schoolId: school.id,
+        category: "branding",
+      });
+      await base44.entities.School.update(school.id, { primary_signature_url: file_url });
+      setPrimarySigUrl(file_url);
+      setRawPrimarySigFile(null);
+      setPendingPrimarySigFile(null);
+      setPendingPrimarySigPreview("");
+      qc.invalidateQueries({ queryKey: ["school"] });
+      qc.invalidateQueries({ queryKey: ["school-context"] });
+      toast.success("Head Teacher's signature saved");
+    } catch (err) {
+      toast.error(err?.message || "Could not upload signature. Please try again.");
+    } finally {
+      setSavingPrimarySig(false);
+    }
+  };
+
+  const handleRemovePrimarySig = async () => {
+    if (!school?.id) return;
+    try {
+      await base44.entities.School.update(school.id, { primary_signature_url: "" });
+      setPrimarySigUrl("");
+      qc.invalidateQueries({ queryKey: ["school"] });
+      qc.invalidateQueries({ queryKey: ["school-context"] });
+      toast.success("Head Teacher's signature removed");
     } catch {
       toast.error("Could not remove signature.");
     }
@@ -387,6 +513,10 @@ export default function ReportCardSettings() {
         report_session_override: form.report_session_override.trim(),
         times_school_opened: openedNum,
         next_term_resumption_date: form.next_term_resumption_date.trim(),
+        primary_next_term_resumption_date: form.primary_next_term_resumption_date.trim(),
+        secondary_next_term_resumption_date: form.secondary_next_term_resumption_date.trim(),
+        primary_signatory_title: form.primary_signatory_title.trim(),
+        secondary_signatory_title: form.secondary_signatory_title.trim(),
         report_issue_date: form.report_issue_date.trim(),
         auto_rate_attendance_skills: Boolean(form.auto_rate_attendance_skills),
         require_fee_clearance_for_reports: Boolean(form.require_fee_clearance_for_reports),
@@ -394,6 +524,7 @@ export default function ReportCardSettings() {
         fee_clearance_message: String(form.fee_clearance_message || "").trim(),
       });
       qc.invalidateQueries({ queryKey: ["school"] });
+      qc.invalidateQueries({ queryKey: ["school-context"] });
       toast.success("Report card details saved");
     } catch (err) {
       toast.error(err?.message || "Could not save report card details.");
@@ -472,15 +603,18 @@ export default function ReportCardSettings() {
   // Hooks must run on every render, before any early return.
   const resolvedLogoUrl = useR2Url(logoUrl);
   const resolvedSigUrl = useR2Url(signatureUrl);
+  const resolvedPrimarySigUrl = useR2Url(primarySigUrl);
 
   if (schoolLoading)
     return <PageSkeleton variant="band" rows={4} label="Loading report card settings" />;
 
+  const isMultiLevel = school?.school_type === "nursery_primary_secondary";
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);
   const previewName = form.report_school_name.trim() || schoolName;
   const previewLogo = pendingLogoPreview || resolvedLogoUrl;
   const previewSig = pendingSignaturePreview || resolvedSigUrl;
+  const previewPrimarySig = pendingPrimarySigPreview || resolvedPrimarySigUrl;
   const previewContact = [
     form.report_phone.trim() ? `Tel: ${form.report_phone.trim()}` : null,
     form.report_email.trim() ? `Email: ${form.report_email.trim()}` : null,
@@ -936,6 +1070,154 @@ export default function ReportCardSettings() {
           </section>
         </div>
 
+        {/* Primary Head Teacher's Signature (Multi-level schools only) */}
+        {isMultiLevel && (
+          <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+                PRIMARY CAMPUS SIGNATORY (MULTI-LEVEL)
+              </span>
+              <h2
+                style={FONT_HEADLINE}
+                className="text-[20px] leading-[26px] tracking-[-0.2px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+              >
+                Head Teacher&#39;s signature (Primary report cards)
+              </h2>
+              <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                Printed on Primary / Nursery report cards while the Principal&#39;s signature above is printed on Secondary report cards. If left blank, Primary report cards fall back to the Principal&#39;s signature.
+              </span>
+            </div>
+
+            <div className="flex items-center gap-4 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3">
+              <div
+                className="w-32 h-20 border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center shrink-0 px-2"
+                style={previewPrimarySig ? CHECKERBOARD_STYLE : { backgroundColor: "#FFFFFF" }}
+              >
+                {processingPrimarySig ? (
+                  <span className="text-[10px] font-semibold text-[#0A52D4] text-center">
+                    Removing background…
+                  </span>
+                ) : previewPrimarySig ? (
+                  <img
+                    src={previewPrimarySig}
+                    alt="Head Teacher signature"
+                    className="max-h-[68px] max-w-[116px] object-contain"
+                  />
+                ) : (
+                  <span className="text-[11px] font-semibold text-[#737686] text-center">
+                    USES PRINCIPAL&#39;S
+                  </span>
+                )}
+              </div>
+
+              <div className="flex flex-col gap-2 min-w-0 flex-1">
+                <input
+                  ref={primarySigInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg"
+                  className="hidden"
+                  onChange={handlePrimarySigSelect}
+                />
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={() => primarySigInputRef.current?.click()}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#0A52D4] dark:text-[#B4C5FF] text-[13px] font-semibold rounded-none hover:bg-[#E7E7F2] dark:hover:bg-[#282A32] transition-colors duration-100"
+                  >
+                    <Icon name="upload_file" style={{ fontSize: "17px" }} />
+                    <span>
+                      {pendingPrimarySigFile
+                        ? "Change file"
+                        : primarySigUrl
+                          ? "Replace signature"
+                          : "Upload Head Teacher signature"}
+                    </span>
+                  </button>
+
+                  {primarySigUrl && !pendingPrimarySigFile && (
+                    <button
+                      type="button"
+                      onClick={handleRemovePrimarySig}
+                      className="inline-flex items-center justify-center gap-1 px-3 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#BA1A1A] dark:text-[#FFB4AB] text-[13px] font-semibold rounded-none hover:bg-[#FFDAD6]/40 transition-colors duration-100"
+                    >
+                      <Icon name="delete" style={{ fontSize: "17px" }} />
+                      <span>Remove</span>
+                    </button>
+                  )}
+                </div>
+
+                {rawPrimarySigFile && (
+                  <div className="flex flex-col gap-2 pt-1.5 border-t border-[#C3C6D7] dark:border-[#434654]">
+                    <label className="inline-flex items-center gap-2 text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={removePrimarySigBg}
+                        onChange={(e) => setRemovePrimarySigBg(e.target.checked)}
+                        className="h-3.5 w-3.5 accent-[#0A52D4]"
+                      />
+                      <span>Auto-remove paper background</span>
+                    </label>
+
+                    {removePrimarySigBg && (
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7] shrink-0">
+                          Sensitivity
+                        </span>
+                        <input
+                          type="range"
+                          min="10"
+                          max="90"
+                          step="5"
+                          value={primarySigBgSensitivity}
+                          onChange={(e) => setPrimarySigBgSensitivity(Number(e.target.value))}
+                          aria-label="Primary signature background removal sensitivity"
+                          className="flex-1 h-1.5 accent-[#0A52D4] cursor-pointer"
+                        />
+                        <span
+                          style={FONT_MONO}
+                          className="text-[11px] text-[#434654] dark:text-[#C3C6D7] w-7 text-right tabular-nums"
+                        >
+                          {primarySigBgSensitivity}%
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="flex items-center gap-2 pt-0.5">
+                      <button
+                        type="button"
+                        onClick={handleSavePrimarySig}
+                        disabled={savingPrimarySig || processingPrimarySig || !pendingPrimarySigFile}
+                        className="inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-[#0A52D4] text-white text-[12px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
+                      >
+                        <Icon name="save" style={{ fontSize: "16px" }} />
+                        <span>{savingPrimarySig ? "Uploading…" : "Save signature"}</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRawPrimarySigFile(null);
+                          setPendingPrimarySigFile(null);
+                          setPendingPrimarySigPreview("");
+                          setPrimarySigError("");
+                        }}
+                        className="px-2.5 py-1.5 border border-[#C3C6D7] bg-white text-[#434654] text-[12px] font-semibold rounded-none"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {primarySigError && (
+                  <p className="text-[12px] font-semibold text-[#BA1A1A] dark:text-[#FFB4AB]">
+                    {primarySigError}
+                  </p>
+                )}
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* School Letterhead, Contact & Term Details */}
         <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-6 py-4 lg:py-5 flex flex-col gap-4">
           <div className="flex flex-col gap-1">
@@ -1043,7 +1325,7 @@ export default function ReportCardSettings() {
 
             <div className="flex flex-col gap-1.5">
               <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                Next Term Resumption Date
+                Next Term Resumption Date {isMultiLevel ? "(Default)" : ""}
               </label>
               <input
                 type="text"
@@ -1057,7 +1339,7 @@ export default function ReportCardSettings() {
 
             <div className="flex flex-col gap-1.5">
               <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                Report Card Date (Beside Principal&#39;s Signature)
+                Report Card Date (Beside Signatory)
               </label>
               <input
                 type="text"
@@ -1068,6 +1350,74 @@ export default function ReportCardSettings() {
                 className={sharpInputClass}
               />
             </div>
+
+            {isMultiLevel && (
+              <>
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+                    Primary Resumption Date (Optional Override)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.primary_next_term_resumption_date}
+                    onChange={(e) =>
+                      setForm({ ...form, primary_next_term_resumption_date: e.target.value })
+                    }
+                    placeholder="Leave blank to use default resumption date"
+                    maxLength={120}
+                    className={sharpInputClass}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+                    Secondary Resumption Date (Optional Override)
+                  </label>
+                  <input
+                    type="text"
+                    value={form.secondary_next_term_resumption_date}
+                    onChange={(e) =>
+                      setForm({ ...form, secondary_next_term_resumption_date: e.target.value })
+                    }
+                    placeholder="Leave blank to use default resumption date"
+                    maxLength={120}
+                    className={sharpInputClass}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+                    Primary Signatory Title
+                  </label>
+                  <input
+                    type="text"
+                    value={form.primary_signatory_title}
+                    onChange={(e) =>
+                      setForm({ ...form, primary_signatory_title: e.target.value })
+                    }
+                    placeholder="Head Teacher"
+                    maxLength={80}
+                    className={sharpInputClass}
+                  />
+                </div>
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
+                    Secondary Signatory Title
+                  </label>
+                  <input
+                    type="text"
+                    value={form.secondary_signatory_title}
+                    onChange={(e) =>
+                      setForm({ ...form, secondary_signatory_title: e.target.value })
+                    }
+                    placeholder="Principal"
+                    maxLength={80}
+                    className={sharpInputClass}
+                  />
+                </div>
+              </>
+            )}
           </div>
 
           <label className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-3 flex items-center gap-3 cursor-pointer">
