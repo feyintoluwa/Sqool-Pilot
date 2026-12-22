@@ -81,6 +81,7 @@ export default function Teachers() {
     level: "",
   });
   const [search, setSearch] = useState("");
+  const [levelFilter, setLevelFilter] = useState("all"); // "all" | "primary" | "secondary"
   const [statusTab, setStatusTab] = useState("all"); // "all" | "in" | "absent" | "leave"
   const [limitModal, setLimitModal] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -297,6 +298,12 @@ export default function Teachers() {
     return enrichedStaff
       .filter((item) => (statusTab === "all" ? true : item.category === statusTab))
       .filter((item) => {
+        if (levelFilter === "all") return true;
+        const lv = item.teacher?.level;
+        if (!lv || lv === "both") return true;
+        return lv === levelFilter;
+      })
+      .filter((item) => {
         if (!q) return true;
         const { teacher, roleLabel, assignedClassNames } = item;
         return (
@@ -314,7 +321,7 @@ export default function Teachers() {
         if (ca !== cb) return ca - cb;
         return (a.teacher.full_name || "").localeCompare(b.teacher.full_name || "");
       });
-  }, [enrichedStaff, statusTab, search]);
+  }, [enrichedStaff, statusTab, levelFilter, search]);
 
   const shownStaff = useMemo(
     () => filteredStaff.slice(0, visibleCount),
@@ -456,6 +463,38 @@ export default function Teachers() {
                 className="w-full bg-transparent border-0 px-2 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] dark:placeholder:text-[#8D90A0] focus:outline-none focus:ring-0 rounded-none"
               />
             </div>
+
+            {school?.school_type === "nursery_primary_secondary" && (
+              <div
+                role="tablist"
+                aria-label="Filter by campus level"
+                className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+              >
+                {[
+                  { key: "all", label: "All Campuses" },
+                  { key: "primary", label: "Primary" },
+                  { key: "secondary", label: "Secondary" },
+                ].map((lv) => {
+                  const active = levelFilter === lv.key;
+                  return (
+                    <button
+                      key={lv.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => setLevelFilter(lv.key)}
+                      className={`py-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.5px] rounded-none transition-colors ${
+                        active
+                          ? "bg-[#0A52D4] text-white"
+                          : "bg-[#F3F3FE] dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#E7E7F2] dark:hover:bg-[#282A32]"
+                      }`}
+                    >
+                      {lv.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div
               role="tablist"
