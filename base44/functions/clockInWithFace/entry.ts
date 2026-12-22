@@ -117,25 +117,29 @@ const CHALLENGE_ERRORS: Record<string, { error: string; code: string }> = {
   },
 };
 
-// Mirrors the client's campus fence resolution: only the fence configured for the
-// teacher's own level counts, and there is no general fallback.
-const resolveFence = (config: any, level: string | null) => {
-  if (!config) return null;
-  if (level === 'primary' && config.primary_latitude != null && config.primary_longitude != null) {
-    return {
+// Mirrors the client's campus fence resolution: supports "primary", "secondary",
+// "both" (cross-campus teachers may clock in at either configured campus), and
+// automatic single-campus fallback when a school only operates one level.
+const resolveFences = (config: any, level: string | null) => {
+  if (!config) return [];
+  const list: Array<{ campus: string; latitude: number; longitude: number; radius_meters: number }> = [];
+  if ((level === 'primary' || level === 'both') && config.primary_latitude != null && config.primary_longitude != null) {
+    list.push({
+      campus: 'primary',
       latitude: config.primary_latitude,
       longitude: config.primary_longitude,
       radius_meters: config.primary_radius_meters ?? DEFAULT_RADIUS_METERS,
-    };
+    });
   }
-  if (level === 'secondary' && config.secondary_latitude != null && config.secondary_longitude != null) {
-    return {
+  if ((level === 'secondary' || level === 'both') && config.secondary_latitude != null && config.secondary_longitude != null) {
+    list.push({
+      campus: 'secondary',
       latitude: config.secondary_latitude,
       longitude: config.secondary_longitude,
       radius_meters: config.secondary_radius_meters ?? DEFAULT_RADIUS_METERS,
-    };
+    });
   }
-  return null;
+  return list;
 };
 
 const resolveSchedule = (config: any, level: string | null) => {
@@ -154,6 +158,19 @@ const resolveSchedule = (config: any, level: string | null) => {
       late_after: config.secondary_late_after || config.late_after || '',
     };
   }
+  if (level === 'both') {
+    const pStart = config.primary_clock_in_start || config.clock_in_start || '';
+    const sStart = config.secondary_clock_in_start || config.clock_in_start || '';
+    const pEnd = config.primary_clock_in_end || config.clock_in_end || '';
+    const sEnd = config.secondary_clock_in_end || config.clock_in_end || '';
+    const pLate = config.primary_late_after || config.late_after || '';
+    const sLate = config.secondary_late_after || config.late_after || '';
+    return {
+      clock_in_start: !pStart ? sStart : !sStart ? pStart : pStart <= sStart ? pStart : sStart,
+      clock_in_end: !pEnd ? sEnd : !sEnd ? pEnd : pEnd >= sEnd ? pEnd : sEnd,
+      late_after: !pLate ? sLate : !sLate ? pLate : pLate >= sLate ? pLate : sLate,
+    };
+  }
   return {
     clock_in_start: config.clock_in_start || '',
     clock_in_end: config.clock_in_end || '',
@@ -162,12 +179,32 @@ const resolveSchedule = (config: any, level: string | null) => {
 };
 
 const resolveLevel = async (base44: any, teacher: any) => {
-  if (teacher.level === 'primary' || teacher.level === 'secondary') return teacher.level;
-  const classes = await base44.asServiceRole.entities.Class.filter({ school_id: teacher.school_id });
-  const mine = (classes || []).find(
-    (c: any) => c.teacher_id === teacher.id || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacher.id)),
+  if (teacher.level === 'primary' || teacher.level === 'secondary' || teacher.level === 'both') {
+    return teacher.level;
+  }
+  const [classesRes, schoolsRes] = await Promise.all([
+    base44.asServiceRole.entities.Class.filter({ school_id: teacher.school_id }).catch(() => []),
+    base44.asServiceRole.entities.School.filter({ id: teacher.school_id }).catch(() => []),
+  ]);
+  const classes = Array.isArray(classesRes) ? classesRes : classesRes?.items || [];
+  const levels = new Set(
+    classes
+      .filter(
+        (c: any) =>
+          !c.is_archived &&
+          (c.teacher_id === teacher.id || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacher.id)))
+      )
+      .map((c: any) => c.level)
+      .filter((lv: any) => lv === 'primary' || lv === 'secondary')
   );
-  return mine?.level || null;
+  if (levels.size > 1) return 'both';
+  if (levels.size === 1) return [...levels][0] as string;
+
+  // Single-campus fallback so newly hired unassigned staff in a single-level school are never locked out
+  const school = (Array.isArray(schoolsRes) ? schoolsRes : schoolsRes?.items || [])[0];
+  if (school?.school_type === 'nursery_primary') return 'primary';
+  if (school?.school_type === 'secondary') return 'secondary';
+  return null;
 };
 
 const VISION_PROMPT = `You are a biometric verification service for a school staff attendance system.
@@ -277,9 +314,9 @@ export default async function (req: Request): Promise<Response> {
       );
     }
 
-    // Location is checked here too, against the campus fence for this teacher.
-    const fence = resolveFence(config, level);
-    if (!fence) {
+    // Location is checked here too, against the campus fence(s) for this teacher.
+    const fences = resolveFences(config, level);
+    if (fences.length === 0) {
       return Response.json(
         { error: 'Your school has not set up its location for attendance yet. Contact your admin.', code: 'no_fence' },
         { status: 409 },
@@ -290,8 +327,10 @@ export default async function (req: Request): Promise<Response> {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       return Response.json({ error: 'Your location is needed to clock in.', code: 'no_location' }, { status: 400 });
     }
-    const distance = haversineMeters(fence.latitude, fence.longitude, lat, lng);
-    if (distance > fence.radius_meters) {
+    const matchedFence = fences.find(
+      (f) => haversineMeters(f.latitude, f.longitude, lat, lng) <= f.radius_meters
+    );
+    if (!matchedFence) {
       return Response.json(
         { error: 'You must be within school premises to clock in.', code: 'outside_fence' },
         { status: 403 },
