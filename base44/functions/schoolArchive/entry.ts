@@ -630,6 +630,10 @@ export default async function (req: Request): Promise<Response> {
         `${a.class_name} ${a.full_name}`.localeCompare(`${b.class_name} ${b.full_name}`)
       );
 
+      const hasSecondaryClasses = classes.some(
+        (c: any) => !c.is_archived && c.level === 'secondary'
+      );
+
       return Response.json({
         year: {
           id: year.id,
@@ -638,10 +642,12 @@ export default async function (req: Request): Promise<Response> {
           is_archived: !!year.is_archived,
         },
         has_graduating_class: graduatingClasses.length > 0,
+        has_secondary_classes: hasSecondaryClasses,
         graduating_classes: graduatingClasses.map((c: any) => ({
           id: c.id,
           name: c.name || '',
           level: c.level || '',
+          is_primary_in_multilevel: c.level === 'primary' && hasSecondaryClasses,
         })),
         to_graduate: toGraduate,
         skipped_students: skippedStudents,
@@ -752,7 +758,13 @@ export default async function (req: Request): Promise<Response> {
             svc.entities.Class.filter({ school_id: schoolId }).then(toArray).catch(() => []),
             svc.entities.Student.filter({ school_id: schoolId }).then(toArray).catch(() => []),
           ]);
-          const graduatingClasses = classes.filter((c: any) => c.is_graduating_class === true);
+          const configuredGradClasses = classes.filter((c: any) => c.is_graduating_class === true);
+          const requestedGradIds = Array.isArray(body.graduating_class_ids)
+            ? new Set(body.graduating_class_ids.map((id: any) => String(id)))
+            : null;
+          const graduatingClasses = requestedGradIds
+            ? configuredGradClasses.filter((c: any) => requestedGradIds.has(c.id))
+            : configuredGradClasses;
           const graduatingClassIds = new Set(graduatingClasses.map((c: any) => c.id));
           const classMap = new Map(classes.map((c: any) => [c.id, c.name || '']));
 
