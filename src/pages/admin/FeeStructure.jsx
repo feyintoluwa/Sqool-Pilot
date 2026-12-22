@@ -568,10 +568,46 @@ export default function FeeStructure() {
   }, [fees, sessionFilter, termFilter]);
 
   const filteredFees = useMemo(() => {
-    if (statusFilter === "Published") return scopedFees.filter((f) => f.is_published);
-    if (statusFilter === "Draft") return scopedFees.filter((f) => !f.is_published);
-    return scopedFees;
-  }, [scopedFees, statusFilter]);
+    const q = searchQuery.trim().toLowerCase();
+    return scopedFees.filter((f) => {
+      if (statusFilter === "Published" && !f.is_published) return false;
+      if (statusFilter === "Draft" && f.is_published) return false;
+      if (classFilter !== "all") {
+        if (f.apply_to_all_classes === false) {
+          const feeClassIds = mappings.filter((m) => m.fee_id === f.id).map((m) => m.class_id);
+          if (!feeClassIds.includes(classFilter)) return false;
+        }
+      }
+      if (q) {
+        const mappedNames = getMappedClasses(f.id).join(" ").toLowerCase();
+        const hay = `${f.name || ""} ${f.description || ""} ${mappedNames}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [scopedFees, statusFilter, classFilter, searchQuery, mappings, classById]);
+
+  const handlePublishAllDrafts = async () => {
+    const drafts = scopedFees.filter((f) => !f.is_published);
+    if (drafts.length === 0 || bulkPublishing) return;
+    setBulkPublishing(true);
+    try {
+      for (const f of drafts) {
+        await base44.entities.Fee.update(f.id, { is_published: true });
+        await runPublishFlow(f.id, { ...f, is_published: true });
+      }
+      qc.invalidateQueries({ queryKey: ["fees"] });
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      toast.success(`Published ${drafts.length} draft fee item${drafts.length === 1 ? "" : "s"} and generated records`);
+    } catch (e) {
+      toast.error(e?.message || "Could not publish all drafts.");
+    } finally {
+      setBulkPublishing(false);
+    }
+  };
 
   const publishedCount = useMemo(
     () => scopedFees.filter((f) => f.is_published).length,
@@ -1169,8 +1205,21 @@ export default function FeeStructure() {
 
         {/* Section 3: Configured Fee Structure List */}
         <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <span className={LABEL_CLS}>FEE BREAKDOWN</span>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className={LABEL_CLS}>FEE BREAKDOWN</span>
+              {draftCount > 0 && (
+                <button
+                  type="button"
+                  disabled={bulkPublishing}
+                  onClick={handlePublishAllDrafts}
+                  className="inline-flex items-center gap-1 px-2.5 py-1 bg-[#0A52D4] text-white text-[11px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60"
+                >
+                  <Icon name="publish" style={{ fontSize: "13px" }} />
+                  {bulkPublishing ? "Publishing…" : `Publish all drafts (${draftCount})`}
+                </button>
+              )}
+            </div>
             <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654]">
               {[
                 { key: "all", label: "All" },
@@ -1197,6 +1246,33 @@ export default function FeeStructure() {
               })}
             </div>
           </div>
+
+          {/* Search & Class Filter */}
+          {scopedFees.length > 0 && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div className="relative">
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search fee name or class…"
+                  className={SELECT_LOW_CLS}
+                />
+              </div>
+              <select
+                value={classFilter}
+                onChange={(e) => setClassFilter(e.target.value)}
+                className={SELECT_LOW_CLS}
+              >
+                <option value="all">All classes</option>
+                {classes.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {isLoading ? (
             <div className="py-10 text-center text-[13px] text-[#434654] dark:text-[#C3C6D7]">
@@ -1353,28 +1429,25 @@ export default function FeeStructure() {
                           <Icon name="content_copy" style={{ fontSize: "14px" }} />
                         </button>
 
-                        {!isPublished && (
-                          <>
-                            <button
-                              type="button"
-                              title="Edit fee"
-                              aria-label={`Edit ${fee.name}`}
-                              onClick={() => openEdit(fee)}
-                              className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4] hover:border-[#0A52D4] inline-flex items-center justify-center rounded-none"
-                            >
-                              <Icon name="edit" style={{ fontSize: "14px" }} />
-                            </button>
-                            <button
-                              type="button"
-                              title="Move to Recycle Bin"
-                              aria-label={`Delete ${fee.name}`}
-                              onClick={() => setConfirmDelete(fee.id)}
-                              className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/60 inline-flex items-center justify-center rounded-none"
-                            >
-                              <Icon name="delete" style={{ fontSize: "14px" }} />
-                            </button>
-                          </>
-                        )}
+                        <button
+                          type="button"
+                          title="Edit fee"
+                          aria-label={`Edit ${fee.name}`}
+                          onClick={() => openEdit(fee)}
+                          className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4] hover:border-[#0A52D4] inline-flex items-center justify-center rounded-none"
+                        >
+                          <Icon name="edit" style={{ fontSize: "14px" }} />
+                        </button>
+
+                        <button
+                          type="button"
+                          title="Delete fee (Move to Recycle Bin)"
+                          aria-label={`Delete ${fee.name}`}
+                          onClick={() => setConfirmDelete(fee)}
+                          className="w-7 h-7 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:text-[#BA1A1A] hover:border-[#BA1A1A]/60 inline-flex items-center justify-center rounded-none"
+                        >
+                          <Icon name="delete" style={{ fontSize: "14px" }} />
+                        </button>
 
                         <button
                           type="button"
@@ -1382,13 +1455,17 @@ export default function FeeStructure() {
                           onClick={() =>
                             publishMutation.mutate({ id: fee.id, is_published: !isPublished })
                           }
-                          className={`px-2.5 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none transition-colors duration-100 disabled:opacity-60 ${
+                          className={`inline-flex items-center gap-1 px-2.5 py-1 text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none transition-colors duration-100 disabled:opacity-60 ${
                             isPublished
-                              ? "border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#282A32] text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#EDEDF8]"
+                              ? "border border-amber-500/60 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-950/50"
                               : "bg-[#0A52D4] text-white hover:bg-[#003CA4]"
                           }`}
                         >
-                          {isBusy ? "Updating…" : isPublished ? "Set draft" : "Publish"}
+                          <Icon
+                            name={isPublished ? "visibility_off" : "publish"}
+                            style={{ fontSize: "13px" }}
+                          />
+                          {isBusy ? "Updating…" : isPublished ? "Unpublish" : "Publish"}
                         </button>
                       </div>
                     </div>
@@ -1405,8 +1482,14 @@ export default function FeeStructure() {
         onOpenChange={(o) => {
           if (!o) setConfirmDelete(null);
         }}
+        title={`Delete "${confirmDelete?.name || "fee"}"?`}
+        description={
+          confirmDelete?.is_published
+            ? "This fee is currently published. Deleting it will move the fee definition to Recycle Bin (existing student payment history in Fee Records stays intact)."
+            : "This draft fee will be moved to the Recycle Bin where it can be restored later."
+        }
         onConfirm={() => {
-          deleteMutation.mutate(confirmDelete);
+          if (confirmDelete?.id) deleteMutation.mutate(confirmDelete.id);
           setConfirmDelete(null);
         }}
         loading={deleteMutation.isPending}
