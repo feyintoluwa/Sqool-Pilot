@@ -137,7 +137,8 @@ function getStudentBadge(student, todayStatus) {
 }
 
 export default function Students() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const navigate = useNavigate();
   // The royal blue band runs behind the phone's status bar.
   useStatusBarTint("#0A52D4");
@@ -494,12 +495,14 @@ export default function Students() {
     return map;
   }, [todayAttendance]);
 
-  // Filter tabs: All + sorted classes (scoped by levelFilter in multi-level schools)
+  const effectiveLevelFilter = isScopedAdmin ? adminLevel : levelFilter;
+
+  // Filter tabs: All + sorted classes (scoped by effectiveLevelFilter in multi-level schools or sub-admin scope)
   const filterTabs = useMemo(() => {
     const levelClasses =
-      levelFilter === "all"
+      effectiveLevelFilter === "all"
         ? sortedClasses
-        : sortedClasses.filter((c) => c.level === levelFilter);
+        : sortedClasses.filter((c) => c.level === effectiveLevelFilter);
     if (levelClasses.length > 0) {
       return [
         { key: "all", label: "All", fullLabel: "All classes" },
@@ -517,7 +520,7 @@ export default function Students() {
       { key: "status:graduated", label: "Grad.", fullLabel: "Graduated" },
       { key: "status:inactive", label: "Inact.", fullLabel: "Inactive" },
     ];
-  }, [sortedClasses, levelFilter]);
+  }, [sortedClasses, effectiveLevelFilter]);
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase().replace(/^#/, "");
@@ -525,9 +528,9 @@ export default function Students() {
 
     return students
       .filter((s) => {
-        if (levelFilter !== "all") {
+        if (effectiveLevelFilter !== "all") {
           const cls = classMap.get(s.class_id);
-          if (cls?.level !== levelFilter) return false;
+          if (cls?.level !== effectiveLevelFilter) return false;
         }
         if (filterTab === "all") return true;
         if (filterTab.startsWith("status:")) {
@@ -552,7 +555,7 @@ export default function Students() {
         if (sa !== sb) return sa - sb;
         return (a.full_name || "").localeCompare(b.full_name || "");
       });
-  }, [students, filterTab, levelFilter, search, classMap]);
+  }, [students, filterTab, effectiveLevelFilter, search, classMap]);
 
   const shownStudents = useMemo(
     () => filteredStudents.slice(0, visibleCount),
@@ -721,7 +724,11 @@ export default function Students() {
               />
             </div>
 
-            {school?.school_type === "nursery_primary_secondary" && (
+            {isScopedAdmin ? (
+              <div className="px-3 py-1.5 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 border border-[#0A52D4]/30 text-[11px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF]">
+                {adminLevel === "primary" ? "Primary Campus View" : "Secondary Campus View"}
+              </div>
+            ) : school?.school_type === "nursery_primary_secondary" && (
               <div
                 role="tablist"
                 aria-label="Filter by campus level"
