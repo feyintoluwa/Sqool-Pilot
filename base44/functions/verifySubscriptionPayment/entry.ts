@@ -1,4 +1,4 @@
-import { createClientFromRequest } from "npm:@base44/sdk@0.8.52";
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { PaymentError, paymentFailure, requireSchoolBillingAccess, verifyAndApplyPayment } from "../../shared/subscriptionPayments.ts";
 
 export default async function(req) {
