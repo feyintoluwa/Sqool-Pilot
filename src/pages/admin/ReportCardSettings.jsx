@@ -41,7 +41,7 @@ function getSchoolInitials(name) {
 }
 
 export default function ReportCardSettings() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, isMultiLevel, loading: schoolLoading } = useSchoolContext();
   const { subscription, canUse } = useSubscription(school?.id);
   const canCustomizeReportCard = canUse("reportCardCustomization");
   const [showCustomizeUpgrade, setShowCustomizeUpgrade] = useState(false);
@@ -608,7 +608,6 @@ export default function ReportCardSettings() {
   if (schoolLoading)
     return <PageSkeleton variant="band" rows={4} label="Loading report card settings" />;
 
-  const isMultiLevel = school?.school_type === "nursery_primary_secondary";
   const schoolName = school?.name || "School";
   const schoolInitials = getSchoolInitials(schoolName);
   const previewName = form.report_school_name.trim() || schoolName;
@@ -1447,7 +1446,7 @@ export default function ReportCardSettings() {
                 checked={Boolean(form.require_fee_clearance_for_reports)}
                 onChange={(e) => {
                   if (e.target.checked && !canUse("smartFeeClearanceGate")) {
-                    setUpgradeFeature("smartFeeClearanceGate");
+                    setShowCustomizeUpgrade(true);
                     return;
                   }
                   setForm({ ...form, require_fee_clearance_for_reports: e.target.checked });
