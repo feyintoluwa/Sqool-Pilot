@@ -40,6 +40,7 @@ async function resolveContext(user) {
 
     let teacher = null;
     let teacherLevel = null;
+    let adminLevel = "all";
     if (s) {
       // Ownership comes only from the recorded school creator, never admin_user_id
       const isOwner = !!s.created_by_id && s.created_by_id === user.id;
@@ -59,7 +60,10 @@ async function resolveContext(user) {
       if (!isOwner && adminRecords.length === 0) {
         await base44.functions.invoke("claimAppRole", { role: "teacher" });
         window.location.reload();
-        return { school: s, teacher: null, teacherLevel: null };
+        return { school: s, teacher: null, teacherLevel: null, adminLevel: "all" };
+      }
+      if (!isOwner && adminRecords[0]?.level) {
+        adminLevel = adminRecords[0].level;
       }
       // For hybrid admins: load their active teacher record if they also teach
       const myTeacher = (myTeachers || []).find((t) => !t.is_archived && t.status !== "inactive") || null;
@@ -69,7 +73,7 @@ async function resolveContext(user) {
       }
     }
 
-    return { school: s, teacher, teacherLevel };
+    return { school: s, teacher, teacherLevel, adminLevel };
   }
 
   if (user.app_role === "teacher") {
@@ -156,6 +160,7 @@ export function useSchoolContext() {
     school,
     teacher: data?.teacher || null,
     teacherLevel: data?.teacherLevel || null,
+    adminLevel: data?.adminLevel || "all",
     loading: !!authUser && isLoading,
     currentYear,
     currentTerm,
