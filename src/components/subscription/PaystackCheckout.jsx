@@ -13,7 +13,12 @@ export default function PaystackCheckout({ selectedPlan, billingMode, schoolId, 
     setLoading(true);
     setError("");
     try {
-      const { data } = await base44.functions.invoke("startSubscriptionCheckout", { school_id: schoolId, plan_id: selectedPlan, billing_mode: billingMode });
+      const { data } = await base44.functions.invoke("startSubscriptionCheckout", {
+        school_id: schoolId,
+        plan_id: selectedPlan,
+        billing_mode: billingMode,
+        callback_origin: window.location.origin,
+      });
       const checkoutUrl = new URL(data.authorization_url);
       if (checkoutUrl.protocol !== "https:" || checkoutUrl.hostname !== "checkout.paystack.com") throw new Error("Unexpected checkout address");
       localStorage.setItem(`sqool-paystack-${schoolId}`, data.reference);
