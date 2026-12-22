@@ -106,9 +106,11 @@ export default function SchoolCalendar() {
     date: format(new Date(), "yyyy-MM-dd"),
     end_date: "",
     type: "school_event",
+    target_level: "all",
     is_school_open: true,
     description: "",
   });
+  const isMultiLevel = school?.school_type === "nursery_primary_secondary";
 
   const { data: events = [] } = useQuery({
     queryKey: ["calendar-events", school?.id],
@@ -132,6 +134,7 @@ export default function SchoolCalendar() {
         date: format(new Date(), "yyyy-MM-dd"),
         end_date: "",
         type: "school_event",
+        target_level: "all",
         is_school_open: true,
         description: "",
       });
@@ -396,6 +399,24 @@ export default function SchoolCalendar() {
                   </select>
                 </div>
               </div>
+
+              {isMultiLevel && (
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="event-level-select" className={LABEL_CLS}>
+                    CAMPUS / LEVEL
+                  </label>
+                  <select
+                    id="event-level-select"
+                    value={form.target_level || "all"}
+                    onChange={(e) => setForm((f) => ({ ...f, target_level: e.target.value }))}
+                    className={INPUT_CLS}
+                  >
+                    <option value="all">All Campuses (Primary &amp; Secondary)</option>
+                    <option value="primary">Primary Only</option>
+                    <option value="secondary">Secondary Only</option>
+                  </select>
+                </div>
+              )}
 
               <label className="flex items-center justify-between gap-3 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] p-3 cursor-pointer">
                 <div>
@@ -746,6 +767,11 @@ export default function SchoolCalendar() {
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0">
+                      {item.target_level && item.target_level !== "all" && (
+                        <span className="px-2 py-0.5 text-[10px] leading-[14px] tracking-[0.5px] uppercase font-semibold rounded-none border border-[#0A52D4]/40 text-[#0A52D4] dark:text-[#B4C5FF]">
+                          {item.target_level}
+                        </span>
+                      )}
                       <span
                         className={`px-2 py-0.5 text-[10px] leading-[14px] tracking-[0.5px] uppercase font-semibold rounded-none ${st.badge}`}
                       >
