@@ -29,6 +29,16 @@
       ],
       "default": "all"
     },
+    "target_level": {
+      "type": "string",
+      "enum": [
+        "all",
+        "primary",
+        "secondary"
+      ],
+      "default": "all",
+      "description": "Which campus level this notice targets in multi-level schools"
+    },
     "is_archived": {
       "type": "boolean",
       "default": false
