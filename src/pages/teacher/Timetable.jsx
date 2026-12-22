@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -6,9 +6,12 @@ import PageHeader from "@/components/shared/PageHeader";
 import AppLoader from "@/components/shared/AppLoader";
 import { WEEKDAYS } from "@/lib/timetableSolver";
 
+const LEVEL_BADGE = { all: "All Levels", primary: "Primary", secondary: "Secondary" };
+
 export default function TeacherTimetable() {
-  const { school, teacher, loading } = useSchoolContext();
+  const { school, teacher, currentYear, currentTerm, loading } = useSchoolContext();
   const schoolId = school?.id || teacher?.school_id;
+  const [selectedVersionId, setSelectedVersionId] = useState("");
 
   const { data: versions = [], isLoading } = useQuery({
     queryKey: ["teacher-published-timetable", schoolId],
@@ -20,14 +23,39 @@ export default function TeacherTimetable() {
       }),
   });
 
-  const published = useMemo(() => {
+  // Scope published versions to active session & term when available, and match versions where this teacher teaches
+  const relevantVersions = useMemo(() => {
     const sorted = [...(versions || [])].sort((a, b) =>
       String(b.created_at || b.created_date || "").localeCompare(
         String(a.created_at || a.created_date || "")
       )
     );
-    return sorted[0] || null;
-  }, [versions]);
+    const activeSessionVersions = currentYear?.id
+      ? sorted.filter((v) => !v.academic_year_id || v.academic_year_id === currentYear.id)
+      : sorted;
+    const pool = activeSessionVersions.length > 0 ? activeSessionVersions : sorted;
+    const activeTermName = currentTerm?.name || "";
+    const termPool = activeTermName
+      ? pool.filter((v) => !v.term_name || v.term_name === activeTermName)
+      : pool;
+    const finalPool = termPool.length > 0 ? termPool : pool;
+
+    const mine = finalPool.filter(
+      (v) =>
+        teacher?.id &&
+        ((v.lessons || []).some((l) => l.teacher_id === teacher.id) ||
+          (v.substitutions || []).some((s) => s.substitute_teacher_id === teacher.id))
+    );
+    return mine.length > 0 ? mine : finalPool.slice(0, 1);
+  }, [versions, currentYear?.id, currentTerm?.name, teacher?.id]);
+
+  const published = useMemo(() => {
+    if (selectedVersionId) {
+      const found = relevantVersions.find((v) => v.id === selectedVersionId);
+      if (found) return found;
+    }
+    return relevantVersions[0] || null;
+  }, [relevantVersions, selectedVersionId]);
 
   if (loading || isLoading) return <AppLoader />;
 
@@ -54,15 +82,35 @@ export default function TeacherTimetable() {
               : "Your weekly teaching timetable"
           }
         />
-        {published && (
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="px-4 py-2 bg-[#0A52D4] text-white text-xs font-semibold uppercase tracking-wider rounded-none"
-          >
-            Print / PDF
-          </button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {relevantVersions.length > 1 && (
+            <div className="inline-flex border border-[#C3C6D7] bg-card">
+              {relevantVersions.map((v) => (
+                <button
+                  key={v.id}
+                  type="button"
+                  onClick={() => setSelectedVersionId(v.id)}
+                  className={`px-3 py-1.5 text-xs font-semibold transition-colors ${
+                    published?.id === v.id
+                      ? "bg-[#0A52D4] text-white"
+                      : "text-foreground hover:bg-muted"
+                  }`}
+                >
+                  {LEVEL_BADGE[v.level] || v.name}
+                </button>
+              ))}
+            </div>
+          )}
+          {published && (
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="px-4 py-2 bg-[#0A52D4] text-white text-xs font-semibold uppercase tracking-wider rounded-none"
+            >
+              Print / PDF
+            </button>
+          )}
+        </div>
       </div>
 
       {!published ? (
