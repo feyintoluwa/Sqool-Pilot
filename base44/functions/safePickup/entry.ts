@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 import { isR2Key, presignObject } from '../../shared/r2Storage.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -143,6 +144,14 @@ export default async function (req: Request): Promise<Response> {
       if (!link) return Response.json({ error: 'Forbidden: student not linked to your account' }, { status: 403 });
 
       const schoolId = link.school_id;
+      const gateErr = await requireSchoolFeature(
+        svc,
+        schoolId,
+        'safePickupPass',
+        'School Gate Safe Pickup Pass'
+      );
+      if (gateErr) return gateErr;
+
       const [{ code, date, list }, logs] = await Promise.all([
         ensureStudentDailyCode(svc, schoolId, studentId, userEmail, false),
         svc.entities.PickupLog.filter({ school_id: schoolId, student_id: studentId }, '-created_date', 25).catch(() => []),
@@ -162,6 +171,14 @@ export default async function (req: Request): Promise<Response> {
       const links = await getApprovedParentLinks(svc, userEmail);
       const link = links.find((l: any) => l.student_id === studentId);
       if (!link) return Response.json({ error: 'Forbidden' }, { status: 403 });
+
+      const gateErr = await requireSchoolFeature(
+        svc,
+        link.school_id,
+        'safePickupPass',
+        'School Gate Safe Pickup Pass'
+      );
+      if (gateErr) return gateErr;
 
       const res = await ensureStudentDailyCode(svc, link.school_id, studentId, userEmail, true);
       return Response.json({ success: true, daily_code: res.code, daily_code_date: res.date });
