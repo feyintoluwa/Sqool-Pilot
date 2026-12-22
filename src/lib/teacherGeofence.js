@@ -1,7 +1,6 @@
 /**
  * Derives which attendance campuses are available for a school based on its
- * registered school type. There is no "default" campus — only Primary and/or
- * Secondary, determined by the school type selected during registration.
+ * registered school type.
  *
  * @param {string|null} schoolType - School.school_type value
  * @returns {string[]} Array of campus keys: "primary" and/or "secondary"
@@ -19,52 +18,102 @@ export function getAvailableCampuses(schoolType) {
   }
 }
 
-/**
- * Resolves the correct geo-fence for a teacher based on their campus level.
- *
- * Uses only the campus-specific fence configured for the teacher's assigned
- * level. There is no default/general fallback — a teacher must be assigned to
- * a campus (explicitly or via their class level) and that campus must have a
- * configured fence.
- *
- * @param {Object|null} config - AttendanceConfig record
- * @param {string|null} teacherLevel - "primary" | "secondary" | null
- * @returns {{ latitude: number, longitude: number, radius_meters: number } | null}
- */
-export function resolveFence(config, teacherLevel) {
-  if (!config) return null;
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
 
-  if (teacherLevel === "primary" && config.primary_latitude != null && config.primary_longitude != null) {
+function getFenceForCampus(config, campus) {
+  if (!config) return null;
+  if (campus === "primary" && config.primary_latitude != null && config.primary_longitude != null) {
     return {
+      campus: "primary",
       latitude: config.primary_latitude,
       longitude: config.primary_longitude,
       radius_meters: config.primary_radius_meters ?? 200,
     };
   }
-
-  if (teacherLevel === "secondary" && config.secondary_latitude != null && config.secondary_longitude != null) {
+  if (campus === "secondary" && config.secondary_latitude != null && config.secondary_longitude != null) {
     return {
+      campus: "secondary",
       latitude: config.secondary_latitude,
       longitude: config.secondary_longitude,
       radius_meters: config.secondary_radius_meters ?? 200,
     };
   }
-
   return null;
 }
 
 /**
- * Resolves the daily clock-in window and late threshold for a teacher's level,
- * falling back to the school-wide default fields for backward compatibility.
- *
- * @param {Object|null} config - AttendanceConfig record
- * @param {string|null} teacherLevel - "primary" | "secondary" | null
- * @returns {{ clock_in_start: string, clock_in_end: string, late_after: string } | null}
+ * Resolves all valid geo-fences for a teacher (supports "primary", "secondary", "both",
+ * and automatic single-campus fallback when a school only operates one level).
  */
-export function resolveSchedule(config, teacherLevel) {
-  if (!config) return null;
+export function resolveFences(config, teacherLevel, schoolType = null) {
+  if (!config) return [];
+  const available = getAvailableCampuses(schoolType);
+  const effectiveLevel =
+    teacherLevel || (available.length === 1 ? available[0] : null);
 
-  if (teacherLevel === "primary") {
+  if (effectiveLevel === "both") {
+    return [getFenceForCampus(config, "primary"), getFenceForCampus(config, "secondary")].filter(Boolean);
+  }
+  if (effectiveLevel === "primary" || effectiveLevel === "secondary") {
+    const f = getFenceForCampus(config, effectiveLevel);
+    return f ? [f] : [];
+  }
+  return [];
+}
+
+/**
+ * Resolves the primary/nearest geo-fence for a teacher based on their campus level.
+ * For cross-campus ("both") staff, picks the nearest configured campus if coordinates
+ * are supplied (otherwise Primary, then Secondary).
+ */
+export function resolveFence(config, teacherLevel, schoolType = null, userCoords = null) {
+  const fences = resolveFences(config, teacherLevel, schoolType);
+  if (fences.length === 0) return null;
+  if (fences.length === 1) return fences[0];
+
+  if (userCoords && userCoords.lat != null && userCoords.lng != null) {
+    return fences
+      .map((f) => ({
+        ...f,
+        _dist: haversineMeters(userCoords.lat, userCoords.lng, f.latitude, f.longitude),
+      }))
+      .sort((a, b) => a._dist - b._dist)[0];
+  }
+  return fences[0];
+}
+
+function earlierTime(a, b) {
+  if (!a) return b || "";
+  if (!b) return a || "";
+  return a <= b ? a : b;
+}
+
+function laterTime(a, b) {
+  if (!a) return b || "";
+  if (!b) return a || "";
+  return a >= b ? a : b;
+}
+
+/**
+ * Resolves the daily clock-in window and late threshold for a teacher's level,
+ * supporting "primary", "secondary", "both", and single-campus school fallback.
+ */
+export function resolveSchedule(config, teacherLevel, schoolType = null) {
+  if (!config) return null;
+  const available = getAvailableCampuses(schoolType);
+  const effectiveLevel =
+    teacherLevel || (available.length === 1 ? available[0] : null);
+
+  if (effectiveLevel === "primary") {
     return {
       clock_in_start: config.primary_clock_in_start || config.clock_in_start || "",
       clock_in_end: config.primary_clock_in_end || config.clock_in_end || "",
@@ -72,11 +121,25 @@ export function resolveSchedule(config, teacherLevel) {
     };
   }
 
-  if (teacherLevel === "secondary") {
+  if (effectiveLevel === "secondary") {
     return {
       clock_in_start: config.secondary_clock_in_start || config.clock_in_start || "",
       clock_in_end: config.secondary_clock_in_end || config.clock_in_end || "",
       late_after: config.secondary_late_after || config.late_after || "",
+    };
+  }
+
+  if (effectiveLevel === "both") {
+    const pStart = config.primary_clock_in_start || config.clock_in_start || "";
+    const sStart = config.secondary_clock_in_start || config.clock_in_start || "";
+    const pEnd = config.primary_clock_in_end || config.clock_in_end || "";
+    const sEnd = config.secondary_clock_in_end || config.clock_in_end || "";
+    const pLate = config.primary_late_after || config.late_after || "";
+    const sLate = config.secondary_late_after || config.late_after || "";
+    return {
+      clock_in_start: earlierTime(pStart, sStart),
+      clock_in_end: laterTime(pEnd, sEnd),
+      late_after: laterTime(pLate, sLate),
     };
   }
 
@@ -90,14 +153,24 @@ export function resolveSchedule(config, teacherLevel) {
 /**
  * Derives a teacher's campus level from their assigned classes when no
  * explicit level is set on the teacher record.
+ * If the teacher teaches in BOTH primary and secondary classes, returns "both".
  *
  * @param {Array} classes - All classes in the school
  * @param {string} teacherId
- * @returns {string|null} "primary" | "secondary" | null
+ * @returns {string|null} "primary" | "secondary" | "both" | null
  */
 export function deriveTeacherLevel(classes, teacherId) {
-  const myClass = classes.find(
-    (c) => c.teacher_id === teacherId || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacherId))
+  const myClasses = (classes || []).filter(
+    (c) =>
+      !c.is_archived &&
+      (c.teacher_id === teacherId || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacherId)))
   );
-  return myClass?.level || null;
+  const levels = new Set(
+    myClasses
+      .map((c) => c.level)
+      .filter((lv) => lv === "primary" || lv === "secondary")
+  );
+  if (levels.size > 1) return "both";
+  if (levels.size === 1) return [...levels][0];
+  return null;
 }
