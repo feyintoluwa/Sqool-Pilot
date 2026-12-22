@@ -17,7 +17,7 @@ import { syncSchoolR2Storage } from "@/lib/r2Client";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import PlanCard from "@/components/subscription/PlanCard";
-import WhatsAppCheckout from "@/components/subscription/WhatsAppCheckout";
+import PaystackCheckout from "@/components/subscription/PaystackCheckout";
 import PaystackPaymentStatus from "@/components/subscription/PaystackPaymentStatus";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -225,11 +225,12 @@ export default function Subscription() {
         style={FONT_BODY}
         className="min-h-screen w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col"
       >
-        {renderHeader("Billing & portal license", "Request Subscription")}
+        {renderHeader("Billing & portal license", "Complete Payment")}
         <main className="flex-1 px-4 lg:px-6 py-5 max-w-3xl w-full mx-auto">
-          <WhatsAppCheckout
+          <PaystackCheckout
             selectedPlan={selectedPlan}
             billingMode={billingMode}
+            schoolId={school?.id}
             schoolName={school?.name}
             schoolUsername={school?.username}
             onBack={() => setSelectedPlan(null)}
