@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { useSubscription } from "@/hooks/useSubscription";
+import { getActiveTermValue } from "@/lib/academicTerm";
 import PageFeatureLocked from "@/components/subscription/PageFeatureLocked";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
@@ -48,7 +49,7 @@ function emptyDraft(classes, activeYear) {
     title: "",
     class_id: classes?.[0]?.id || "",
     subject: "",
-    term: "term_1",
+    term: getActiveTermValue(activeYear),
     academic_year_id: activeYear?.id || "",
     quiz_type: "cbt_test",
     time_limit_minutes: 20,
