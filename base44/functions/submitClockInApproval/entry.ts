@@ -64,10 +64,38 @@ export default async function(req: Request): Promise<Response> {
       }, { status: 409 });
     }
 
+    // Resolve teacher campus level for reviewer clarity
+    let teacherLevel: string | null =
+      teacher.level === 'primary' || teacher.level === 'secondary' || teacher.level === 'both'
+        ? teacher.level
+        : null;
+    if (!teacherLevel) {
+      const classes = await base44.asServiceRole.entities.Class.filter({ school_id: teacher.school_id }).catch(() => []);
+      const list = Array.isArray(classes) ? classes : classes?.items || [];
+      const myLevels = new Set(
+        list
+          .filter((c: any) => !c.is_archived && (c.teacher_id === teacher.id || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacher.id))))
+          .map((c: any) => c.level)
+          .filter((lv: any) => lv === 'primary' || lv === 'secondary')
+      );
+      if (myLevels.size > 1) teacherLevel = 'both';
+      else if (myLevels.size === 1) teacherLevel = [...myLevels][0] as string;
+    }
+
+    const levelTag =
+      teacherLevel === 'primary'
+        ? ' [Primary Campus]'
+        : teacherLevel === 'secondary'
+          ? ' [Secondary Campus]'
+          : teacherLevel === 'both'
+            ? ' [Both Campuses]'
+            : '';
+
     // Create the pending approval record
     const approval = await base44.asServiceRole.entities.ClockInApproval.create({
       teacher_id: teacher.id,
       teacher_name: teacher.full_name,
+      ...(teacherLevel ? { teacher_level: teacherLevel } : {}),
       school_id: teacher.school_id,
       date,
       requested_time,
@@ -81,8 +109,8 @@ export default async function(req: Request): Promise<Response> {
     await notifySchoolAdmins(base44.asServiceRole, {
       schoolId: teacher.school_id,
       type: 'attendance',
-      title: 'Clock-in approval needed',
-      message: `${teacher.full_name} could not verify their face in time and requested manual clock-in approval for ${date} at ${requested_time}.`,
+      title: `Clock-in approval needed${levelTag}`,
+      message: `${teacher.full_name}${levelTag} could not verify their face in time and requested manual clock-in approval for ${date} at ${requested_time}.`,
       refId: approval.id,
       link: '/admin/teacher-attendance',
       tag: `clock-in-approval-${approval.id}`,
