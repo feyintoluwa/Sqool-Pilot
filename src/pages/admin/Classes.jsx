@@ -68,7 +68,8 @@ function getShortTeacherName(fullName) {
 }
 
 export default function Classes() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { user } = useAuth();
   const { totalUnread } = useNotifications();
   const outletCtx = useOutletContext() || {};
@@ -121,12 +122,17 @@ export default function Classes() {
     }
   };
 
-  const { data: classes = [], isLoading: classesLoading } = useQuery({
+  const { data: rawClasses = [], isLoading: classesLoading } = useQuery({
     queryKey: ["classes", school?.id],
     queryFn: () =>
       school ? base44.entities.Class.filter({ school_id: school.id }).then(toArray) : [],
     enabled: !!school,
   });
+
+  const classes = useMemo(
+    () => (isScopedAdmin ? rawClasses.filter((c) => c.level === adminLevel) : rawClasses),
+    [rawClasses, isScopedAdmin, adminLevel]
+  );
 
   const { data: teachers = [] } = useQuery({
     queryKey: ["teachers", school?.id],
