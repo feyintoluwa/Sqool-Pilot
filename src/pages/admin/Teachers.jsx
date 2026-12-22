@@ -63,7 +63,8 @@ function getStaffBadge(category) {
 }
 
 export default function Teachers() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   // The royal blue band runs behind the phone's status bar.
   useStatusBarTint("#0A52D4");
   const { subscription, userRole } = useSubscription(school?.id);
@@ -291,6 +292,8 @@ export default function Teachers() {
     };
   }, [enrichedStaff]);
 
+  const effectiveLevelFilter = isScopedAdmin ? adminLevel : levelFilter;
+
   const filteredStaff = useMemo(() => {
     const q = search.trim().toLowerCase();
     const categoryOrder = { in: 0, absent: 1, leave: 2 };
@@ -298,10 +301,10 @@ export default function Teachers() {
     return enrichedStaff
       .filter((item) => (statusTab === "all" ? true : item.category === statusTab))
       .filter((item) => {
-        if (levelFilter === "all") return true;
+        if (effectiveLevelFilter === "all") return true;
         const lv = item.teacher?.level;
         if (!lv || lv === "both") return true;
-        return lv === levelFilter;
+        return lv === effectiveLevelFilter;
       })
       .filter((item) => {
         if (!q) return true;
@@ -321,7 +324,7 @@ export default function Teachers() {
         if (ca !== cb) return ca - cb;
         return (a.teacher.full_name || "").localeCompare(b.teacher.full_name || "");
       });
-  }, [enrichedStaff, statusTab, levelFilter, search]);
+  }, [enrichedStaff, statusTab, effectiveLevelFilter, search]);
 
   const shownStaff = useMemo(
     () => filteredStaff.slice(0, visibleCount),
@@ -464,7 +467,11 @@ export default function Teachers() {
               />
             </div>
 
-            {school?.school_type === "nursery_primary_secondary" && (
+            {isScopedAdmin ? (
+              <div className="px-3 py-1.5 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 border border-[#0A52D4]/30 text-[11px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF]">
+                {adminLevel === "primary" ? "Primary Campus Staff" : "Secondary Campus Staff"}
+              </div>
+            ) : school?.school_type === "nursery_primary_secondary" && (
               <div
                 role="tablist"
                 aria-label="Filter by campus level"
