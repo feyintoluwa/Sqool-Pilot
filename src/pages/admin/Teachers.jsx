@@ -203,7 +203,10 @@ export default function Teachers() {
         status: "active",
         subject: row.subject || undefined,
         phone: row.phone || undefined,
-        level: levelVal === "primary" || levelVal === "secondary" ? levelVal : undefined,
+        level:
+          levelVal === "primary" || levelVal === "secondary" || levelVal === "both"
+            ? levelVal
+            : undefined,
       };
       Object.keys(payload).forEach((k) => payload[k] === undefined && delete payload[k]);
       await base44.entities.Teacher.create(payload);
@@ -771,19 +774,28 @@ export default function Teachers() {
                   Used to select the correct geo-fence for clock-in. Leave blank to derive from the
                   teacher&#39;s assigned class.
                 </p>
-                <div className="flex gap-2">
-                  {["", "primary", "secondary"].map((lvl) => (
+                <div className="flex flex-wrap gap-2">
+                  {(school?.school_type === "nursery_primary"
+                    ? ["", "primary"]
+                    : school?.school_type === "secondary"
+                      ? ["", "secondary"]
+                      : ["", "primary", "secondary", "both"]
+                  ).map((lvl) => (
                     <button
                       key={lvl || "auto"}
                       type="button"
                       onClick={() => setForm({ ...form, level: lvl })}
-                      className={`flex-1 px-3 py-2 rounded-none text-sm font-medium border transition-colors ${
+                      className={`flex-1 min-w-[72px] px-3 py-2 rounded-none text-sm font-medium border transition-colors ${
                         form.level === lvl
                           ? "border-primary bg-primary/10 text-primary"
                           : "border-input bg-background hover:bg-accent"
                       }`}
                     >
-                      {lvl === "" ? "Auto" : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                      {lvl === ""
+                        ? "Auto"
+                        : lvl === "both"
+                          ? "Both"
+                          : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
                     </button>
                   ))}
                 </div>
