@@ -389,7 +389,7 @@ export default function ExecutiveBrief() {
         </div>
 
         {/* Row 2B: Primary vs. Secondary Campus Breakdown (Multi-level schools) */}
-        {brief?.level_breakdown && (
+        {data?.level_breakdown && (
           <div className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-5 space-y-3">
             <h2 style={FONT_HEADLINE} className="text-[16px] font-bold text-[#191B23] dark:text-[#E1E2ED]">
               Primary vs. Secondary Campus Breakdown
@@ -399,7 +399,7 @@ export default function ExecutiveBrief() {
                 { key: "primary", label: "Primary Campus", icon: "school" },
                 { key: "secondary", label: "Secondary Campus", icon: "workspace_premium" },
               ].map((lv) => {
-                const stats = brief.level_breakdown[lv.key] || {};
+                const stats = data.level_breakdown[lv.key] || {};
                 return (
                   <div
                     key={lv.key}
