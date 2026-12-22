@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { executeWithAiCredits, toArray } from '../../shared/aiCredits.ts';
 import { callAiJson } from '../../shared/geminiClient.ts';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 function computeLetterGrade(total: number): string {
   if (total >= 70) return 'A';
@@ -336,6 +337,16 @@ export default async function (req: Request): Promise<Response> {
     const staffCtx = await resolveStaffContext(svc, user, body.school_id);
     if (!staffCtx.ok) return Response.json({ error: staffCtx.error }, { status: 403 });
     const { schoolId, teacher, isSchoolAdmin } = staffCtx;
+
+    if (user.role !== 'admin') {
+      const gateErr = await requireSchoolFeature(
+        svc,
+        schoolId,
+        'aiCbtQuizzes',
+        'AI-Powered CBT & Online Homework'
+      );
+      if (gateErr) return gateErr;
+    }
 
     if (action === 'list_staff') {
       const [quizzes, submissions, classes, subjects, years, gradingConfigs] = await Promise.all([
