@@ -25,6 +25,7 @@ export default function CloseAcademicYearDialog({
   const [loadingPreview, setLoadingPreview] = useState(false);
   const [previewError, setPreviewError] = useState("");
   const [preview, setPreview] = useState(null);
+  const [selectedGradClassIds, setSelectedGradClassIds] = useState([]);
   const [reason, setReason] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null);
@@ -53,6 +54,12 @@ export default function CloseAcademicYearDialog({
           setPreviewError(data.error);
         } else {
           setPreview(data);
+          // In multi-level schools (Primary + Secondary), auto-uncheck Primary exit classes (e.g. Primary 6)
+          // by default so pupils promoting internally to JSS 1 aren't accidentally archived.
+          const defaultSelected = (data?.graduating_classes || [])
+            .filter((c) => !c.is_primary_in_multilevel)
+            .map((c) => c.id);
+          setSelectedGradClassIds(defaultSelected);
         }
       })
       .catch((err) => {
@@ -85,6 +92,7 @@ export default function CloseAcademicYearDialog({
         record_type: "academic_year",
         record_ids: [academicYear.id],
         close_current: academicYear.is_current === true,
+        graduating_class_ids: selectedGradClassIds,
         reason: reason.trim(),
       });
       const data = res?.data || res;
@@ -118,10 +126,20 @@ export default function CloseAcademicYearDialog({
     }
   };
 
-  const toGraduate = preview?.to_graduate || [];
+  const allToGraduate = preview?.to_graduate || [];
+  const selectedGradSet = new Set(selectedGradClassIds);
+  const toGraduate = allToGraduate.filter((s) => selectedGradSet.has(s.class_id));
+  const keptForPromotionCount = allToGraduate.length - toGraduate.length;
   const skippedPreview = preview?.skipped_students || [];
   const gradClasses = preview?.graduating_classes || [];
   const hasGradClass = preview?.has_graduating_class === true;
+  const hasPrimaryInMultilevel = gradClasses.some((c) => c.is_primary_in_multilevel);
+
+  const toggleGradClass = (id) => {
+    setSelectedGradClassIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
 
   const gradResult = result?.graduation || null;
 
@@ -317,6 +335,48 @@ export default function CloseAcademicYearDialog({
               </div>
             ) : (
               <>
+                {/* Multi-level Graduation vs. Internal Promotion Selector */}
+                {gradClasses.length > 0 && (
+                  <div className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] p-3 space-y-2">
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                      Select classes to graduate &amp; archive
+                    </p>
+                    {hasPrimaryInMultilevel && (
+                      <p className="text-[12px] text-[#78350F] dark:text-[#FDE68A] bg-[#FEF3C7]/70 dark:bg-[#78350F]/25 border border-[#F59E0B]/50 p-2">
+                        Primary exit classes (e.g. Primary 6) are unchecked by default in Primary + Secondary schools so students continuing into JSS 1 stay active for promotion. Check only classes permanently leaving the school.
+                      </p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {gradClasses.map((c) => {
+                        const checked = selectedGradSet.has(c.id);
+                        return (
+                          <label
+                            key={c.id}
+                            className={`inline-flex items-center gap-2 px-2.5 py-1.5 border text-[12px] font-semibold cursor-pointer ${
+                              checked
+                                ? "border-[#0A52D4] bg-[#EEF3FF] dark:bg-[#0A52D4]/20 text-[#0A52D4] dark:text-[#B4C5FF]"
+                                : "border-[#C3C6D7] dark:border-[#434654] text-[#434654] dark:text-[#C3C6D7]"
+                            }`}
+                          >
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={() => toggleGradClass(c.id)}
+                              className="w-3.5 h-3.5 accent-[#0A52D4]"
+                            />
+                            <span>{c.name}</span>
+                            {c.is_primary_in_multilevel && (
+                              <span className="text-[10px] font-normal opacity-80">
+                                ({checked ? "will archive" : "keep for JSS 1"})
+                              </span>
+                            )}
+                          </label>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
                 {/* Summary Strip */}
                 <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-[#F3F3FE] dark:bg-[#191B23]">
                   <div className="p-2.5 text-center">
@@ -338,7 +398,7 @@ export default function CloseAcademicYearDialog({
                       style={FONT_MONO}
                       className="text-[20px] font-bold text-[#14532D] dark:text-[#86EFAC] mt-0.5 tabular-nums"
                     >
-                      {preview.continuing_count || 0}
+                      {(preview.continuing_count || 0) + keptForPromotionCount}
                     </p>
                   </div>
                   <div className="p-2.5 text-center">
