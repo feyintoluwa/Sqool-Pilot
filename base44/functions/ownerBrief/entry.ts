@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
+import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 
 const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
 
@@ -267,6 +268,31 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const svc = base44.asServiceRole;
+
+    if (!isPlatformAdmin) {
+      const baseGate = await requireSchoolFeature(
+        svc,
+        schoolId,
+        'ownerExecutiveBrief',
+        "Owner's Weekly Executive Brief"
+      );
+      if (baseGate) return baseGate;
+
+      const isMultiRecipient =
+        action === 'send_brief' &&
+        body.recipient_email &&
+        String(body.recipient_email).trim().toLowerCase() !== String(user.email || '').trim().toLowerCase();
+      if (days > 7 || isMultiRecipient) {
+        const extGate = await requireSchoolFeature(
+          svc,
+          schoolId,
+          'ownerExecutiveBriefExtended',
+          '14/30-Day Executive Briefs & Multi-Director Delivery'
+        );
+        if (extGate) return extGate;
+      }
+    }
+
     const brief = await computeBrief(svc, schoolId, days);
 
     if (action === 'generate') {
