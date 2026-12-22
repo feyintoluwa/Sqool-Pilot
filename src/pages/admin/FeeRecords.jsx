@@ -49,7 +49,8 @@ const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
 export default function FeeRecords() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { subscription, canUse } = useSubscription(school?.id);
   const [upgradeFeature, setUpgradeFeature] = useState(null);
   const canApprovals = canUse("parentPaymentApprovals");
@@ -156,11 +157,16 @@ export default function FeeRecords() {
     enabled: !!schoolId,
   });
 
-  const { data: classes = [] } = useQuery({
+  const { data: rawClasses = [] } = useQuery({
     queryKey: ["classes", schoolId],
     queryFn: () => base44.entities.Class.filter({ school_id: schoolId }).then(toArray),
     enabled: !!schoolId,
   });
+
+  const classes = useMemo(
+    () => (isScopedAdmin ? rawClasses.filter((c) => c.level === adminLevel) : rawClasses),
+    [rawClasses, isScopedAdmin, adminLevel]
+  );
 
   const { data: mappings = [] } = useQuery({
     queryKey: ["fee_class_mappings", schoolId],
@@ -436,6 +442,10 @@ export default function FeeRecords() {
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return records.filter((r) => {
+      if (isScopedAdmin) {
+        const cls = classMap[r.class_id];
+        if (!cls || cls.level !== adminLevel) return false;
+      }
       if (classFilter === "level:primary" || classFilter === "level:secondary") {
         const targetLv = classFilter.slice(6);
         const cls = classMap[r.class_id];
