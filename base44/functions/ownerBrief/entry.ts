@@ -15,6 +15,15 @@ function isoDateDaysAgo(days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+function resolveActiveTermKey(year: any): string {
+  const terms = Array.isArray(year?.terms) ? year.terms : [];
+  const active = terms.find((t: any) => t?.is_active) || terms[0];
+  const n = String(active?.name || '').toLowerCase();
+  if (n.includes('3') || n.includes('third')) return 'term_3';
+  if (n.includes('2') || n.includes('second')) return 'term_2';
+  return 'term_1';
+}
+
 async function computeBrief(svc: any, schoolId: string, days: number) {
   const sinceDate = isoDateDaysAgo(days);
   const sinceIso = new Date(Date.now() - days * 86400 * 1000).toISOString();
@@ -22,6 +31,7 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
 
   const [
     school,
+    academicYears,
     students,
     teachers,
     classes,
@@ -36,6 +46,7 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
     aiWallets,
   ] = await Promise.all([
     svc.entities.School.get(schoolId).catch(() => null),
+    svc.entities.AcademicYear.filter({ school_id: schoolId }).catch(() => []),
     svc.entities.Student.filter({ school_id: schoolId }).catch(() => []),
     svc.entities.Teacher.filter({ school_id: schoolId }).catch(() => []),
     svc.entities.Class.filter({ school_id: schoolId }).catch(() => []),
@@ -111,8 +122,17 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
   const staffTotal = recentStaffAtt.length;
   const staffPunctualityPct = staffTotal > 0 ? Math.round((staffOnTime / staffTotal) * 100) : null;
 
-  // 3. Fees & Cashflow
-  const allFeeRecs = toArray(feeRecords).filter((r: any) => !r.is_archived);
+  // 3. Fees & Cashflow (scoped to current active academic year & active term)
+  const nonArchivedYears = toArray(academicYears).filter((y: any) => !y.is_archived);
+  const activeYear = nonArchivedYears.find((y: any) => y.is_current) || nonArchivedYears[0] || null;
+  const activeTermKey = resolveActiveTermKey(activeYear);
+
+  const allFeeRecs = toArray(feeRecords).filter((r: any) => {
+    if (r.is_archived) return false;
+    if (activeYear?.id && r.academic_year_id && r.academic_year_id !== activeYear.id) return false;
+    if (r.term && r.term !== activeTermKey) return false;
+    return true;
+  });
   let termExpected = 0;
   let termCollected = 0;
   let overdueCount = 0;
