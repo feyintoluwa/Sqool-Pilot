@@ -3,6 +3,7 @@ import { useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { getActiveTermValue } from "@/lib/academicTerm";
 import { useAuth } from "@/lib/AuthContext";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
@@ -446,7 +447,7 @@ export default function FeeStructure() {
       ...EMPTY_FORM,
       academic_year_id:
         sessionFilter !== "all" ? sessionFilter : currentYear?.id || academicYears[0]?.id || "",
-      term: termFilter !== "all" ? termFilter : "term_1",
+      term: termFilter !== "all" ? termFilter : getActiveTermValue(currentYear),
       status: "Published",
     });
     setShowForm(true);
