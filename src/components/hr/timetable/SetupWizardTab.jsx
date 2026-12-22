@@ -292,10 +292,17 @@ export default function SetupWizardTab({
                 type="number"
                 min="20"
                 max="120"
-                value={config.period_minutes || 40}
+                value={config.period_minutes ?? ""}
                 onChange={(e) =>
-                  onChangeConfig({ ...config, period_minutes: Number(e.target.value) || 40 })
+                  onChangeConfig({
+                    ...config,
+                    period_minutes: e.target.value === "" ? "" : Number(e.target.value),
+                  })
                 }
+                onBlur={(e) => {
+                  const v = Number(e.target.value);
+                  if (!v || v < 20) onChangeConfig({ ...config, period_minutes: 40 });
+                }}
                 className="h-9 w-20 border border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#11131B] px-2.5 text-[13px] font-bold rounded-none"
               />
             </div>
@@ -431,7 +438,13 @@ export default function SetupWizardTab({
                   max="12"
                   value={newBreak.after_period}
                   onChange={(e) =>
-                    setNewBreak((s) => ({ ...s, after_period: Number(e.target.value) || 1 }))
+                    setNewBreak((s) => ({
+                      ...s,
+                      after_period: e.target.value === "" ? "" : Number(e.target.value),
+                    }))
+                  }
+                  onBlur={() =>
+                    setNewBreak((s) => ({ ...s, after_period: Number(s.after_period) || 1 }))
                   }
                   placeholder="After P#"
                   title="After which period"
@@ -446,7 +459,13 @@ export default function SetupWizardTab({
                     onChange={(e) =>
                       setNewBreak((s) => ({
                         ...s,
-                        duration_minutes: Number(e.target.value) || 15,
+                        duration_minutes: e.target.value === "" ? "" : Number(e.target.value),
+                      }))
+                    }
+                    onBlur={() =>
+                      setNewBreak((s) => ({
+                        ...s,
+                        duration_minutes: Number(s.duration_minutes) || 15,
                       }))
                     }
                     placeholder="Mins"
@@ -522,7 +541,13 @@ export default function SetupWizardTab({
                     max={grid.maxPeriods || 10}
                     value={newBlock.period}
                     onChange={(e) =>
-                      setNewBlock((s) => ({ ...s, period: Number(e.target.value) || 1 }))
+                      setNewBlock((s) => ({
+                        ...s,
+                        period: e.target.value === "" ? "" : Number(e.target.value),
+                      }))
+                    }
+                    onBlur={() =>
+                      setNewBlock((s) => ({ ...s, period: Number(s.period) || 1 }))
                     }
                     className="h-8 w-full border border-[#C3C6D7] px-2 text-[12px] rounded-none bg-white dark:bg-[#191B23]"
                   />
@@ -597,7 +622,13 @@ export default function SetupWizardTab({
                     max="500"
                     value={newRoom.capacity}
                     onChange={(e) =>
-                      setNewRoom((s) => ({ ...s, capacity: Number(e.target.value) || 35 }))
+                      setNewRoom((s) => ({
+                        ...s,
+                        capacity: e.target.value === "" ? "" : Number(e.target.value),
+                      }))
+                    }
+                    onBlur={() =>
+                      setNewRoom((s) => ({ ...s, capacity: Number(s.capacity) || 35 }))
                     }
                     placeholder="Cap"
                     className="h-9 w-20 border border-[#C3C6D7] px-2 text-[12px] rounded-none bg-white dark:bg-[#191B23]"
@@ -959,10 +990,15 @@ export default function SetupWizardTab({
                             type="number"
                             min="0"
                             max="15"
-                            value={row.periods_per_week ?? 3}
+                            value={row.periods_per_week ?? ""}
                             onChange={(e) =>
-                              patchRow({ periods_per_week: Number(e.target.value) || 0 })
+                              patchRow({
+                                periods_per_week: e.target.value === "" ? "" : Number(e.target.value),
+                              })
                             }
+                            onBlur={(e) => {
+                              if (e.target.value === "") patchRow({ periods_per_week: 0 });
+                            }}
                             className="h-8 w-16 border border-[#C3C6D7] px-2 text-[12px] font-semibold rounded-none bg-white dark:bg-[#191B23]"
                           />
                         </td>
@@ -971,10 +1007,17 @@ export default function SetupWizardTab({
                             type="number"
                             min="1"
                             max="4"
-                            value={row.max_per_day ?? 2}
+                            value={row.max_per_day ?? ""}
                             onChange={(e) =>
-                              patchRow({ max_per_day: Number(e.target.value) || 1 })
+                              patchRow({
+                                max_per_day: e.target.value === "" ? "" : Number(e.target.value),
+                              })
                             }
+                            onBlur={(e) => {
+                              if (e.target.value === "" || Number(e.target.value) < 1) {
+                                patchRow({ max_per_day: 1 });
+                              }
+                            }}
                             className="h-8 w-14 border border-[#C3C6D7] px-2 text-[12px] rounded-none bg-white dark:bg-[#191B23]"
                           />
                         </td>
@@ -1330,7 +1373,13 @@ export default function SetupWizardTab({
                 min="1"
                 max={grid.maxPeriods || 10}
                 value={newPin.period}
-                onChange={(e) => setNewPin((s) => ({ ...s, period: Number(e.target.value) || 1 }))}
+                onChange={(e) =>
+                  setNewPin((s) => ({
+                    ...s,
+                    period: e.target.value === "" ? "" : Number(e.target.value),
+                  }))
+                }
+                onBlur={() => setNewPin((s) => ({ ...s, period: Number(s.period) || 1 }))}
                 className="h-8 w-16 border border-[#C3C6D7] px-2 text-[12px] rounded-none bg-white dark:bg-[#191B23]"
               />
               <button
