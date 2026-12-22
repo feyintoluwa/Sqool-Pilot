@@ -152,6 +152,7 @@ export default function Students() {
   const [viewStudent, setViewStudent] = useState(null);
   const [search, setSearch] = useState("");
   const [filterTab, setFilterTab] = useState("all");
+  const [levelFilter, setLevelFilter] = useState("all"); // "all" | "primary" | "secondary"
   const [limitModal, setLimitModal] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -493,12 +494,16 @@ export default function Students() {
     return map;
   }, [todayAttendance]);
 
-  // Filter tabs: All + sorted classes (or status tabs if no classes configured yet)
+  // Filter tabs: All + sorted classes (scoped by levelFilter in multi-level schools)
   const filterTabs = useMemo(() => {
-    if (sortedClasses.length > 0) {
+    const levelClasses =
+      levelFilter === "all"
+        ? sortedClasses
+        : sortedClasses.filter((c) => c.level === levelFilter);
+    if (levelClasses.length > 0) {
       return [
         { key: "all", label: "All", fullLabel: "All classes" },
-        ...sortedClasses.map((c) => ({
+        ...levelClasses.map((c) => ({
           key: c.id,
           label: compactClassLabel(c.name),
           fullLabel: c.name,
@@ -512,7 +517,7 @@ export default function Students() {
       { key: "status:graduated", label: "Grad.", fullLabel: "Graduated" },
       { key: "status:inactive", label: "Inact.", fullLabel: "Inactive" },
     ];
-  }, [sortedClasses]);
+  }, [sortedClasses, levelFilter]);
 
   const filteredStudents = useMemo(() => {
     const q = search.trim().toLowerCase().replace(/^#/, "");
@@ -520,6 +525,10 @@ export default function Students() {
 
     return students
       .filter((s) => {
+        if (levelFilter !== "all") {
+          const cls = classMap.get(s.class_id);
+          if (cls?.level !== levelFilter) return false;
+        }
         if (filterTab === "all") return true;
         if (filterTab.startsWith("status:")) {
           const target = filterTab.slice(7);
@@ -543,7 +552,7 @@ export default function Students() {
         if (sa !== sb) return sa - sb;
         return (a.full_name || "").localeCompare(b.full_name || "");
       });
-  }, [students, filterTab, search, classMap]);
+  }, [students, filterTab, levelFilter, search, classMap]);
 
   const shownStudents = useMemo(
     () => filteredStudents.slice(0, visibleCount),
@@ -711,6 +720,41 @@ export default function Students() {
                 className="w-full bg-transparent border-0 px-2 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] dark:placeholder:text-[#8D90A0] focus:outline-none focus:ring-0 rounded-none"
               />
             </div>
+
+            {school?.school_type === "nursery_primary_secondary" && (
+              <div
+                role="tablist"
+                aria-label="Filter by campus level"
+                className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+              >
+                {[
+                  { key: "all", label: "All Campuses" },
+                  { key: "primary", label: "Primary" },
+                  { key: "secondary", label: "Secondary" },
+                ].map((lv) => {
+                  const active = levelFilter === lv.key;
+                  return (
+                    <button
+                      key={lv.key}
+                      type="button"
+                      role="tab"
+                      aria-selected={active}
+                      onClick={() => {
+                        setLevelFilter(lv.key);
+                        setFilterTab("all");
+                      }}
+                      className={`py-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.5px] rounded-none transition-colors ${
+                        active
+                          ? "bg-[#0A52D4] text-white"
+                          : "bg-[#F3F3FE] dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#E7E7F2] dark:hover:bg-[#282A32]"
+                      }`}
+                    >
+                      {lv.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div
               role="tablist"
