@@ -1,5 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
-import { PaymentError, verifyAndApplyPayment, findSubscriptionByCustomerEmail, applyRecurringEvent } from "../../shared/subscriptionPayments.ts";
+import { PaymentError, verifyAndApplyPayment, findSubscriptionByCustomerEmail, applyRecurringEvent, asItems } from "../../shared/subscriptionPayments.ts";
 
 async function validateSignature(rawBody, signatureHeader, secret) {
   if (!signatureHeader || !secret) return false;
@@ -64,9 +64,8 @@ export default async function(req) {
       if (typeof reference !== "string" || !/^[a-zA-Z0-9.=-]{1,120}$/.test(reference)) {
         return Response.json({ received: true });
       }
-      const { items } = await base44.asServiceRole.entities.SubscriptionPayment.filter(
-        { reference },
-        { limit: 1 }
+      const items = asItems(
+        await base44.asServiceRole.entities.SubscriptionPayment.filter({ reference })
       );
       const payment = items[0];
       if (!payment) {
