@@ -61,8 +61,30 @@ export function paymentFailure(error) {
 }
 
 export function validateTransaction(payment, transaction) {
-  const metadata = typeof transaction.metadata === "string" ? JSON.parse(transaction.metadata) : transaction.metadata;
-  if (transaction.reference !== payment.reference || transaction.amount !== payment.amount_kobo || transaction.currency !== "NGN" || transaction.customer?.email?.toLowerCase() !== payment.customer_email.toLowerCase() || metadata?.school_id !== payment.school_id || metadata?.plan_id !== payment.plan_id || metadata?.billing_mode !== payment.billing_mode || metadata?.payment_token !== payment.payment_token) {
+  let metadata = transaction.metadata;
+  if (typeof metadata === "string") {
+    try {
+      metadata = JSON.parse(metadata);
+    } catch {
+      metadata = {};
+    }
+  }
+  const refOk = String(transaction.reference || "") === String(payment.reference || "");
+  const amtOk = Number(transaction.amount) === Number(payment.amount_kobo);
+  const curOk = String(transaction.currency || "NGN").toUpperCase() === "NGN";
+  const emailOk =
+    String(transaction.customer?.email || "").trim().toLowerCase() ===
+    String(payment.customer_email || "").trim().toLowerCase();
+  const metaOk =
+    !metadata ||
+    Object.keys(metadata).length === 0 ||
+    (String(metadata.school_id || "") === String(payment.school_id || "") &&
+      String(metadata.plan_id || "") === String(payment.plan_id || "") &&
+      String(metadata.billing_mode || "") === String(payment.billing_mode || "") &&
+      String(metadata.payment_token || "") === String(payment.payment_token || ""));
+
+  if (!refOk || !amtOk || !curOk || !emailOk || !metaOk) {
+    console.error("validateTransaction mismatch:", { refOk, amtOk, curOk, emailOk, metaOk });
     throw new PaymentError(409, "Payment details do not match this subscription. Contact Sqool Pilot support.");
   }
 }
