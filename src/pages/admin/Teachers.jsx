@@ -63,7 +63,7 @@ function getStaffBadge(category) {
 }
 
 export default function Teachers() {
-  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, isMultiLevel, loading: schoolLoading } = useSchoolContext();
   const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   // The royal blue band runs behind the phone's status bar.
   useStatusBarTint("#0A52D4");
@@ -471,7 +471,7 @@ export default function Teachers() {
               <div className="px-3 py-1.5 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 border border-[#0A52D4]/30 text-[11px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF]">
                 {adminLevel === "primary" ? "Primary Campus Staff" : "Secondary Campus Staff"}
               </div>
-            ) : school?.school_type === "nursery_primary_secondary" && (
+            ) : isMultiLevel && (
               <div
                 role="tablist"
                 aria-label="Filter by campus level"
