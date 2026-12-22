@@ -14,6 +14,16 @@
       "type": "string",
       "description": "Term name e.g. First Term"
     },
+    "level": {
+      "type": "string",
+      "enum": [
+        "all",
+        "primary",
+        "secondary"
+      ],
+      "default": "all",
+      "description": "School level scope: all (whole school), primary, or secondary"
+    },
     "name": {
       "type": "string",
       "description": "Version display name e.g. 2025/2026 First Term - Option A"
