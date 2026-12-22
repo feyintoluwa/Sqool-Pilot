@@ -239,6 +239,16 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Forbidden: school staff or admin access required' }, { status: 403 });
     }
 
+    if (user.role !== 'admin') {
+      const gateErr = await requireSchoolFeature(
+        svc,
+        schoolId,
+        'safePickupPass',
+        'School Gate Safe Pickup Pass'
+      );
+      if (gateErr) return gateErr;
+    }
+
     // ── GATE: Lookup student by 6-digit daily code or student_id ─────────────
     if (action === 'lookup_gate') {
       const code = String(body.code || '').replace(/\D+/g, '').trim();
