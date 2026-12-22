@@ -32,6 +32,16 @@
       "default": true,
       "description": "Whether school is open on this date. false for holidays/breaks/closures, true for events/exams/meetings"
     },
+    "target_level": {
+      "type": "string",
+      "enum": [
+        "all",
+        "primary",
+        "secondary"
+      ],
+      "default": "all",
+      "description": "Which campus level this calendar event applies to in multi-level schools"
+    },
     "description": {
       "type": "string"
     },
