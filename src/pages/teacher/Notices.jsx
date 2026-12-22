@@ -18,7 +18,7 @@ const PRIORITY_STYLES = {
 };
 
 export default function TeacherNotices() {
-  const { school } = useSchoolContext();
+  const { school, teacher } = useSchoolContext();
   const { markRead } = useNotifications();
 
   useEffect(() => { markRead("notice"); }, []);
@@ -38,8 +38,14 @@ export default function TeacherNotices() {
     enabled: !!school,
   });
 
-  // Newest first, straight from the read; older pages stay reachable below.
-  const visible = [...(firstPage?.items || []), ...morePages.flatMap((page) => page.items || [])];
+  // Newest first, straight from the read; filter by teacher's campus level in multi-level schools.
+  const rawVisible = [...(firstPage?.items || []), ...morePages.flatMap((page) => page.items || [])];
+  const teacherLevel = teacher?.level;
+  const visible = rawVisible.filter((n) => {
+    if (!n.target_level || n.target_level === "all") return true;
+    if (!teacherLevel || teacherLevel === "both") return true;
+    return n.target_level === teacherLevel;
+  });
   const lastPage = morePages.length > 0 ? morePages[morePages.length - 1] : firstPage;
 
   const loadMore = async () => {
