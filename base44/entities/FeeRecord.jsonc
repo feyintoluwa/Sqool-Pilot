@@ -46,6 +46,15 @@
       "type": "string",
       "description": "Reason for discount or waiver (e.g. Sibling discount, Scholarship, Staff child)"
     },
+    "extra_charge_amount": {
+      "type": "number",
+      "default": 0,
+      "description": "Additional charge or surcharge added to original_amount_due for this student (e.g. Bus, Uniform, Late fee)"
+    },
+    "extra_charge_reason": {
+      "type": "string",
+      "description": "Reason for extra charge added to this student's fee"
+    },
     "amount_paid": {
       "type": "number",
       "default": 0
