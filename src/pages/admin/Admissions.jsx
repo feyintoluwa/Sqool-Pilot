@@ -11,6 +11,7 @@ import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
+import PageFeatureLocked from "@/components/subscription/PageFeatureLocked";
 import {
   Dialog,
   DialogContent,
@@ -75,7 +76,7 @@ function ApplicantAvatar({ photoKey, name }) {
 export default function AdminAdmissions() {
   useStatusBarTint("#0A52D4");
   const { school, loading: schoolLoading } = useSchoolContext();
-  const { userRole } = useSubscription(school?.id);
+  const { subscription, canUse, loading: subLoading, userRole } = useSubscription(school?.id);
   const schoolId = school?.id;
   const qc = useQueryClient();
 
@@ -252,8 +253,20 @@ export default function AdminAdmissions() {
     }
   };
 
-  if (schoolLoading) {
+  if (schoolLoading || subLoading) {
     return <PageSkeleton variant="band" rows={5} label="Loading admissions" />;
+  }
+
+  if (!canUse("publicAdmissions")) {
+    return (
+      <PageFeatureLocked
+        featureKey="publicAdmissions"
+        subscription={subscription}
+        userRole={userRole}
+        title="Public Online Admissions & 1-Click Enroll"
+        description="Publish your school's branded online admission form (/apply/your-school), collect parent applications & documents, and enroll approved students into classes with 1 click."
+      />
+    );
   }
 
   return (
