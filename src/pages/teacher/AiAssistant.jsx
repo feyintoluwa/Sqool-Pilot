@@ -730,7 +730,12 @@ export default function TeacherAiAssistant() {
                     min="1"
                     max="14"
                     value={week}
-                    onChange={(e) => setWeek(Number(e.target.value) || 1)}
+                    onChange={(e) => setWeek(e.target.value === "" ? "" : Number(e.target.value))}
+                    onBlur={(e) => {
+                      const v = Number(e.target.value);
+                      if (!v || v < 1) setWeek(1);
+                      else if (v > 14) setWeek(14);
+                    }}
                     style={FONT_MONO}
                     className={INPUT_CLS}
                   />
@@ -1301,8 +1306,14 @@ export default function TeacherAiAssistant() {
                   type="number"
                   min="3"
                   max={maxAiQuestions}
-                  value={Math.min(questionCount, maxAiQuestions)}
-                  onChange={(e) => setQuestionCount(Math.min(Math.max(Number(e.target.value) || 3, 3), maxAiQuestions))}
+                  value={questionCount === "" ? "" : Math.min(questionCount, maxAiQuestions)}
+                  onChange={(e) =>
+                    setQuestionCount(e.target.value === "" ? "" : Number(e.target.value))
+                  }
+                  onBlur={(e) => {
+                    const v = Number(e.target.value);
+                    setQuestionCount(Math.min(Math.max(v || 3, 3), maxAiQuestions));
+                  }}
                   style={FONT_MONO}
                   className={INPUT_CLS}
                 />
