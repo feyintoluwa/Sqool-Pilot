@@ -16,6 +16,7 @@ import AppLoader from "@/components/shared/AppLoader";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import PullToRefresh from "@/components/shared/PullToRefresh";
+import SchoolLogoMark from "@/components/shared/SchoolLogoMark";
 import SetupWizardTab from "@/components/hr/timetable/SetupWizardTab";
 import TimetableEditorTab from "@/components/hr/timetable/TimetableEditorTab";
 import SubstitutionsTab from "@/components/hr/timetable/SubstitutionsTab";
@@ -28,18 +29,31 @@ import {
 const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
 
-function getSchoolInitials(name = "SP") {
-  const words = String(name).trim().split(/\s+/).filter(Boolean);
-  if (words.length === 0) return "SP";
-  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
-  return (words[0][0] + words[1][0]).toUpperCase();
+function classifyClassLevel(cls) {
+  const raw = String(cls?.level || "").trim().toLowerCase();
+  if (raw === "primary" || raw === "nursery" || raw === "early_years") return "primary";
+  if (raw === "secondary" || raw === "junior_secondary" || raw === "senior_secondary") return "secondary";
+  const name = String(cls?.name || "").trim().toLowerCase();
+  if (/(^|\b)(jss|js|sss|ss|secondary|year\s*(7|8|9|10|11|12)|grade\s*(7|8|9|10|11|12))\b/i.test(name)) {
+    return "secondary";
+  }
+  if (/(^|\b)(nursery|nur|kg|kindergarten|reception|creche|primary|pry|basic|grade\s*[1-6]|year\s*[1-6])\b/i.test(name)) {
+    return "primary";
+  }
+  return "other";
 }
+
+const LEVEL_LABELS = {
+  all: "All Levels",
+  primary: "Primary",
+  secondary: "Secondary",
+};
 
 export default function TimetableManagement() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
-  const { school, schoolLoading } = useSchoolContext();
+  const { school, loading: schoolLoading } = useSchoolContext();
   const { user } = useAuth();
   const { subscription, canUse } = useSubscription(school?.id);
   const [upgradeFeature, setUpgradeFeature] = useState(null);
@@ -50,6 +64,7 @@ export default function TimetableManagement() {
 
   const [activeTab, setActiveTab] = useState("wizard"); // "wizard" | "editor" | "substitutions"
   const [termName, setTermName] = useState("First Term");
+  const [level, setLevel] = useState("all"); // "all" | "primary" | "secondary"
   const [draftConfig, setDraftConfig] = useState(null);
   const [selectedVersionId, setSelectedVersionId] = useState("");
   const [generating, setGenerating] = useState(false);
@@ -59,7 +74,10 @@ export default function TimetableManagement() {
   const { data: classes = [] } = useQuery({
     queryKey: ["tt-classes", school?.id],
     enabled: Boolean(school?.id),
-    queryFn: () => base44.entities.Class.filter({ school_id: school.id }),
+    queryFn: () =>
+      base44.entities.Class.filter({ school_id: school.id }).then((r) =>
+        (Array.isArray(r) ? r : r?.items || []).filter((c) => !c.is_archived)
+      ),
   });
 
   const { data: subjects = [] } = useQuery({
@@ -114,27 +132,66 @@ export default function TimetableManagement() {
     },
   });
 
+  const levelCounts = useMemo(() => {
+    let primary = 0;
+    let secondary = 0;
+    for (const c of classes) {
+      const lv = classifyClassLevel(c);
+      if (lv === "primary") primary += 1;
+      else if (lv === "secondary") secondary += 1;
+    }
+    return { primary, secondary };
+  }, [classes]);
+
+  const levelClasses = useMemo(() => {
+    if (level === "all") return classes;
+    return classes.filter((c) => classifyClassLevel(c) === level);
+  }, [classes, level]);
+
+  const levelClassIdSet = useMemo(() => new Set(levelClasses.map((c) => c.id)), [levelClasses]);
+
+  const levelSubjects = useMemo(() => {
+    if (level === "all") return subjects;
+    return subjects.filter((s) => !s.class_id || levelClassIdSet.has(s.class_id));
+  }, [subjects, level, levelClassIdSet]);
+
   const matchingSavedConfig = useMemo(() => {
+    const yearId = currentYear?.id || "";
+    const normLevel = (c) => c.level || "all";
     return (
-      savedConfigs.find((c) => c.term_name === termName) ||
-      savedConfigs[0] ||
+      savedConfigs.find(
+        (c) =>
+          c.term_name === termName &&
+          normLevel(c) === level &&
+          (!yearId || !c.academic_year_id || c.academic_year_id === yearId)
+      ) ||
       null
     );
-  }, [savedConfigs, termName]);
+  }, [savedConfigs, termName, level, currentYear?.id]);
 
   useEffect(() => {
-    if (!school?.id) return;
+    if (!school?.id || configLoading) return;
     if (matchingSavedConfig) {
       setDraftConfig(matchingSavedConfig);
-    } else if (!draftConfig && !configLoading) {
-      setDraftConfig(buildDefaultTimetableConfig(classes, subjects));
+    } else {
+      const defaults = buildDefaultTimetableConfig(levelClasses, levelSubjects);
+      if (level === "primary") {
+        defaults.period_minutes = 35;
+      }
+      setDraftConfig(defaults);
     }
-  }, [school?.id, matchingSavedConfig?.id, configLoading, classes.length, subjects.length]);
+  }, [school?.id, matchingSavedConfig?.id, configLoading, level, termName, currentYear?.id, levelClasses.length, levelSubjects.length]);
 
-  const termVersions = useMemo(
-    () => versions.filter((v) => !v.term_name || v.term_name === termName),
-    [versions, termName]
-  );
+  const termVersions = useMemo(() => {
+    const yearId = currentYear?.id || "";
+    const normLevel = (v) => v.level || "all";
+    return versions.filter(
+      (v) =>
+        (!v.term_name || v.term_name === termName) &&
+        normLevel(v) === level &&
+        (!yearId || !v.academic_year_id || v.academic_year_id === yearId)
+    );
+  }, [versions, termName, level, currentYear?.id]);
 
   const activeVersion = useMemo(() => {
     if (selectedVersionId) {
@@ -155,6 +212,7 @@ export default function TimetableManagement() {
         school_id: school.id,
         academic_year_id: currentYear?.id || "",
         term_name: termName,
+        level,
       };
       if (matchingSavedConfig?.id) {
         return base44.entities.TimetableConfig.update(matchingSavedConfig.id, payload);
@@ -182,7 +240,7 @@ export default function TimetableManagement() {
 
       const result = await solveTimetableOptions({
         config: draftConfig,
-        classes,
+        classes: levelClasses,
         teachers,
         optionCount: 3,
         onProgress: (p) => setGenProgress(p),
@@ -209,12 +267,14 @@ export default function TimetableManagement() {
     if (!school?.id || !optionsToSave?.length) return;
     try {
       let firstCreatedId = "";
+      const levelTag = level === "all" ? "" : ` (${LEVEL_LABELS[level]})`;
       for (const opt of optionsToSave) {
         const created = await base44.entities.TimetableVersion.create({
           school_id: school.id,
           academic_year_id: currentYear?.id || "",
           term_name: termName,
-          name: `${currentYear?.name ? `${currentYear.name} ` : ""}${termName} — ${opt.label}`,
+          level,
+          name: `${currentYear?.name ? `${currentYear.name} ` : ""}${termName}${levelTag} — ${opt.label}`,
           status: "draft",
           quality_score: opt.quality_score,
           quality_report: opt.quality_report,
@@ -263,7 +323,7 @@ export default function TimetableManagement() {
 
       const res = await solveTimetableOptions({
         config: draftConfig,
-        classes,
+        classes: levelClasses,
         teachers,
         lockedLessons: locked,
         baselineLessons: minimalDisruption ? currentLessons : [],
@@ -360,7 +420,6 @@ export default function TimetableManagement() {
 
   if (schoolLoading || !draftConfig) return <AppLoader />;
 
-  const schoolInitials = getSchoolInitials(school?.name);
   const publishedCount = termVersions.filter((v) => v.status === "published").length;
 
   return (
@@ -371,14 +430,17 @@ export default function TimetableManagement() {
       >
         {/* Royal Blue Administrative Header */}
         <header
-          className="print:hidden bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-5"
-          style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
+          className="print:hidden bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-4 pt-4 lg:pt-5"
         >
-          <div className="flex items-center justify-between gap-3">
+          <div className="hidden lg:flex items-center justify-between gap-3">
             <div className="flex items-center gap-3 min-w-0">
-              <div className="w-9 h-9 bg-white text-[#0A52D4] flex items-center justify-center rounded-none shrink-0">
-                <span className="text-[14px] font-semibold">{schoolInitials}</span>
-              </div>
+              <SchoolLogoMark
+                schoolId={school?.id}
+                schoolName={school?.name || "School"}
+                sizeClass="w-9 h-9"
+                fallbackClassName="bg-white text-[#0A52D4]"
+                textClassName="text-[14px] font-semibold"
+              />
               <div className="flex flex-col min-w-0">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.6px] text-white/80">
                   SCHOOL HR
@@ -403,37 +465,57 @@ export default function TimetableManagement() {
                   </button>
                 )}
               />
-              <button
-                type="button"
-                onClick={() => outletCtx.toggleSidebar?.()}
-                aria-label="Open navigation menu"
-                className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4]"
-              >
-                <Icon name="menu" style={{ fontSize: "20px" }} />
-              </button>
             </div>
           </div>
 
           <div className="flex flex-wrap items-end justify-between gap-3">
             <div>
               <span className="text-[12px] text-white/90">
-                {classes.length} classes · {teachers.length} staff · {termVersions.length} saved{" "}
+                {levelClasses.length} {level === "all" ? "classes" : `${LEVEL_LABELS[level].toLowerCase()} classes`} · {teachers.length} staff · {termVersions.length} saved{" "}
                 {termVersions.length === 1 ? "version" : "versions"}
                 {publishedCount > 0 ? " · 1 published" : ""}
               </span>
               <h1
                 style={FONT_HEADLINE}
-                className="text-[28px] leading-[34px] lg:text-[34px] lg:leading-[40px] font-bold text-white"
+                className="text-[26px] leading-[32px] lg:text-[34px] lg:leading-[40px] font-bold text-white"
               >
                 Timetable Management
               </h1>
             </div>
 
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {/* Per-Level Switcher (Primary / Secondary / All) */}
+              <div className="inline-flex border border-white/40 bg-[#003CA4]">
+                {[
+                  { key: "all", label: `All (${classes.length})` },
+                  { key: "primary", label: `Primary (${levelCounts.primary})` },
+                  { key: "secondary", label: `Secondary (${levelCounts.secondary})` },
+                ].map((lv) => (
+                  <button
+                    key={lv.key}
+                    type="button"
+                    onClick={() => {
+                      setLevel(lv.key);
+                      setSelectedVersionId("");
+                    }}
+                    className={`h-9 px-2.5 text-[11px] font-semibold transition-colors ${
+                      level === lv.key
+                        ? "bg-white text-[#0A52D4]"
+                        : "text-white hover:bg-white/15"
+                    }`}
+                  >
+                    {lv.label}
+                  </button>
+                ))}
+              </div>
+
               <select
                 aria-label="Select term"
                 value={termName}
-                onChange={(e) => setTermName(e.target.value)}
+                onChange={(e) => {
+                  setTermName(e.target.value);
+                  setSelectedVersionId("");
+                }}
                 className="h-9 border border-white/40 bg-[#003CA4] text-white px-3 text-[12px] font-semibold rounded-none"
               >
                 <option value="First Term">First Term</option>
@@ -445,9 +527,9 @@ export default function TimetableManagement() {
                 type="button"
                 onClick={() => setNotifOpen(true)}
                 aria-label="Notifications"
-                className="relative inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4]"
+                className="hidden lg:inline-flex relative items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4]"
               >
-                <Icon name="notifications" style={{ fontSize: "20px" }} />
+                <Icon name="notifications" style={{ fontSize: "19px" }} />
                 {unreadCount > 0 && (
                   <span className="absolute top-1.5 right-1.5 w-2 h-2 bg-amber-300" />
                 )}
@@ -482,12 +564,13 @@ export default function TimetableManagement() {
         <div className="flex-1 lg:px-6 py-4 space-y-4">
           {activeTab === "wizard" && (
             <SetupWizardTab
+              key={`${level}-${termName}-${currentYear?.id || ""}`}
               config={draftConfig}
               onChangeConfig={setDraftConfig}
               onSaveConfig={() => saveConfigMutation.mutate(draftConfig)}
               savingConfig={saveConfigMutation.isPending}
-              classes={classes}
-              subjects={subjects}
+              classes={levelClasses}
+              subjects={levelSubjects}
               teachers={teachers}
               onGenerateOptions={handleGenerateOptions}
               generating={generating}
@@ -497,6 +580,7 @@ export default function TimetableManagement() {
 
           {activeTab === "editor" && (
             <TimetableEditorTab
+              key={`editor-${level}-${termName}`}
               school={school}
               config={draftConfig}
               versions={termVersions}
@@ -507,7 +591,7 @@ export default function TimetableManagement() {
               onDeleteVersion={(ver) => setConfirmDeleteVersion(ver)}
               onResolveWithLocks={handleResolveWithLocks}
               resolving={generating}
-              classes={classes}
+              classes={levelClasses}
               teachers={teachers}
             />
           )}
