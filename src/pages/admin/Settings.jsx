@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link, useOutletContext } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -32,6 +33,7 @@ function getInitials(name, fallback = "AD") {
 
 export default function AdminSettings() {
   const outletCtx = useOutletContext() || {};
+  const qc = useQueryClient();
   const { school, currentYear, loading } = useSchoolContext();
   const { user: authUser } = useAuth();
   const { theme, setTheme } = useTheme();
