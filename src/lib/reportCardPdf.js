@@ -576,7 +576,8 @@ function renderReportCardPage(doc, reportCard, { logoDataUrl = null, sigDataUrl 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(7.8);
   doc.setTextColor(...TEXT_DARK);
-  doc.text("PRINCIPAL'S SIGNATURE", margin + 2.2, y + 3.5);
+  const sigHeading = String(school.signatory_label || "PRINCIPAL'S SIGNATURE").toUpperCase();
+  doc.text(sigHeading, margin + 2.2, y + 3.5);
   doc.text("DATE", margin + sigW + 2.2, y + 3.5);
   y += sigHeadH;
 
