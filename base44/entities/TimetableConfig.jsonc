@@ -14,6 +14,16 @@
       "type": "string",
       "description": "Term label e.g. First Term"
     },
+    "level": {
+      "type": "string",
+      "enum": [
+        "all",
+        "primary",
+        "secondary"
+      ],
+      "default": "all",
+      "description": "School level scope: all (whole school), primary, or secondary"
+    },
     "days": {
       "type": "array",
       "description": "School week days with individual start and closing times (supports shorter Friday)",
