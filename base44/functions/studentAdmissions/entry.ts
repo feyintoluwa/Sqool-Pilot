@@ -6,6 +6,7 @@ import {
 } from '../../shared/r2Storage.ts';
 import {
   recordSchoolStorageDelta,
+  requireSchoolFeature,
   requireSchoolLimit,
   requireSchoolStorageQuota,
 } from '../../shared/subscriptionGates.ts';
@@ -378,6 +379,16 @@ export default async function (req: Request): Promise<Response> {
     const isAllowed = await verifyStudentAdmin(svc, user, schoolId);
     if (!isAllowed) {
       return Response.json({ error: 'Forbidden: student management permission required' }, { status: 403 });
+    }
+
+    if (user.role !== 'admin') {
+      const gateErr = await requireSchoolFeature(
+        svc,
+        schoolId,
+        'publicAdmissions',
+        'Public Online Student Admissions'
+      );
+      if (gateErr) return gateErr;
     }
 
     // ── 4. ADMIN: List all applications ─────────────────────────────────────
