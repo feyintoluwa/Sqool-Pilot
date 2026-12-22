@@ -7,6 +7,7 @@ import { base44 } from "@/api/base44Client";
 import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
 import Icon from "@/components/ui/icon";
 import { useParentContext } from "@/hooks/useParentContext";
+import { getActiveTermValue } from "@/lib/academicTerm";
 import { useNotifications } from "@/hooks/useNotifications";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
@@ -106,7 +107,7 @@ export default function ParentFees() {
   });
 
   const { data: academicYears = [] } = useQuery({
-    queryKey: ["academic_years", schoolId],
+    queryKey: ["academic-years", schoolId],
     queryFn: () =>
       schoolId ? base44.entities.AcademicYear.filter({ school_id: schoolId }).then(toArray) : [],
     enabled: !!schoolId,
@@ -118,12 +119,17 @@ export default function ParentFees() {
     const currentYr = academicYears.find((y) => y.is_current) || academicYears[0];
     if (!currentYr) return;
     setAcademicYearFilter(currentYr.id);
-    const activeTerm = currentYr.terms?.find((t) => t.is_active);
-    const termMap = { "First Term": "term_1", "Second Term": "term_2", "Third Term": "term_3" };
-    setTermFilter(activeTerm ? termMap[activeTerm.name] || "term_1" : "term_1");
+    setTermFilter(getActiveTermValue(currentYr));
   }, [academicYears, academicYearFilter]);
 
-  const { data: feeRecords = [], isLoading: feesLoading } = useQuery({
+  const { data: schoolFees = [] } = useQuery({
+    queryKey: ["parent-school-fees", schoolId],
+    queryFn: () =>
+      schoolId ? base44.entities.Fee.filter({ school_id: schoolId }).then(toArray) : [],
+    enabled: !!schoolId,
+  });
+
+  const { data: rawFeeRecords = [], isLoading: feesLoading } = useQuery({
     queryKey: ["fee_records_parent", activeStudentId, academicYearFilter, termFilter, schoolId],
     queryFn: () =>
       base44.entities.FeeRecord.filter({
@@ -144,6 +150,23 @@ export default function ParentFees() {
       }).then(toArray),
     enabled: !!activeStudentId && !!schoolId,
   });
+
+  // Hide unpaid invoices whose Fee definition was unpublished or deleted (always keep paid records/receipts)
+  const feeRecords = useMemo(() => {
+    if (schoolFees.length === 0) return rawFeeRecords;
+    const feeById = new Map(schoolFees.map((f) => [f.id, f]));
+    const paidRecordIds = new Set(
+      payments
+        .filter((p) => !p.is_voided && p.verification_status !== "rejected")
+        .map((p) => p.fee_record_id)
+    );
+    return rawFeeRecords.filter((r) => {
+      if (Number(r.amount_paid || 0) > 0 || paidRecordIds.has(r.id)) return true;
+      if (!r.fee_id) return true;
+      const parentFee = feeById.get(r.fee_id);
+      return Boolean(parentFee && parentFee.is_published);
+    });
+  }, [rawFeeRecords, schoolFees, payments]);
 
   const totalDue = useMemo(
     () => feeRecords.reduce((s, r) => s + (Number(r.amount_due) || 0), 0),
@@ -596,6 +619,9 @@ export default function ParentFees() {
                               {paid > 0 && balance > 0 ? ` · Paid ${formatNaira(paid)}` : ""}
                               {Number(record.discount_amount) > 0
                                 ? ` · Discount -${formatNaira(record.discount_amount)}`
+                                : ""}
+                              {Number(record.extra_charge_amount) > 0
+                                ? ` · +${formatNaira(record.extra_charge_amount)}${record.extra_charge_reason ? ` (${record.extra_charge_reason})` : " extra"}`
                                 : ""}
                               {hasPending ? " · Pending verification" : ""}
                             </span>
