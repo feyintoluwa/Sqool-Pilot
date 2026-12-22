@@ -74,6 +74,17 @@ export const PLANS = {
       parentPaymentApprovals: false,
       webPushNotifications: false,
       parentInviteCodesAutoMatch: false,
+      whatsappShare: true,
+      smartFeeClearanceGate: false,
+
+      // Admissions, ID cards, CBT, Safe Pickup & Executive Brief
+      publicAdmissions: false,
+      digitalIdCards: false,
+      bulkIdCardsExport: false,
+      aiCbtQuizzes: false,
+      safePickupPass: false,
+      ownerExecutiveBrief: false,
+      ownerExecutiveBriefExtended: false,
 
       // AI Teaching Assistant & credits
       aiUsageDashboard: false,
@@ -152,6 +163,17 @@ export const PLANS = {
       parentPaymentApprovals: true,
       webPushNotifications: true,
       parentInviteCodesAutoMatch: true,
+      whatsappShare: true,
+      smartFeeClearanceGate: true,
+
+      // Admissions, ID cards, CBT, Safe Pickup & Executive Brief
+      publicAdmissions: true,
+      digitalIdCards: true,
+      bulkIdCardsExport: false,
+      aiCbtQuizzes: true,
+      safePickupPass: false,
+      ownerExecutiveBrief: true,
+      ownerExecutiveBriefExtended: false,
 
       // AI Teaching Assistant & credits
       aiUsageDashboard: true,
@@ -229,6 +251,17 @@ export const PLANS = {
       parentPaymentApprovals: true,
       webPushNotifications: true,
       parentInviteCodesAutoMatch: true,
+      whatsappShare: true,
+      smartFeeClearanceGate: true,
+
+      // Admissions, ID cards, CBT, Safe Pickup & Executive Brief
+      publicAdmissions: true,
+      digitalIdCards: true,
+      bulkIdCardsExport: true,
+      aiCbtQuizzes: true,
+      safePickupPass: true,
+      ownerExecutiveBrief: true,
+      ownerExecutiveBriefExtended: true,
 
       // AI Teaching Assistant & credits
       aiUsageDashboard: true,
@@ -297,6 +330,17 @@ export const FEATURE_LABELS = {
   inAppNotifications: "In-App Notifications & Admin Alerts",
   webPushNotifications: "High-Urgency Web Push Notifications",
   parentInviteCodesAutoMatch: "Parent Invite Codes & Auto-Matching",
+  whatsappShare: "1-Tap WhatsApp Report Card & Fee Share",
+  smartFeeClearanceGate: "Smart Fee Clearance Gate for Report Cards",
+
+  // Growth, Campus Security, CBT & Proprietor Tools
+  publicAdmissions: "Public Online Admissions Form & 1-Click Enroll",
+  digitalIdCards: "Digital Student & Staff ID Cards + Live QR Verify",
+  bulkIdCardsExport: "Bulk School-Wide ID Card PDF Sheets",
+  aiCbtQuizzes: "AI-Powered CBT, Online Homework & CA Sync",
+  safePickupPass: "School Gate Safe Pickup Pass & Parent Alerts",
+  ownerExecutiveBrief: "Owner's Weekly Executive Brief (WhatsApp & Email)",
+  ownerExecutiveBriefExtended: "14/30-Day Executive Briefs & Multi-Director Delivery",
 
   // AI Teaching Assistant
   pilotAI: "AI Teaching Assistant (Gemini Flash)",
@@ -319,6 +363,12 @@ export const FEATURE_GROUPS = [
       "studentAttendance",
       "gradesAndReports",
       "schoolCalendar",
+      "publicAdmissions",
+      "digitalIdCards",
+      "bulkIdCardsExport",
+      "safePickupPass",
+      "ownerExecutiveBrief",
+      "ownerExecutiveBriefExtended",
       "autoGraduation",
       "schoolArchiveFull",
       "schoolArchiveBulkExport",
@@ -334,6 +384,7 @@ export const FEATURE_GROUPS = [
       "reportCardCustomization",
       "reportCardPdfExport",
       "reportCardBulkExport",
+      "aiCbtQuizzes",
       "autoTimetable",
       "timetableSubstitutions",
     ],
@@ -361,7 +412,9 @@ export const FEATURE_GROUPS = [
     keys: [
       "feeInstallmentTracking",
       "parentPaymentApprovals",
+      "smartFeeClearanceGate",
       "feePdfExport",
+      "whatsappShare",
       "emailNotifications",
       "inAppNotifications",
       "webPushNotifications",
