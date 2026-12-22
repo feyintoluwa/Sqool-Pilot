@@ -68,7 +68,7 @@ function hasEnteredScore(entry) {
 }
 
 export default function TeacherGrades() {
-  const { school, teacher, loading } = useSchoolContext();
+  const { school, teacher, currentYear, currentTermValue, loading } = useSchoolContext();
   const { canUse } = useSubscription(school?.id);
   const canAutoComments = canUse("automatedTeacherComments");
   const { departments: schoolDepartments } = useSchoolDepartments(school?.id);
@@ -78,6 +78,19 @@ export default function TeacherGrades() {
   const [academicYearId, setAcademicYearId] = useState("");
   const [selectedClass, setSelectedClass] = useState("");
   const [term, setTerm] = useState("term_1");
+  const [termInitialized, setTermInitialized] = useState(false);
+
+  // Sync to school's active academic session & active term on initial load
+  useEffect(() => {
+    if (!currentYear) return;
+    if (!academicYearId && currentYear.id) {
+      setAcademicYearId(currentYear.id);
+    }
+    if (!termInitialized && currentTermValue) {
+      setTerm(currentTermValue);
+      setTermInitialized(true);
+    }
+  }, [currentYear, currentTermValue, academicYearId, termInitialized]);
 
   // Student-mode state
   const [selectedStudentId, setSelectedStudentId] = useState("");
