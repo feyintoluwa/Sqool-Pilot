@@ -34,8 +34,14 @@ export default function ParentTimetable() {
         String(a.created_at || a.created_date || "")
       )
     );
+    if (activeChild?.class_id) {
+      const matchingClassVersion = sorted.find((v) =>
+        (v.lessons || []).some((l) => l.class_id === activeChild.class_id)
+      );
+      if (matchingClassVersion) return matchingClassVersion;
+    }
     return sorted[0] || null;
-  }, [versions]);
+  }, [versions, activeChild?.class_id]);
 
   if (loading || isLoading) return <AppLoader />;
 
