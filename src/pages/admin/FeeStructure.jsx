@@ -68,7 +68,7 @@ const EMPTY_FORM = {
 export default function FeeStructure() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, isMultiLevel, loading: schoolLoading } = useSchoolContext();
   const { user } = useAuth();
   const schoolId = school?.id;
   const qc = useQueryClient();
@@ -935,7 +935,7 @@ export default function FeeStructure() {
                     >
                       All classes
                     </button>
-                    {school?.school_type === "nursery_primary_secondary" && (() => {
+                    {isMultiLevel && (() => {
                       const primaryIds = classes.filter((c) => c.level === "primary").map((c) => c.id);
                       const secondaryIds = classes.filter((c) => c.level === "secondary").map((c) => c.id);
                       const isPrimarySel =
