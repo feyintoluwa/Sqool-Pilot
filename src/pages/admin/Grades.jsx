@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { bulkUpdateGrades } from "@/lib/bulkWrites";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { getActiveTermValue } from "@/lib/academicTerm";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useSchoolDepartments, departmentLabel } from "@/lib/departments";
 import {
@@ -74,6 +75,7 @@ export default function AdminGrades() {
 
   const [academicYearId, setAcademicYearId] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
+  const [termInitialized, setTermInitialized] = useState(false);
   const [selectedClass, setSelectedClass] = useState("all");
   const [selectedSubject, setSelectedSubject] = useState("all");
   const [showConfig, setShowConfig] = useState(false);
@@ -495,13 +497,18 @@ export default function AdminGrades() {
     onError: () => toast.error("Could not update grade lock."),
   });
 
-  // Auto-select current academic year on load
+  // Auto-select current academic year & active term on load
   useEffect(() => {
-    if (!academicYearId && academicYears.length > 0) {
-      const current = academicYears.find((y) => y.is_current) || academicYears[0];
-      if (current?.id) setAcademicYearId(current.id);
+    if (academicYears.length === 0) return;
+    const current = academicYears.find((y) => y.is_current) || academicYears[0];
+    if (!academicYearId && current?.id) {
+      setAcademicYearId(current.id);
     }
-  }, [academicYears, academicYearId]);
+    if (!termInitialized && current) {
+      setTermFilter(getActiveTermValue(current));
+      setTermInitialized(true);
+    }
+  }, [academicYears, academicYearId, termInitialized]);
 
   const studentById = useMemo(
     () => new Map(students.map((s) => [s.id, s])),
