@@ -118,7 +118,24 @@ export default function ParentNotices() {
     enabled: !!schoolId,
   });
 
-  const { data: visibleNotices = [], isLoading: noticesLoading } = useQuery({
+  const { data: schoolClasses = [] } = useQuery({
+    queryKey: ["classes-parent-notices", schoolId],
+    queryFn: () =>
+      schoolId ? base44.entities.Class.filter({ school_id: schoolId }).then(toArray) : [],
+    enabled: !!schoolId,
+  });
+
+  const parentChildLevels = useMemo(() => {
+    const classLevelById = new Map(schoolClasses.map((c) => [c.id, c.level]));
+    const levels = new Set();
+    (linkedStudents || []).forEach((st) => {
+      const lv = classLevelById.get(st.class_id);
+      if (lv === "primary" || lv === "secondary") levels.add(lv);
+    });
+    return levels;
+  }, [schoolClasses, linkedStudents]);
+
+  const { data: rawVisibleNotices = [], isLoading: noticesLoading } = useQuery({
     queryKey: ["notices", schoolId, "parents"],
     queryFn: () =>
       base44.entities.Notice.filter(
@@ -131,6 +148,16 @@ export default function ParentNotices() {
       ).then(toArray),
     enabled: !!schoolId,
   });
+
+  const visibleNotices = useMemo(
+    () =>
+      rawVisibleNotices.filter((n) => {
+        if (!n.target_level || n.target_level === "all") return true;
+        if (parentChildLevels.size === 0) return true;
+        return parentChildLevels.has(n.target_level);
+      }),
+    [rawVisibleNotices, parentChildLevels]
+  );
 
   // Merge Notification alerts + school Notices into one unified timeline
   const unifiedItems = useMemo(() => {
