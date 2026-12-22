@@ -137,7 +137,7 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
   let termCollected = 0;
   let overdueCount = 0;
   for (const r of allFeeRecs) {
-    const due = Math.max(0, (Number(r.amount_due) || 0) - (Number(r.discount_amount) || 0));
+    const due = Math.max(0, Number(r.amount_due) || 0);
     const paid = Number(r.amount_paid) || 0;
     termExpected += due;
     termCollected += Math.min(paid, due);
