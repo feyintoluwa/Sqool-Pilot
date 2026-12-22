@@ -1,5 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
-import { PaymentError, paymentFailure, validateTransaction, paystackApiCall, verifyAndApplyPayment } from "../../shared/subscriptionPayments.ts";
+import { PaymentError, paymentFailure, validateTransaction, paystackApiCall, verifyAndApplyPayment, asItems } from "../../shared/subscriptionPayments.ts";
 
 export default async function(req) {
   try {
@@ -11,7 +11,7 @@ export default async function(req) {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) throw new PaymentError(401, "Sign in to check your payment.");
-    const { items } = await base44.asServiceRole.entities.SubscriptionPayment.filter({ reference }, { limit: 1 });
+    const items = asItems(await base44.asServiceRole.entities.SubscriptionPayment.filter({ reference }));
     const payment = items[0];
     if (!payment) throw new PaymentError(404, "This payment reference was not found. Return to your subscription page.");
     if (payment.customer_email.toLowerCase() !== user.email.toLowerCase()) {
