@@ -78,19 +78,45 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
     enabled: !!child.id && !!schoolId,
   });
 
+  const { data: childClassRows = [] } = useQuery({
+    queryKey: ["child-class-level", child.class_id],
+    queryFn: () =>
+      child.class_id
+        ? base44.entities.Class.filter({ id: child.class_id }).then((r) =>
+            Array.isArray(r) ? r : r?.items || []
+          )
+        : [],
+    enabled: !!child.class_id,
+  });
+  const childLevel = childClassRows[0]?.level || null;
+
   const { data: notices = [] } = useQuery({
-    queryKey: ["notices-parent-dashboard", schoolId],
+    queryKey: ["notices-parent-dashboard", schoolId, childLevel],
     queryFn: () => base44.entities.Notice.filter({ school_id: schoolId }).then((r) =>
-      r.filter((n) => n.target_audience === "all" || n.target_audience === "parents")
+      (Array.isArray(r) ? r : r?.items || [])
+        .filter((n) => {
+          if (n.target_audience !== "all" && n.target_audience !== "parents") return false;
+          if (n.target_level && n.target_level !== "all" && childLevel && n.target_level !== childLevel) {
+            return false;
+          }
+          return true;
+        })
         .sort((a, b) => (b.created_date || "").localeCompare(a.created_date || ""))
     ),
     enabled: !!schoolId,
   });
 
   const { data: events = [] } = useQuery({
-    queryKey: ["calendar-events-parent", schoolId],
+    queryKey: ["calendar-events-parent", schoolId, childLevel],
     queryFn: () => base44.entities.CalendarEvent.filter({ school_id: schoolId }).then((r) =>
-      r.sort((a, b) => (a.date || "").localeCompare(b.date || ""))
+      (Array.isArray(r) ? r : r?.items || [])
+        .filter((e) => {
+          if (e.target_level && e.target_level !== "all" && childLevel && e.target_level !== childLevel) {
+            return false;
+          }
+          return true;
+        })
+        .sort((a, b) => (a.date || "").localeCompare(b.date || ""))
     ),
     enabled: !!schoolId,
   });
