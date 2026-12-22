@@ -179,9 +179,11 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
       )
     : null;
 
-  // 7. Primary vs. Secondary Breakdown (multi-level schools)
+  // 7. Primary vs. Secondary Breakdown (multi-level schools — by school_type OR having both levels)
   let levelBreakdown: any = null;
-  if (school?.school_type === 'nursery_primary_secondary') {
+  const hasPrimaryClasses = activeClasses.some((c: any) => c.level === 'primary');
+  const hasSecondaryClasses = activeClasses.some((c: any) => c.level === 'secondary');
+  if (school?.school_type === 'nursery_primary_secondary' || (hasPrimaryClasses && hasSecondaryClasses)) {
     const classLevelMap = new Map<string, string>(
       activeClasses.map((c: any) => [c.id, c.level === 'secondary' ? 'secondary' : 'primary'])
     );
