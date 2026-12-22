@@ -1,10 +1,11 @@
 import { useState } from "react";
 import { base44 } from "@/api/base44Client";
 import { PLANS } from "@/lib/subscriptionConfig";
+import { buildSubscriptionWhatsAppUrl } from "@/lib/referral";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, CreditCard } from "@/lib/icons";
+import { ArrowLeft, CreditCard, MessageCircle } from "@/lib/icons";
 
-export default function PaystackCheckout({ selectedPlan, billingMode, schoolId, onBack }) {
+export default function PaystackCheckout({ selectedPlan, billingMode, schoolId, schoolName, schoolUsername, onBack }) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const plan = PLANS[selectedPlan];
@@ -30,8 +31,18 @@ export default function PaystackCheckout({ selectedPlan, billingMode, schoolId, 
         <div className="border-y border-border py-4 flex items-center justify-between gap-3"><span className="text-sm">Amount to pay</span><strong className="font-mono text-xl">₦{plan.price[billingMode].toLocaleString("en-NG")}</strong></div>
         <p className="text-sm text-muted-foreground">Complete payment on Paystack. Your plan activates after Paystack confirms payment. This payment does not set up automatic renewal.</p>
         {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
-        <Button onClick={pay} loading={loading} disabled={!schoolId} className="w-full h-11"><CreditCard className="h-4 w-4" />{loading ? "Opening checkout…" : "Pay with Paystack"}</Button>
+        <Button onClick={pay} loading={loading} disabled={!schoolId} className="w-full h-11 rounded-none bg-[#0A52D4] hover:bg-[#0842AE] text-white"><CreditCard className="h-4 w-4" />{loading ? "Opening checkout…" : "Pay with Paystack"}</Button>
         {!schoolId && <p role="alert" className="text-sm text-destructive">The school record is missing. Check your school settings before paying.</p>}
+        <div className="pt-3 border-t border-border text-center">
+          <button
+            type="button"
+            onClick={() => window.open(buildSubscriptionWhatsAppUrl(plan.name, schoolName, schoolUsername), "_blank")}
+            className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+          >
+            <MessageCircle className="h-3.5 w-3.5 text-emerald-600" />
+            Prefer manual bank transfer? Request via WhatsApp
+          </button>
+        </div>
       </div>
     </section>
   );
