@@ -15,7 +15,8 @@
       "type": "string",
       "enum": [
         "basic",
-        "pro"
+        "pro",
+        "max"
       ]
     },
     "billing_mode": {
