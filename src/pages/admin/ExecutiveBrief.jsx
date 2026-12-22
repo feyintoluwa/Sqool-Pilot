@@ -4,6 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import PageFeatureLocked from "@/components/subscription/PageFeatureLocked";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { openWhatsAppShare } from "@/lib/whatsappShare";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
@@ -21,13 +24,17 @@ function formatNaira(amount) {
 export default function ExecutiveBrief() {
   useStatusBarTint("#0A52D4");
   const { context } = useAuthorization();
+  const { subscription, canUse, loading: subLoading, userRole } = useSubscription(context?.school_id);
+  const canUseBrief = canUse("ownerExecutiveBrief");
+  const canUseExtended = canUse("ownerExecutiveBriefExtended");
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
   const [days, setDays] = useState(7);
   const [recipientEmail, setRecipientEmail] = useState(context?.email || "");
   const [sending, setSending] = useState(false);
 
   const { data, isLoading, refetch, isFetching } = useQuery({
     queryKey: ["owner-executive-brief", context?.school_id, days],
-    enabled: !!context?.school_id,
+    enabled: !!context?.school_id && !subLoading && canUseBrief,
     queryFn: async () => {
       const res = await base44.functions.invoke("ownerBrief", {
         action: "generate",
@@ -44,6 +51,14 @@ export default function ExecutiveBrief() {
     const email = (recipientEmail || context?.email || "").trim();
     if (!email || !email.includes("@")) {
       toast.error("Enter a valid email address.");
+      return;
+    }
+    if (
+      !canUseExtended &&
+      context?.email &&
+      email.toLowerCase() !== String(context.email).trim().toLowerCase()
+    ) {
+      setUpgradeFeature("ownerExecutiveBriefExtended");
       return;
     }
     setSending(true);
@@ -79,7 +94,19 @@ export default function ExecutiveBrief() {
     }
   };
 
-  if (isLoading || !data) return <PageSkeleton />;
+  if (subLoading || (canUseBrief && (isLoading || !data))) return <PageSkeleton />;
+
+  if (!canUseBrief) {
+    return (
+      <PageFeatureLocked
+        featureKey="ownerExecutiveBrief"
+        subscription={subscription}
+        userRole={userRole}
+        title="Owner's Weekly Executive Brief"
+        description="Get a weekly proprietor pulse of fee collections, attendance %, class leaderboard, and pending approvals — ready to share on WhatsApp or email."
+      />
+    );
+  }
 
   const {
     period,
@@ -120,7 +147,13 @@ export default function ExecutiveBrief() {
                 <button
                   key={opt.val}
                   type="button"
-                  onClick={() => setDays(opt.val)}
+                  onClick={() => {
+                    if (opt.val > 7 && !canUseExtended) {
+                      setUpgradeFeature("ownerExecutiveBriefExtended");
+                      return;
+                    }
+                    setDays(opt.val);
+                  }}
                   className={`px-3 py-2 text-[12px] font-semibold transition-colors ${
                     days === opt.val
                       ? "bg-white text-[#0A52D4]"
@@ -460,6 +493,13 @@ export default function ExecutiveBrief() {
           </div>
         </div>
       </div>
+      <UpgradeModal
+        open={!!upgradeFeature}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature}
+        currentPlan={subscription?.current_plan || "basic"}
+        userRole={userRole}
+      />
     </div>
   );
 }
