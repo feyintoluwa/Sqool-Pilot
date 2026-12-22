@@ -1095,9 +1095,13 @@ export default function ReportCardSettings() {
               <input
                 type="checkbox"
                 checked={Boolean(form.require_fee_clearance_for_reports)}
-                onChange={(e) =>
-                  setForm({ ...form, require_fee_clearance_for_reports: e.target.checked })
-                }
+                onChange={(e) => {
+                  if (e.target.checked && !canUse("smartFeeClearanceGate")) {
+                    setUpgradeFeature("smartFeeClearanceGate");
+                    return;
+                  }
+                  setForm({ ...form, require_fee_clearance_for_reports: e.target.checked });
+                }}
                 className="w-4 h-4 mt-0.5 rounded-none border-[#737686] text-[#0A52D4] focus:ring-0"
               />
               <div className="flex flex-col min-w-0">
