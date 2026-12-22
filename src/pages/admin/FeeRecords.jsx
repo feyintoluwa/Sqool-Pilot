@@ -49,7 +49,7 @@ const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
 export default function FeeRecords() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
-  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, isMultiLevel, loading: schoolLoading } = useSchoolContext();
   const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { subscription, canUse } = useSubscription(school?.id);
   const [upgradeFeature, setUpgradeFeature] = useState(null);
@@ -842,7 +842,7 @@ export default function FeeRecords() {
                   className={SELECT_LOW_CLS}
                 >
                   <option value="all">All classes</option>
-                  {school?.school_type === "nursery_primary_secondary" && (
+                  {isMultiLevel && (
                     <>
                       <option value="level:primary">All Primary classes</option>
                       <option value="level:secondary">All Secondary classes</option>
