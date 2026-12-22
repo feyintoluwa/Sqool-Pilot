@@ -75,22 +75,41 @@ export function validateTransaction(payment, transaction) {
   const emailOk =
     String(transaction.customer?.email || "").trim().toLowerCase() ===
     String(payment.customer_email || "").trim().toLowerCase();
+
+  // Only enforce metadata fields when Paystack echoed them back (Paystack often adds { referrer } only)
+  const hasAppMeta =
+    metadata &&
+    typeof metadata === "object" &&
+    Boolean(metadata.school_id || metadata.plan_id || metadata.payment_token);
   const metaOk =
-    !metadata ||
-    Object.keys(metadata).length === 0 ||
-    (String(metadata.school_id || "") === String(payment.school_id || "") &&
-      String(metadata.plan_id || "") === String(payment.plan_id || "") &&
-      String(metadata.billing_mode || "") === String(payment.billing_mode || "") &&
-      String(metadata.payment_token || "") === String(payment.payment_token || ""));
+    !hasAppMeta ||
+    ((!metadata.school_id || String(metadata.school_id) === String(payment.school_id || "")) &&
+      (!metadata.plan_id || String(metadata.plan_id) === String(payment.plan_id || "")) &&
+      (!metadata.billing_mode || String(metadata.billing_mode) === String(payment.billing_mode || "")) &&
+      (!metadata.payment_token || String(metadata.payment_token) === String(payment.payment_token || "")));
 
   if (!refOk || !amtOk || !curOk || !emailOk || !metaOk) {
-    console.error("validateTransaction mismatch:", { refOk, amtOk, curOk, emailOk, metaOk });
-    throw new PaymentError(409, "Payment details do not match this subscription. Contact Sqool Pilot support.");
+    const reasons = [
+      !refOk && "reference",
+      !amtOk && `amount (${transaction.amount} vs ${payment.amount_kobo})`,
+      !curOk && `currency (${transaction.currency})`,
+      !emailOk && "email",
+      !metaOk && "metadata",
+    ].filter(Boolean);
+    console.error("validateTransaction mismatch:", reasons.join(", "));
+    throw new PaymentError(
+      409,
+      `Payment details do not match this subscription (${reasons.join(", ")}). Contact Sqool Pilot support.`
+    );
   }
 }
 
 export async function paystackApiCall(base44, method, path, payload) {
-  const secret = process.env.PAYSTACK_SECRET_KEY;
+  const secret = (
+    (typeof Deno !== "undefined" ? Deno.env?.get?.("PAYSTACK_SECRET_KEY") : "") ||
+    (typeof process !== "undefined" ? process.env?.PAYSTACK_SECRET_KEY : "") ||
+    ""
+  ).trim();
   if (secret) {
     const res = await fetch(`https://api.paystack.co${path}`, {
       method,
