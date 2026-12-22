@@ -83,9 +83,18 @@ export default function TeacherAiAssistant() {
   const [limitToday, setLimitToday] = useState(15);
 
   // Shared context inputs
+  const { currentTermValue } = useSchoolContext();
   const [classLevel, setClassLevel] = useState("");
   const [subjectName, setSubjectName] = useState("");
   const [term, setTerm] = useState("term_1");
+  const [termSynced, setTermSynced] = useState(false);
+
+  useEffect(() => {
+    if (!termSynced && currentTermValue) {
+      setTerm(currentTermValue);
+      setTermSynced(true);
+    }
+  }, [currentTermValue, termSynced]);
   const [topic, setTopic] = useState("");
   const [subtopic, setSubtopic] = useState("");
   const [week, setWeek] = useState(1);
