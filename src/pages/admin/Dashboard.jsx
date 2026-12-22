@@ -52,7 +52,7 @@ function hasAssignedTeacher(cls) {
 }
 
 export default function AdminDashboard() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, currentYear, currentTermValue, loading: schoolLoading } = useSchoolContext();
   const { subscription } = useSubscription(school?.id);
   const { context } = useAuthorization();
   const { totalUnread } = useNotifications();
@@ -186,13 +186,17 @@ export default function AdminDashboard() {
     enabled: !!school,
   });
 
-  // Fee records for deadline / overdue priority alerts
+  // Fee records for deadline / overdue priority alerts (scoped to active session & term)
   const { data: feeRecords = [] } = useQuery({
-    queryKey: ["fee-records-dashboard", school?.id],
+    queryKey: ["fee-records-dashboard", school?.id, currentYear?.id, currentTermValue],
     queryFn: () =>
       base44.entities.FeeRecord.filter(
-        { school_id: school.id },
-        { limit: 1000, fields: ["status", "flagged", "fee_name", "due_date"] }
+        {
+          school_id: school.id,
+          ...(currentYear?.id ? { academic_year_id: currentYear.id } : {}),
+          ...(currentTermValue ? { term: currentTermValue } : {}),
+        },
+        { limit: 1000, fields: ["status", "flagged", "fee_name", "due_date", "academic_year_id", "term"] }
       ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
     enabled: !!school,
   });
