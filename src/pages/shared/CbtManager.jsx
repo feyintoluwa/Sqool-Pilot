@@ -684,7 +684,15 @@ export default function CbtManager() {
                     min={0}
                     max={180}
                     value={draft.time_limit_minutes}
-                    onChange={(e) => setDraft({ ...draft, time_limit_minutes: Number(e.target.value) || 0 })}
+                    onChange={(e) =>
+                      setDraft({
+                        ...draft,
+                        time_limit_minutes: e.target.value === "" ? "" : Number(e.target.value),
+                      })
+                    }
+                    onBlur={(e) => {
+                      if (e.target.value === "") setDraft({ ...draft, time_limit_minutes: 0 });
+                    }}
                     className={INPUT_CLS}
                   />
                 </div>
@@ -837,8 +845,15 @@ export default function CbtManager() {
                         type="number"
                         min={1}
                         max={20}
-                        value={q.marks || 1}
-                        onChange={(e) => updateQuestion(idx, { marks: Number(e.target.value) || 1 })}
+                        value={q.marks ?? ""}
+                        onChange={(e) =>
+                          updateQuestion(idx, {
+                            marks: e.target.value === "" ? "" : Number(e.target.value),
+                          })
+                        }
+                        onBlur={(e) => {
+                          if (!Number(e.target.value)) updateQuestion(idx, { marks: 1 });
+                        }}
                         className="w-16 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-2 py-1 text-[13px] text-center rounded-none"
                       />
                       <button
