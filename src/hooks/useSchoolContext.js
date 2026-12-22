@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { deriveTeacherLevel } from "@/lib/teacherGeofence";
+import { resolveActiveTerm } from "@/lib/academicTerm";
 
 /**
  * Resolves the signed-in user's school (and teacher record for hybrid admins).
@@ -141,9 +142,15 @@ export function useSchoolContext() {
     queryFn: () =>
       base44.entities.AcademicYear
         .filter({ school_id: school.id, is_current: true })
-        .then((r) => r[0] || null),
+        .then((r) => {
+          const list = Array.isArray(r) ? r : r?.items || [];
+          return list.find((y) => !y.is_archived) || list[0] || null;
+        }),
     enabled: !!school,
   });
+
+  const currentTerm = currentYear ? resolveActiveTerm(currentYear) : null;
+  const currentTermValue = currentTerm?.value || "term_1";
 
   return {
     school,
@@ -151,6 +158,8 @@ export function useSchoolContext() {
     teacherLevel: data?.teacherLevel || null,
     loading: !!authUser && isLoading,
     currentYear,
+    currentTerm,
+    currentTermValue,
     hasTeacherRole: !!data?.teacher,
   };
 }
