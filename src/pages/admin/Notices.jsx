@@ -30,8 +30,7 @@ export default function AdminNotices() {
     target_audience: "all",
     target_level: "all",
   });
-  const { school } = useSchoolContext();
-  const isMultiLevel = school?.school_type === "nursery_primary_secondary";
+  const { school, isMultiLevel } = useSchoolContext();
   const { user } = useAuth();
   const schoolId = school?.id;
   const qc = useQueryClient();
