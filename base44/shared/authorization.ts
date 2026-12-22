@@ -148,6 +148,7 @@ function buildContext(user, fields) {
     review_reason: fields.review_reason || null,
     teacher_id: fields.teacher_id || null,
     admin_record_id: fields.admin_record_id || null,
+    admin_level: fields.admin_level || 'all',
     has_linked_children: !!fields.has_linked_children,
     needs_onboarding: !!fields.needs_onboarding,
     resolved_at: new Date().toISOString(),
@@ -293,6 +294,7 @@ async function deriveSchoolContext(base44, user) {
       permissions: isOwner ? ['*'] : permissionsFromRecord(adminCandidate?.record || best.record),
       teacher_id: teacherCandidate?.record?.id || null,
       admin_record_id: adminCandidate?.record?.id || null,
+      admin_level: isOwner ? 'all' : (adminCandidate?.record?.level || 'all'),
       has_linked_children: parentLinks.length > 0,
     };
   }
@@ -430,6 +432,7 @@ async function resolvedFromStored(base44, user) {
     role: user.school_role,
     permissions: Array.isArray(user.auth_permissions) ? user.auth_permissions : [],
     teacher_id: user.teacher_id || null,
+    admin_level: user.school_role === 'owner' ? 'all' : (user.admin_level || 'all'),
     has_linked_children: hasLinkedChildren,
     auth_state: 'active',
   });
@@ -544,6 +547,7 @@ export async function resolveAuthorizationContext(base44, user, options = {}) {
       auth_review_reason: '',
       app_role: coarseAppRole(context.role) || '',
       teacher_id: context.teacher_id || '',
+      admin_level: context.admin_level || 'all',
       auth_resolved_at: context.resolved_at,
     }),
   };
