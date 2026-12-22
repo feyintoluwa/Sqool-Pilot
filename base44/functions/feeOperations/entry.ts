@@ -186,7 +186,8 @@ export default async function (req: Request): Promise<Response> {
         );
       }
 
-      const newDue = Math.max(0, baseAmount - discountAmount);
+      const existingExtra = Math.max(0, Number(record.extra_charge_amount || 0));
+      const newDue = Math.max(0, baseAmount - discountAmount + existingExtra);
       const paid = Number(record.amount_paid || 0);
       const newStatus = computeRecordStatus(newDue, paid, record.due_date);
 
@@ -208,6 +209,106 @@ export default async function (req: Request): Promise<Response> {
       }).catch(() => {});
 
       return Response.json({ success: true, record: updated });
+    }
+
+    // ── 2B. Add / Edit Extra Charge for a Specific Student ──────────────────
+    if (action === 'apply_extra_charge') {
+      const feeRecordId = String(body.fee_record_id || '').trim();
+      const extraAmount = Number(body.extra_charge_amount ?? 0);
+      const extraReason = String(body.extra_charge_reason || '').trim().slice(0, 200);
+
+      if (!feeRecordId) {
+        return Response.json({ error: 'fee_record_id is required' }, { status: 400 });
+      }
+      if (Number.isNaN(extraAmount) || extraAmount < 0) {
+        return Response.json({ error: 'Extra charge amount must be 0 or greater' }, { status: 400 });
+      }
+
+      const rows = toArray(await svc.entities.FeeRecord.filter({ id: feeRecordId }));
+      const record = rows[0];
+      if (!record || record.school_id !== schoolId) {
+        return Response.json({ error: 'Fee record not found' }, { status: 404 });
+      }
+
+      const baseAmount =
+        record.original_amount_due != null && Number(record.original_amount_due) > 0
+          ? Number(record.original_amount_due)
+          : Math.max(
+              0,
+              Number(record.amount_due || 0) +
+                Number(record.discount_amount || 0) -
+                Number(record.extra_charge_amount || 0)
+            );
+      const existingDiscount = Math.max(0, Number(record.discount_amount || 0));
+      const newDue = Math.max(0, baseAmount - existingDiscount + extraAmount);
+      const paid = Number(record.amount_paid || 0);
+      const newStatus = computeRecordStatus(newDue, paid, record.due_date);
+
+      const updated = await svc.entities.FeeRecord.update(record.id, {
+        original_amount_due: baseAmount,
+        extra_charge_amount: extraAmount,
+        extra_charge_reason: extraAmount > 0 ? extraReason || 'Additional charge' : '',
+        amount_due: newDue,
+        status: newStatus,
+      });
+
+      await svc.entities.AuditLog.create({
+        school_id: schoolId,
+        actor_email: user.email,
+        action: 'fee_extra_charge_applied',
+        entity_type: 'FeeRecord',
+        entity_id: record.id,
+        details: `Extra charge +₦${extraAmount.toLocaleString('en-NG')} (${extraReason || 'none'}) -> new due ₦${newDue.toLocaleString('en-NG')}`,
+      }).catch(() => {});
+
+      return Response.json({ success: true, record: updated });
+    }
+
+    // ── 2C. Clean Up Unpaid FeeRecords When a Fee Is Unpublished or Deleted ─
+    if (action === 'cleanup_fee_records') {
+      const feeId = String(body.fee_id || '').trim();
+      if (!feeId) {
+        return Response.json({ error: 'fee_id is required' }, { status: 400 });
+      }
+
+      const [records, payments, notifs] = await Promise.all([
+        svc.entities.FeeRecord.filter({ school_id: schoolId, fee_id: feeId }).catch(() => []),
+        svc.entities.FeePayment.filter({ school_id: schoolId }).catch(() => []),
+        svc.entities.Notification.filter({ school_id: schoolId, ref_id: feeId }).catch(() => []),
+      ]);
+
+      const recordList = toArray(records);
+      const activePaymentRecordIds = new Set(
+        toArray(payments)
+          .filter((p: any) => !p.is_voided && p.verification_status !== 'rejected')
+          .map((p: any) => p.fee_record_id)
+          .filter(Boolean)
+      );
+
+      let removedUnpaid = 0;
+      let keptPaid = 0;
+
+      for (const r of recordList) {
+        const hasPaid = Number(r.amount_paid || 0) > 0 || activePaymentRecordIds.has(r.id);
+        if (hasPaid) {
+          keptPaid += 1;
+        } else {
+          await svc.entities.FeeRecord.delete(r.id).catch(() => {});
+          removedUnpaid += 1;
+        }
+      }
+
+      for (const n of toArray(notifs)) {
+        if (!n.is_read) {
+          await svc.entities.Notification.delete(n.id).catch(() => {});
+        }
+      }
+
+      return Response.json({
+        success: true,
+        removed_unpaid: removedUnpaid,
+        kept_paid: keptPaid,
+      });
     }
 
     // ── 3. Void / Reverse a Recorded Payment ────────────────────────────────
