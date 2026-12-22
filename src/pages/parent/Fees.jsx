@@ -122,7 +122,7 @@ export default function ParentFees() {
     setTermFilter(getActiveTermValue(currentYr));
   }, [academicYears, academicYearFilter]);
 
-  const { data: schoolFees = [] } = useQuery({
+  const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
     queryKey: ["parent-school-fees", schoolId],
     queryFn: () =>
       schoolId ? base44.entities.Fee.filter({ school_id: schoolId }).then(toArray) : [],
@@ -153,7 +153,7 @@ export default function ParentFees() {
 
   // Hide unpaid invoices whose Fee definition was unpublished or deleted (always keep paid records/receipts)
   const feeRecords = useMemo(() => {
-    if (schoolFees.length === 0) return rawFeeRecords;
+    if (!schoolFeesFetched) return rawFeeRecords;
     const feeById = new Map(schoolFees.map((f) => [f.id, f]));
     const paidRecordIds = new Set(
       payments
@@ -166,7 +166,7 @@ export default function ParentFees() {
       const parentFee = feeById.get(r.fee_id);
       return Boolean(parentFee && parentFee.is_published);
     });
-  }, [rawFeeRecords, schoolFees, payments]);
+  }, [rawFeeRecords, schoolFees, schoolFeesFetched, payments]);
 
   const totalDue = useMemo(
     () => feeRecords.reduce((s, r) => s + (Number(r.amount_due) || 0), 0),
