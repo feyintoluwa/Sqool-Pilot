@@ -191,7 +191,21 @@
     },
     "principal_signature_url": {
       "type": "string",
-      "description": "URL of the principal's signature image for report cards"
+      "description": "URL of the principal's signature image for report cards (used for Secondary or all levels when no separate Primary signature is set)"
+    },
+    "primary_signature_url": {
+      "type": "string",
+      "description": "Optional URL of the Primary Head Teacher's signature image for Primary report cards in multi-level schools"
+    },
+    "primary_signatory_title": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "Signatory title printed on Primary report cards (default: Head Teacher)"
+    },
+    "secondary_signatory_title": {
+      "type": "string",
+      "maxLength": 80,
+      "description": "Signatory title printed on Secondary report cards (default: Principal)"
     },
     "report_school_name": {
       "type": "string",
@@ -264,6 +278,16 @@
       "type": "string",
       "maxLength": 120,
       "description": "Next term resumption date printed in the report card comments section"
+    },
+    "primary_next_term_resumption_date": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Optional Primary-specific next term resumption date override for multi-level schools"
+    },
+    "secondary_next_term_resumption_date": {
+      "type": "string",
+      "maxLength": 120,
+      "description": "Optional Secondary-specific next term resumption date override for multi-level schools"
     },
     "report_session_override": {
       "type": "string",
