@@ -165,7 +165,8 @@ function SummaryCell({
 }
 
 export default function AdminTeacherAttendance() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { calendarData } = useSchoolCalendar();
   const { totalUnread } = useNotifications();
   const outletCtx = useOutletContext() || {};
@@ -376,17 +377,19 @@ export default function AdminTeacherAttendance() {
   const isMultiCampusSchool =
     school?.school_type !== "nursery_primary" && school?.school_type !== "secondary";
 
+  const effectiveCampusFilter = isScopedAdmin ? adminLevel : campusFilter;
+
   const shownDaily = useMemo(
     () =>
       dailyRows.filter((r) => {
         if (statusTab !== "all" && r.tab !== statusTab) return false;
-        if (campusFilter !== "all") {
+        if (effectiveCampusFilter !== "all") {
           const lv = r.teacher?.level || "";
-          if (lv !== campusFilter && lv !== "both") return false;
+          if (lv !== effectiveCampusFilter && lv !== "both") return false;
         }
         return true;
       }),
-    [dailyRows, statusTab, campusFilter]
+    [dailyRows, statusTab, effectiveCampusFilter]
   );
 
   // Department / subject / campus unit coverage for the selected day
@@ -678,7 +681,11 @@ export default function AdminTeacherAttendance() {
               })}
             </div>
 
-            {isMultiCampusSchool && mode === "daily" && (
+            {isScopedAdmin && mode === "daily" ? (
+              <div className="px-3 py-1.5 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 border border-[#0A52D4]/30 text-[11px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF]">
+                {adminLevel === "primary" ? "Primary Campus Attendance" : "Secondary Campus Attendance"}
+              </div>
+            ) : isMultiCampusSchool && mode === "daily" && (
               <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
                   CAMPUS FILTER
