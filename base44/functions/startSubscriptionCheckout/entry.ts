@@ -4,9 +4,21 @@ import { PaymentError, paymentFailure, requireSchoolBillingAccess, findSchoolSub
 export default async function(req) {
   try {
     if (req.method !== "POST") return Response.json({ error: "Use checkout to start a payment." }, { status: 405 });
-    const { school_id, plan_id, billing_mode } = await req.json();
+    const { school_id, plan_id, billing_mode, callback_origin } = await req.json();
     if (!Object.hasOwn(subscriptionPrices, plan_id) || !Object.hasOwn(subscriptionPrices[plan_id], billing_mode)) {
       throw new PaymentError(400, "Choose a valid plan and billing period.");
+    }
+    let callbackBase = "https://sqoolpilot.com";
+    const candidateOrigin = String(callback_origin || req.headers.get("origin") || "").trim();
+    if (candidateOrigin) {
+      try {
+        const parsed = new URL(candidateOrigin);
+        if (parsed.protocol === "https:" || parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1") {
+          callbackBase = parsed.origin;
+        }
+      } catch {
+        // fall back to default
+      }
     }
     const base44 = createClientFromRequest(req);
     const user = await requireSchoolBillingAccess(base44, school_id);
@@ -23,7 +35,7 @@ export default async function(req) {
       amount: String(amount),
       currency: "NGN",
       reference,
-      callback_url: "https://sqoolpilot.com/payment/callback",
+      callback_url: `${callbackBase}/payment/callback`,
       metadata: JSON.stringify({ school_id, plan_id, billing_mode, payment_token: paymentToken })
     });
     if (!result.success || result.data?.status !== true) {
