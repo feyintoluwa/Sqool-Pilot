@@ -388,6 +388,65 @@ export default function ExecutiveBrief() {
           </div>
         </div>
 
+        {/* Row 2B: Primary vs. Secondary Campus Breakdown (Multi-level schools) */}
+        {brief?.level_breakdown && (
+          <div className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-5 space-y-3">
+            <h2 style={FONT_HEADLINE} className="text-[16px] font-bold text-[#191B23] dark:text-[#E1E2ED]">
+              Primary vs. Secondary Campus Breakdown
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+              {[
+                { key: "primary", label: "Primary Campus", icon: "school" },
+                { key: "secondary", label: "Secondary Campus", icon: "workspace_premium" },
+              ].map((lv) => {
+                const stats = brief.level_breakdown[lv.key] || {};
+                return (
+                  <div
+                    key={lv.key}
+                    className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-[13px] font-bold text-[#0A52D4] dark:text-[#B4C5FF]">
+                        <Icon name={lv.icon} style={{ fontSize: "17px" }} />
+                        {lv.label}
+                      </span>
+                      <span style={FONT_MONO} className="text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                        {stats.classes || 0} classes · {stats.students || 0} students
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2 pt-1">
+                      <div className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7]/70 dark:border-[#434654] p-2.5">
+                        <div className="text-[10px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                          Attendance
+                        </div>
+                        <div style={FONT_MONO} className="text-[14px] font-bold text-[#191B23] dark:text-[#E1E2ED] mt-0.5">
+                          {stats.attendance_pct != null ? `${stats.attendance_pct}%` : "—"}
+                        </div>
+                      </div>
+                      <div className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7]/70 dark:border-[#434654] p-2.5">
+                        <div className="text-[10px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                          Collected
+                        </div>
+                        <div style={FONT_MONO} className="text-[13px] font-bold text-emerald-700 dark:text-emerald-400 mt-0.5 truncate">
+                          {formatNaira(stats.term_collected || 0)}
+                        </div>
+                      </div>
+                      <div className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7]/70 dark:border-[#434654] p-2.5">
+                        <div className="text-[10px] uppercase font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                          Fee Rate
+                        </div>
+                        <div style={FONT_MONO} className="text-[14px] font-bold text-[#0A52D4] dark:text-[#B4C5FF] mt-0.5">
+                          {stats.collection_rate_pct != null ? `${stats.collection_rate_pct}%` : "—"}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Row 3: Class Attendance Leaderboard + Population/CBT/AI */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <div className="bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] p-5 space-y-4">
