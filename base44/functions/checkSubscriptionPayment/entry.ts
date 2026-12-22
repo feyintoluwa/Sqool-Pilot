@@ -1,5 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.52";
-import { PaymentError, paymentFailure, validateTransaction } from "../../shared/subscriptionPayments.ts";
+import { PaymentError, paymentFailure, validateTransaction, paystackApiCall, verifyAndApplyPayment } from "../../shared/subscriptionPayments.ts";
 
 export default async function(req) {
   try {
@@ -18,30 +18,42 @@ export default async function(req) {
       throw new PaymentError(403, "This payment belongs to a different account.");
     }
 
+    const planMeta = {
+      plan_id: payment.plan_id || "",
+      billing_mode: payment.billing_mode || "monthly",
+      amount_kobo: payment.amount_kobo || 0,
+    };
+
     // If the webhook already processed this payment, report the final state.
     if (payment.status === "paid") {
-      return Response.json({ success: true, status: "success", webhook_processed: true });
+      return Response.json({ success: true, status: "success", webhook_processed: true, ...planMeta });
     }
     if (payment.status === "test_paid") {
-      return Response.json({ success: false, status: "test", test_payment: true, webhook_processed: false });
+      return Response.json({ success: false, status: "test", test_payment: true, webhook_processed: false, ...planMeta });
     }
 
-    // Verify with Paystack (read-only — the webhook activates the subscription, not this call).
-    const result = await base44.asServiceRole.integrations.custom.call("sqool-pilot", "get:/transaction/verify/{reference}", { pathParams: { reference: payment.reference } });
+    // Verify with Paystack using direct PAYSTACK_SECRET_KEY (or fallback integration).
+    const result = await paystackApiCall(base44, "GET", `/transaction/verify/${encodeURIComponent(payment.reference)}`);
     if (!result.success || result.data?.status !== true) {
       throw new PaymentError(502, "Paystack could not verify the payment. Try again shortly.");
     }
     const transaction = result.data.data;
     if (transaction.status !== "success") {
-      return Response.json({ success: false, status: "pending", webhook_processed: false });
+      return Response.json({ success: false, status: "pending", webhook_processed: false, ...planMeta });
     }
     validateTransaction(payment, transaction);
     if (transaction.domain === "test") {
-      return Response.json({ success: false, status: "test", test_payment: true, webhook_processed: false });
+      return Response.json({ success: false, status: "test", test_payment: true, webhook_processed: false, ...planMeta });
     }
     if (transaction.domain !== "live") throw new PaymentError(409, "Paystack did not confirm a live payment.");
-    // Paystack confirmed the payment; the webhook will activate the subscription.
-    return Response.json({ success: true, status: "success", webhook_processed: false });
+    // Apply live payment immediately so the user doesn't have to wait on webhook latency.
+    const applied = await verifyAndApplyPayment(base44, payment).catch(() => null);
+    return Response.json({
+      success: true,
+      status: "success",
+      webhook_processed: Boolean(applied?.success),
+      ...planMeta,
+    });
   } catch (error) {
     return paymentFailure(error);
   }
