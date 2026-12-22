@@ -243,7 +243,26 @@ export default function AdminSettings() {
               <div className="grid grid-cols-2 gap-2.5">
                 <div className="flex flex-col gap-1">
                   <span className={FIELD_LABEL}>SCHOOL TYPE</span>
-                  <div className={FIELD_VALUE}>{schoolTypeLabel}</div>
+                  <select
+                    aria-label="School type"
+                    value={school.school_type || "nursery_primary_secondary"}
+                    onChange={async (e) => {
+                      const nextType = e.target.value;
+                      try {
+                        await base44.entities.School.update(school.id, { school_type: nextType });
+                        qc.invalidateQueries({ queryKey: ["school-context"] });
+                        qc.invalidateQueries({ queryKey: ["school"] });
+                        toast.success(`School type updated to ${SCHOOL_TYPE_LABELS[nextType] || nextType}`);
+                      } catch (err) {
+                        toast.error(err?.message || "Could not update school type.");
+                      }
+                    }}
+                    className="min-h-[40px] border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-2.5 py-2 text-[13px] font-medium text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                  >
+                    <option value="nursery_primary">Nursery &amp; Primary</option>
+                    <option value="secondary">Secondary</option>
+                    <option value="nursery_primary_secondary">Nursery, Primary &amp; Secondary</option>
+                  </select>
                 </div>
                 <div className="flex flex-col gap-1">
                   <span className={FIELD_LABEL}>ACTIVE SESSION</span>
