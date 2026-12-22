@@ -592,13 +592,44 @@ Deno.serve(async (req) => {
         resolved.departmentCode.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
     }
 
+    const classLevel: "primary" | "secondary" =
+      cls?.level === "secondary"
+        ? "secondary"
+        : cls?.level === "primary"
+          ? "primary"
+          : school.school_type === "secondary"
+            ? "secondary"
+            : "primary";
+
+    const rawSigForLevel =
+      classLevel === "primary"
+        ? school.primary_signature_url || school.principal_signature_url || null
+        : school.principal_signature_url || null;
+
+    const signatoryTitle =
+      classLevel === "primary"
+        ? (school.primary_signatory_title || "").trim() ||
+          (school.school_type === "nursery_primary_secondary" ? "Head Teacher" : "Principal")
+        : (school.secondary_signatory_title || "").trim() || "Principal";
+
+    const signatoryLabel = signatoryTitle.toLowerCase().includes("signature")
+      ? signatoryTitle.toUpperCase()
+      : `${signatoryTitle.toUpperCase()}'S SIGNATURE`;
+
+    const levelResumptionDate =
+      classLevel === "primary"
+        ? (school.primary_next_term_resumption_date || "").trim() ||
+          (school.next_term_resumption_date || "").trim()
+        : (school.secondary_next_term_resumption_date || "").trim() ||
+          (school.next_term_resumption_date || "").trim();
+
     const [resolvedLogoUrl, resolvedSigUrl] = await Promise.all([
       school.logo_url && isR2Key(school.logo_url)
         ? getObjectDataUrl(school.logo_url, 8 * 1024 * 1024).catch(() => null)
         : Promise.resolve(school.logo_url || null),
-      school.principal_signature_url && isR2Key(school.principal_signature_url)
-        ? getObjectDataUrl(school.principal_signature_url, 8 * 1024 * 1024).catch(() => null)
-        : Promise.resolve(school.principal_signature_url || null),
+      rawSigForLevel && isR2Key(rawSigForLevel)
+        ? getObjectDataUrl(rawSigForLevel, 8 * 1024 * 1024).catch(() => null)
+        : Promise.resolve(rawSigForLevel || null),
     ]);
 
     const reportCard = {
@@ -611,6 +642,7 @@ Deno.serve(async (req) => {
         age: computeAge(student.date_of_birth, student.age),
         date_of_birth: student.date_of_birth || null,
         class_name: cls?.name || "—",
+        class_level: classLevel,
         department: departmentDisplay || null,
         parent_phone: student.parent_phone || "",
       },
@@ -622,7 +654,9 @@ Deno.serve(async (req) => {
         motto: (school.motto || "").trim(),
         logo_url: resolvedLogoUrl,
         principal_signature_url: resolvedSigUrl,
-        next_term_resumption_date: (school.next_term_resumption_date || "").trim(),
+        signatory_title: signatoryTitle,
+        signatory_label: signatoryLabel,
+        next_term_resumption_date: levelResumptionDate,
         issue_date: issueDate,
       },
       session: sessionName,
@@ -647,7 +681,7 @@ Deno.serve(async (req) => {
       comments: {
         class_teacher_comment: classTeacherComment,
         class_teacher_signature_date: classTeacherSign,
-        next_term_resumption_date: (school.next_term_resumption_date || "").trim(),
+        next_term_resumption_date: levelResumptionDate,
         principal_remark: principalRemark,
         issue_date: issueDate,
       },
