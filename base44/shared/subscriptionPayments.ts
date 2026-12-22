@@ -67,8 +67,32 @@ export function validateTransaction(payment, transaction) {
   }
 }
 
+export async function paystackApiCall(base44, method, path, payload) {
+  const secret = process.env.PAYSTACK_SECRET_KEY;
+  if (secret) {
+    const res = await fetch(`https://api.paystack.co${path}`, {
+      method,
+      headers: {
+        Authorization: `Bearer ${secret}`,
+        "Content-Type": "application/json",
+      },
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    });
+    const data = await res.json().catch(() => null);
+    return { success: res.ok, status_code: res.status, data };
+  }
+  // Fallback to Base44 custom integration if PAYSTACK_SECRET_KEY is not set
+  if (method === "POST") {
+    return base44.asServiceRole.integrations.custom.call("sqool-pilot", `post:${path}`, { payload });
+  }
+  const ref = path.replace("/transaction/verify/", "");
+  return base44.asServiceRole.integrations.custom.call("sqool-pilot", "get:/transaction/verify/{reference}", {
+    pathParams: { reference: ref },
+  });
+}
+
 export async function verifyAndApplyPayment(base44, payment) {
-  const result = await base44.asServiceRole.integrations.custom.call("sqool-pilot", "get:/transaction/verify/{reference}", { pathParams: { reference: payment.reference } });
+  const result = await paystackApiCall(base44, "GET", `/transaction/verify/${encodeURIComponent(payment.reference)}`);
   if (!result.success || result.data?.status !== true) throw new PaymentError(502, "Paystack could not verify payment. Check the Paystack connection and try again.");
   const transaction = result.data.data;
   if (transaction.status !== "success") return { success: false, payment_status: "pending" };
