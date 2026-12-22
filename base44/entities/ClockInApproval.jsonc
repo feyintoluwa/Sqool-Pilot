@@ -10,6 +10,15 @@
       "type": "string",
       "description": "Cached teacher name for display"
     },
+    "teacher_level": {
+      "type": "string",
+      "enum": [
+        "primary",
+        "secondary",
+        "both"
+      ],
+      "description": "Campus level of the teacher at the time of clock-in request"
+    },
     "school_id": {
       "type": "string",
       "description": "ID of the school"
