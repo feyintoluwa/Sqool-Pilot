@@ -85,6 +85,11 @@ export default function FeeRecords() {
   const [discountReason, setDiscountReason] = useState("");
   const [savingDiscount, setSavingDiscount] = useState(false);
 
+  const [extraChargeDialog, setExtraChargeDialog] = useState(null);
+  const [extraChargeAmount, setExtraChargeAmount] = useState("");
+  const [extraChargeReason, setExtraChargeReason] = useState("");
+  const [savingExtraCharge, setSavingExtraCharge] = useState(false);
+
   const [historyDialog, setHistoryDialog] = useState(null);
   const [voidTarget, setVoidTarget] = useState(null);
   const [voidReason, setVoidReason] = useState("");
@@ -525,6 +530,45 @@ export default function FeeRecords() {
       toast.error(e?.message || "Could not apply discount.");
     } finally {
       setSavingDiscount(false);
+    }
+  };
+
+  const openExtraChargeDialog = (record) => {
+    setExtraChargeDialog(record);
+    setExtraChargeAmount(String(record.extra_charge_amount || ""));
+    setExtraChargeReason(record.extra_charge_reason || "");
+  };
+
+  const handleSaveExtraCharge = async () => {
+    if (!extraChargeDialog || !schoolId) return;
+    const amt = parseFloat(String(extraChargeAmount || "0").replace(/,/g, ""));
+    if (Number.isNaN(amt) || amt < 0) {
+      toast.error("Enter a valid extra charge amount (0 or more).");
+      return;
+    }
+    setSavingExtraCharge(true);
+    try {
+      const res = await base44.functions.invoke("feeOperations", {
+        action: "apply_extra_charge",
+        school_id: schoolId,
+        fee_record_id: extraChargeDialog.id,
+        extra_charge_amount: amt,
+        extra_charge_reason: extraChargeReason.trim(),
+      });
+      if (res?.data?.error) throw new Error(res.data.error);
+      toast.success(
+        amt > 0
+          ? `Extra charge of +₦${amt.toLocaleString("en-NG")} added`
+          : "Extra charge removed"
+      );
+      setExtraChargeDialog(null);
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+    } catch (e) {
+      toast.error(e?.response?.data?.error || e?.message || "Could not apply extra charge.");
+    } finally {
+      setSavingExtraCharge(false);
     }
   };
 
@@ -1081,14 +1125,21 @@ export default function FeeRecords() {
                           </div>
                         </div>
 
-                        {/* Discount / Reminder chips */}
-                        {(Number(r.discount_amount) > 0 || r.reminder_sent) && (
+                        {/* Discount / Extra Charge / Reminder chips */}
+                        {(Number(r.discount_amount) > 0 || Number(r.extra_charge_amount) > 0 || r.reminder_sent) && (
                           <div className="flex items-center flex-wrap gap-1.5">
                             {Number(r.discount_amount) > 0 && (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-[#0A52D4]/30 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 text-[10.5px] font-semibold text-[#0A52D4] dark:text-[#93B4FF]">
                                 <Icon name="sell" style={{ fontSize: "12px" }} />
                                 -₦{Number(r.discount_amount).toLocaleString("en-NG")}
                                 {r.discount_reason ? ` · ${r.discount_reason}` : ""}
+                              </span>
+                            )}
+                            {Number(r.extra_charge_amount) > 0 && (
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 border border-amber-500/40 bg-amber-50 dark:bg-amber-950/30 text-[10.5px] font-semibold text-amber-800 dark:text-amber-300">
+                                <Icon name="add_circle" style={{ fontSize: "12px" }} />
+                                +₦{Number(r.extra_charge_amount).toLocaleString("en-NG")}
+                                {r.extra_charge_reason ? ` · ${r.extra_charge_reason}` : ""}
                               </span>
                             )}
                             {r.reminder_sent && bal > 0 && (
@@ -1122,6 +1173,16 @@ export default function FeeRecords() {
                             >
                               <Icon name="sell" style={{ fontSize: "13px" }} />
                               <span>{Number(r.discount_amount) > 0 ? "Edit discount" : "Discount"}</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openExtraChargeDialog(r)}
+                              className="inline-flex items-center gap-1 px-2 py-1 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] hover:border-amber-600 hover:text-amber-700 dark:hover:text-amber-300 rounded-none"
+                            >
+                              <Icon name="add_circle" style={{ fontSize: "13px" }} />
+                              <span>
+                                {Number(r.extra_charge_amount) > 0 ? "Edit charge" : "+ Extra charge"}
+                              </span>
                             </button>
                             {bal > 0 && (
                               <>
@@ -1547,6 +1608,103 @@ export default function FeeRecords() {
               className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#0844B3] disabled:opacity-60"
             >
               {savingDiscount ? "Saving…" : "Apply Discount"}
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Add / Edit Extra Charge Dialog */}
+      <Dialog
+        open={!!extraChargeDialog}
+        onOpenChange={(o) => {
+          if (!o) setExtraChargeDialog(null);
+        }}
+      >
+        <DialogContent className="max-w-md rounded-none border-[#C3C6D7] dark:border-[#434654]">
+          <DialogHeader>
+            <DialogTitle style={FONT_HEADLINE} className="text-[18px]">
+              Add Extra Charge to Student Fee
+            </DialogTitle>
+          </DialogHeader>
+          {extraChargeDialog && (() => {
+            const baseAmt =
+              Number(extraChargeDialog.original_amount_due || 0) > 0
+                ? Number(extraChargeDialog.original_amount_due)
+                : Math.max(
+                    0,
+                    Number(extraChargeDialog.amount_due || 0) +
+                      Number(extraChargeDialog.discount_amount || 0) -
+                      Number(extraChargeDialog.extra_charge_amount || 0)
+                  );
+            const discAmt = Number(extraChargeDialog.discount_amount || 0);
+            const previewExtra = Math.max(
+              0,
+              parseFloat(String(extraChargeAmount || "0").replace(/,/g, "")) || 0
+            );
+            const previewNet = Math.max(0, baseAmt - discAmt + previewExtra);
+            return (
+              <div className="space-y-3 py-1">
+                <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3 text-[12.5px] space-y-1">
+                  <p className="font-semibold">
+                    {studentMap[extraChargeDialog.student_id]?.full_name || "Student"}
+                  </p>
+                  <p className="text-[#434654] dark:text-[#C3C6D7]">
+                    {extraChargeDialog.fee_name} · Base fee:{" "}
+                    <span style={FONT_MONO} className="font-semibold text-[#191B23] dark:text-white">
+                      ₦{baseAmt.toLocaleString("en-NG")}
+                    </span>
+                    {discAmt > 0 && (
+                      <span className="ml-1.5 text-[#0A52D4] dark:text-[#93B4FF]">
+                        (-₦{discAmt.toLocaleString("en-NG")} discount)
+                      </span>
+                    )}
+                  </p>
+                  <p className="text-[#191B23] dark:text-[#E1E2ED] font-semibold pt-1 border-t border-[#C3C6D7]/70 dark:border-[#434654]">
+                    New total payable:{" "}
+                    <span style={FONT_MONO} className="text-[#0A52D4] dark:text-[#B4C5FF]">
+                      ₦{previewNet.toLocaleString("en-NG")}
+                    </span>
+                  </p>
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className={LABEL_CLS}>EXTRA AMOUNT TO ADD (₦)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={extraChargeAmount}
+                    onChange={(e) => setExtraChargeAmount(e.target.value)}
+                    placeholder="e.g. 5000 (enter 0 to remove)"
+                    className={INPUT_CLS}
+                  />
+                </div>
+                <div className="flex flex-col gap-1">
+                  <label className={LABEL_CLS}>REASON</label>
+                  <input
+                    type="text"
+                    value={extraChargeReason}
+                    onChange={(e) => setExtraChargeReason(e.target.value)}
+                    placeholder="e.g. School bus, Late registration, Extra uniform, Excursion"
+                    className={INPUT_CLS}
+                  />
+                </div>
+              </div>
+            );
+          })()}
+          <DialogFooter className="gap-2">
+            <button
+              type="button"
+              onClick={() => setExtraChargeDialog(null)}
+              className="px-3.5 py-2 border border-[#C3C6D7] dark:border-[#434654] text-[13px] font-semibold rounded-none"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={savingExtraCharge}
+              onClick={handleSaveExtraCharge}
+              className="px-4 py-2 bg-[#0A52D4] text-white text-[13px] font-semibold rounded-none hover:bg-[#0844B3] disabled:opacity-60"
+            >
+              {savingExtraCharge ? "Saving…" : "Apply Extra Charge"}
             </button>
           </DialogFooter>
         </DialogContent>
