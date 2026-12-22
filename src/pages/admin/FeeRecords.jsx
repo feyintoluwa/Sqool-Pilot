@@ -8,6 +8,7 @@ import { uploadSchoolFileToR2, useR2Url } from "@/lib/r2Client";
 import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
 import { buildFeeReminderWhatsAppText, openWhatsAppShare } from "@/lib/whatsappShare";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { getActiveTermValue } from "@/lib/academicTerm";
 import { useSubscription } from "@/hooks/useSubscription";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
@@ -60,6 +61,7 @@ export default function FeeRecords() {
   const [activeTab, setActiveTab] = useState("records"); // "records" | "approvals" | "report"
   const [academicYearFilter, setAcademicYearFilter] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
+  const [termInitialized, setTermInitialized] = useState(false);
   const [classFilter, setClassFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -162,7 +164,7 @@ export default function FeeRecords() {
   });
 
   const { data: academicYears = [] } = useQuery({
-    queryKey: ["academic_years", schoolId],
+    queryKey: ["academic-years", schoolId],
     queryFn: () =>
       base44.entities.AcademicYear.filter({ school_id: schoolId })
         .then(toArray)
@@ -203,12 +205,18 @@ export default function FeeRecords() {
     [payments]
   );
 
-  // Auto-select current academic year on first load
+  // Auto-select current academic year & active term on first load
   useEffect(() => {
-    if (academicYearFilter || academicYears.length === 0) return;
+    if (academicYears.length === 0) return;
     const yr = currentYear || academicYears[0];
-    if (yr) setAcademicYearFilter(yr.id);
-  }, [academicYears, currentYear, academicYearFilter]);
+    if (!academicYearFilter && yr?.id) {
+      setAcademicYearFilter(yr.id);
+    }
+    if (!termInitialized && yr) {
+      setTermFilter(getActiveTermValue(yr));
+      setTermInitialized(true);
+    }
+  }, [academicYears, currentYear, academicYearFilter, termInitialized]);
 
   // Reset pagination when filters change
   useEffect(() => {
