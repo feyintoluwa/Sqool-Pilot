@@ -2,6 +2,9 @@ import { useState, useMemo } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import PageFeatureLocked from "@/components/subscription/PageFeatureLocked";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
@@ -69,6 +72,9 @@ function formatDuration(sec) {
 
 export default function CbtManager() {
   useStatusBarTint("#0A52D4");
+  const { context } = useAuthorization();
+  const { subscription, canUse, loading: subLoading, userRole } = useSubscription(context?.school_id);
+  const canUseCbt = canUse("aiCbtQuizzes");
   const qc = useQueryClient();
 
   const [view, setView] = useState("list"); // list | builder | results
@@ -94,6 +100,7 @@ export default function CbtManager() {
 
   const { data, isLoading } = useQuery({
     queryKey: ["cbt-staff-list"],
+    enabled: !subLoading && canUseCbt,
     queryFn: async () => {
       const res = await base44.functions.invoke("cbtQuiz", { action: "list_staff" });
       const payload = res?.data ?? res;
@@ -341,7 +348,19 @@ export default function CbtManager() {
     });
   };
 
-  if (isLoading) return <PageSkeleton />;
+  if (subLoading || (canUseCbt && isLoading)) return <PageSkeleton />;
+
+  if (!canUseCbt) {
+    return (
+      <PageFeatureLocked
+        featureKey="aiCbtQuizzes"
+        subscription={subscription}
+        userRole={userRole}
+        title="AI-Powered CBT, Online Homework & CA Gradebook Sync"
+        description="Generate Nigerian-curriculum CBT quizzes with AI, auto-grade student submissions, and sync scores directly into CA1 or CA2 gradebooks."
+      />
+    );
+  }
 
   return (
     <div style={FONT_BODY} className="min-h-full bg-[#F4F7FC] dark:bg-[#11131B] pb-24">
