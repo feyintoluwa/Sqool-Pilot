@@ -955,10 +955,16 @@ export default function AdminGrades() {
                       type="number"
                       min={0}
                       max={100}
-                      value={configForm[field] ?? 0}
+                      value={configForm[field] ?? ""}
                       onChange={(e) =>
-                        setConfigForm((f) => ({ ...f, [field]: parseInt(e.target.value, 10) || 0 }))
+                        setConfigForm((f) => ({
+                          ...f,
+                          [field]: e.target.value === "" ? "" : parseInt(e.target.value, 10),
+                        }))
                       }
+                      onBlur={(e) => {
+                        if (e.target.value === "") setConfigForm((f) => ({ ...f, [field]: 0 }));
+                      }}
                       className="h-10 rounded-none font-mono"
                     />
                   </div>
@@ -992,13 +998,19 @@ export default function AdminGrades() {
                     type="number"
                     min={0}
                     max={100}
-                    value={configForm.attendance_threshold || 75}
+                    value={configForm.attendance_threshold ?? ""}
                     onChange={(e) =>
                       setConfigForm((f) => ({
                         ...f,
-                        attendance_threshold: parseInt(e.target.value, 10) || 75,
+                        attendance_threshold:
+                          e.target.value === "" ? "" : parseInt(e.target.value, 10),
                       }))
                     }
+                    onBlur={(e) => {
+                      if (e.target.value === "") {
+                        setConfigForm((f) => ({ ...f, attendance_threshold: 75 }));
+                      }
+                    }}
                     className="h-10 rounded-none font-mono"
                   />
                 </div>
