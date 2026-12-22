@@ -41,6 +41,7 @@ async function resolveContext(user) {
     let teacher = null;
     let teacherLevel = null;
     let adminLevel = "all";
+    let isMultiLevel = s?.school_type === "nursery_primary_secondary";
     if (s) {
       // Ownership comes only from the recorded school creator, never admin_user_id
       const isOwner = !!s.created_by_id && s.created_by_id === user.id;
@@ -54,16 +55,21 @@ async function resolveContext(user) {
             )
           : Promise.resolve([{ _placeholder: true }]),
         base44.entities.Teacher.filter({ user_id: user.id }),
-        base44.entities.Class.filter({ school_id: s.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }).then(r => r.items),
+        base44.entities.Class.filter({ school_id: s.id }, { limit: 200, fields: ["name", "teacher_id", "teacher_ids", "level"] }).then((r) => (Array.isArray(r) ? r : r?.items || [])),
       ]);
       // Self-demotion safety
       if (!isOwner && adminRecords.length === 0) {
         await base44.functions.invoke("claimAppRole", { role: "teacher" });
         window.location.reload();
-        return { school: s, teacher: null, teacherLevel: null, adminLevel: "all" };
+        return { school: s, teacher: null, teacherLevel: null, adminLevel: "all", isMultiLevel: false };
       }
       if (!isOwner && adminRecords[0]?.level) {
         adminLevel = adminRecords[0].level;
+      }
+      const hasPrimary = (allClasses || []).some((c) => c.level === "primary");
+      const hasSecondary = (allClasses || []).some((c) => c.level === "secondary");
+      if (hasPrimary && hasSecondary) {
+        isMultiLevel = true;
       }
       // For hybrid admins: load their active teacher record if they also teach
       const myTeacher = (myTeachers || []).find((t) => !t.is_archived && t.status !== "inactive") || null;
@@ -73,7 +79,7 @@ async function resolveContext(user) {
       }
     }
 
-    return { school: s, teacher, teacherLevel, adminLevel };
+    return { school: s, teacher, teacherLevel, adminLevel, isMultiLevel };
   }
 
   if (user.app_role === "teacher") {
@@ -161,6 +167,7 @@ export function useSchoolContext() {
     teacher: data?.teacher || null,
     teacherLevel: data?.teacherLevel || null,
     adminLevel: data?.adminLevel || "all",
+    isMultiLevel: Boolean(data?.isMultiLevel || school?.school_type === "nursery_primary_secondary"),
     loading: !!authUser && isLoading,
     currentYear,
     currentTerm,
