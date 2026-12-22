@@ -1,4 +1,4 @@
-import { createClientFromRequest } from "npm:@base44/sdk@0.8.52";
+import { createClientFromRequest } from "npm:@base44/sdk@0.8.54";
 import { PaymentError, verifyAndApplyPayment, findSubscriptionByCustomerEmail, applyRecurringEvent } from "../../shared/subscriptionPayments.ts";
 
 async function validateSignature(rawBody, signatureHeader, secret) {
