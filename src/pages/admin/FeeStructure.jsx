@@ -919,9 +919,9 @@ export default function FeeStructure() {
 
               {/* Applicable Classes */}
               <div className="flex flex-col gap-1.5">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <span className={LABEL_CLS}>APPLICABLE CLASSES</span>
-                  <div className="flex items-center border border-[#C3C6D7] dark:border-[#434654]">
+                  <div className="flex flex-wrap items-center border border-[#C3C6D7] dark:border-[#434654]">
                     <button
                       type="button"
                       onClick={() =>
@@ -935,6 +935,62 @@ export default function FeeStructure() {
                     >
                       All classes
                     </button>
+                    {school?.school_type === "nursery_primary_secondary" && (() => {
+                      const primaryIds = classes.filter((c) => c.level === "primary").map((c) => c.id);
+                      const secondaryIds = classes.filter((c) => c.level === "secondary").map((c) => c.id);
+                      const isPrimarySel =
+                        !form.apply_to_all_classes &&
+                        primaryIds.length > 0 &&
+                        form.class_ids.length === primaryIds.length &&
+                        primaryIds.every((id) => form.class_ids.includes(id));
+                      const isSecondarySel =
+                        !form.apply_to_all_classes &&
+                        secondaryIds.length > 0 &&
+                        form.class_ids.length === secondaryIds.length &&
+                        secondaryIds.every((id) => form.class_ids.includes(id));
+                      return (
+                        <>
+                          {primaryIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm((f) => ({
+                                  ...f,
+                                  apply_to_all_classes: false,
+                                  class_ids: primaryIds,
+                                }))
+                              }
+                              className={`px-2 py-0.5 text-[11px] font-semibold border-l border-[#C3C6D7] dark:border-[#434654] rounded-none ${
+                                isPrimarySel
+                                  ? "bg-[#0A52D4] text-white"
+                                  : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7]"
+                              }`}
+                            >
+                              All Primary ({primaryIds.length})
+                            </button>
+                          )}
+                          {secondaryIds.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setForm((f) => ({
+                                  ...f,
+                                  apply_to_all_classes: false,
+                                  class_ids: secondaryIds,
+                                }))
+                              }
+                              className={`px-2 py-0.5 text-[11px] font-semibold border-l border-[#C3C6D7] dark:border-[#434654] rounded-none ${
+                                isSecondarySel
+                                  ? "bg-[#0A52D4] text-white"
+                                  : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7]"
+                              }`}
+                            >
+                              All Secondary ({secondaryIds.length})
+                            </button>
+                          )}
+                        </>
+                      );
+                    })()}
                     <button
                       type="button"
                       onClick={() => setForm((f) => ({ ...f, apply_to_all_classes: false }))}
