@@ -178,6 +178,7 @@ export default function AdminTeacherAttendance() {
   const [monthYear, setMonthYear] = useState(format(new Date(), "yyyy-MM"));
   const [termKey, setTermKey] = useState(null);
   const [statusTab, setStatusTab] = useState("all");
+  const [campusFilter, setCampusFilter] = useState("all"); // "all" | "primary" | "secondary"
   const [visibleCount, setVisibleCount] = useState(PAGE_STEP);
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -372,9 +373,20 @@ export default function AdminTeacherAttendance() {
     return c;
   }, [dailyRows]);
 
+  const isMultiCampusSchool =
+    school?.school_type !== "nursery_primary" && school?.school_type !== "secondary";
+
   const shownDaily = useMemo(
-    () => dailyRows.filter((r) => statusTab === "all" || r.tab === statusTab),
-    [dailyRows, statusTab]
+    () =>
+      dailyRows.filter((r) => {
+        if (statusTab !== "all" && r.tab !== statusTab) return false;
+        if (campusFilter !== "all") {
+          const lv = r.teacher?.level || "";
+          if (lv !== campusFilter && lv !== "both") return false;
+        }
+        return true;
+      }),
+    [dailyRows, statusTab, campusFilter]
   );
 
   // Department / subject / campus unit coverage for the selected day
@@ -665,6 +677,34 @@ export default function AdminTeacherAttendance() {
                 );
               })}
             </div>
+
+            {isMultiCampusSchool && mode === "daily" && (
+              <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                  CAMPUS FILTER
+                </span>
+                <div className="inline-flex border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]">
+                  {[
+                    { key: "all", label: "All Campuses" },
+                    { key: "primary", label: "Primary" },
+                    { key: "secondary", label: "Secondary" },
+                  ].map((c) => (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => setCampusFilter(c.key)}
+                      className={`px-2.5 py-1 text-[11px] font-semibold rounded-none transition-colors ${
+                        campusFilter === c.key
+                          ? "bg-[#0A52D4] text-white"
+                          : "bg-white dark:bg-[#1D1F27] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#F3F3FE]"
+                      }`}
+                    >
+                      {c.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Period selector + Clock-in window info */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
