@@ -179,6 +179,50 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
       )
     : null;
 
+  // 7. Primary vs. Secondary Breakdown (multi-level schools)
+  let levelBreakdown: any = null;
+  if (school?.school_type === 'nursery_primary_secondary') {
+    const classLevelMap = new Map<string, string>(
+      activeClasses.map((c: any) => [c.id, c.level === 'secondary' ? 'secondary' : 'primary'])
+    );
+    const buildLevelStats = (lv: 'primary' | 'secondary') => {
+      const lvClassIds = new Set(
+        activeClasses.filter((c: any) => (c.level === 'secondary' ? 'secondary' : 'primary') === lv).map((c: any) => c.id)
+      );
+      const lvStudents = activeStudents.filter((s: any) => lvClassIds.has(s.class_id)).length;
+      const lvAtt = recentAtt.filter((a: any) => lvClassIds.has(a.class_id));
+      const lvAttPresent = lvAtt.filter((a: any) => {
+        const st = String(a.status || '').toLowerCase();
+        return st === 'present' || st === 'late';
+      }).length;
+      const lvAttTotal = lvAtt.filter((a: any) => {
+        const st = String(a.status || '').toLowerCase();
+        return st === 'present' || st === 'late' || st === 'absent';
+      }).length;
+      const lvFees = allFeeRecs.filter((r: any) => classLevelMap.get(r.class_id) === lv);
+      let lvExpected = 0;
+      let lvCollected = 0;
+      for (const r of lvFees) {
+        const due = Math.max(0, Number(r.amount_due) || 0);
+        const paid = Number(r.amount_paid) || 0;
+        lvExpected += due;
+        lvCollected += Math.min(paid, due);
+      }
+      return {
+        classes: lvClassIds.size,
+        students: lvStudents,
+        attendance_pct: lvAttTotal > 0 ? Math.round((lvAttPresent / lvAttTotal) * 100) : null,
+        term_expected: lvExpected,
+        term_collected: lvCollected,
+        collection_rate_pct: lvExpected > 0 ? Math.round((lvCollected / lvExpected) * 100) : null,
+      };
+    };
+    levelBreakdown = {
+      primary: buildLevelStats('primary'),
+      secondary: buildLevelStats('secondary'),
+    };
+  }
+
   const schoolName = school?.name || 'Your School';
   const periodLabel = days === 7 ? 'Weekly' : days === 14 ? 'Bi-Weekly' : 'Monthly';
 
@@ -187,6 +231,12 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
     `Period: ${sinceDate} to ${todayDate}`,
     ``,
     `📊 *Population*: ${activeStudents.length} Students · ${activeTeachers.length} Staff · ${activeClasses.length} Classes`,
+    ...(levelBreakdown
+      ? [
+          `🏫 *Primary*: ${levelBreakdown.primary.students} students · Att ${levelBreakdown.primary.attendance_pct ?? '—'}% · Fees ${levelBreakdown.primary.collection_rate_pct ?? '—'}%`,
+          `🎓 *Secondary*: ${levelBreakdown.secondary.students} students · Att ${levelBreakdown.secondary.attendance_pct ?? '—'}% · Fees ${levelBreakdown.secondary.collection_rate_pct ?? '—'}%`,
+        ]
+      : []),
     `✅ *Student Attendance*: ${stuAttPct != null ? `${stuAttPct}%` : 'No logs yet'} (${stuPresent + stuLate} present, ${stuAbsent} absent)`,
     `🕒 *Staff Punctuality*: ${staffPunctualityPct != null ? `${staffPunctualityPct}%` : 'No logs yet'} (${staffTotal} clock-ins, ${staffLate} late)`,
     `💰 *Fees Collected (${days}d)*: ${formatNaira(periodCollected)}`,
@@ -254,6 +304,7 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
     ai_wallet: {
       available_credits: aiAvailable,
     },
+    level_breakdown: levelBreakdown,
     whatsapp_summary: whatsappSummary,
   };
 }
