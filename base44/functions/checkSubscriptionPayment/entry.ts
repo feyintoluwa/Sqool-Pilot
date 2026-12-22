@@ -44,6 +44,12 @@ export default async function(req) {
     }
     validateTransaction(payment, transaction);
     if (transaction.domain === "test") {
+      const paidAt = transaction.paid_at || transaction.paidAt || new Date().toISOString();
+      await base44.asServiceRole.entities.SubscriptionPayment.update(payment.id, {
+        status: "test_paid",
+        provider_mode: "test",
+        paid_at: paidAt,
+      }).catch(() => {});
       return Response.json({ success: false, status: "test", test_payment: true, webhook_processed: false, ...planMeta });
     }
     if (transaction.domain !== "live") throw new PaymentError(409, "Paystack did not confirm a live payment.");
