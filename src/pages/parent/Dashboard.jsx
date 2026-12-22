@@ -153,7 +153,14 @@ export default function ParentDashboard() {
     enabled: !!activeChild?.id && !!schoolId,
   });
 
-  const { data: allChildrenFees = [] } = useQuery({
+  const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
+    queryKey: ["parent-school-fees", schoolId],
+    queryFn: () =>
+      schoolId ? base44.entities.Fee.filter({ school_id: schoolId }).then(toArray) : [],
+    enabled: !!schoolId,
+  });
+
+  const { data: rawAllChildrenFees = [] } = useQuery({
     queryKey: ["fee-records-parent-all", linkedStudentIds.join(","), schoolId, termKey, currentYear?.id],
     queryFn: () =>
       linkedStudentIds.length > 0 && schoolId
@@ -170,6 +177,17 @@ export default function ParentDashboard() {
         : [],
     enabled: linkedStudentIds.length > 0 && !!schoolId,
   });
+
+  const allChildrenFees = useMemo(() => {
+    if (!schoolFeesFetched) return rawAllChildrenFees;
+    const feeById = new Map(schoolFees.map((f) => [f.id, f]));
+    return rawAllChildrenFees.filter((r) => {
+      if (Number(r.amount_paid || 0) > 0) return true;
+      if (!r.fee_id) return true;
+      const parentFee = feeById.get(r.fee_id);
+      return Boolean(parentFee && parentFee.is_published);
+    });
+  }, [rawAllChildrenFees, schoolFees, schoolFeesFetched]);
 
   const { data: notices = [] } = useQuery({
     queryKey: ["notices-parent-dashboard", schoolId],
