@@ -76,15 +76,22 @@ export default function Classes() {
 
   useStatusBarTint("#0A52D4");
 
+  const defaultClassLevel = school?.school_type === "secondary" ? "secondary" : "primary";
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     name: "",
     teacher_ids: [],
-    level: "primary",
+    level: defaultClassLevel,
     uses_departments: undefined,
     is_graduating_class: false,
     capacity: 30,
   });
+
+  useEffect(() => {
+    if (!open) {
+      setForm((f) => ({ ...f, level: defaultClassLevel }));
+    }
+  }, [defaultClassLevel, open]);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [manageTeachersClass, setManageTeachersClass] = useState(null);
   const [manageTeacherIds, setManageTeacherIds] = useState([]);
@@ -175,7 +182,7 @@ export default function Classes() {
       setForm({
         name: "",
         teacher_ids: [],
-        level: "primary",
+        level: defaultClassLevel,
         uses_departments: undefined,
         is_graduating_class: false,
         capacity: 30,
