@@ -7,10 +7,10 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Award, ClipboardCheck, Wallet, CalendarDays, Megaphone,
-  TrendingUp, CheckCircle2, XCircle, Clock, CircleDollarSign,
+  TrendingUp, CheckCircle2, XCircle, Clock,
   ChevronRight, AlertCircle,
 } from "@/lib/icons";
-import { format, parseISO, isToday, isFuture } from "date-fns";
+import { format, parseISO, isToday } from "date-fns";
 import { Link } from "react-router-dom";
 
 const STATUS_STYLE = {
