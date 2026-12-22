@@ -82,10 +82,14 @@ export default function FeeStructure() {
   const [sessionFilter, setSessionFilter] = useState("all");
   const [termFilter, setTermFilter] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all"); // "all" | "Published" | "Draft"
+  const [classFilter, setClassFilter] = useState("all");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [bulkPublishing, setBulkPublishing] = useState(false);
   const [form, setForm] = useState(EMPTY_FORM);
   const [initializedSession, setInitializedSession] = useState(false);
 
   const [showBankForm, setShowBankForm] = useState(false);
+  const [savedBank, setSavedBank] = useState(null);
   const [bankForm, setBankForm] = useState({
     bank_name: "",
     bank_account_number: "",
@@ -95,25 +99,46 @@ export default function FeeStructure() {
 
   useEffect(() => {
     if (!school) return;
-    setBankForm({
+    const next = {
       bank_name: school.bank_name || "",
       bank_account_number: school.bank_account_number || "",
       bank_account_name: school.bank_account_name || "",
       bank_payment_note: school.bank_payment_note || "",
-    });
+    };
+    setBankForm(next);
+    if (next.bank_name && next.bank_account_number) {
+      setSavedBank(next);
+    }
   }, [school?.id, school?.bank_name, school?.bank_account_number, school?.bank_account_name, school?.bank_payment_note]);
+
+  const effectiveBank =
+    savedBank?.bank_name && savedBank?.bank_account_number
+      ? savedBank
+      : school?.bank_name && school?.bank_account_number
+        ? {
+            bank_name: school.bank_name,
+            bank_account_number: school.bank_account_number,
+            bank_account_name: school.bank_account_name || "",
+            bank_payment_note: school.bank_payment_note || "",
+          }
+        : null;
 
   const saveBankMutation = useMutation({
     mutationFn: async (payload) => {
       if (!schoolId) throw new Error("School not loaded");
-      await base44.entities.School.update(schoolId, {
+      const cleaned = {
         bank_name: payload.bank_name.trim(),
         bank_account_number: payload.bank_account_number.trim(),
         bank_account_name: payload.bank_account_name.trim(),
         bank_payment_note: payload.bank_payment_note.trim(),
-      });
+      };
+      await base44.entities.School.update(schoolId, cleaned);
+      return cleaned;
     },
-    onSuccess: () => {
+    onSuccess: (cleaned) => {
+      setSavedBank(cleaned);
+      setBankForm(cleaned);
+      qc.invalidateQueries({ queryKey: ["school-context"] });
       qc.invalidateQueries({ queryKey: ["school"] });
       qc.invalidateQueries({ queryKey: ["schools"] });
       qc.invalidateQueries({ queryKey: ["school-parent-header"] });
@@ -430,7 +455,7 @@ export default function FeeStructure() {
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
       toast.success(
-        is_published ? "Fee published and records generated" : "Fee set to draft for editing"
+        is_published ? "Fee published and records generated" : "Fee unpublished (moved back to draft)"
       );
     },
     onError: (e) => toast.error(e?.message || "Could not update fee status."),
@@ -602,25 +627,14 @@ export default function FeeStructure() {
       className="min-h-full w-full bg-[#F4F7FC] dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] flex flex-col antialiased pb-8"
     >
       {/* Top Royal Blue Administrative Header */}
-      <header
-        className="bg-[#0A52D4] text-white px-4 lg:px-6 pb-6 flex flex-col gap-5"
-        style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 1rem)" }}
-      >
-        <div className="flex items-center justify-between gap-3">
+      <header className="bg-[#0A52D4] text-white px-4 lg:px-6 pt-4 lg:pt-5 pb-6 flex flex-col gap-4">
+        <div className="hidden lg:flex items-center justify-between gap-3">
           <div className="flex flex-col min-w-0">
             <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white/95 truncate">
               {school?.name || "SQOOL PILOT"}
             </span>
             <span className="text-[14px] leading-[20px] text-white/90">Administration</span>
           </div>
-          <button
-            type="button"
-            onClick={() => outletCtx.openSidebar?.()}
-            aria-label="Open navigation menu"
-            className="lg:hidden inline-flex items-center justify-center w-10 h-10 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
-          >
-            <Icon name="menu" style={{ fontSize: "20px" }} />
-          </button>
         </div>
 
         <div className="flex flex-col gap-1">
@@ -993,36 +1007,84 @@ export default function FeeStructure() {
         </section>
 
         {/* Section 2B: School Bank Account Details (Shown to Parents) */}
-        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-3.5 flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-3">
-            <div className="min-w-0">
-              <span className={LABEL_CLS}>PARENT TRANSFER DETAILS</span>
-              {school?.bank_name && school?.bank_account_number ? (
-                <p className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] mt-0.5 truncate">
-                  {school.bank_name} ·{" "}
-                  <span style={FONT_MONO} className="text-[#0A52D4] dark:text-[#B4C5FF]">
-                    {school.bank_account_number}
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className={LABEL_CLS}>SCHOOL BANK ACCOUNT (PARENT TRANSFERS)</span>
+                {effectiveBank && (
+                  <span className="px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-[#DCFCE7] text-[#14532D] dark:bg-[#14532D]/40 dark:text-[#86EFAC]">
+                    Saved · Visible to parents
                   </span>
-                  {school.bank_account_name ? ` · ${school.bank_account_name}` : ""}
-                </p>
-              ) : (
-                <p className="text-[12.5px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
-                  Add your school bank account so parents can copy it when paying fees.
+                )}
+              </div>
+              {!effectiveBank && !showBankForm && (
+                <p className="text-[12.5px] text-[#434654] dark:text-[#C3C6D7] mt-1">
+                  Add your school bank account so parents can copy it when paying fees and declaring transfers.
                 </p>
               )}
             </div>
             <button
               type="button"
               onClick={() => setShowBankForm((v) => !v)}
-              className="px-3 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:border-[#0A52D4] rounded-none shrink-0"
+              className="px-3 py-1.5 border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#0A52D4] hover:text-white transition-colors rounded-none shrink-0"
             >
               {showBankForm
                 ? "Close"
-                : school?.bank_account_number
-                  ? "Edit Bank Details"
+                : effectiveBank
+                  ? "Change Bank Details"
                   : "Add Bank Details"}
             </button>
           </div>
+
+          {/* Saved Bank Details Display Card */}
+          {effectiveBank && !showBankForm && (
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-3.5 grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="min-w-0">
+                <span className="block text-[10px] uppercase tracking-wider font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Bank Name
+                </span>
+                <span className="text-[13.5px] font-bold text-[#191B23] dark:text-[#E1E2ED] block mt-0.5 truncate">
+                  {effectiveBank.bank_name}
+                </span>
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[10px] uppercase tracking-wider font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Account Number
+                </span>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span style={FONT_MONO} className="text-[14px] font-bold text-[#0A52D4] dark:text-[#B4C5FF]">
+                    {effectiveBank.bank_account_number}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(effectiveBank.bank_account_number);
+                      toast.success("Account number copied");
+                    }}
+                    title="Copy account number"
+                    className="text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] hover:text-[#0A52D4]"
+                  >
+                    <Icon name="content_copy" style={{ fontSize: "14px" }} />
+                  </button>
+                </div>
+              </div>
+              <div className="min-w-0">
+                <span className="block text-[10px] uppercase tracking-wider font-semibold text-[#434654] dark:text-[#C3C6D7]">
+                  Account Name
+                </span>
+                <span className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] block mt-0.5 truncate">
+                  {effectiveBank.bank_account_name || school?.name || "—"}
+                </span>
+              </div>
+              {effectiveBank.bank_payment_note && (
+                <div className="sm:col-span-3 pt-2 border-t border-[#C3C6D7]/70 dark:border-[#434654] text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                  <strong className="text-[#191B23] dark:text-[#E1E2ED]">Note:</strong>{" "}
+                  {effectiveBank.bank_payment_note}
+                </div>
+              )}
+            </div>
+          )}
 
           {showBankForm && (
             <form
