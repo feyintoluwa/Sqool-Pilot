@@ -74,8 +74,8 @@ export default function SwipeToClockInBar() {
 
   const config = configs.find((c) => c.setup_completed) || configs[0];
   const todayRecord = todayRecords[0];
-  const fenceConfig = resolveFence(config, teacherLevel);
-  const schedule = resolveSchedule(config, teacherLevel);
+  const fenceConfig = resolveFence(config, teacherLevel, school?.school_type);
+  const schedule = resolveSchedule(config, teacherLevel, school?.school_type);
 
   const { accuracy, status, errorMsg, distanceMeters, inFence, bestCoords, start, stop } =
     useGeolocationWatch(fenceConfig);
