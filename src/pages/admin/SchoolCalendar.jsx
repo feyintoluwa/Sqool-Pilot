@@ -84,7 +84,7 @@ function getItemStyle(item) {
 
 export default function SchoolCalendar() {
   const outletCtx = useOutletContext() || {};
-  const { school, currentYear, loading: schoolLoading } = useSchoolContext();
+  const { school, currentYear, isMultiLevel, loading: schoolLoading } = useSchoolContext();
   const { user } = useAuth();
   const { calendarData, holidays } = useSchoolCalendar();
   const { subscription, canUse } = useSubscription(school?.id);
@@ -110,7 +110,6 @@ export default function SchoolCalendar() {
     is_school_open: true,
     description: "",
   });
-  const isMultiLevel = school?.school_type === "nursery_primary_secondary";
 
   const { data: events = [] } = useQuery({
     queryKey: ["calendar-events", school?.id],
