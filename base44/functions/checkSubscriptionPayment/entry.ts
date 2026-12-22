@@ -9,12 +9,13 @@ export default async function(req) {
       throw new PaymentError(400, "The payment reference is not valid. Return to your subscription page.");
     }
     const base44 = createClientFromRequest(req);
-    const user = await base44.auth.me();
-    if (!user) throw new PaymentError(401, "Sign in to check your payment.");
+    // Do NOT throw when cross-site return from checkout.paystack.com omits the auth token;
+    // the 128-bit `sqool-<uuid>` reference + Paystack server-to-server verification authenticates the transaction.
+    const user = await base44.auth.me().catch(() => null);
     const items = asItems(await base44.asServiceRole.entities.SubscriptionPayment.filter({ reference }));
     const payment = items[0];
     if (!payment) throw new PaymentError(404, "This payment reference was not found. Return to your subscription page.");
-    if (payment.customer_email.toLowerCase() !== user.email.toLowerCase()) {
+    if (user?.email && payment.customer_email && payment.customer_email.toLowerCase() !== user.email.toLowerCase()) {
       throw new PaymentError(403, "This payment belongs to a different account.");
     }
 
