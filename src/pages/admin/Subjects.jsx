@@ -88,8 +88,19 @@ export default function Subjects() {
   });
 
   // Student Allocations & Bulk Assignment state
+  const { currentYear: activeSchoolYear, currentTermValue: activeSchoolTerm } = useSchoolContext();
   const [allocYearId, setAllocYearId] = useState("");
   const [allocTerm, setAllocTerm] = useState("term_1");
+  const [allocSynced, setAllocSynced] = useState(false);
+
+  useEffect(() => {
+    if (allocSynced) return;
+    if (activeSchoolYear?.id && !allocYearId) setAllocYearId(activeSchoolYear.id);
+    if (activeSchoolTerm) {
+      setAllocTerm(activeSchoolTerm);
+      if (activeSchoolYear?.id) setAllocSynced(true);
+    }
+  }, [activeSchoolYear, activeSchoolTerm, allocYearId, allocSynced]);
   const [allocClassFilter, setAllocClassFilter] = useState("all");
   const [allocDeptFilter, setAllocDeptFilter] = useState("all"); // "all" | "unassigned" | deptCode
   const [allocSearch, setAllocSearch] = useState("");
