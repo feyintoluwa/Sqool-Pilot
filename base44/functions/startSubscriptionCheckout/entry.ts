@@ -1,5 +1,5 @@
 import { createClientFromRequest } from "npm:@base44/sdk@0.8.52";
-import { PaymentError, paymentFailure, requireSchoolBillingAccess, findSchoolSubscription, subscriptionPrices } from "../../shared/subscriptionPayments.ts";
+import { PaymentError, paymentFailure, requireSchoolBillingAccess, findSchoolSubscription, subscriptionPrices, paystackApiCall } from "../../shared/subscriptionPayments.ts";
 
 export default async function(req) {
   try {
@@ -18,18 +18,16 @@ export default async function(req) {
     const reference = `sqool-${crypto.randomUUID()}`;
     const paymentToken = crypto.randomUUID();
     const amount = subscriptionPrices[plan_id][billing_mode] * 100;
-    const result = await base44.asServiceRole.integrations.custom.call("sqool-pilot", "post:/transaction/initialize", {
-      payload: {
-        email: user.email,
-        amount: String(amount),
-        currency: "NGN",
-        reference,
-        callback_url: "https://sqoolpilot.com/payment/callback",
-        metadata: JSON.stringify({ school_id, plan_id, billing_mode, payment_token: paymentToken })
-      }
+    const result = await paystackApiCall(base44, "POST", "/transaction/initialize", {
+      email: user.email,
+      amount: String(amount),
+      currency: "NGN",
+      reference,
+      callback_url: "https://sqoolpilot.com/payment/callback",
+      metadata: JSON.stringify({ school_id, plan_id, billing_mode, payment_token: paymentToken })
     });
     if (!result.success || result.data?.status !== true) {
-      throw new PaymentError(502, result.status_code === 401 ? "Paystack rejected the connection. Check the authorization header in the Paystack custom integration." : "Paystack could not start checkout. Try again shortly.");
+      throw new PaymentError(502, result.status_code === 401 ? "Paystack rejected the connection. Check PAYSTACK_SECRET_KEY in your Base44 environment secrets." : "Paystack could not start checkout. Try again shortly.");
     }
     const checkout = result.data.data;
     const url = new URL(checkout.authorization_url);
