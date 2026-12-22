@@ -1,4 +1,4 @@
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { useOutletContext } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
@@ -75,6 +75,7 @@ export default function FeeStructure() {
 
   const [showForm, setShowForm] = useState(false);
   const [editFee, setEditFee] = useState(null);
+  const formRef = useRef(null);
   const [showTargeting, setShowTargeting] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [duplicateFee, setDuplicateFee] = useState(null);
@@ -267,7 +268,10 @@ export default function FeeStructure() {
         fee_name: fee.name,
         term: fee.term,
         academic_year_id: fee.academic_year_id || currentYear?.id || "",
+        original_amount_due: fee.amount,
         amount_due: fee.amount,
+        discount_amount: 0,
+        extra_charge_amount: 0,
         amount_paid: 0,
         status: "unpaid",
         due_date: dueDate,
@@ -279,23 +283,34 @@ export default function FeeStructure() {
       await base44.entities.FeeRecord.bulkCreate(recordsToCreate);
     }
 
-    // Republish sync: update existing unpaid records if amount, name, or due_date changed
+    // Republish / edit sync: update existing unpaid records (preserving student discounts & extra charges)
+    const affectedSet = new Set(affectedStudents.map((s) => s.id));
     const unpaidToSync = existingRecords.filter(
-      (r) =>
-        (r.amount_paid || 0) <= 0 &&
-        (Number(r.amount_due) !== Number(fee.amount) ||
-          r.fee_name !== fee.name ||
-          (fee.due_date && r.due_date !== dueDate))
+      (r) => affectedSet.has(r.student_id) && (r.amount_paid || 0) <= 0
     );
     if (unpaidToSync.length > 0) {
       await Promise.all(
-        unpaidToSync.map((r) =>
-          base44.entities.FeeRecord.update(r.id, {
+        unpaidToSync.map((r) => {
+          const disc = Number(r.discount_amount || 0);
+          const extra = Number(r.extra_charge_amount || 0);
+          const nextDue = Math.max(0, Number(fee.amount || 0) - disc + extra);
+          return base44.entities.FeeRecord.update(r.id, {
             fee_name: fee.name,
-            amount_due: fee.amount,
+            original_amount_due: Number(fee.amount || 0),
+            amount_due: nextDue,
             due_date: dueDate,
-          })
-        )
+          });
+        })
+      );
+    }
+
+    // Remove unpaid records for students no longer targeted by this fee
+    const removedUnpaid = existingRecords.filter(
+      (r) => !affectedSet.has(r.student_id) && (r.amount_paid || 0) <= 0
+    );
+    if (removedUnpaid.length > 0) {
+      await Promise.all(
+        removedUnpaid.map((r) => base44.entities.FeeRecord.delete(r.id).catch(() => {}))
       );
     }
 
@@ -360,6 +375,14 @@ export default function FeeStructure() {
           ? classes.map((c) => c.id)
           : class_ids;
         await runPublishFlow(feeId, { ...feeData, id: feeId }, affectedClassIds);
+      } else if (editFee?.is_published) {
+        await base44.functions
+          .invoke("feeOperations", {
+            action: "cleanup_fee_records",
+            school_id: schoolId,
+            fee_id: feeId,
+          })
+          .catch(() => {});
       }
 
       return { feeName: feeData.name, amount: feeData.amount, published: publish_immediately };
@@ -367,12 +390,12 @@ export default function FeeStructure() {
     onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["fees"] });
       qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
-      if (res?.published) {
-        qc.invalidateQueries({ queryKey: ["notifications"] });
-        qc.invalidateQueries({ queryKey: ["fee_records"] });
-        qc.invalidateQueries({ queryKey: ["fee_records_all"] });
-        qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
-      }
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["parent-school-fees"] });
       setShowForm(false);
       setEditFee(null);
       setShowTargeting(false);
@@ -391,16 +414,35 @@ export default function FeeStructure() {
     mutationFn: async (feeId) => {
       const record = fees.find((f) => f.id === feeId);
       if (!record) throw new Error("Fee not found");
+      const cleanupRes = await base44.functions
+        .invoke("feeOperations", {
+          action: "cleanup_fee_records",
+          school_id: schoolId,
+          fee_id: feeId,
+        })
+        .catch(() => null);
       const relatedMappings = mappings.filter((m) => m.fee_id === feeId);
       for (const m of relatedMappings) {
         await base44.entities.FeeClassMapping.delete(m.id);
       }
       await archiveAndDelete("Fee", record, user);
+      return cleanupRes?.data || cleanupRes || {};
     },
-    onSuccess: () => {
+    onSuccess: (cleanup) => {
       qc.invalidateQueries({ queryKey: ["fees"] });
       qc.invalidateQueries({ queryKey: ["fee_class_mappings"] });
-      toast.success("Fee moved to Recycle Bin");
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["parent-school-fees"] });
+      qc.invalidateQueries({ queryKey: ["notifications"] });
+      const removed = Number(cleanup?.removed_unpaid || 0);
+      toast.success(
+        removed > 0
+          ? `Fee deleted & ${removed} unpaid parent bill${removed === 1 ? "" : "s"} removed`
+          : "Fee moved to Recycle Bin"
+      );
     },
     onError: (e) => toast.error(e?.message || "Could not delete fee."),
   });
@@ -446,17 +488,37 @@ export default function FeeStructure() {
       await base44.entities.Fee.update(id, { is_published });
       if (is_published) {
         await runPublishFlow(id);
+        return { is_published };
+      } else {
+        const res = await base44.functions
+          .invoke("feeOperations", {
+            action: "cleanup_fee_records",
+            school_id: schoolId,
+            fee_id: id,
+          })
+          .catch(() => null);
+        return { is_published, ...(res?.data || res || {}) };
       }
     },
-    onSuccess: (_, { is_published }) => {
+    onSuccess: (res) => {
       qc.invalidateQueries({ queryKey: ["fees"] });
       qc.invalidateQueries({ queryKey: ["notifications"] });
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
-      toast.success(
-        is_published ? "Fee published and records generated" : "Fee unpublished (moved back to draft)"
-      );
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["parent-school-fees"] });
+      if (res?.is_published) {
+        toast.success("Fee published and student bills generated");
+      } else {
+        const removed = Number(res?.removed_unpaid || 0);
+        const kept = Number(res?.kept_paid || 0);
+        toast.success(
+          removed > 0
+            ? `Fee unpublished — ${removed} unpaid bill${removed === 1 ? "" : "s"} hidden from parents${kept > 0 ? ` (${kept} paid record${kept === 1 ? "" : "s"} preserved)` : ""}`
+            : "Fee unpublished (moved back to draft)"
+        );
+      }
     },
     onError: (e) => toast.error(e?.message || "Could not update fee status."),
   });
@@ -479,10 +541,6 @@ export default function FeeStructure() {
   };
 
   const openEdit = (fee) => {
-    if (fee.is_published) {
-      toast.error("Set the fee to draft before editing");
-      return;
-    }
     const existingClassIds = mappings.filter((m) => m.fee_id === fee.id).map((m) => m.class_id);
     const isPreset = FEE_TYPES.includes(fee.name);
     const hasTargeting =
@@ -509,7 +567,9 @@ export default function FeeStructure() {
       status: fee.is_published ? "Published" : "Draft",
     });
     setShowForm(true);
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    setTimeout(() => {
+      formRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 60);
   };
 
   const handleSave = (e) => {
@@ -742,16 +802,17 @@ export default function FeeStructure() {
           {/* Inline Set / Edit Fee Form */}
           {showForm && (
             <form
+              ref={formRef}
               onSubmit={handleSave}
-              className="border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] p-3.5 flex flex-col gap-3"
+              className="border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] p-3.5 flex flex-col gap-3 scroll-mt-4"
             >
               <div className="flex items-center justify-between">
                 <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#0A52D4] dark:text-[#B4C5FF]">
-                  {editFee ? "EDIT FEE ITEM" : "ADD FEE ITEM"}
+                  {editFee ? `EDIT FEE: ${editFee.name}` : "ADD FEE ITEM"}
                 </span>
                 {editFee && (
                   <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
-                    Draft editing
+                    {editFee.is_published ? "Published · unpaid bills auto-sync" : "Draft editing"}
                   </span>
                 )}
               </div>
