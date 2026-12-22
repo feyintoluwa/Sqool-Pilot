@@ -436,7 +436,13 @@ export default function FeeRecords() {
   const filteredRecords = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return records.filter((r) => {
-      if (classFilter !== "all" && r.class_id !== classFilter) return false;
+      if (classFilter === "level:primary" || classFilter === "level:secondary") {
+        const targetLv = classFilter.slice(6);
+        const cls = classMap[r.class_id];
+        if (cls?.level !== targetLv) return false;
+      } else if (classFilter !== "all" && r.class_id !== classFilter) {
+        return false;
+      }
       if (statusFilter !== "all" && r.status !== statusFilter) return false;
       if (q) {
         const s = studentMap[r.student_id];
@@ -826,6 +832,12 @@ export default function FeeRecords() {
                   className={SELECT_LOW_CLS}
                 >
                   <option value="all">All classes</option>
+                  {school?.school_type === "nursery_primary_secondary" && (
+                    <>
+                      <option value="level:primary">All Primary classes</option>
+                      <option value="level:secondary">All Secondary classes</option>
+                    </>
+                  )}
                   {classes.map((c) => (
                     <option key={c.id} value={c.id}>
                       {c.name}
