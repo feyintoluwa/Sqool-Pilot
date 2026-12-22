@@ -40,7 +40,11 @@ export default async function(req) {
       return Response.json({ error: "This endpoint only accepts Paystack webhook events." }, { status: 405 });
     }
 
-    const secret = process.env.PAYSTACK_SECRET_KEY;
+    const secret = (
+      (typeof Deno !== "undefined" ? Deno.env?.get?.("PAYSTACK_SECRET_KEY") : "") ||
+      (typeof process !== "undefined" ? process.env?.PAYSTACK_SECRET_KEY : "") ||
+      ""
+    ).trim();
     const signatureHeader = req.headers.get("x-paystack-signature");
     const rawBody = await req.text();
 
