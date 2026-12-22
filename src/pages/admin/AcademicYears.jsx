@@ -180,7 +180,11 @@ export default function AcademicYears() {
     },
     onSuccess: (yr) => {
       qc.invalidateQueries({ queryKey: ["academic-years"] });
+      qc.invalidateQueries({ queryKey: ["academic_years"] });
       qc.invalidateQueries({ queryKey: ["current-academic-year"] });
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["owner-executive-brief"] });
+      qc.invalidateQueries({ queryKey: ["cbt-staff-list"] });
       if (yr?.id) setSelectedYearId(yr.id);
       toast.success(`Active year set to ${yr?.name || "selected session"}`);
     },
@@ -207,7 +211,11 @@ export default function AcademicYears() {
     try {
       await base44.entities.AcademicYear.update(year.id, { terms: nextTerms });
       qc.invalidateQueries({ queryKey: ["academic-years"] });
+      qc.invalidateQueries({ queryKey: ["academic_years"] });
       qc.invalidateQueries({ queryKey: ["current-academic-year"] });
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["owner-executive-brief"] });
+      qc.invalidateQueries({ queryKey: ["cbt-staff-list"] });
       if (successMsg) toast.success(successMsg);
     } catch (err) {
       toast.error(err?.message || "Could not save terms.");
