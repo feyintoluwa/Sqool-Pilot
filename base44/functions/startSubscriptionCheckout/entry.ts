@@ -32,11 +32,11 @@ export default async function(req) {
     const amount = subscriptionPrices[plan_id][billing_mode] * 100;
     const result = await paystackApiCall(base44, "POST", "/transaction/initialize", {
       email: user.email,
-      amount: String(amount),
+      amount,
       currency: "NGN",
       reference,
       callback_url: `${callbackBase}/payment/callback`,
-      metadata: JSON.stringify({ school_id, plan_id, billing_mode, payment_token: paymentToken })
+      metadata: { school_id, plan_id, billing_mode, payment_token: paymentToken }
     });
     if (!result.success || result.data?.status !== true) {
       throw new PaymentError(502, result.status_code === 401 ? "Paystack rejected the connection. Check PAYSTACK_SECRET_KEY in your Base44 environment secrets." : "Paystack could not start checkout. Try again shortly.");
