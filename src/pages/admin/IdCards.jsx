@@ -4,6 +4,9 @@ import QRCode from "qrcode";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import PageFeatureLocked from "@/components/subscription/PageFeatureLocked";
+import UpgradeModal from "@/components/subscription/UpgradeModal";
 import { useR2Url } from "@/lib/r2Client";
 import { downloadIdCardsPdf, buildVerifyUrl } from "@/lib/idCardPdf";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
@@ -162,6 +165,8 @@ function LiveIdCardPreview({ person, school, sessionName }) {
 export default function AdminIdCards() {
   useStatusBarTint("#0A52D4");
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { subscription, canUse, loading: subLoading, userRole } = useSubscription(school?.id);
+  const [upgradeFeature, setUpgradeFeature] = useState(null);
   const schoolId = school?.id;
 
   const [tab, setTab] = useState("student"); // "student" | "staff"
@@ -273,6 +278,10 @@ export default function AdminIdCards() {
       toast.error("Select at least one person first.");
       return;
     }
+    if (list.length > 40 && !canUse("bulkIdCardsExport")) {
+      setUpgradeFeature("bulkIdCardsExport");
+      return;
+    }
     setGenerating(true);
     try {
       const safeLabel = String(label || "ID_Cards").replace(/[^a-zA-Z0-9]+/g, "_");
@@ -291,8 +300,20 @@ export default function AdminIdCards() {
     }
   };
 
-  if (schoolLoading) {
+  if (schoolLoading || subLoading) {
     return <PageSkeleton variant="band" rows={5} label="Loading ID card studio" />;
+  }
+
+  if (!canUse("digitalIdCards")) {
+    return (
+      <PageFeatureLocked
+        featureKey="digitalIdCards"
+        subscription={subscription}
+        userRole={userRole}
+        title="Digital Student & Staff ID Cards + Live QR Verify"
+        description="Generate print-ready CR80/A4 ID card PDF sheets for students and staff with live scannable QR verification pages."
+      />
+    );
   }
 
   const isLoading = tab === "student" ? loadingStudents : loadingTeachers;
@@ -501,6 +522,13 @@ export default function AdminIdCards() {
           )}
         </section>
       </main>
+      <UpgradeModal
+        open={!!upgradeFeature}
+        onClose={() => setUpgradeFeature(null)}
+        featureKey={upgradeFeature}
+        currentPlan={subscription?.current_plan || "basic"}
+        userRole={userRole}
+      />
     </div>
   );
 }
