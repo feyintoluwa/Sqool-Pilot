@@ -4,6 +4,9 @@ import { format } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { useSubscription } from "@/hooks/useSubscription";
+import PageFeatureLocked from "@/components/subscription/PageFeatureLocked";
+import PageSkeleton from "@/components/shared/PageSkeleton";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 
@@ -31,6 +34,8 @@ export default function PickupGate() {
   useStatusBarTint("#0A52D4");
   const { context } = useAuthorization();
   const schoolId = context?.school_id;
+  const { subscription, canUse, loading: subLoading, userRole } = useSubscription(schoolId);
+  const canUsePickup = canUse("safePickupPass");
   const qc = useQueryClient();
 
   const [codeInput, setCodeInput] = useState("");
@@ -146,6 +151,20 @@ export default function PickupGate() {
   };
 
   const logs = logsData || [];
+
+  if (subLoading) return <PageSkeleton />;
+
+  if (!canUsePickup) {
+    return (
+      <PageFeatureLocked
+        featureKey="safePickupPass"
+        subscription={subscription}
+        userRole={userRole}
+        title="School Gate Safe Pickup Pass"
+        description="Verify rotating 6-digit daily parent pickup codes at the school gate, manage authorized pickup persons, and send instant pickup alerts to parents."
+      />
+    );
+  }
 
   return (
     <div
