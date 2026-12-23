@@ -53,7 +53,7 @@ export default async function(req) {
       return Response.json({ success: false, status: "test", test_payment: true, webhook_processed: false, ...planMeta });
     }
     if (transaction.domain !== "live") throw new PaymentError(409, "Paystack did not confirm a live payment.");
-    // Apply live payment immediately so the user doesn't have to wait on webhook latency.
+    // Apply live payment immediately so the user doesn't have to wait on webhook latency (includes referral conversion & banked rewards).
     const applied = await verifyAndApplyPayment(base44, payment).catch(() => null);
     return Response.json({
       success: true,
