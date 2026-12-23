@@ -16,6 +16,7 @@ import {
   filterExpectedSchoolDayRecords,
   getClosedLabel,
 } from "@/lib/schoolCalendar";
+import { deriveTeacherLevel } from "@/lib/teacherGeofence";
 import AdminAttendanceSetupWizard from "@/components/attendance-setup/AdminAttendanceSetupWizard";
 import PendingPhotoApprovals from "@/components/admin/PendingPhotoApprovals";
 import PendingClockInApprovals from "@/components/admin/PendingClockInApprovals";
@@ -165,7 +166,7 @@ function SummaryCell({
 }
 
 export default function AdminTeacherAttendance() {
-  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, isMultiLevel, loading: schoolLoading } = useSchoolContext();
   const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { calendarData } = useSchoolCalendar();
   const { totalUnread } = useNotifications();
@@ -201,7 +202,7 @@ export default function AdminTeacherAttendance() {
 
   useEffect(() => {
     setVisibleCount(PAGE_STEP);
-  }, [statusTab, mode, date, monthYear, termKey]);
+  }, [statusTab, campusFilter, mode, date, monthYear, termKey]);
 
   const dateRange = useMemo(() => {
     if (mode === "daily") return { start: date, end: date };
@@ -248,6 +249,21 @@ export default function AdminTeacherAttendance() {
         : [],
     enabled: !!school,
   });
+
+  const { data: classes = [] } = useQuery({
+    queryKey: ["classes", school?.id],
+    queryFn: () =>
+      school ? base44.entities.Class.filter({ school_id: school.id }).then(toArray) : [],
+    enabled: !!school,
+  });
+
+  const teacherLevelById = useMemo(() => {
+    const map = new Map();
+    teachers.forEach((t) => {
+      map.set(t.id, t.level || deriveTeacherLevel(classes, t.id) || "");
+    });
+    return map;
+  }, [teachers, classes]);
 
   const { data: configs = [], isLoading: configLoading } = useQuery({
     queryKey: ["attendance-config", school?.id],
@@ -374,8 +390,9 @@ export default function AdminTeacherAttendance() {
     return c;
   }, [dailyRows]);
 
-  const isMultiCampusSchool =
-    school?.school_type !== "nursery_primary" && school?.school_type !== "secondary";
+  const isMultiCampusSchool = Boolean(
+    isMultiLevel || (school?.school_type !== "nursery_primary" && school?.school_type !== "secondary")
+  );
 
   const effectiveCampusFilter = isScopedAdmin ? adminLevel : campusFilter;
 
@@ -384,12 +401,12 @@ export default function AdminTeacherAttendance() {
       dailyRows.filter((r) => {
         if (statusTab !== "all" && r.tab !== statusTab) return false;
         if (effectiveCampusFilter !== "all") {
-          const lv = r.teacher?.level || "";
+          const lv = r.teacher?.level || teacherLevelById.get(r.teacher?.id) || "";
           if (lv !== effectiveCampusFilter && lv !== "both") return false;
         }
         return true;
       }),
-    [dailyRows, statusTab, effectiveCampusFilter]
+    [dailyRows, statusTab, effectiveCampusFilter, teacherLevelById]
   );
 
   // Department / subject / campus unit coverage for the selected day
