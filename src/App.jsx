@@ -9,6 +9,7 @@ import { AuthorizationProvider, useAuthorization } from "@/lib/authorization/Aut
 import UserNotRegisteredError from "@/components/UserNotRegisteredError";
 import { lazy, Suspense, useEffect } from "react";
 import { registerPushServiceWorker } from "@/lib/webPush";
+import { captureReferralCode } from "@/lib/referral";
 import NetworkStatusToast from "@/components/shared/NetworkStatusToast";
 import AddToHomeScreenPrompt from "@/components/shared/AddToHomeScreenPrompt";
 import CookieConsentBanner from "@/components/shared/CookieConsentBanner";
@@ -160,6 +161,11 @@ const allowTeachingStaff = (context) => !!context?.teacher_id;
 
 function AppRoutes() {
   const { status } = useAuthorization();
+
+  // Capture ?ref=SQP-XXXXX on ANY landing URL (including /).
+  useEffect(() => {
+    captureReferralCode();
+  }, []);
 
   // Fail closed: no shell is rendered until the authorization context resolves.
   if (status === "loading") return <StartupScreen />;
