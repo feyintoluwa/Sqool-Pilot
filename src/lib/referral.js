@@ -70,8 +70,8 @@ export function clearStoredReferralCode() {
  * The server validates the code, confirms the caller owns the new school,
  * rejects self-referrals / same-owner schools / duplicates, and creates the record.
  */
-export async function attributeReferral(base44, newSchoolId) {
-  const refCode = getStoredReferralCode();
+export async function attributeReferral(base44, newSchoolId, explicitCode = null) {
+  const refCode = String(explicitCode || getStoredReferralCode() || "").trim().toUpperCase();
   if (!refCode || !newSchoolId) return;
 
   try {
