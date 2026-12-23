@@ -27,7 +27,7 @@ import { Button } from "@/components/ui/button";
 import StudentForm from "@/components/students/StudentForm";
 import StudentActionsMenu from "@/components/students/StudentActionsMenu";
 import StudentSubjectEnrollmentModal from "@/components/students/StudentSubjectEnrollmentModal";
-import { departmentLabel, useSchoolDepartments, normalizeDepartmentCode } from "@/lib/departments";
+import { departmentLabel, useSchoolDepartments } from "@/lib/departments";
 import {
   isSeniorSecondaryClass,
   resolveStudentEnrolledSubjects,
@@ -421,6 +421,15 @@ export default function StudentProfile() {
           term: effectiveReportTerm || "term_1",
         }).catch(() => {});
       }
+      if (studentSchoolId) {
+        await base44.functions
+          .invoke("feeOperations", {
+            action: "sync_student_fees",
+            school_id: studentSchoolId,
+            student_id: targetId,
+          })
+          .catch(() => {});
+      }
       return data;
     },
     onSuccess: () => {
@@ -431,6 +440,9 @@ export default function StudentProfile() {
       qc.invalidateQueries({ queryKey: ["student-subject-enrollments"] });
       qc.invalidateQueries({ queryKey: ["class-subject-enrollments"] });
       qc.invalidateQueries({ queryKey: ["parent-links"] });
+      qc.invalidateQueries({ queryKey: ["student-fees", id] });
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       toast.success("Student updated");
       setEditing(false);
     },
