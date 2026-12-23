@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 const DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
 
@@ -216,6 +217,14 @@ Supported action objects in "actions" array:
               },
             },
           },
+        });
+        await logWorkspaceIntegration(base44.asServiceRole, {
+          schoolId,
+          integrationType: 'invoke_llm',
+          feature: 'timetable_rule',
+          model: 'base44-invoke-llm',
+          creditsUsed: 1,
+          actorEmail: user?.email,
         });
         if (Array.isArray(llmRes?.actions) && llmRes.actions.length > 0) {
           actions = llmRes.actions;
