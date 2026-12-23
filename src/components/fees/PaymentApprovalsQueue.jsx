@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useR2Url } from "@/lib/r2Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { toArray, getFeeDisplayMeta } from "@/lib/feeUtils";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -30,29 +31,44 @@ export default function PaymentApprovalsQueue() {
 
   const { data: pendingPayments = [], isLoading } = useQuery({
     queryKey: ["fee_payments_pending", schoolId],
-    queryFn: () => base44.entities.FeePayment.filter({ school_id: schoolId, verification_status: "pending" }),
+    queryFn: () =>
+      base44.entities.FeePayment.filter(
+        { school_id: schoolId, verification_status: "pending" },
+        undefined,
+        2000
+      ).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: students = [] } = useQuery({
     queryKey: ["students", schoolId],
-    queryFn: () => base44.entities.Student.filter({ school_id: schoolId }),
+    queryFn: () =>
+      base44.entities.Student.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: feeRecords = [] } = useQuery({
     queryKey: ["fee_records_all", schoolId],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId }),
+    queryFn: () =>
+      base44.entities.FeeRecord.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
     enabled: !!schoolId,
   });
 
-  const studentMap = Object.fromEntries(students.map(s => [s.id, s]));
-  const recordMap = Object.fromEntries(feeRecords.map(r => [r.id, r]));
+  const { data: fees = [] } = useQuery({
+    queryKey: ["fees", schoolId],
+    queryFn: () =>
+      base44.entities.Fee.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
+    enabled: !!schoolId,
+  });
+
+  const studentMap = useMemo(() => Object.fromEntries(students.map(s => [s.id, s])), [students]);
+  const recordMap = useMemo(() => Object.fromEntries(feeRecords.map(r => [r.id, r])), [feeRecords]);
+  const feeById = useMemo(() => new Map(fees.map(f => [f.id, f])), [fees]);
 
   const handleApprove = async (payment) => {
     setProcessing(payment.id);
     try {
-      const res = await base44.functions.invoke("verifyFeePayment", {
+      await base44.functions.invoke("verifyFeePayment", {
         payment_id: payment.id,
         action: "approve",
       });
@@ -61,8 +77,12 @@ export default function PaymentApprovalsQueue() {
       qc.invalidateQueries({ queryKey: ["fee_payments"] });
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      qc.invalidateQueries({ queryKey: ["fee_payments_parent"] });
+      qc.invalidateQueries({ queryKey: ["fees-alerts"] });
     } catch (e) {
-      toast.error(e?.response?.data?.error || "Failed to approve payment");
+      toast.error(e?.response?.data?.error || e?.message || "Failed to approve payment");
     } finally {
       setProcessing(null);
     }
@@ -80,10 +100,13 @@ export default function PaymentApprovalsQueue() {
       toast.success("Payment rejected. Parent will be notified.");
       qc.invalidateQueries({ queryKey: ["fee_payments_pending"] });
       qc.invalidateQueries({ queryKey: ["fee_payments"] });
+      qc.invalidateQueries({ queryKey: ["fee_payments_parent"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      qc.invalidateQueries({ queryKey: ["fees-alerts"] });
       setRejectDialog(null);
       setRejectReason("");
     } catch (e) {
-      toast.error(e?.response?.data?.error || "Failed to reject payment");
+      toast.error(e?.response?.data?.error || e?.message || "Failed to reject payment");
     } finally {
       setProcessing(null);
     }
@@ -116,13 +139,14 @@ export default function PaymentApprovalsQueue() {
         {pendingPayments.map(payment => {
           const student = studentMap[payment.student_id];
           const record = recordMap[payment.fee_record_id];
+          const feeMeta = record ? getFeeDisplayMeta(record, feeById) : null;
           return (
             <Card key={payment.id} className="border shadow-sm">
               <CardContent className="p-4">
                 <div className="flex items-start justify-between gap-3 flex-wrap">
                   <div className="min-w-0 flex-1">
                     <p className="font-medium text-sm">{student?.full_name || "Unknown student"}</p>
-                    <p className="text-xs text-muted-foreground">{record?.fee_name || "Fee record"}</p>
+                    <p className="text-xs text-muted-foreground">{feeMeta?.fullLabel || "Fee record"}</p>
                   </div>
                   <div className="text-right shrink-0">
                     <p className="text-lg font-bold font-mono">₦{(payment.amount || 0).toLocaleString()}</p>
