@@ -11,6 +11,7 @@ import { useSubscription } from "@/hooks/useSubscription";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { hasPermission, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 import { useNotifications } from "@/hooks/useNotifications";
+import { filterValidFeeRecords, toArray } from "@/lib/feeUtils";
 import PageSkeleton from "@/components/shared/PageSkeleton";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import NotificationPanel from "@/components/shared/NotificationPanel";
@@ -187,7 +188,14 @@ export default function AdminDashboard() {
   });
 
   // Fee records for deadline / overdue priority alerts (scoped to active session & term)
-  const { data: feeRecords = [] } = useQuery({
+  const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
+    queryKey: ["fees", school?.id],
+    queryFn: () =>
+      base44.entities.Fee.filter({ school_id: school.id }, undefined, 1000).then(toArray),
+    enabled: !!school,
+  });
+
+  const { data: rawFeeRecords = [] } = useQuery({
     queryKey: ["fee-records-dashboard", school?.id, currentYear?.id, currentTermValue],
     queryFn: () =>
       base44.entities.FeeRecord.filter(
@@ -196,10 +204,15 @@ export default function AdminDashboard() {
           ...(currentYear?.id ? { academic_year_id: currentYear.id } : {}),
           ...(currentTermValue ? { term: currentTermValue } : {}),
         },
-        { limit: 1000, fields: ["status", "flagged", "fee_name", "due_date", "academic_year_id", "term"] }
-      ).then((r) => (Array.isArray(r) ? r : r?.items || [])),
+        { limit: 2000, fields: ["fee_id", "amount_due", "amount_paid", "status", "flagged", "fee_name", "due_date", "academic_year_id", "term"] }
+      ).then(toArray),
     enabled: !!school,
   });
+
+  const feeRecords = useMemo(
+    () => (schoolFeesFetched ? filterValidFeeRecords(rawFeeRecords, schoolFees) : rawFeeRecords),
+    [rawFeeRecords, schoolFees, schoolFeesFetched]
+  );
 
   // Upcoming / today's school calendar events
   const { data: calendarEvents = [] } = useQuery({
