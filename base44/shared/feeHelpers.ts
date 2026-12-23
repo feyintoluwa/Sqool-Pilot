@@ -3,13 +3,77 @@ export const toArray = (r: any): any[] => (Array.isArray(r) ? r : r?.items || []
 export async function fetchAllRows(
   entity: any,
   query: Record<string, any>,
-  maxLimit = 5000
+  maxRows = 10000
 ): Promise<any[]> {
   if (!entity || typeof entity.filter !== 'function') return [];
-  return entity
-    .filter(query, undefined, maxLimit)
-    .then(toArray)
-    .catch(() => []);
+  const cap = Math.max(1, Number(maxRows) || 10000);
+  const pageSize = Math.min(200, cap);
+
+  // Try Base44 v2 cursor-paginated list first so we never truncate at 100 records
+  try {
+    const all: any[] = [];
+    let cursor: string | undefined;
+    const maxPages = Math.max(1, Math.ceil(cap / pageSize));
+    for (let page = 0; page < maxPages; page += 1) {
+      const options = cursor ? { limit: pageSize, cursor } : { limit: pageSize };
+      const res = await entity.filter(query, options);
+      const items = toArray(res);
+      all.push(...items);
+      const nextCursor = res?.next_cursor || undefined;
+      if (!res?.has_more || !nextCursor || items.length === 0 || all.length >= cap) {
+        break;
+      }
+      cursor = nextCursor;
+    }
+    return all.slice(0, cap);
+  } catch (v2Err) {
+    // Fallback for older SDK versions that only support filter(query, sort, limit)
+    const fallback = await entity.filter(query, '-created_date', Math.min(500, cap)).catch(() => {
+      throw v2Err;
+    });
+    return toArray(fallback);
+  }
+}
+
+export async function deleteRecordsInBatches(
+  entity: any,
+  schoolId: string,
+  ids: string[]
+): Promise<number> {
+  const uniqueIds = [...new Set((ids || []).map((x) => String(x || '').trim()).filter(Boolean))];
+  if (uniqueIds.length === 0) return 0;
+
+  let deletedCount = 0;
+  for (let i = 0; i < uniqueIds.length; i += 50) {
+    const chunk = uniqueIds.slice(i, i + 50);
+    let chunkDone = false;
+
+    if (typeof entity.deleteMany === 'function') {
+      try {
+        const res = await entity.deleteMany({
+          school_id: schoolId,
+          id: { $in: chunk },
+        });
+        const reported = Number(res?.deleted);
+        deletedCount += Number.isFinite(reported) ? reported : chunk.length;
+        chunkDone = true;
+      } catch {
+        // Fall through to individual deletes
+      }
+    }
+
+    if (!chunkDone) {
+      for (let j = 0; j < chunk.length; j += 10) {
+        const sub = chunk.slice(j, j + 10);
+        const results = await Promise.allSettled(sub.map((id) => entity.delete(id)));
+        for (const r of results) {
+          if (r.status === 'fulfilled') deletedCount += 1;
+        }
+      }
+    }
+  }
+
+  return deletedCount;
 }
 
 export function computeRecordStatus(
