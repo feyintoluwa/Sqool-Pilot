@@ -166,6 +166,9 @@ export async function verifyAndApplyPayment(base44, payment) {
       payment_reference: payment.reference,
       approved_by: "Paystack",
       last_paystack_paid_at: paidAt,
+      scheduled_plan: null,
+      scheduled_billing_mode: null,
+      scheduled_change_at: null,
       ...dates
     }], { key: "school_id" });
   }
