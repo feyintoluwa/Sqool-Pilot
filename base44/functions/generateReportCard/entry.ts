@@ -8,7 +8,7 @@ import {
   normalizeSubjectKey,
   normalizeDepartmentCode,
 } from '../../shared/subjectEnrollment.ts';
-import { fetchAllRows, filterValidFeeRecords } from '../../shared/feeHelpers.ts';
+import { fetchAllRows, filterValidFeeRecords } from '../../shared/feeHelpers.ts'; // cursor-paginated fee helper
 
 const DEFAULT_SCALE = [
   { grade: "A1", min: 75, max: 100, remark: "Excellent" },
