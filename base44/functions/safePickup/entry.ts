@@ -3,6 +3,7 @@ import { isApprovedLink } from '../../shared/parentStudentIds.ts';
 import { isR2Key, presignObject } from '../../shared/r2Storage.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -414,7 +415,17 @@ export default async function (req: Request): Promise<Response> {
                 to,
                 subject: `[${schoolName}] ${title}`,
                 body: `Hello,\n\n${message}\n\nIf you did not authorize this pickup, please contact ${schoolName} immediately.\n\n— ${schoolName}`,
-              }).catch(() => {})
+              })
+                .then(() =>
+                  logWorkspaceIntegration(svc, {
+                    schoolId: log.school_id,
+                    integrationType: 'send_email',
+                    feature: 'safe_pickup_email',
+                    creditsUsed: 1,
+                    actorEmail: user?.email,
+                  })
+                )
+                .catch(() => {})
             ),
           ]);
         }
