@@ -141,7 +141,15 @@ export default function Subscription() {
     return <PageSkeleton variant="band" rows={4} label="Loading subscription" />;
   }
 
+  const remainingDays = getRemainingDays(subscription?.expiry_date);
+  const formattedExpiry = formatExpiry(subscription?.expiry_date);
+
   const handleSelectPlan = (planId) => {
+    const isActiveUnexpired =
+      status === "active" &&
+      currentPlan === planId &&
+      (remainingDays === null || remainingDays > 0);
+    if (isActiveUnexpired) return;
     setSelectedPlan(planId);
   };
 
@@ -166,7 +174,6 @@ export default function Subscription() {
   const activePrice = activePlanObj?.price?.[activeCycle] ?? activePlanObj?.price?.monthly ?? 0;
   const statusBadge = STATUS_BADGE[status] || STATUS_BADGE.trial;
 
-  const remainingDays = getRemainingDays(subscription?.expiry_date);
   const storageLimitGB = activePlanObj?.limits?.storageGB ?? 1;
   const storageUsedBytes = Math.max(
     0,
@@ -220,6 +227,8 @@ export default function Subscription() {
   );
 
   if (selectedPlan) {
+    const isSelectedDowngrade =
+      status === "active" && PLAN_ORDER.indexOf(currentPlan) > PLAN_ORDER.indexOf(selectedPlan);
     return (
       <div
         style={FONT_BODY}
@@ -233,6 +242,9 @@ export default function Subscription() {
             schoolId={school?.id}
             schoolName={school?.name}
             schoolUsername={school?.username}
+            isDowngrade={isSelectedDowngrade}
+            currentPlanName={activePlanObj?.name}
+            currentExpiry={formattedExpiry}
             onBack={() => setSelectedPlan(null)}
           />
         </main>
@@ -496,6 +508,8 @@ export default function Subscription() {
                 currentPlan={currentPlan}
                 status={status}
                 billingMode={billingMode}
+                remainingDays={remainingDays}
+                expiryDate={formattedExpiry}
                 isSuggested={status === "trial" && !dismissedSuggestion && rememberedPlan?.plan === planId}
                 onSelect={handleSelectPlan}
               />
