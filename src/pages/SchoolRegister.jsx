@@ -5,7 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { School, ArrowRight, AlertCircle, Info } from "@/lib/icons";
+import { ArrowRight, AlertCircle, Info } from "@/lib/icons";
 import { motion } from "framer-motion";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
 import { generateReferralCode, attributeReferral } from "@/lib/referral";
