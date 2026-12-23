@@ -12,6 +12,7 @@ import {
   normalizeSubjectKey,
 } from "@/lib/subjectEnrollment";
 import { DEFAULT_GRADING_KEY, downloadBulkReportCardsPdf } from "@/lib/reportCardPdf";
+import { filterValidFeeRecords, isStudentFeeCleared } from "@/lib/feeUtils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -231,14 +232,32 @@ export default function AdminGrades() {
     enabled: !!school,
   });
 
-  const { data: feeRecords = [] } = useQuery({
-    queryKey: ["fee-records", school?.id, termFilter],
+  const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
+    queryKey: ["fees", school?.id],
     queryFn: () =>
       school
-        ? base44.entities.FeeRecord.filter({ school_id: school.id, term: termFilter }).then(toArray)
+        ? base44.entities.Fee.filter({ school_id: school.id }, undefined, 1000).then(toArray)
         : [],
     enabled: !!school,
   });
+
+  const { data: rawFeeRecords = [] } = useQuery({
+    queryKey: ["fee-records", school?.id, termFilter],
+    queryFn: () =>
+      school
+        ? base44.entities.FeeRecord.filter(
+            { school_id: school.id, term: termFilter },
+            undefined,
+            5000
+          ).then(toArray)
+        : [],
+    enabled: !!school,
+  });
+
+  const feeRecords = useMemo(
+    () => (schoolFeesFetched ? filterValidFeeRecords(rawFeeRecords, schoolFees) : rawFeeRecords),
+    [rawFeeRecords, schoolFees, schoolFeesFetched]
+  );
 
   const schoolConfig = config[0] || {
     ca1_weight: 20,
@@ -398,11 +417,20 @@ export default function AdminGrades() {
     onError: () => toast.error("Could not change the grade lock. Please try again."),
   });
 
-  // Get set of student IDs who have at least one paid fee record for this term
-  const paidStudentIds = useMemo(
-    () => new Set(feeRecords.filter((r) => r.status === "paid").map((r) => r.student_id)),
-    [feeRecords]
-  );
+  // Get set of student IDs who have cleared ALL valid fee records for this term
+  const paidStudentIds = useMemo(() => {
+    const byStudent = new Map();
+    for (const r of feeRecords) {
+      if (!r?.student_id) continue;
+      if (!byStudent.has(r.student_id)) byStudent.set(r.student_id, []);
+      byStudent.get(r.student_id).push(r);
+    }
+    const cleared = new Set();
+    for (const [sid, recs] of byStudent.entries()) {
+      if (isStudentFeeCleared(recs, schoolFees)) cleared.add(sid);
+    }
+    return cleared;
+  }, [feeRecords, schoolFees]);
 
   // Bulk publish: publishes ONLY complete students and ONLY their enrolled subjects
   const publishMutation = useMutation({
