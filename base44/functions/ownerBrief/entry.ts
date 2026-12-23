@@ -1,8 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
-
-const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
+import { toArray, fetchAllRows, filterValidFeeRecords } from '../../shared/feeHelpers.ts';
 
 function formatNaira(amount: number): string {
   const n = Math.round(Number(amount) || 0);
@@ -37,6 +36,7 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
     classes,
     attendance,
     staffAttendance,
+    schoolFees,
     feeRecords,
     feePayments,
     parentLinks,
@@ -47,13 +47,14 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
   ] = await Promise.all([
     svc.entities.School.get(schoolId).catch(() => null),
     svc.entities.AcademicYear.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.Student.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.Teacher.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.Class.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.Attendance.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.TeacherAttendance.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.FeeRecord.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.FeePayment.filter({ school_id: schoolId }).catch(() => []),
+    fetchAllRows(svc.entities.Student, { school_id: schoolId }, 5000),
+    fetchAllRows(svc.entities.Teacher, { school_id: schoolId }, 1000),
+    fetchAllRows(svc.entities.Class, { school_id: schoolId }, 1000),
+    fetchAllRows(svc.entities.Attendance, { school_id: schoolId }, 5000),
+    fetchAllRows(svc.entities.TeacherAttendance, { school_id: schoolId }, 5000),
+    fetchAllRows(svc.entities.Fee, { school_id: schoolId }, 1000),
+    fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId }, 5000),
+    fetchAllRows(svc.entities.FeePayment, { school_id: schoolId }, 5000),
     svc.entities.ParentStudentLink.filter({ school_id: schoolId }).catch(() => []),
     svc.entities.StudentAdmission.filter({ school_id: schoolId }).catch(() => []),
     svc.entities.ClockInApproval.filter({ school_id: schoolId }).catch(() => []),
@@ -127,7 +128,9 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
   const activeYear = nonArchivedYears.find((y: any) => y.is_current) || nonArchivedYears[0] || null;
   const activeTermKey = resolveActiveTermKey(activeYear);
 
-  const allFeeRecs = toArray(feeRecords).filter((r: any) => {
+  const allPayments = toArray(feePayments);
+  const validFeeRecs = filterValidFeeRecords(toArray(feeRecords), toArray(schoolFees), allPayments);
+  const allFeeRecs = validFeeRecs.filter((r: any) => {
     if (r.is_archived) return false;
     if (activeYear?.id && r.academic_year_id && r.academic_year_id !== activeYear.id) return false;
     if (r.term && r.term !== activeTermKey) return false;
@@ -146,14 +149,18 @@ async function computeBrief(svc: any, schoolId: string, days: number) {
   const termOutstanding = Math.max(0, termExpected - termCollected);
   const collectionRatePct = termExpected > 0 ? Math.round((termCollected / termExpected) * 100) : null;
 
-  const allPayments = toArray(feePayments);
   const periodVerifiedPayments = allPayments.filter((p: any) => {
-    const st = String(p.status || '').toLowerCase();
+    if (p.is_voided) return false;
+    const st = String(p.verification_status || p.status || '').toLowerCase();
     const dt = String(p.verified_at || p.payment_date || p.created_date || '');
     return (st === 'verified' || st === 'approved') && dt >= sinceIso;
   });
   const periodCollected = periodVerifiedPayments.reduce((s: number, p: any) => s + (Number(p.amount) || 0), 0);
-  const pendingPaymentProofs = allPayments.filter((p: any) => String(p.status || '').toLowerCase() === 'pending').length;
+  const pendingPaymentProofs = allPayments.filter((p: any) => {
+    if (p.is_voided) return false;
+    const st = String(p.verification_status || p.status || '').toLowerCase();
+    return st === 'pending';
+  }).length;
 
   // 4. Pending Action Queue
   const pendingParentLinks = toArray(parentLinks).filter((l: any) => l.status === 'pending').length;
