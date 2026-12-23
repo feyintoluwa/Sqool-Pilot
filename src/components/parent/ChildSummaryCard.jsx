@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import { classifyDate, filterExpectedSchoolDayRecords } from "@/lib/schoolCalendar";
+import { filterValidFeeRecords, toArray } from "@/lib/feeUtils";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -69,14 +70,32 @@ export default function ChildSummaryCard({ child, className, schoolId, currentYe
     enabled: !!child.id && !!schoolId,
   });
 
-  const { data: feeRecords = [] } = useQuery({
+  const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
+    queryKey: ["parent-school-fees", schoolId],
+    queryFn: () =>
+      base44.entities.Fee.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
+    enabled: !!schoolId,
+  });
+
+  const { data: rawFeeRecords = [] } = useQuery({
     queryKey: ["fee-records-parent", child.id, termKey, currentYear?.id],
-    queryFn: () => base44.entities.FeeRecord.filter({
-      student_id: child.id, school_id: schoolId, term: termKey,
-      ...(currentYear?.id ? { academic_year_id: currentYear.id } : {}),
-    }),
+    queryFn: () =>
+      base44.entities.FeeRecord.filter(
+        {
+          student_id: child.id,
+          school_id: schoolId,
+          term: termKey,
+          ...(currentYear?.id ? { academic_year_id: currentYear.id } : {}),
+        },
+        undefined,
+        200
+      ).then(toArray),
     enabled: !!child.id && !!schoolId,
   });
+
+  const feeRecords = schoolFeesFetched
+    ? filterValidFeeRecords(rawFeeRecords, schoolFees)
+    : rawFeeRecords;
 
   const { data: childClassRows = [] } = useQuery({
     queryKey: ["child-class-level", child.class_id],
