@@ -74,7 +74,7 @@ export default async function(req) {
       if (payment.status === "paid" || payment.status === "test_paid") {
         return Response.json({ received: true, duplicate: true });
       }
-      // Verifies payment, runs anti-fraud referral conversion & applies banked rewards.
+      // Verifies payment, clears scheduled downgrade, runs anti-fraud referral conversion & applies banked rewards.
       const result = await verifyAndApplyPayment(base44, payment);
       return Response.json({ received: true, applied: result.success });
     }
