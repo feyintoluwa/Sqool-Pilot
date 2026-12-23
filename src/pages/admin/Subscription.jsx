@@ -198,10 +198,16 @@ export default function Subscription() {
   const remainingDays = getRemainingDays(subscription?.expiry_date);
   const formattedExpiry = formatExpiry(subscription?.expiry_date);
 
+  const activePlanObj = PLANS[currentPlan] || PLANS.basic;
+  const activeCycle = subscription?.billing_mode === "annual" ? "annual" : "monthly";
+  const activePrice = activePlanObj?.price?.[activeCycle] ?? activePlanObj?.price?.monthly ?? 0;
+  const statusBadge = STATUS_BADGE[status] || STATUS_BADGE.trial;
+
   const handleSelectPlan = (planId) => {
     const isActiveUnexpired =
       status === "active" &&
       currentPlan === planId &&
+      activeCycle === billingMode &&
       (remainingDays === null || remainingDays > 0);
     if (isActiveUnexpired) return;
     setSelectedPlan(planId);
@@ -250,11 +256,6 @@ export default function Subscription() {
       setCancellingDowngrade(false);
     }
   };
-
-  const activePlanObj = PLANS[currentPlan] || PLANS.basic;
-  const activeCycle = subscription?.billing_mode === "annual" ? "annual" : "monthly";
-  const activePrice = activePlanObj?.price?.[activeCycle] ?? activePlanObj?.price?.monthly ?? 0;
-  const statusBadge = STATUS_BADGE[status] || STATUS_BADGE.trial;
 
   const storageLimitGB = activePlanObj?.limits?.storageGB ?? 1;
   const storageUsedBytes = Math.max(
@@ -310,7 +311,9 @@ export default function Subscription() {
 
   if (selectedPlan) {
     const isSelectedDowngrade =
-      status === "active" && PLAN_ORDER.indexOf(currentPlan) > PLAN_ORDER.indexOf(selectedPlan);
+      status === "active" &&
+      (PLAN_ORDER.indexOf(currentPlan) > PLAN_ORDER.indexOf(selectedPlan) ||
+        (currentPlan === selectedPlan && activeCycle === "annual" && billingMode === "monthly"));
     return (
       <div
         style={FONT_BODY}
@@ -623,9 +626,11 @@ export default function Subscription() {
                 currentPlan={currentPlan}
                 status={status}
                 billingMode={billingMode}
+                activeCycle={activeCycle}
                 remainingDays={remainingDays}
                 expiryDate={formattedExpiry}
                 scheduledPlan={subscription?.scheduled_plan || null}
+                scheduledBillingMode={subscription?.scheduled_billing_mode || null}
                 isSuggested={status === "trial" && !dismissedSuggestion && rememberedPlan?.plan === planId}
                 onSelect={handleSelectPlan}
               />
