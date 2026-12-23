@@ -1,4 +1,4 @@
-import { checkReferralConversion } from "./referralReward.ts";
+import { checkReferralConversion, applyBankedRewardsForSchool } from "./referralReward.ts";
 
 export const subscriptionPrices = {
   basic: { monthly: 8000, annual: 75000 },
@@ -169,9 +169,21 @@ export async function verifyAndApplyPayment(base44, payment) {
       ...dates
     }], { key: "school_id" });
   }
-  await base44.asServiceRole.entities.SubscriptionPayment.update(payment.id, { status: "paid", provider_mode: "live", paid_at: paidAt });
-  // Auto-convert referral and apply free-month reward to the referrer
-  await checkReferralConversion(base44, payment.school_id);
+  const cardSignature = String(transaction.authorization?.signature || "").trim();
+  await base44.asServiceRole.entities.SubscriptionPayment.update(payment.id, {
+    status: "paid",
+    provider_mode: "live",
+    paid_at: paidAt,
+    ...(cardSignature ? { card_signature: cardSignature } : {}),
+  });
+  // Auto-convert referral with proportional free days & anti-fraud checks
+  await checkReferralConversion(base44, payment.school_id, {
+    referredPlan: payment.plan_id,
+    cardSignature,
+    customerEmail: transaction.customer?.email || payment.customer_email || "",
+  });
+  // Auto-apply any banked ('approved') referral rewards for this school
+  await applyBankedRewardsForSchool(base44, payment.school_id);
   return { success: true, applied: !newerPayment || alreadyApplied };
 }
 
