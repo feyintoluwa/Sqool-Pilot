@@ -1,9 +1,10 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
 import { canManageFees } from '../../shared/schoolAdminAccess.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import {
   toArray,
   fetchAllRows,
+  deleteRecordsInBatches,
   computeRecordStatus,
   filterValidFeeRecords,
   matchesFeeTargeting,
@@ -293,20 +294,18 @@ export default async function (req: Request): Promise<Response> {
         return true;
       });
 
-      for (let i = 0; i < toDelete.length; i += 20) {
-        const batch = toDelete.slice(i, i + 20);
-        await Promise.all(
-          batch.map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
-        );
-        removedUnpaid += batch.length;
-      }
+      const removedUnpaid = await deleteRecordsInBatches(
+        svc.entities.FeeRecord,
+        schoolId,
+        toDelete.map((r: any) => r.id)
+      );
 
       const unreadNotifs = toArray(notifs).filter((n: any) => !n.is_read);
-      for (let i = 0; i < unreadNotifs.length; i += 20) {
-        await Promise.all(
-          unreadNotifs.slice(i, i + 20).map((n: any) => svc.entities.Notification.delete(n.id).catch(() => {}))
-        );
-      }
+      await deleteRecordsInBatches(
+        svc.entities.Notification,
+        schoolId,
+        unreadNotifs.map((n: any) => n.id)
+      );
 
       return Response.json({
         success: true,
@@ -315,12 +314,12 @@ export default async function (req: Request): Promise<Response> {
       });
     }
 
-    // ── 2D. Clean Up All Orphaned / Unpublished Unpaid FeeRecords ───────────
+    // ── 2D. Clean Up All Old Unpaid Bills From Deleted/Unpublished Fees ─────
     if (action === 'cleanup_orphan_records') {
       const [allFees, allRecords, allPayments] = await Promise.all([
-        fetchAllRows(svc.entities.Fee, { school_id: schoolId }, 1000),
-        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId }, 5000),
-        fetchAllRows(svc.entities.FeePayment, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.Fee, { school_id: schoolId }, 10000),
+        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId }, 10000),
+        fetchAllRows(svc.entities.FeePayment, { school_id: schoolId }, 10000),
       ]);
 
       const validRecords = filterValidFeeRecords(allRecords, allFees, allPayments);
@@ -330,13 +329,17 @@ export default async function (req: Request): Promise<Response> {
         (r: any) => !validIds.has(r.id) && Number(r.amount_paid || 0) <= 0
       );
 
-      let removedOrphans = 0;
-      for (let i = 0; i < orphans.length; i += 20) {
-        const batch = orphans.slice(i, i + 20);
-        await Promise.all(
-          batch.map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
+      const removedOrphans = await deleteRecordsInBatches(
+        svc.entities.FeeRecord,
+        schoolId,
+        orphans.map((r: any) => r.id)
+      );
+
+      if (orphans.length > 0 && removedOrphans === 0) {
+        return Response.json(
+          { error: 'Could not delete old fee records. Please try again.' },
+          { status: 500 }
         );
-        removedOrphans += batch.length;
       }
 
       if (removedOrphans > 0) {
@@ -346,13 +349,14 @@ export default async function (req: Request): Promise<Response> {
           action: 'fee_orphans_cleaned',
           entity_type: 'FeeRecord',
           entity_id: schoolId,
-          details: `Removed ${removedOrphans} orphaned/unpublished unpaid fee record(s)`,
+          details: `Removed ${removedOrphans} old unpaid bill(s) from deleted or unpublished fees`,
         }).catch(() => {});
       }
 
       return Response.json({
         success: true,
         removed_orphans: removedOrphans,
+        found_orphans: orphans.length,
         kept_valid: validIds.size,
       });
     }
@@ -622,12 +626,12 @@ export default async function (req: Request): Promise<Response> {
         const toDelete = termRecords.filter(
           (r: any) => Number(r.amount_paid || 0) <= 0 && !activePaymentRecordIds.has(r.id)
         );
-        for (let i = 0; i < toDelete.length; i += 20) {
-          await Promise.all(
-            toDelete.slice(i, i + 20).map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
-          );
-        }
-        return Response.json({ success: true, created: 0, updated: 0, removed: toDelete.length, notified: 0 });
+        const removed = await deleteRecordsInBatches(
+          svc.entities.FeeRecord,
+          schoolId,
+          toDelete.map((r: any) => r.id)
+        );
+        return Response.json({ success: true, created: 0, updated: 0, removed, notified: 0 });
       }
 
       const mappedClassIds = new Set<string>(mappingRows.map((m: any) => m.class_id).filter(Boolean));
@@ -724,11 +728,11 @@ export default async function (req: Request): Promise<Response> {
             !activePaymentRecordIds.has(r.id)
         ),
       ];
-      for (let i = 0; i < removedUnpaid.length; i += 20) {
-        await Promise.all(
-          removedUnpaid.slice(i, i + 20).map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
-        );
-      }
+      const removedCount = await deleteRecordsInBatches(
+        svc.entities.FeeRecord,
+        schoolId,
+        removedUnpaid.map((r: any) => r.id)
+      );
 
       let notifiedCount = 0;
       if (notifyParents && affectedStudents.length > 0) {
@@ -780,7 +784,7 @@ export default async function (req: Request): Promise<Response> {
         success: true,
         created: recordsToCreate.length,
         updated: updatedCount,
-        removed: removedUnpaid.length,
+        removed: removedCount,
         notified: notifiedCount,
       });
     }
@@ -805,7 +809,7 @@ export default async function (req: Request): Promise<Response> {
           .filter(Boolean)
       );
 
-      // Step A: Delete all orphaned/unpublished unpaid FeeRecords across the school
+      // Step A: Delete all old unpaid bills from deleted/unpublished fees
       const validRecords = filterValidFeeRecords(allRecords, allFees, allPayments);
       const validIds = new Set(validRecords.map((r: any) => r.id));
       const orphans = allRecords.filter(
@@ -814,11 +818,11 @@ export default async function (req: Request): Promise<Response> {
           Number(r.amount_paid || 0) <= 0 &&
           !activePaymentRecordIds.has(r.id)
       );
-      for (let i = 0; i < orphans.length; i += 20) {
-        await Promise.all(
-          orphans.slice(i, i + 20).map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
-        );
-      }
+      const removedOrphansCount = await deleteRecordsInBatches(
+        svc.entities.FeeRecord,
+        schoolId,
+        orphans.map((r: any) => r.id)
+      );
 
       // Step B: Sync every published fee matching the requested term & session
       const publishedFees = allFees.filter(
@@ -962,19 +966,17 @@ export default async function (req: Request): Promise<Response> {
         );
         updatedTotal += batch.length;
       }
-      for (let i = 0; i < toDeleteMismatched.length; i += 20) {
-        const batch = toDeleteMismatched.slice(i, i + 20);
-        await Promise.all(
-          batch.map((d) => svc.entities.FeeRecord.delete(d.id).catch(() => {}))
-        );
-        removedMismatched += batch.length;
-      }
+      removedMismatched = await deleteRecordsInBatches(
+        svc.entities.FeeRecord,
+        schoolId,
+        toDeleteMismatched.map((d: any) => d.id)
+      );
 
       return Response.json({
         success: true,
         created: createdTotal,
         updated: updatedTotal,
-        removed_orphans: orphans.length,
+        removed_orphans: removedOrphansCount,
         removed_mismatched: removedMismatched,
         marked_overdue: markedOverdue,
       });
