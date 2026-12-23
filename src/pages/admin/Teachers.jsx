@@ -25,6 +25,7 @@ import { Label } from "@/components/ui/label";
 import EmailInput from "@/components/shared/EmailInput";
 import { upperName } from "@/lib/nameCase";
 import { formatNigerianPhone } from "@/lib/phone";
+import { deriveTeacherLevel } from "@/lib/teacherGeofence";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
@@ -82,8 +83,9 @@ export default function Teachers() {
     level: "",
   });
   const [search, setSearch] = useState("");
-  const [levelFilter, setLevelFilter] = useState("all"); // "all" | "primary" | "secondary"
+  const [levelFilter, setLevelFilter] = useState("all"); // "all" | "primary" | "secondary" | "unassigned"
   const [statusTab, setStatusTab] = useState("all"); // "all" | "in" | "absent" | "leave"
+  const effectiveLevelFilter = isScopedAdmin ? adminLevel : levelFilter;
   const [limitModal, setLimitModal] = useState(null);
   const [importOpen, setImportOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -102,7 +104,7 @@ export default function Teachers() {
 
   useEffect(() => {
     setVisibleCount(PAGE_STEP);
-  }, [search, statusTab]);
+  }, [search, statusTab, effectiveLevelFilter]);
 
   const { data: teachers = [], isLoading } = useQuery({
     queryKey: ["teachers", school?.id],
@@ -259,10 +261,17 @@ export default function Teachers() {
       const category = isLeave ? "leave" : clockIn ? "in" : "absent";
       const assignedClassNames = classesByTeacher.get(teacher.id) || [];
       const adminGrant = teacher.user_id ? adminByUserId.get(teacher.user_id) : null;
+      const resolvedLevel = teacher.level || deriveTeacherLevel(classes, teacher.id) || null;
+      const levelFallback =
+        resolvedLevel === "both"
+          ? "Primary & Secondary"
+          : resolvedLevel
+            ? `${resolvedLevel} staff`
+            : "";
       const roleLabel =
         teacher.subject && adminGrant?.title
           ? `${teacher.subject} · ${adminGrant.title}`
-          : teacher.subject || adminGrant?.title || (teacher.level ? `${teacher.level} staff` : "");
+          : teacher.subject || adminGrant?.title || levelFallback;
 
       return {
         teacher,
@@ -270,50 +279,78 @@ export default function Teachers() {
         category,
         assignedClassNames,
         adminGrant,
+        resolvedLevel,
         roleLabel,
       };
     });
-  }, [teachers, clockInByTeacher, classesByTeacher, adminByUserId]);
+  }, [teachers, clockInByTeacher, classesByTeacher, adminByUserId, classes]);
+
+  const campusCounts = useMemo(() => {
+    let primary = 0;
+    let secondary = 0;
+    let unassigned = 0;
+    enrichedStaff.forEach((item) => {
+      const lv = item.resolvedLevel;
+      if (lv === "primary") primary++;
+      else if (lv === "secondary") secondary++;
+      else if (lv === "both") {
+        primary++;
+        secondary++;
+      } else {
+        unassigned++;
+      }
+    });
+    return {
+      all: enrichedStaff.length,
+      primary,
+      secondary,
+      unassigned,
+    };
+  }, [enrichedStaff]);
+
+  const levelFilteredStaff = useMemo(() => {
+    if (effectiveLevelFilter === "all") return enrichedStaff;
+    if (effectiveLevelFilter === "unassigned") {
+      return enrichedStaff.filter((item) => !item.resolvedLevel);
+    }
+    return enrichedStaff.filter(
+      (item) =>
+        item.resolvedLevel === effectiveLevelFilter || item.resolvedLevel === "both"
+    );
+  }, [enrichedStaff, effectiveLevelFilter]);
 
   const counts = useMemo(() => {
     let inCount = 0;
     let absentCount = 0;
     let leaveCount = 0;
-    enrichedStaff.forEach((item) => {
+    levelFilteredStaff.forEach((item) => {
       if (item.category === "in") inCount++;
       else if (item.category === "leave") leaveCount++;
       else absentCount++;
     });
     return {
-      all: enrichedStaff.length,
+      all: levelFilteredStaff.length,
       in: inCount,
       absent: absentCount,
       leave: leaveCount,
     };
-  }, [enrichedStaff]);
-
-  const effectiveLevelFilter = isScopedAdmin ? adminLevel : levelFilter;
+  }, [levelFilteredStaff]);
 
   const filteredStaff = useMemo(() => {
     const q = search.trim().toLowerCase();
     const categoryOrder = { in: 0, absent: 1, leave: 2 };
 
-    return enrichedStaff
+    return levelFilteredStaff
       .filter((item) => (statusTab === "all" ? true : item.category === statusTab))
       .filter((item) => {
-        if (effectiveLevelFilter === "all") return true;
-        const lv = item.teacher?.level;
-        if (!lv || lv === "both") return true;
-        return lv === effectiveLevelFilter;
-      })
-      .filter((item) => {
         if (!q) return true;
-        const { teacher, roleLabel, assignedClassNames } = item;
+        const { teacher, roleLabel, assignedClassNames, resolvedLevel } = item;
         return (
           teacher.full_name?.toLowerCase().includes(q) ||
           teacher.subject?.toLowerCase().includes(q) ||
           teacher.email?.toLowerCase().includes(q) ||
           teacher.level?.toLowerCase().includes(q) ||
+          resolvedLevel?.toLowerCase().includes(q) ||
           roleLabel?.toLowerCase().includes(q) ||
           assignedClassNames.some((cn) => cn?.toLowerCase().includes(q))
         );
@@ -324,7 +361,7 @@ export default function Teachers() {
         if (ca !== cb) return ca - cb;
         return (a.teacher.full_name || "").localeCompare(b.teacher.full_name || "");
       });
-  }, [enrichedStaff, statusTab, effectiveLevelFilter, search]);
+  }, [levelFilteredStaff, statusTab, search]);
 
   const shownStaff = useMemo(
     () => filteredStaff.slice(0, visibleCount),
@@ -475,13 +512,23 @@ export default function Teachers() {
               <div
                 role="tablist"
                 aria-label="Filter by campus level"
-                className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
+                className={`grid border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] ${
+                  campusCounts.unassigned > 0 ? "grid-cols-4" : "grid-cols-3"
+                }`}
               >
-                {[
-                  { key: "all", label: "All Campuses" },
-                  { key: "primary", label: "Primary" },
-                  { key: "secondary", label: "Secondary" },
-                ].map((lv) => {
+                {(campusCounts.unassigned > 0
+                  ? [
+                      { key: "all", label: `All (${campusCounts.all})` },
+                      { key: "primary", label: `Primary (${campusCounts.primary})` },
+                      { key: "secondary", label: `Secondary (${campusCounts.secondary})` },
+                      { key: "unassigned", label: `Unassigned (${campusCounts.unassigned})` },
+                    ]
+                  : [
+                      { key: "all", label: `All Campuses (${campusCounts.all})` },
+                      { key: "primary", label: `Primary (${campusCounts.primary})` },
+                      { key: "secondary", label: `Secondary (${campusCounts.secondary})` },
+                    ]
+                ).map((lv) => {
                   const active = levelFilter === lv.key;
                   return (
                     <button
@@ -490,7 +537,7 @@ export default function Teachers() {
                       role="tab"
                       aria-selected={active}
                       onClick={() => setLevelFilter(lv.key)}
-                      className={`py-1.5 px-2 text-[11px] font-semibold uppercase tracking-[0.5px] rounded-none transition-colors ${
+                      className={`py-1.5 px-1.5 text-[11px] font-semibold uppercase tracking-[0.4px] rounded-none transition-colors whitespace-nowrap truncate tabular-nums ${
                         active
                           ? "bg-[#0A52D4] text-white"
                           : "bg-[#F3F3FE] dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:bg-[#E7E7F2] dark:hover:bg-[#282A32]"
@@ -589,11 +636,11 @@ export default function Teachers() {
             ) : shownStaff.length === 0 ? (
               <div className="border-t border-b border-[#C3C6D7] dark:border-[#434654] py-8 px-4 flex flex-col items-center justify-center text-center gap-3">
                 <span className="text-[14px] leading-[20px] text-[#434654] dark:text-[#C3C6D7]">
-                  {counts.all === 0
+                  {enrichedStaff.length === 0
                     ? "No staff members added yet."
                     : "No staff members match your current search or filter."}
                 </span>
-                {counts.all === 0 ? (
+                {enrichedStaff.length === 0 ? (
                   <button
                     type="button"
                     onClick={handleOpenAddStaff}
@@ -608,6 +655,7 @@ export default function Teachers() {
                     onClick={() => {
                       setSearch("");
                       setStatusTab("all");
+                      if (!isScopedAdmin) setLevelFilter("all");
                     }}
                     className="text-[14px] leading-[18px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
                   >
