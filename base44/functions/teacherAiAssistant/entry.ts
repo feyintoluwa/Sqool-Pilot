@@ -310,6 +310,9 @@ Question: ${question}`;
         run: async () => {
           const out = await callAiJson(svc, {
             prompt,
+            schoolId,
+            feature: 'ask_ai',
+            actorEmail: user?.email,
             response_json_schema: {
               type: 'object',
               properties: {
@@ -357,6 +360,9 @@ ${sourceText}`;
         run: async () => {
           const out = await callAiJson(svc, {
             prompt,
+            schoolId,
+            feature: 'simplify_explanation',
+            actorEmail: user?.email,
             response_json_schema: {
               type: 'object',
               properties: {
@@ -465,6 +471,9 @@ Requirements:
         run: async () => {
           const out = await callAiJson(svc, {
             prompt,
+            schoolId,
+            feature: 'scheme_of_work',
+            actorEmail: user?.email,
             response_json_schema: {
               type: 'object',
               properties: {
@@ -571,6 +580,9 @@ Topic: ${topic}`;
         run: async () => {
           const out = await callAiJson(svc, {
             prompt,
+            schoolId,
+            feature: mode,
+            actorEmail: user?.email,
             response_json_schema: {
               type: 'object',
               properties: {
@@ -697,6 +709,9 @@ Include behavioral objectives, instructional materials, previous knowledge, intr
         run: async () => {
           const out = await callAiJson(svc, {
             prompt,
+            schoolId,
+            feature: 'lesson_note',
+            actorEmail: user?.email,
             response_json_schema: {
               type: 'object',
               properties: {
@@ -878,6 +893,9 @@ ${typeInst}`;
           for (let idx = 0; idx < batchSizes.length; idx++) {
             const out = await callAiJson(svc, {
               prompt: buildBatchPrompt(batchSizes[idx], idx + 1, batchSizes.length),
+              schoolId,
+              feature: 'generate_questions',
+              actorEmail: user?.email,
               response_json_schema: schema,
             });
             const parsed = out.data;
