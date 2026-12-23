@@ -49,6 +49,7 @@ export default function PlanCard({
   billingMode = "monthly",
   remainingDays = null,
   expiryDate = null,
+  scheduledPlan = null,
   isSuggested = false,
   onSelect,
 }) {
@@ -57,6 +58,7 @@ export default function PlanCard({
   if (!plan) return null;
 
   const isCurrent = currentPlan === planId && ["trial", "active"].includes(status);
+  const isScheduledTarget = Boolean(scheduledPlan && scheduledPlan === planId);
   const isActiveUnexpired =
     isCurrent && status === "active" && (remainingDays === null || remainingDays > 0);
   const isSamePlanDueForRenewal =
@@ -76,7 +78,9 @@ export default function PlanCard({
   const isSwitchDown = status === "active" && currentIdx >= 0 && targetIdx < currentIdx;
 
   let ctaLabel = `Start ${plan.name} trial`;
-  if (isActiveUnexpired) {
+  if (isScheduledTarget) {
+    ctaLabel = "Scheduled for Next Cycle";
+  } else if (isActiveUnexpired) {
     ctaLabel = "Current Active Plan";
   } else if (isSamePlanDueForRenewal) {
     ctaLabel = `Renew ${plan.name}`;
@@ -96,10 +100,11 @@ export default function PlanCard({
   );
 
   // Match Stitch button variants:
-  // 1) Active unexpired current plan -> disabled secondary container
+  // 1) Active unexpired current plan or scheduled target -> disabled container
   // 2) Upgrade / trial activation / due renewal -> solid Royal Blue (#0A52D4)
   // 3) Downgrade -> low surface container (#F3F3FE) with hairline outline
-  const ctaClass = isActiveUnexpired
+  const isDisabled = isActiveUnexpired || isScheduledTarget;
+  const ctaClass = isDisabled
     ? "w-full py-2.5 px-3 border border-[#0A52D4]/50 bg-[#DBE1FF]/70 dark:bg-[#334477]/60 text-[#1B2E5F] dark:text-[#DBE1FF] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none cursor-not-allowed opacity-70"
     : isUpgrade || isSamePlanDueForRenewal || (isCurrent && status === "trial")
     ? "w-full py-2.5 px-3 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100"
@@ -127,6 +132,11 @@ export default function PlanCard({
             {isCurrent && (
               <span className="px-1.5 py-0.5 bg-[#0A52D4] text-white text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none">
                 {status === "trial" ? "Trial" : "Current"}
+              </span>
+            )}
+            {isScheduledTarget && (
+              <span className="px-1.5 py-0.5 bg-[#FEF3C7] text-[#78350F] border border-[#D97706] dark:bg-amber-950/70 dark:text-amber-200 text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none">
+                Scheduled
               </span>
             )}
             {isSuggested && (
@@ -290,17 +300,21 @@ export default function PlanCard({
 
         <button
           type="button"
-          disabled={isActiveUnexpired}
-          onClick={() => !isActiveUnexpired && onSelect?.(planId)}
+          disabled={isDisabled}
+          onClick={() => !isDisabled && onSelect?.(planId)}
           className={ctaClass}
         >
           {ctaLabel}
         </button>
-        {isActiveUnexpired && expiryDate && expiryDate !== "—" && (
+        {isScheduledTarget && expiryDate && expiryDate !== "—" ? (
+          <p className="text-[11px] leading-[14px] text-center text-[#78350F] dark:text-amber-300">
+            Takes effect on {expiryDate}
+          </p>
+        ) : isActiveUnexpired && expiryDate && expiryDate !== "—" ? (
           <p className="text-[11px] leading-[14px] text-center text-[#434654] dark:text-[#C3C6D7]">
             Active until {expiryDate}
           </p>
-        )}
+        ) : null}
       </div>
     </div>
   );
