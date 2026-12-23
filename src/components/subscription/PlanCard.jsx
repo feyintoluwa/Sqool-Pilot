@@ -47,6 +47,8 @@ export default function PlanCard({
   currentPlan,
   status,
   billingMode = "monthly",
+  remainingDays = null,
+  expiryDate = null,
   isSuggested = false,
   onSelect,
 }) {
@@ -55,6 +57,13 @@ export default function PlanCard({
   if (!plan) return null;
 
   const isCurrent = currentPlan === planId && ["trial", "active"].includes(status);
+  const isActiveUnexpired =
+    isCurrent && status === "active" && (remainingDays === null || remainingDays > 0);
+  const isSamePlanDueForRenewal =
+    currentPlan === planId &&
+    (status === "grace" ||
+      status === "expired" ||
+      (status === "active" && remainingDays !== null && remainingDays <= 0));
   const isPro = planId === "pro";
   const isMax = planId === "max";
   const price = plan.price?.[billingMode] ?? plan.price?.monthly ?? 0;
@@ -63,18 +72,20 @@ export default function PlanCard({
   const targetIdx = PLAN_ORDER.indexOf(planId);
   const isUpgrade =
     (status === "active" && currentIdx >= 0 && targetIdx > currentIdx) ||
-    (!isCurrent && status !== "active" && (isPro || isMax));
+    (!isCurrent && status !== "active" && !isSamePlanDueForRenewal && (isPro || isMax));
   const isSwitchDown = status === "active" && currentIdx >= 0 && targetIdx < currentIdx;
 
   let ctaLabel = `Start ${plan.name} trial`;
-  if (isCurrent && status === "active") {
-    ctaLabel = "Active plan · Renew";
+  if (isActiveUnexpired) {
+    ctaLabel = "Current Active Plan";
+  } else if (isSamePlanDueForRenewal) {
+    ctaLabel = `Renew ${plan.name}`;
   } else if (isCurrent && status === "trial") {
     ctaLabel = `Activate ${plan.name}`;
   } else if (isUpgrade) {
     ctaLabel = `Upgrade to ${plan.name}`;
   } else if (isSwitchDown) {
-    ctaLabel = `Switch to ${plan.name}`;
+    ctaLabel = `Downgrade to ${plan.name}`;
   }
 
   const highlights = QUICK_HIGHLIGHTS[planId] || [];
@@ -85,15 +96,14 @@ export default function PlanCard({
   );
 
   // Match Stitch button variants:
-  // 1) Current active plan -> secondary container (#DBE1FF / #1B2E5F) with Royal Blue border
-  // 2) Upgrade -> solid Royal Blue (#0A52D4)
-  // 3) Switch / lower -> low surface container (#F3F3FE) with hairline outline
-  const ctaClass =
-    isCurrent && status === "active"
-      ? "w-full py-2.5 px-3 border border-[#0A52D4] bg-[#DBE1FF] dark:bg-[#334477] text-[#1B2E5F] dark:text-[#DBE1FF] hover:bg-[#C7D3FF] dark:hover:bg-[#3F528C] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100"
-      : isUpgrade || (isCurrent && status === "trial")
-      ? "w-full py-2.5 px-3 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100"
-      : "w-full py-2.5 px-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] hover:bg-[#EDEDF8] dark:hover:bg-[#282A32] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100";
+  // 1) Active unexpired current plan -> disabled secondary container
+  // 2) Upgrade / trial activation / due renewal -> solid Royal Blue (#0A52D4)
+  // 3) Downgrade -> low surface container (#F3F3FE) with hairline outline
+  const ctaClass = isActiveUnexpired
+    ? "w-full py-2.5 px-3 border border-[#0A52D4]/50 bg-[#DBE1FF]/70 dark:bg-[#334477]/60 text-[#1B2E5F] dark:text-[#DBE1FF] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none cursor-not-allowed opacity-70"
+    : isUpgrade || isSamePlanDueForRenewal || (isCurrent && status === "trial")
+    ? "w-full py-2.5 px-3 bg-[#0A52D4] hover:bg-[#003CA4] text-white text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100"
+    : "w-full py-2.5 px-3 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] hover:bg-[#EDEDF8] dark:hover:bg-[#282A32] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] tracking-[0.1px] font-semibold rounded-none transition-colors duration-100";
 
   return (
     <div
@@ -278,9 +288,19 @@ export default function PlanCard({
           />
         </button>
 
-        <button type="button" onClick={() => onSelect?.(planId)} className={ctaClass}>
+        <button
+          type="button"
+          disabled={isActiveUnexpired}
+          onClick={() => !isActiveUnexpired && onSelect?.(planId)}
+          className={ctaClass}
+        >
           {ctaLabel}
         </button>
+        {isActiveUnexpired && expiryDate && expiryDate !== "—" && (
+          <p className="text-[11px] leading-[14px] text-center text-[#434654] dark:text-[#C3C6D7]">
+            Active until {expiryDate}
+          </p>
+        )}
       </div>
     </div>
   );
