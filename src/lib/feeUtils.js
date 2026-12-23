@@ -1,5 +1,32 @@
 export const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
 
+export async function fetchAllEntities(
+  entity,
+  query,
+  { pageSize = 200, maxPages = 25 } = {}
+) {
+  if (!entity || typeof entity.filter !== "function") return [];
+  try {
+    const all = [];
+    let cursor;
+    for (let page = 0; page < maxPages; page += 1) {
+      const options = cursor ? { limit: pageSize, cursor } : { limit: pageSize };
+      const res = await entity.filter(query, options);
+      const items = toArray(res);
+      all.push(...items);
+      const nextCursor = res?.next_cursor || undefined;
+      if (!res?.has_more || !nextCursor || items.length === 0) {
+        break;
+      }
+      cursor = nextCursor;
+    }
+    return all;
+  } catch {
+    const fallback = await entity.filter(query, undefined, 500);
+    return toArray(fallback);
+  }
+}
+
 export function filterValidFeeRecords(records = [], fees = [], payments = []) {
   const feeById = new Map((fees || []).map((f) => [f.id, f]));
   const activePaymentRecordIds = new Set(
