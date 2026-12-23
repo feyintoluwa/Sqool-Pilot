@@ -185,8 +185,12 @@ export default async function (req: Request): Promise<Response> {
       }
       const currentIdx = PLAN_ORDER.indexOf(sub.current_plan);
       const targetIdx = PLAN_ORDER.indexOf(targetPlan);
-      if (currentIdx < 0 || targetIdx >= currentIdx) {
-        return Response.json({ error: 'Choose a lower tier than your current plan to schedule a downgrade.' }, { status: 400 });
+      const isCycleDowngrade =
+        targetIdx === currentIdx &&
+        (sub.billing_mode || 'monthly') === 'annual' &&
+        billingMode === 'monthly';
+      if (currentIdx < 0 || (targetIdx >= currentIdx && !isCycleDowngrade)) {
+        return Response.json({ error: 'Choose a lower tier or switch from Annual to Monthly to schedule a downgrade.' }, { status: 400 });
       }
 
       const patch = {
