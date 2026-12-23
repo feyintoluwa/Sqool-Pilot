@@ -1,17 +1,13 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { canManageFees } from '../../shared/schoolAdminAccess.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
-
-const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
-
-function computeRecordStatus(amountDue: number, amountPaid: number, dueDate?: string): string {
-  const balance = (amountDue || 0) - (amountPaid || 0);
-  if (balance <= 0) return 'paid';
-  if ((amountPaid || 0) > 0) return 'partial';
-  const todayIso = new Date().toISOString().slice(0, 10);
-  if (dueDate && String(dueDate).slice(0, 10) < todayIso) return 'overdue';
-  return 'unpaid';
-}
+import {
+  toArray,
+  fetchAllRows,
+  computeRecordStatus,
+  filterValidFeeRecords,
+  recomputeFeeRecordPaid,
+} from '../../shared/feeHelpers.ts';
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -47,7 +43,7 @@ export default async function (req: Request): Promise<Response> {
 
       const [schools, allRecords] = await Promise.all([
         svc.entities.School.filter({ id: schoolId }).catch(() => []),
-        svc.entities.FeeRecord.filter({ school_id: schoolId, id: { $in: ids } }).catch(() => []),
+        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId, id: { $in: ids } }, 500),
       ]);
 
       const school = toArray(schools)[0];
@@ -62,8 +58,8 @@ export default async function (req: Request): Promise<Response> {
 
       const studentIds = [...new Set(records.map((r: any) => r.student_id).filter(Boolean))];
       const [students, links] = await Promise.all([
-        svc.entities.Student.filter({ school_id: schoolId, id: { $in: studentIds } }).catch(() => []),
-        svc.entities.ParentStudentLink.filter({ school_id: schoolId, student_id: { $in: studentIds } }).catch(() => []),
+        fetchAllRows(svc.entities.Student, { school_id: schoolId, id: { $in: studentIds } }, 500),
+        fetchAllRows(svc.entities.ParentStudentLink, { school_id: schoolId, student_id: { $in: studentIds } }, 1000),
       ]);
 
       const studentMap = new Map(toArray(students).map((s: any) => [s.id, s]));
@@ -272,9 +268,9 @@ export default async function (req: Request): Promise<Response> {
       }
 
       const [records, payments, notifs] = await Promise.all([
-        svc.entities.FeeRecord.filter({ school_id: schoolId, fee_id: feeId }).catch(() => []),
-        svc.entities.FeePayment.filter({ school_id: schoolId }).catch(() => []),
-        svc.entities.Notification.filter({ school_id: schoolId, ref_id: feeId }).catch(() => []),
+        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId, fee_id: feeId }, 5000),
+        fetchAllRows(svc.entities.FeePayment, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.Notification, { school_id: schoolId, ref_id: feeId }, 2000),
       ]);
 
       const recordList = toArray(records);
@@ -287,27 +283,208 @@ export default async function (req: Request): Promise<Response> {
 
       let removedUnpaid = 0;
       let keptPaid = 0;
-
-      for (const r of recordList) {
+      const toDelete = recordList.filter((r: any) => {
         const hasPaid = Number(r.amount_paid || 0) > 0 || activePaymentRecordIds.has(r.id);
         if (hasPaid) {
           keptPaid += 1;
-        } else {
-          await svc.entities.FeeRecord.delete(r.id).catch(() => {});
-          removedUnpaid += 1;
+          return false;
         }
+        return true;
+      });
+
+      for (let i = 0; i < toDelete.length; i += 20) {
+        const batch = toDelete.slice(i, i + 20);
+        await Promise.all(
+          batch.map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
+        );
+        removedUnpaid += batch.length;
       }
 
-      for (const n of toArray(notifs)) {
-        if (!n.is_read) {
-          await svc.entities.Notification.delete(n.id).catch(() => {});
-        }
+      const unreadNotifs = toArray(notifs).filter((n: any) => !n.is_read);
+      for (let i = 0; i < unreadNotifs.length; i += 20) {
+        await Promise.all(
+          unreadNotifs.slice(i, i + 20).map((n: any) => svc.entities.Notification.delete(n.id).catch(() => {}))
+        );
       }
 
       return Response.json({
         success: true,
         removed_unpaid: removedUnpaid,
         kept_paid: keptPaid,
+      });
+    }
+
+    // ── 2D. Clean Up All Orphaned / Unpublished Unpaid FeeRecords ───────────
+    if (action === 'cleanup_orphan_records') {
+      const [allFees, allRecords, allPayments] = await Promise.all([
+        fetchAllRows(svc.entities.Fee, { school_id: schoolId }, 1000),
+        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.FeePayment, { school_id: schoolId }, 5000),
+      ]);
+
+      const validRecords = filterValidFeeRecords(allRecords, allFees, allPayments);
+      const validIds = new Set(validRecords.map((r: any) => r.id));
+
+      const orphans = allRecords.filter(
+        (r: any) => !validIds.has(r.id) && Number(r.amount_paid || 0) <= 0
+      );
+
+      let removedOrphans = 0;
+      for (let i = 0; i < orphans.length; i += 20) {
+        const batch = orphans.slice(i, i + 20);
+        await Promise.all(
+          batch.map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
+        );
+        removedOrphans += batch.length;
+      }
+
+      if (removedOrphans > 0) {
+        await svc.entities.AuditLog.create({
+          school_id: schoolId,
+          actor_email: user.email,
+          action: 'fee_orphans_cleaned',
+          entity_type: 'FeeRecord',
+          entity_id: schoolId,
+          details: `Removed ${removedOrphans} orphaned/unpublished unpaid fee record(s)`,
+        }).catch(() => {});
+      }
+
+      return Response.json({
+        success: true,
+        removed_orphans: removedOrphans,
+        kept_valid: validIds.size,
+      });
+    }
+
+    // ── 2E. Atomically Record Manual Payment (Server-Side) ──────────────────
+    if (action === 'record_manual_payment') {
+      const feeRecordId = String(body.fee_record_id || '').trim();
+      const amountNum = Number(body.amount);
+      const paymentDate = String(body.payment_date || new Date().toISOString().slice(0, 10)).slice(0, 10);
+      const paymentMethod = String(body.payment_method || 'cash').trim();
+      const referenceNumber = String(body.reference_number || '').trim().slice(0, 120);
+      const notes = String(body.notes || '').trim().slice(0, 500);
+      const receiptUrl = String(body.receipt_url || '').trim();
+
+      if (!feeRecordId) {
+        return Response.json({ error: 'fee_record_id is required' }, { status: 400 });
+      }
+      if (Number.isNaN(amountNum) || amountNum <= 0) {
+        return Response.json({ error: 'Enter a valid payment amount greater than 0.' }, { status: 400 });
+      }
+
+      const rRows = toArray(await svc.entities.FeeRecord.filter({ id: feeRecordId }));
+      const record = rRows[0];
+      if (!record || record.school_id !== schoolId) {
+        return Response.json({ error: 'Fee record not found' }, { status: 404 });
+      }
+
+      const existingPayments = await fetchAllRows(
+        svc.entities.FeePayment,
+        { school_id: schoolId, fee_record_id: record.id },
+        500
+      );
+      const currentApprovedPaid = existingPayments
+        .filter((p: any) => p.verification_status === 'approved' && !p.is_voided)
+        .reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+
+      const amountDue = Number(record.amount_due || 0);
+      const remaining = Math.max(0, amountDue - currentApprovedPaid);
+      if (remaining <= 0) {
+        return Response.json({ error: 'This fee record is already fully paid.' }, { status: 400 });
+      }
+      if (amountNum > remaining + 0.01) {
+        return Response.json(
+          { error: `Payment amount exceeds remaining balance of ₦${remaining.toLocaleString('en-NG')}.` },
+          { status: 400 }
+        );
+      }
+
+      const nowIso = new Date().toISOString();
+      const createdPayment = await svc.entities.FeePayment.create({
+        fee_record_id: record.id,
+        student_id: record.student_id,
+        school_id: schoolId,
+        amount: amountNum,
+        payment_date: paymentDate,
+        payment_method: paymentMethod,
+        reference_number: referenceNumber,
+        recorded_by: user.email,
+        notes,
+        verification_status: 'approved',
+        verified_by: user.email,
+        verified_at: nowIso,
+        receipt_url: receiptUrl,
+        is_voided: false,
+      });
+
+      const next = await recomputeFeeRecordPaid(svc, schoolId, record);
+
+      await svc.entities.AuditLog.create({
+        school_id: schoolId,
+        actor_email: user.email,
+        action: 'fee_payment_recorded',
+        entity_type: 'FeePayment',
+        entity_id: createdPayment?.id || record.id,
+        details: `Recorded ₦${amountNum.toLocaleString('en-NG')} (${paymentMethod}) for ${record.fee_name || 'fee'} -> total paid ₦${next.amount_paid.toLocaleString('en-NG')} (${next.status})`,
+      }).catch(() => {});
+
+      // Best-effort parent receipt notification
+      try {
+        const [links, students] = await Promise.all([
+          record.student_id
+            ? fetchAllRows(svc.entities.ParentStudentLink, { school_id: schoolId, student_id: record.student_id }, 100)
+            : Promise.resolve([]),
+          record.student_id
+            ? fetchAllRows(svc.entities.Student, { id: record.student_id }, 5)
+            : Promise.resolve([]),
+        ]);
+        const student = students[0];
+        const emailSet = new Set<string>();
+        for (const l of links) {
+          if (l.status && l.status !== 'approved' && l.status !== 'active') continue;
+          if (l.parent_email) emailSet.add(String(l.parent_email).trim().toLowerCase());
+        }
+        if (record.parent_email) emailSet.add(String(record.parent_email).trim().toLowerCase());
+        if (student?.parent_email) emailSet.add(String(student.parent_email).trim().toLowerCase());
+        const recipients = [...emailSet].filter(Boolean);
+        if (recipients.length > 0) {
+          const amtStr = `₦${amountNum.toLocaleString('en-NG')}`;
+          const feeName = record.fee_name || 'school fee';
+          const title = `Payment recorded · ${amtStr}`;
+          const message = `A payment of ${amtStr} for ${student?.full_name || 'your child'}'s ${feeName} has been recorded. Tap to view your receipt.`;
+          await Promise.all([
+            svc.entities.Notification.bulkCreate(
+              recipients.map((email) => ({
+                school_id: schoolId,
+                recipient_email: email,
+                recipient_role: 'parent',
+                type: 'fee',
+                title,
+                message,
+                ref_id: createdPayment?.id || record.id,
+                link: '/parent/fees',
+                is_read: false,
+              }))
+            ).catch(() => {}),
+            sendPushToRecipients(svc, {
+              emails: recipients,
+              title,
+              body: message,
+              url: '/parent/fees',
+              tag: `fee-recorded-${createdPayment?.id || record.id}`,
+            }).catch(() => {}),
+          ]);
+        }
+      } catch {
+        // Non-fatal
+      }
+
+      return Response.json({
+        success: true,
+        payment: createdPayment,
+        amount_paid: next.amount_paid,
+        status: next.status,
       });
     }
 
@@ -345,10 +522,11 @@ export default async function (req: Request): Promise<Response> {
 
       const [rRows, siblingPayments] = await Promise.all([
         svc.entities.FeeRecord.filter({ id: payment.fee_record_id }).catch(() => []),
-        svc.entities.FeePayment.filter({
-          school_id: schoolId,
-          fee_record_id: payment.fee_record_id,
-        }).catch(() => []),
+        fetchAllRows(
+          svc.entities.FeePayment,
+          { school_id: schoolId, fee_record_id: payment.fee_record_id },
+          500
+        ),
       ]);
 
       const record = toArray(rRows)[0];
