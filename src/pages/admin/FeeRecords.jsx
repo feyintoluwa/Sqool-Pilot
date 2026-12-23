@@ -815,6 +815,34 @@ export default function FeeRecords() {
       {/* TAB 1: FEE RECORDS */}
       {activeTab === "records" && (
         <main className="flex-1 w-full max-w-5xl lg:px-6 lg:pt-4 flex flex-col gap-3">
+          {orphanCount > 0 && (
+            <div className="mx-4 lg:mx-0 mt-3 lg:mt-0 border border-[#BA1A1A]/50 bg-[#FFDAD6]/45 dark:bg-[#93000A]/25 px-3.5 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                <Icon
+                  name="cleaning_services"
+                  className="text-[#93000A] dark:text-[#FFB4AB] shrink-0 mt-0.5"
+                  style={{ fontSize: "18px" }}
+                />
+                <p className="text-[12px] leading-[17px] text-[#93000A] dark:text-[#FFB4AB]">
+                  <strong>
+                    {orphanCount} orphaned unpaid fee record{orphanCount === 1 ? "" : "s"}
+                  </strong>{" "}
+                  from deleted or unpublished fees {orphanCount === 1 ? "is" : "are"} currently
+                  hidden from totals and reports. Clean them up permanently to keep your database
+                  tidy.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={cleaningOrphans}
+                onClick={handleCleanupOrphans}
+                className="px-3 py-1.5 bg-[#93000A] text-white text-[11px] font-semibold whitespace-nowrap rounded-none shrink-0 hover:bg-[#730008] disabled:opacity-60"
+              >
+                {cleaningOrphans ? "Cleaning…" : "Clean up permanently"}
+              </button>
+            </div>
+          )}
+
           {publishedCount === 0 && (
             <div className="mx-4 lg:mx-0 mt-3 lg:mt-0 border border-[#D97706] bg-[#FEF3C7] px-3.5 py-3 flex items-start justify-between gap-3">
               <div className="flex items-start gap-2.5 min-w-0">
