@@ -1,8 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { canManageFees } from '../../shared/schoolAdminAccess.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
-
-const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
+import { toArray, fetchAllRows, computeRecordStatus } from '../../shared/feeHelpers.ts';
 
 export default async function (req: Request): Promise<Response> {
   try {
@@ -48,7 +47,7 @@ export default async function (req: Request): Promise<Response> {
       try {
         const [schools, schoolAdmins, students, feeRecords] = await Promise.all([
           svc.entities.School.filter({ id: payment.school_id }).catch(() => []),
-          svc.entities.SchoolAdmin.filter({ school_id: payment.school_id }).catch(() => []),
+          fetchAllRows(svc.entities.SchoolAdmin, { school_id: payment.school_id }, 500),
           payment.student_id
             ? svc.entities.Student.filter({ id: payment.student_id }).catch(() => [])
             : Promise.resolve([]),
@@ -61,6 +60,14 @@ export default async function (req: Request): Promise<Response> {
         const student = toArray(students)[0];
         const feeRecord = toArray(feeRecords)[0];
 
+        let feeLabel = feeRecord?.fee_name || 'school fee';
+        if (feeRecord?.fee_id) {
+          const parentFeeRows = await fetchAllRows(svc.entities.Fee, { id: feeRecord.fee_id }, 1);
+          const parentFee = parentFeeRows[0];
+          const desc = String(parentFee?.description || '').trim();
+          if (desc) feeLabel = `${feeLabel} (${desc})`;
+        }
+
         const adminEmailSet = new Set<string>();
         if (school?.admin_email) adminEmailSet.add(String(school.admin_email).trim().toLowerCase());
         if (school?.owner_email) adminEmailSet.add(String(school.owner_email).trim().toLowerCase());
@@ -69,9 +76,11 @@ export default async function (req: Request): Promise<Response> {
         for (const a of toArray(schoolAdmins)) {
           if (a.is_active === false || a.status === 'revoked') continue;
           const perms = Array.isArray(a.permissions) ? a.permissions : [];
+          const roleKey = String(a.school_role || a.role || '').trim().toLowerCase();
           const hasFeePerm =
-            a.role === 'owner' ||
-            a.role === 'accountant' ||
+            a.is_owner === true ||
+            a.can_manage_fees === true ||
+            ['owner', 'principal', 'bursar', 'accountant'].includes(roleKey) ||
             perms.includes('*') ||
             perms.includes('can_manage_fees');
           if (hasFeePerm && a.email) {
@@ -82,7 +91,7 @@ export default async function (req: Request): Promise<Response> {
         const adminEmails = [...adminEmailSet].filter(Boolean);
         const amountStr = `₦${Number(payment.amount || 0).toLocaleString('en-NG')}`;
         const studentName = student?.full_name || 'a student';
-        const feeName = feeRecord?.fee_name || 'school fee';
+        const feeName = feeLabel;
         const title = `Fee payment declared · ${amountStr}`;
         const message = `${studentName}'s parent declared a ${amountStr} payment for ${feeName}. Tap to review and approve.`;
 
@@ -138,10 +147,34 @@ export default async function (req: Request): Promise<Response> {
         return Response.json({ error: 'Fee record not found' }, { status: 404 });
       }
 
-      // Recalculate balance and status from the record's current amount_paid
-      const newPaid = (record.amount_paid || 0) + (payment.amount || 0);
-      const balance = (record.amount_due || 0) - newPaid;
-      const newStatus = balance <= 0 ? 'paid' : newPaid > 0 ? 'partial' : 'unpaid';
+      // Recalculate from all non-voided approved sibling payments to prevent double-counting/overpayment
+      const siblingPayments = await fetchAllRows(
+        svc.entities.FeePayment,
+        { school_id: payment.school_id, fee_record_id: record.id },
+        500
+      );
+      const alreadyApproved = siblingPayments
+        .filter((p: any) => p.id !== payment.id && p.verification_status === 'approved' && !p.is_voided)
+        .reduce((sum: number, p: any) => sum + (Number(p.amount) || 0), 0);
+
+      const amountDue = Number(record.amount_due || 0);
+      const remaining = Math.max(0, amountDue - alreadyApproved);
+      const paymentAmt = Number(payment.amount || 0);
+
+      if (remaining <= 0) {
+        return Response.json({ error: 'This fee record is already fully paid.' }, { status: 400 });
+      }
+      if (paymentAmt > remaining + 0.01) {
+        return Response.json(
+          {
+            error: `Approving this payment would exceed the remaining balance of ₦${remaining.toLocaleString('en-NG')}.`,
+          },
+          { status: 400 }
+        );
+      }
+
+      const newPaid = alreadyApproved + paymentAmt;
+      const newStatus = computeRecordStatus(amountDue, newPaid, record.due_date);
 
       // Update the payment to approved
       await svc.entities.FeePayment.update(payment.id, {
@@ -150,11 +183,20 @@ export default async function (req: Request): Promise<Response> {
         verified_at: now,
       });
 
-      // Apply the amount to the fee record
+      // Apply the recalculated amount to the fee record
       await svc.entities.FeeRecord.update(record.id, {
         amount_paid: newPaid,
         status: newStatus,
       });
+
+      await svc.entities.AuditLog.create({
+        school_id: payment.school_id,
+        actor_email: user.email,
+        action: 'fee_payment_approved',
+        entity_type: 'FeePayment',
+        entity_id: payment.id,
+        details: `Approved ${amountStr} for ${feeName} -> total paid ₦${newPaid.toLocaleString('en-NG')} (${newStatus})`,
+      }).catch(() => {});
 
       // Notify the parent via in-app notification & Web Push
       if (payment.submitted_by_email) {
