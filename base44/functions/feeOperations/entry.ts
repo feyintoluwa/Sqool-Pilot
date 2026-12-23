@@ -6,6 +6,7 @@ import {
   fetchAllRows,
   computeRecordStatus,
   filterValidFeeRecords,
+  matchesFeeTargeting,
   recomputeFeeRecordPaid,
 } from '../../shared/feeHelpers.ts';
 
@@ -555,6 +556,541 @@ export default async function (req: Request): Promise<Response> {
       }).catch(() => {});
 
       return Response.json({ success: true, new_paid: newPaid, new_status: newStatus });
+    }
+
+    // ── Helper: Resolve Active Year & Term Key ──────────────────────────────
+    const resolveActiveYearAndTerm = (years: any[], preferredYearId?: string, preferredTerm?: string) => {
+      const nonArchived = years.filter((y: any) => !y.is_archived);
+      const yr =
+        (preferredYearId && preferredYearId !== 'all'
+          ? nonArchived.find((y: any) => y.id === preferredYearId)
+          : null) ||
+        nonArchived.find((y: any) => y.is_current) ||
+        nonArchived[0] ||
+        null;
+      if (preferredTerm && ['term_1', 'term_2', 'term_3'].includes(preferredTerm)) {
+        return { yearId: yr?.id || preferredYearId || '', term: preferredTerm };
+      }
+      const todayIso = new Date().toISOString().slice(0, 10);
+      let term = 'term_1';
+      if (Array.isArray(yr?.terms)) {
+        const idx = yr.terms.findIndex(
+          (t: any) => t?.is_active || (t?.start_date && t?.end_date && t.start_date <= todayIso && t.end_date >= todayIso)
+        );
+        if (idx >= 0 && idx <= 2) term = `term_${idx + 1}`;
+      }
+      return { yearId: yr?.id || '', term };
+    };
+
+    const TERM_LABELS: Record<string, string> = {
+      term_1: '1st Term',
+      term_2: '2nd Term',
+      term_3: '3rd Term',
+    };
+
+    // ── 4. Sync Records for a Single Fee (Publish / Edit / Unpublish) ───────
+    if (action === 'sync_fee_records') {
+      const feeId = String(body.fee_id || '').trim();
+      const notifyParents = body.notify_parents === true;
+      if (!feeId) {
+        return Response.json({ error: 'fee_id is required' }, { status: 400 });
+      }
+
+      const [feeRows, mappingRows, students, existingRecords, payments] = await Promise.all([
+        fetchAllRows(svc.entities.Fee, { id: feeId }, 1),
+        fetchAllRows(svc.entities.FeeClassMapping, { school_id: schoolId, fee_id: feeId }, 1000),
+        fetchAllRows(svc.entities.Student, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId, fee_id: feeId }, 5000),
+        fetchAllRows(svc.entities.FeePayment, { school_id: schoolId }, 5000),
+      ]);
+
+      const fee = feeRows[0];
+      if (!fee || fee.school_id !== schoolId) {
+        return Response.json({ error: 'Fee not found' }, { status: 404 });
+      }
+
+      const activePaymentRecordIds = new Set(
+        payments
+          .filter((p: any) => !p.is_voided && p.verification_status !== 'rejected')
+          .map((p: any) => p.fee_record_id)
+          .filter(Boolean)
+      );
+
+      const termRecords = existingRecords.filter((r: any) => !fee.term || r.term === fee.term);
+
+      if (!fee.is_published) {
+        const toDelete = termRecords.filter(
+          (r: any) => Number(r.amount_paid || 0) <= 0 && !activePaymentRecordIds.has(r.id)
+        );
+        for (let i = 0; i < toDelete.length; i += 20) {
+          await Promise.all(
+            toDelete.slice(i, i + 20).map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
+          );
+        }
+        return Response.json({ success: true, created: 0, updated: 0, removed: toDelete.length, notified: 0 });
+      }
+
+      const mappedClassIds = new Set<string>(mappingRows.map((m: any) => m.class_id).filter(Boolean));
+      const affectedStudents = students.filter((s: any) => matchesFeeTargeting(s, fee, mappedClassIds));
+      const affectedSet = new Set<string>(affectedStudents.map((s: any) => s.id));
+      const dueDate = fee.due_date || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+
+      // Deduplicate existing records per student (preferring paid/active-payment record)
+      const byStudent = new Map<string, any>();
+      const duplicatesToDelete: any[] = [];
+      for (const r of termRecords) {
+        const sid = r.student_id;
+        if (!sid) continue;
+        const prev = byStudent.get(sid);
+        if (!prev) {
+          byStudent.set(sid, r);
+          continue;
+        }
+        const prevHasPay = Number(prev.amount_paid || 0) > 0 || activePaymentRecordIds.has(prev.id);
+        const curHasPay = Number(r.amount_paid || 0) > 0 || activePaymentRecordIds.has(r.id);
+        if (!prevHasPay && curHasPay) {
+          duplicatesToDelete.push(prev);
+          byStudent.set(sid, r);
+        } else if (!curHasPay) {
+          duplicatesToDelete.push(r);
+        }
+      }
+
+      const recordsToCreate = affectedStudents
+        .filter((s: any) => !byStudent.has(s.id))
+        .map((s: any) => ({
+          student_id: s.id,
+          class_id: s.class_id || '',
+          school_id: schoolId,
+          fee_id: feeId,
+          fee_name: fee.name,
+          term: fee.term,
+          academic_year_id: fee.academic_year_id || '',
+          original_amount_due: Number(fee.amount || 0),
+          amount_due: Number(fee.amount || 0),
+          discount_amount: 0,
+          extra_charge_amount: 0,
+          amount_paid: 0,
+          status: computeRecordStatus(Number(fee.amount || 0), 0, dueDate),
+          due_date: dueDate,
+          parent_email: s.parent_email || '',
+          parent_name: s.parent_name || '',
+        }));
+
+      for (let i = 0; i < recordsToCreate.length; i += 50) {
+        await svc.entities.FeeRecord.bulkCreate(recordsToCreate.slice(i, i + 50));
+      }
+
+      const studentById = new Map<string, any>(affectedStudents.map((s: any) => [s.id, s]));
+      const unpaidToUpdate = [...byStudent.values()].filter(
+        (r: any) =>
+          affectedSet.has(r.student_id) &&
+          Number(r.amount_paid || 0) <= 0 &&
+          !activePaymentRecordIds.has(r.id)
+      );
+
+      let updatedCount = 0;
+      for (let i = 0; i < unpaidToUpdate.length; i += 20) {
+        const batch = unpaidToUpdate.slice(i, i + 20);
+        await Promise.all(
+          batch.map((r: any) => {
+            const st = studentById.get(r.student_id);
+            const disc = Math.max(0, Number(r.discount_amount || 0));
+            const extra = Math.max(0, Number(r.extra_charge_amount || 0));
+            const base = Number(fee.amount || 0);
+            const nextDue = Math.max(0, base - disc + extra);
+            const nextStatus = computeRecordStatus(nextDue, 0, dueDate);
+            return svc.entities.FeeRecord.update(r.id, {
+              fee_name: fee.name,
+              class_id: st?.class_id || r.class_id || '',
+              original_amount_due: base,
+              amount_due: nextDue,
+              due_date: dueDate,
+              status: nextStatus,
+              academic_year_id: fee.academic_year_id || r.academic_year_id || '',
+            }).catch(() => {});
+          })
+        );
+        updatedCount += batch.length;
+      }
+
+      // IMPORTANT: runs even when affectedStudents.length === 0
+      const removedUnpaid = [
+        ...duplicatesToDelete,
+        ...[...byStudent.values()].filter(
+          (r: any) =>
+            !affectedSet.has(r.student_id) &&
+            Number(r.amount_paid || 0) <= 0 &&
+            !activePaymentRecordIds.has(r.id)
+        ),
+      ];
+      for (let i = 0; i < removedUnpaid.length; i += 20) {
+        await Promise.all(
+          removedUnpaid.slice(i, i + 20).map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
+        );
+      }
+
+      let notifiedCount = 0;
+      if (notifyParents && affectedStudents.length > 0) {
+        try {
+          const affectedIds = affectedStudents.map((s: any) => s.id);
+          const links = await fetchAllRows(
+            svc.entities.ParentStudentLink,
+            { school_id: schoolId, student_id: { $in: affectedIds } },
+            2000
+          );
+          const emailSet = new Set<string>();
+          for (const l of links) {
+            if (l.status && l.status !== 'approved' && l.status !== 'active') continue;
+            if (l.parent_email) emailSet.add(String(l.parent_email).trim().toLowerCase());
+          }
+          for (const s of affectedStudents) {
+            if (s.parent_email) emailSet.add(String(s.parent_email).trim().toLowerCase());
+          }
+          const recipients = [...emailSet].filter(Boolean);
+          if (recipients.length > 0) {
+            const tLabel = TERM_LABELS[fee.term] || fee.term;
+            const desc = String(fee.description || '').trim();
+            const feeTitle = desc ? `${fee.name} (${desc})` : fee.name;
+            const title = `New fee published: ${feeTitle}`;
+            const message = `A fee of ₦${Number(fee.amount || 0).toLocaleString('en-NG')} for ${feeTitle} (${tLabel}) has been published for your child. Tap to view.`;
+            for (let i = 0; i < recipients.length; i += 50) {
+              await svc.entities.Notification.bulkCreate(
+                recipients.slice(i, i + 50).map((email) => ({
+                  school_id: schoolId,
+                  recipient_email: email,
+                  recipient_role: 'parent',
+                  type: 'fee',
+                  title,
+                  message,
+                  ref_id: feeId,
+                  link: '/parent/fees',
+                  is_read: false,
+                }))
+              ).catch(() => {});
+            }
+            notifiedCount = recipients.length;
+          }
+        } catch {
+          // Non-fatal
+        }
+      }
+
+      return Response.json({
+        success: true,
+        created: recordsToCreate.length,
+        updated: updatedCount,
+        removed: removedUnpaid.length,
+        notified: notifiedCount,
+      });
+    }
+
+    // ── 5. Full Term Reconciliation & Sync ──────────────────────────────────
+    if (action === 'sync_term_records') {
+      const requestedYearId = String(body.academic_year_id || 'all').trim();
+      const requestedTerm = String(body.term || 'term_1').trim();
+
+      const [allFees, allMappings, allStudents, allRecords, allPayments] = await Promise.all([
+        fetchAllRows(svc.entities.Fee, { school_id: schoolId }, 1000),
+        fetchAllRows(svc.entities.FeeClassMapping, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.Student, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.FeePayment, { school_id: schoolId }, 5000),
+      ]);
+
+      const activePaymentRecordIds = new Set(
+        allPayments
+          .filter((p: any) => !p.is_voided && p.verification_status !== 'rejected')
+          .map((p: any) => p.fee_record_id)
+          .filter(Boolean)
+      );
+
+      // Step A: Delete all orphaned/unpublished unpaid FeeRecords across the school
+      const validRecords = filterValidFeeRecords(allRecords, allFees, allPayments);
+      const validIds = new Set(validRecords.map((r: any) => r.id));
+      const orphans = allRecords.filter(
+        (r: any) =>
+          !validIds.has(r.id) &&
+          Number(r.amount_paid || 0) <= 0 &&
+          !activePaymentRecordIds.has(r.id)
+      );
+      for (let i = 0; i < orphans.length; i += 20) {
+        await Promise.all(
+          orphans.slice(i, i + 20).map((r: any) => svc.entities.FeeRecord.delete(r.id).catch(() => {}))
+        );
+      }
+
+      // Step B: Sync every published fee matching the requested term & session
+      const publishedFees = allFees.filter(
+        (f: any) =>
+          f.is_published &&
+          f.term === requestedTerm &&
+          (requestedYearId === 'all' || !requestedYearId || !f.academic_year_id || f.academic_year_id === requestedYearId)
+      );
+
+      const mappingsByFee = new Map<string, Set<string>>();
+      for (const m of allMappings) {
+        if (!m.fee_id || !m.class_id) continue;
+        if (!mappingsByFee.has(m.fee_id)) mappingsByFee.set(m.fee_id, new Set());
+        mappingsByFee.get(m.fee_id)!.add(m.class_id);
+      }
+
+      const recordsByFee = new Map<string, any[]>();
+      for (const r of validRecords) {
+        if (r.term !== requestedTerm || !r.fee_id) continue;
+        if (!recordsByFee.has(r.fee_id)) recordsByFee.set(r.fee_id, []);
+        recordsByFee.get(r.fee_id)!.push(r);
+      }
+
+      let createdTotal = 0;
+      let updatedTotal = 0;
+      let removedMismatched = 0;
+      let markedOverdue = 0;
+      const toCreateAll: any[] = [];
+      const toDeleteMismatched: any[] = [];
+      const toUpdateAll: { id: string; patch: any }[] = [];
+      const todayIso = new Date().toISOString().slice(0, 10);
+
+      for (const fee of publishedFees) {
+        const mappedClassIds = mappingsByFee.get(fee.id) || new Set<string>();
+        const targetedStudents = allStudents.filter((s: any) => matchesFeeTargeting(s, fee, mappedClassIds));
+        const targetedMap = new Map<string, any>(targetedStudents.map((s: any) => [s.id, s]));
+        const dueDate = fee.due_date || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+        const existingForFee = recordsByFee.get(fee.id) || [];
+
+        const seenStudent = new Map<string, any>();
+        for (const r of existingForFee) {
+          if (!r.student_id) continue;
+          const prev = seenStudent.get(r.student_id);
+          if (!prev) {
+            seenStudent.set(r.student_id, r);
+            continue;
+          }
+          const prevHasPay = Number(prev.amount_paid || 0) > 0 || activePaymentRecordIds.has(prev.id);
+          const curHasPay = Number(r.amount_paid || 0) > 0 || activePaymentRecordIds.has(r.id);
+          if (!prevHasPay && curHasPay) {
+            toDeleteMismatched.push(prev);
+            seenStudent.set(r.student_id, r);
+          } else if (!curHasPay) {
+            toDeleteMismatched.push(r);
+          }
+        }
+
+        for (const s of targetedStudents) {
+          if (!seenStudent.has(s.id)) {
+            toCreateAll.push({
+              student_id: s.id,
+              class_id: s.class_id || '',
+              school_id: schoolId,
+              fee_id: fee.id,
+              fee_name: fee.name,
+              term: fee.term,
+              academic_year_id: fee.academic_year_id || (requestedYearId !== 'all' ? requestedYearId : ''),
+              original_amount_due: Number(fee.amount || 0),
+              amount_due: Number(fee.amount || 0),
+              discount_amount: 0,
+              extra_charge_amount: 0,
+              amount_paid: 0,
+              status: computeRecordStatus(Number(fee.amount || 0), 0, dueDate),
+              due_date: dueDate,
+              parent_email: s.parent_email || '',
+              parent_name: s.parent_name || '',
+            });
+          }
+        }
+
+        for (const [sid, r] of seenStudent.entries()) {
+          const hasPay = Number(r.amount_paid || 0) > 0 || activePaymentRecordIds.has(r.id);
+          const targetStudent = targetedMap.get(sid);
+          if (!targetStudent) {
+            if (!hasPay) toDeleteMismatched.push(r);
+            continue;
+          }
+          if (hasPay) continue;
+          const disc = Math.max(0, Number(r.discount_amount || 0));
+          const extra = Math.max(0, Number(r.extra_charge_amount || 0));
+          const base = Number(fee.amount || 0);
+          const nextDue = Math.max(0, base - disc + extra);
+          const nextStatus = computeRecordStatus(nextDue, 0, dueDate);
+          const needsUpdate =
+            r.class_id !== (targetStudent.class_id || '') ||
+            r.fee_name !== fee.name ||
+            Number(r.original_amount_due || 0) !== base ||
+            Number(r.amount_due || 0) !== nextDue ||
+            String(r.due_date || '').slice(0, 10) !== String(dueDate).slice(0, 10) ||
+            r.status !== nextStatus;
+          if (needsUpdate) {
+            if (r.status !== 'overdue' && nextStatus === 'overdue') markedOverdue += 1;
+            toUpdateAll.push({
+              id: r.id,
+              patch: {
+                fee_name: fee.name,
+                class_id: targetStudent.class_id || '',
+                original_amount_due: base,
+                amount_due: nextDue,
+                due_date: dueDate,
+                status: nextStatus,
+              },
+            });
+          }
+        }
+      }
+
+      // Also mark any remaining past-due unpaid valid records in this term as overdue
+      for (const r of validRecords) {
+        if (
+          r.status === 'unpaid' &&
+          Number(r.amount_paid || 0) <= 0 &&
+          r.due_date &&
+          String(r.due_date).slice(0, 10) < todayIso &&
+          !toUpdateAll.some((u) => u.id === r.id) &&
+          !toDeleteMismatched.some((d) => d.id === r.id)
+        ) {
+          markedOverdue += 1;
+          toUpdateAll.push({ id: r.id, patch: { status: 'overdue' } });
+        }
+      }
+
+      for (let i = 0; i < toCreateAll.length; i += 50) {
+        await svc.entities.FeeRecord.bulkCreate(toCreateAll.slice(i, i + 50));
+        createdTotal += toCreateAll.slice(i, i + 50).length;
+      }
+      for (let i = 0; i < toUpdateAll.length; i += 20) {
+        const batch = toUpdateAll.slice(i, i + 20);
+        await Promise.all(
+          batch.map((u) => svc.entities.FeeRecord.update(u.id, u.patch).catch(() => {}))
+        );
+        updatedTotal += batch.length;
+      }
+      for (let i = 0; i < toDeleteMismatched.length; i += 20) {
+        const batch = toDeleteMismatched.slice(i, i + 20);
+        await Promise.all(
+          batch.map((d) => svc.entities.FeeRecord.delete(d.id).catch(() => {}))
+        );
+        removedMismatched += batch.length;
+      }
+
+      return Response.json({
+        success: true,
+        created: createdTotal,
+        updated: updatedTotal,
+        removed_orphans: orphans.length,
+        removed_mismatched: removedMismatched,
+        marked_overdue: markedOverdue,
+      });
+    }
+
+    // ── 6. Auto-Sync Fees for a Single Student (Enroll / Transfer / Edit) ───
+    if (action === 'sync_student_fees') {
+      const studentId = String(body.student_id || '').trim();
+      if (!studentId) {
+        return Response.json({ error: 'student_id is required' }, { status: 400 });
+      }
+
+      const [studentRows, years, allFees, allMappings, studentRecords, studentPayments] = await Promise.all([
+        fetchAllRows(svc.entities.Student, { id: studentId }, 1),
+        fetchAllRows(svc.entities.AcademicYear, { school_id: schoolId }, 100),
+        fetchAllRows(svc.entities.Fee, { school_id: schoolId }, 1000),
+        fetchAllRows(svc.entities.FeeClassMapping, { school_id: schoolId }, 5000),
+        fetchAllRows(svc.entities.FeeRecord, { school_id: schoolId, student_id: studentId }, 500),
+        fetchAllRows(svc.entities.FeePayment, { school_id: schoolId, student_id: studentId }, 500),
+      ]);
+
+      const student = studentRows[0];
+      if (!student || student.school_id !== schoolId) {
+        return Response.json({ error: 'Student not found' }, { status: 404 });
+      }
+
+      const { yearId, term } = resolveActiveYearAndTerm(
+        years,
+        body.academic_year_id ? String(body.academic_year_id) : undefined,
+        body.term ? String(body.term) : undefined
+      );
+
+      const activePaymentRecordIds = new Set(
+        studentPayments
+          .filter((p: any) => !p.is_voided && p.verification_status !== 'rejected')
+          .map((p: any) => p.fee_record_id)
+          .filter(Boolean)
+      );
+
+      const feeById = new Map<string, any>(allFees.map((f: any) => [f.id, f]));
+      const mappingsByFee = new Map<string, Set<string>>();
+      for (const m of allMappings) {
+        if (!m.fee_id || !m.class_id) continue;
+        if (!mappingsByFee.has(m.fee_id)) mappingsByFee.set(m.fee_id, new Set());
+        mappingsByFee.get(m.fee_id)!.add(m.class_id);
+      }
+
+      const termRecords = studentRecords.filter(
+        (r: any) => r.term === term && (!yearId || !r.academic_year_id || r.academic_year_id === yearId)
+      );
+      const publishedTermFees = allFees.filter(
+        (f: any) =>
+          f.is_published &&
+          f.term === term &&
+          (!yearId || !f.academic_year_id || f.academic_year_id === yearId)
+      );
+
+      let created = 0;
+      let updated = 0;
+      let removed = 0;
+
+      // Remove unpaid records whose fee is deleted, unpublished, or no longer matches student
+      const existingByFeeId = new Map<string, any>();
+      for (const r of termRecords) {
+        const fee = feeById.get(r.fee_id);
+        const mappedSet = fee ? mappingsByFee.get(fee.id) || new Set<string>() : new Set<string>();
+        const hasPay = Number(r.amount_paid || 0) > 0 || activePaymentRecordIds.has(r.id);
+        const stillValid = fee && fee.is_published && matchesFeeTargeting(student, fee, mappedSet);
+
+        if (!stillValid) {
+          if (!hasPay && r.fee_id) {
+            await svc.entities.FeeRecord.delete(r.id).catch(() => {});
+            removed += 1;
+          }
+          continue;
+        }
+        existingByFeeId.set(r.fee_id, r);
+        if (!hasPay && r.class_id !== (student.class_id || '')) {
+          await svc.entities.FeeRecord.update(r.id, { class_id: student.class_id || '' }).catch(() => {});
+          updated += 1;
+        }
+      }
+
+      // Create missing records for matching published term fees
+      const toCreate: any[] = [];
+      for (const fee of publishedTermFees) {
+        if (existingByFeeId.has(fee.id)) continue;
+        const mappedSet = mappingsByFee.get(fee.id) || new Set<string>();
+        if (!matchesFeeTargeting(student, fee, mappedSet)) continue;
+        const dueDate = fee.due_date || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+        toCreate.push({
+          student_id: student.id,
+          class_id: student.class_id || '',
+          school_id: schoolId,
+          fee_id: fee.id,
+          fee_name: fee.name,
+          term: fee.term,
+          academic_year_id: fee.academic_year_id || yearId || '',
+          original_amount_due: Number(fee.amount || 0),
+          amount_due: Number(fee.amount || 0),
+          discount_amount: 0,
+          extra_charge_amount: 0,
+          amount_paid: 0,
+          status: computeRecordStatus(Number(fee.amount || 0), 0, dueDate),
+          due_date: dueDate,
+          parent_email: student.parent_email || '',
+          parent_name: student.parent_name || '',
+        });
+      }
+
+      if (toCreate.length > 0) {
+        await svc.entities.FeeRecord.bulkCreate(toCreate);
+        created = toCreate.length;
+      }
+
+      return Response.json({ success: true, created, updated, removed });
     }
 
     return Response.json({ error: 'Invalid action' }, { status: 400 });
