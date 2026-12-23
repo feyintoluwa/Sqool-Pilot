@@ -55,6 +55,19 @@ export default function SchoolDetailsStep({ data, onChange, onNext, onBack, noti
             </Select>
           </div>
         </div>
+        <div>
+          <Label>Referral code (optional)</Label>
+          <Input
+            value={data.referral_code || ""}
+            onChange={(e) => onChange({ ...data, referral_code: e.target.value.toUpperCase() })}
+            placeholder="e.g. SQP-7K4M2"
+            maxLength={12}
+            className="mt-1.5 h-11 font-mono uppercase tracking-wider"
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            Have an invite code from another school? Enter it here.
+          </p>
+        </div>
         <Button onClick={onNext} disabled={!data.name || !data.school_type || !data.state || !data.city} className="w-full h-11">Continue</Button>
       </div>
     </OnboardingShell>
