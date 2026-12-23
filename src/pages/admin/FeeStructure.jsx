@@ -151,19 +151,20 @@ export default function FeeStructure() {
 
   const { data: fees = [], isLoading } = useQuery({
     queryKey: ["fees", schoolId],
-    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: classes = [] } = useQuery({
     queryKey: ["classes", schoolId],
-    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: mappings = [] } = useQuery({
     queryKey: ["fee_class_mappings", schoolId],
-    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () =>
+      base44.entities.FeeClassMapping.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
     enabled: !!schoolId,
   });
 
@@ -209,138 +210,17 @@ export default function FeeStructure() {
       .map((m) => classById.get(m.class_id)?.name)
       .filter(Boolean);
 
-  // Publish / generate fee records & notify parents (reused for both toggle and immediate publish on create)
-  const runPublishFlow = async (feeId, feeObj, affectedClassIdsOverride) => {
-    const fee = feeObj || fees.find((f) => f.id === feeId);
-    if (!fee) return;
-
-    const affectedClassIds =
-      affectedClassIdsOverride ||
-      (fee.apply_to_all_classes
-        ? classes.map((c) => c.id)
-        : mappings.filter((m) => m.fee_id === feeId).map((m) => m.class_id));
-
-    if (affectedClassIds.length === 0) return;
-
-    const gVal = fee.gender_filter_value || "all";
-    const gMode = fee.gender_filter_mode || "apply_to";
-    const rVal = fee.religion_filter_value || "all";
-    const rMode = fee.religion_filter_mode || "apply_to";
-    const deptValues = fee.department_filter_values || [];
-
-    const studentQuery = {
+  // Server-side publish / sync fee records & optionally notify parents
+  const runPublishFlow = async (feeId, _feeObj, _affectedClassIdsOverride, notifyParents = true) => {
+    const res = await base44.functions.invoke("feeOperations", {
+      action: "sync_fee_records",
       school_id: schoolId,
-      status: "active",
-      class_id: { $in: affectedClassIds },
-    };
-    if (gVal !== "all") {
-      studentQuery.gender = gMode === "exclude" ? { $ne: gVal } : gVal;
-    }
-    if (rVal !== "all") {
-      studentQuery.religion = rMode === "exclude" ? { $ne: rVal } : rVal;
-    }
-    if (deptValues.length > 0) {
-      studentQuery.department = { $in: deptValues };
-    }
-
-    const affectedStudents = toArray(await base44.entities.Student.filter(studentQuery)).filter(
-      (s) => !s.is_archived
-    );
-    if (affectedStudents.length === 0) return;
-
-    const existingRecords = toArray(
-      await base44.entities.FeeRecord.filter({
-        school_id: schoolId,
-        fee_id: feeId,
-        term: fee.term,
-      })
-    );
-    const existingByStudentId = new Map(existingRecords.map((r) => [r.student_id, r]));
-
-    const dueDate = fee.due_date || new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
-    const recordsToCreate = affectedStudents
-      .filter((s) => !existingByStudentId.has(s.id))
-      .map((s) => ({
-        student_id: s.id,
-        class_id: s.class_id || "",
-        school_id: schoolId,
-        fee_id: feeId,
-        fee_name: fee.name,
-        term: fee.term,
-        academic_year_id: fee.academic_year_id || currentYear?.id || "",
-        original_amount_due: fee.amount,
-        amount_due: fee.amount,
-        discount_amount: 0,
-        extra_charge_amount: 0,
-        amount_paid: 0,
-        status: "unpaid",
-        due_date: dueDate,
-        parent_email: s.parent_email || "",
-        parent_name: s.parent_name || "",
-      }));
-
-    if (recordsToCreate.length > 0) {
-      await base44.entities.FeeRecord.bulkCreate(recordsToCreate);
-    }
-
-    // Republish / edit sync: update existing unpaid records (preserving student discounts & extra charges)
-    const affectedSet = new Set(affectedStudents.map((s) => s.id));
-    const unpaidToSync = existingRecords.filter(
-      (r) => affectedSet.has(r.student_id) && (r.amount_paid || 0) <= 0
-    );
-    if (unpaidToSync.length > 0) {
-      await Promise.all(
-        unpaidToSync.map((r) => {
-          const disc = Number(r.discount_amount || 0);
-          const extra = Number(r.extra_charge_amount || 0);
-          const nextDue = Math.max(0, Number(fee.amount || 0) - disc + extra);
-          return base44.entities.FeeRecord.update(r.id, {
-            fee_name: fee.name,
-            original_amount_due: Number(fee.amount || 0),
-            amount_due: nextDue,
-            due_date: dueDate,
-          });
-        })
-      );
-    }
-
-    // Remove unpaid records for students no longer targeted by this fee
-    const removedUnpaid = existingRecords.filter(
-      (r) => !affectedSet.has(r.student_id) && (r.amount_paid || 0) <= 0
-    );
-    if (removedUnpaid.length > 0) {
-      await Promise.all(
-        removedUnpaid.map((r) => base44.entities.FeeRecord.delete(r.id).catch(() => {}))
-      );
-    }
-
-    const affectedStudentIds = affectedStudents.map((s) => s.id);
-    const parentLinks = toArray(
-      await base44.entities.ParentStudentLink.filter({
-        school_id: schoolId,
-        student_id: { $in: affectedStudentIds },
-      })
-    );
-    const parentEmails = [...new Set(parentLinks.map((l) => l.parent_email).filter(Boolean))];
-    if (parentEmails.length === 0) return;
-
-    const tLabel = TERMS.find((t) => t.value === fee.term)?.fullLabel || fee.term;
-    const title = `New fee published: ${fee.name}`;
-    const message = `A fee of ₦${fee.amount?.toLocaleString()} for ${fee.name} (${tLabel}) has been published for your child. Tap to view.`;
-
-    await base44.entities.Notification.bulkCreate(
-      parentEmails.map((email) => ({
-        school_id: schoolId,
-        recipient_email: email,
-        recipient_role: "parent",
-        type: "fee",
-        title,
-        message,
-        ref_id: feeId,
-        link: "/parent/fees",
-        is_read: false,
-      }))
-    );
+      fee_id: feeId,
+      notify_parents: notifyParents,
+    });
+    const data = res?.data ?? res;
+    if (data?.error) throw new Error(data.error);
+    return data;
   };
 
   const saveMutation = useMutation({
@@ -352,37 +232,35 @@ export default function FeeStructure() {
         await base44.entities.Fee.update(editFee.id, feeData);
         feeId = editFee.id;
         const oldMappings = mappings.filter((m) => m.fee_id === feeId);
-        for (const m of oldMappings) {
-          await base44.entities.FeeClassMapping.delete(m.id);
-        }
+        await Promise.all(oldMappings.map((m) => base44.entities.FeeClassMapping.delete(m.id)));
       } else {
         const created = await base44.entities.Fee.create(feeData);
         feeId = created.id;
       }
 
       if (!data.apply_to_all_classes && class_ids.length > 0) {
-        for (const classId of class_ids) {
-          await base44.entities.FeeClassMapping.create({
-            fee_id: feeId,
-            class_id: classId,
-            school_id: schoolId,
-          });
-        }
+        await Promise.all(
+          class_ids.map((classId) =>
+            base44.entities.FeeClassMapping.create({
+              fee_id: feeId,
+              class_id: classId,
+              school_id: schoolId,
+            })
+          )
+        );
       }
 
       if (publish_immediately) {
-        const affectedClassIds = data.apply_to_all_classes
-          ? classes.map((c) => c.id)
-          : class_ids;
-        await runPublishFlow(feeId, { ...feeData, id: feeId }, affectedClassIds);
+        const notifyParents = !editFee?.is_published;
+        await runPublishFlow(feeId, null, null, notifyParents);
       } else if (editFee?.is_published) {
-        await base44.functions
-          .invoke("feeOperations", {
-            action: "cleanup_fee_records",
-            school_id: schoolId,
-            fee_id: feeId,
-          })
-          .catch(() => {});
+        const cleanupRes = await base44.functions.invoke("feeOperations", {
+          action: "cleanup_fee_records",
+          school_id: schoolId,
+          fee_id: feeId,
+        });
+        const cleanupData = cleanupRes?.data ?? cleanupRes;
+        if (cleanupData?.error) throw new Error(cleanupData.error);
       }
 
       return { feeName: feeData.name, amount: feeData.amount, published: publish_immediately };
@@ -414,19 +292,20 @@ export default function FeeStructure() {
     mutationFn: async (feeId) => {
       const record = fees.find((f) => f.id === feeId);
       if (!record) throw new Error("Fee not found");
-      const cleanupRes = await base44.functions
-        .invoke("feeOperations", {
-          action: "cleanup_fee_records",
-          school_id: schoolId,
-          fee_id: feeId,
-        })
-        .catch(() => null);
+      const cleanupRes = await base44.functions.invoke("feeOperations", {
+        action: "cleanup_fee_records",
+        school_id: schoolId,
+        fee_id: feeId,
+      });
+      const cleanupData = cleanupRes?.data ?? cleanupRes;
+      if (cleanupData?.error) throw new Error(cleanupData.error);
       const relatedMappings = mappings.filter((m) => m.fee_id === feeId);
-      for (const m of relatedMappings) {
-        await base44.entities.FeeClassMapping.delete(m.id);
-      }
-      await archiveAndDelete("Fee", record, user);
-      return cleanupRes?.data || cleanupRes || {};
+      const archivedClassIds = relatedMappings.map((m) => m.class_id).filter(Boolean);
+      await archiveAndDelete("Fee", { ...record, _archived_class_ids: archivedClassIds }, user);
+      await Promise.all(
+        relatedMappings.map((m) => base44.entities.FeeClassMapping.delete(m.id).catch(() => {}))
+      );
+      return cleanupData || {};
     },
     onSuccess: (cleanup) => {
       qc.invalidateQueries({ queryKey: ["fees"] });
@@ -487,17 +366,17 @@ export default function FeeStructure() {
     mutationFn: async ({ id, is_published }) => {
       await base44.entities.Fee.update(id, { is_published });
       if (is_published) {
-        await runPublishFlow(id);
+        await runPublishFlow(id, null, null, true);
         return { is_published };
       } else {
-        const res = await base44.functions
-          .invoke("feeOperations", {
-            action: "cleanup_fee_records",
-            school_id: schoolId,
-            fee_id: id,
-          })
-          .catch(() => null);
-        return { is_published, ...(res?.data || res || {}) };
+        const res = await base44.functions.invoke("feeOperations", {
+          action: "cleanup_fee_records",
+          school_id: schoolId,
+          fee_id: id,
+        });
+        const data = res?.data ?? res;
+        if (data?.error) throw new Error(data.error);
+        return { is_published, ...(data || {}) };
       }
     },
     onSuccess: (res) => {
@@ -654,7 +533,7 @@ export default function FeeStructure() {
     try {
       for (const f of drafts) {
         await base44.entities.Fee.update(f.id, { is_published: true });
-        await runPublishFlow(f.id, { ...f, is_published: true });
+        await runPublishFlow(f.id, { ...f, is_published: true }, null, true);
       }
       qc.invalidateQueries({ queryKey: ["fees"] });
       qc.invalidateQueries({ queryKey: ["notifications"] });
