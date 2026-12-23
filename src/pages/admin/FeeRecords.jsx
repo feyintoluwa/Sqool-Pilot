@@ -7,6 +7,7 @@ import { base44 } from "@/api/base44Client";
 import { uploadSchoolFileToR2, useR2Url } from "@/lib/r2Client";
 import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
 import { buildFeeReminderWhatsAppText, openWhatsAppShare } from "@/lib/whatsappShare";
+import { filterValidFeeRecords, getFeeDisplayMeta, toArray } from "@/lib/feeUtils";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { getActiveTermValue } from "@/lib/academicTerm";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -44,7 +45,6 @@ const STATUS_BADGE = {
 };
 
 const PAGE_SIZE = 20;
-const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
 
 export default function FeeRecords() {
   useStatusBarTint("#0A52D4");
@@ -100,6 +100,8 @@ export default function FeeRecords() {
   const [sendingReminderId, setSendingReminderId] = useState(null);
   const [sendingBulkReminders, setSendingBulkReminders] = useState(false);
   const [togglingOverrideId, setTogglingOverrideId] = useState(null);
+  const [cleaningOrphans, setCleaningOrphans] = useState(false);
+  const [viewMode, setViewMode] = useState("records"); // "records" | "ledger"
 
   const handleToggleFeeOverride = async (student) => {
     if (!student?.id) return;
@@ -120,46 +122,54 @@ export default function FeeRecords() {
     }
   };
 
-  const { data: fees = [] } = useQuery({
+  const { data: fees = [], isFetched: feesFetched } = useQuery({
     queryKey: ["fees", schoolId],
-    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
     enabled: !!schoolId,
   });
 
-  const { data: records = [], isLoading } = useQuery({
+  const { data: rawRecords = [], isLoading } = useQuery({
     queryKey: ["fee_records", schoolId, termFilter, academicYearFilter],
     queryFn: () =>
-      base44.entities.FeeRecord.filter({
-        school_id: schoolId,
-        term: termFilter,
-        ...(academicYearFilter && academicYearFilter !== "all"
-          ? { academic_year_id: academicYearFilter }
-          : {}),
-      }).then(toArray),
+      base44.entities.FeeRecord.filter(
+        {
+          school_id: schoolId,
+          term: termFilter,
+          ...(academicYearFilter && academicYearFilter !== "all"
+            ? { academic_year_id: academicYearFilter }
+            : {}),
+        },
+        undefined,
+        5000
+      ).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: payments = [] } = useQuery({
     queryKey: ["fee_payments", schoolId],
-    queryFn: () => base44.entities.FeePayment.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () =>
+      base44.entities.FeePayment.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
     enabled: !!schoolId,
   });
 
-  const { data: allRecords = [] } = useQuery({
+  const { data: rawAllRecords = [] } = useQuery({
     queryKey: ["fee_records_all", schoolId],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () =>
+      base44.entities.FeeRecord.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: students = [] } = useQuery({
     queryKey: ["students", schoolId],
-    queryFn: () => base44.entities.Student.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () =>
+      base44.entities.Student.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
     enabled: !!schoolId,
   });
 
   const { data: rawClasses = [] } = useQuery({
     queryKey: ["classes", schoolId],
-    queryFn: () => base44.entities.Class.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () =>
+      base44.entities.Class.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
     enabled: !!schoolId,
   });
 
@@ -170,9 +180,55 @@ export default function FeeRecords() {
 
   const { data: mappings = [] } = useQuery({
     queryKey: ["fee_class_mappings", schoolId],
-    queryFn: () => base44.entities.FeeClassMapping.filter({ school_id: schoolId }).then(toArray),
+    queryFn: () =>
+      base44.entities.FeeClassMapping.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
     enabled: !!schoolId,
   });
+
+  const feeById = useMemo(() => new Map(fees.map((f) => [f.id, f])), [fees]);
+
+  const records = useMemo(
+    () => (feesFetched ? filterValidFeeRecords(rawRecords, fees, payments) : rawRecords),
+    [rawRecords, fees, payments, feesFetched]
+  );
+
+  const allRecords = useMemo(
+    () => (feesFetched ? filterValidFeeRecords(rawAllRecords, fees, payments) : rawAllRecords),
+    [rawAllRecords, fees, payments, feesFetched]
+  );
+
+  const orphanCount = useMemo(
+    () => (feesFetched ? Math.max(0, rawAllRecords.length - allRecords.length) : 0),
+    [rawAllRecords, allRecords, feesFetched]
+  );
+
+  const handleCleanupOrphans = async () => {
+    if (!schoolId || cleaningOrphans) return;
+    setCleaningOrphans(true);
+    try {
+      const res = await base44.functions.invoke("feeOperations", {
+        action: "cleanup_orphan_records",
+        school_id: schoolId,
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      const removed = Number(data?.removed_orphans || 0);
+      toast.success(
+        removed > 0
+          ? `Removed ${removed} orphaned unpaid fee record${removed === 1 ? "" : "s"}`
+          : "No orphaned fee records found"
+      );
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["fees-alerts"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+    } catch (e) {
+      toast.error(e?.response?.data?.error || e?.message || "Could not clean up orphaned records.");
+    } finally {
+      setCleaningOrphans(false);
+    }
+  };
 
   const { data: academicYears = [] } = useQuery({
     queryKey: ["academic-years", schoolId],
@@ -366,15 +422,20 @@ export default function FeeRecords() {
 
   const recordPaymentMutation = useMutation({
     mutationFn: async ({ record, payData, receipt }) => {
-      const user = await base44.auth.me();
-      const amountNum = parseFloat(payData.amount);
-      const newPaid = (record.amount_paid || 0) + amountNum;
-      const balance = (record.amount_due || 0) - newPaid;
+      const amountNum = parseFloat(String(payData.amount || "").replace(/,/g, ""));
+      if (Number.isNaN(amountNum) || amountNum <= 0) {
+        throw new Error("Enter a valid payment amount greater than 0.");
+      }
+      const remaining = Math.max(0, (Number(record.amount_due) || 0) - (Number(record.amount_paid) || 0));
+      if (amountNum > remaining + 0.01) {
+        throw new Error(`Amount cannot exceed remaining balance of ₦${remaining.toLocaleString("en-NG")}.`);
+      }
+      const newPaid = (Number(record.amount_paid) || 0) + amountNum;
+      const balance = (Number(record.amount_due) || 0) - newPaid;
       if (!canInstallments && balance > 0 && newPaid > 0) {
         setUpgradeFeature("feeInstallmentTracking");
         throw new Error("Partial/installment payments require the Pro or Max plan. Record the full balance or upgrade your plan.");
       }
-      const newStatus = balance <= 0 ? "paid" : newPaid > 0 ? "partial" : "unpaid";
 
       let receiptUrl = "";
       if (receipt) {
@@ -391,38 +452,35 @@ export default function FeeRecords() {
         }
       }
 
-      await base44.entities.FeePayment.create({
-        fee_record_id: record.id,
-        student_id: record.student_id,
+      const res = await base44.functions.invoke("feeOperations", {
+        action: "record_manual_payment",
         school_id: schoolId,
+        fee_record_id: record.id,
         amount: amountNum,
         payment_date: payData.payment_date,
         payment_method: payData.payment_method,
         reference_number: payData.reference_number,
-        recorded_by: user.email,
         notes: payData.notes,
-        verification_status: "approved",
-        verified_by: user.email,
-        verified_at: new Date().toISOString(),
         receipt_url: receiptUrl,
       });
-
-      await base44.entities.FeeRecord.update(record.id, {
-        amount_paid: newPaid,
-        status: newStatus,
-      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      return data;
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       qc.invalidateQueries({ queryKey: ["fee_payments"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
+      qc.invalidateQueries({ queryKey: ["fees-alerts"] });
       setPayDialog(null);
       setReceiptFile(null);
-      toast.success("Payment recorded");
+      toast.success("Payment recorded and receipt sent to parent");
     },
     onError: (e) => {
       setUploadingReceipt(false);
-      toast.error(e?.message || "Could not record payment.");
+      toast.error(e?.response?.data?.error || e?.message || "Could not record payment.");
     },
   });
 
