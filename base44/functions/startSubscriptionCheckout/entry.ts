@@ -29,12 +29,13 @@ export default async function(req) {
     if (
       subscription?.subscription_status === "active" &&
       subscription.current_plan === plan_id &&
+      (subscription.billing_mode || "monthly") === billing_mode &&
       subscription.expiry_date &&
       String(subscription.expiry_date).slice(0, 10) > todayStr
     ) {
       throw new PaymentError(
         409,
-        `Your ${plan_id.toUpperCase()} plan is still active until ${String(subscription.expiry_date).slice(0, 10)}. You can renew once it expires.`
+        `Your ${plan_id.toUpperCase()} (${billing_mode}) plan is still active until ${String(subscription.expiry_date).slice(0, 10)}. You can renew once it expires.`
       );
     }
     const recent = await base44.asServiceRole.entities.SubscriptionPayment.count({ user_id: user.id, created_date: { $gte: new Date(Date.now() - 600000).toISOString() } });
