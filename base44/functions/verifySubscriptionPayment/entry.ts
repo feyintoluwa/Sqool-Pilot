@@ -13,6 +13,7 @@ export default async function(req) {
     if (!payment) throw new PaymentError(404, "This payment reference does not belong to your school.");
     if (payment.status === "paid") return Response.json({ success: true, applied: false });
     if (payment.status === "test_paid") return Response.json({ success: false, test_payment: true });
+    // Triggers payment application, referral conversion & banked reward application.
     const result = await verifyAndApplyPayment(base44, payment);
     return Response.json(result);
   } catch (error) {
