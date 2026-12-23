@@ -8,6 +8,7 @@ import {
   normalizeSubjectKey,
   normalizeDepartmentCode,
 } from '../../shared/subjectEnrollment.ts';
+import { fetchAllRows, filterValidFeeRecords } from '../../shared/feeHelpers.ts';
 
 const DEFAULT_SCALE = [
   { grade: "A1", min: 75, max: 100, remark: "Excellent" },
@@ -243,14 +244,22 @@ Deno.serve(async (req) => {
       school.require_fee_clearance_for_reports === true &&
       !student.fee_clearance_override
     ) {
-      const feeRowsRaw = await base44.asServiceRole.entities.FeeRecord.filter({
-        school_id,
-        student_id,
-        term,
-      }).catch(() => []);
-      const termFeeRows = toArr(feeRowsRaw).filter(
+      const [feeRowsRaw, schoolFees, studentPayments] = await Promise.all([
+        fetchAllRows(base44.asServiceRole.entities.FeeRecord, {
+          school_id,
+          student_id,
+          term,
+        }, 500),
+        fetchAllRows(base44.asServiceRole.entities.Fee, { school_id }, 1000),
+        fetchAllRows(base44.asServiceRole.entities.FeePayment, {
+          school_id,
+          student_id,
+        }, 500),
+      ]);
+      const scopedTermRows = toArr(feeRowsRaw).filter(
         (f: any) => !effectiveYearId || !f.academic_year_id || f.academic_year_id === effectiveYearId
       );
+      const termFeeRows = filterValidFeeRecords(scopedTermRows, schoolFees, studentPayments);
       const totalDue = termFeeRows.reduce((sum: number, f: any) => sum + (Number(f.amount_due) || 0), 0);
       const totalPaid = termFeeRows.reduce((sum: number, f: any) => sum + (Number(f.amount_paid) || 0), 0);
       if (totalDue > 0) {
