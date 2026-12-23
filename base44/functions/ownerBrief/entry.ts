@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 import { toArray, fetchAllRows, filterValidFeeRecords } from '../../shared/feeHelpers.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 function formatNaira(amount: number): string {
   const n = Math.round(Number(amount) || 0);
@@ -392,6 +393,13 @@ export default async function (req: Request): Promise<Response> {
         to: targetEmail,
         subject,
         body: plainBody,
+      });
+      await logWorkspaceIntegration(svc, {
+        schoolId,
+        integrationType: 'send_email',
+        feature: 'owner_brief_email',
+        creditsUsed: 1,
+        actorEmail: user?.email,
       });
 
       // Also send in-app notification & push to caller
