@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from "react";
 import { useOutletContext } from "react-router-dom";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
+import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
@@ -51,6 +53,37 @@ const STATUS_BADGE = {
   },
 };
 
+const HISTORY_STATUS_BADGE = {
+  paid: {
+    label: "Paid",
+    cls: "bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/70 dark:text-emerald-200",
+  },
+  active: {
+    label: "Active",
+    cls: "bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/70 dark:text-emerald-200",
+  },
+  applied: {
+    label: "Applied",
+    cls: "bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF]",
+  },
+  scheduled: {
+    label: "Scheduled",
+    cls: "bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/70 dark:text-amber-200",
+  },
+  pending: {
+    label: "Pending",
+    cls: "bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/70 dark:text-amber-200",
+  },
+  cancelled: {
+    label: "Cancelled",
+    cls: "bg-[#EDEDF8] text-[#434654] dark:bg-[#282A32] dark:text-[#C3C6D7]",
+  },
+  test: {
+    label: "Test",
+    cls: "bg-[#EDEDF8] text-[#434654] dark:bg-[#282A32] dark:text-[#C3C6D7]",
+  },
+};
+
 function formatExpiry(dateStr) {
   if (!dateStr) return "—";
   try {
@@ -98,8 +131,29 @@ export default function Subscription() {
   const [selectedPlan, setSelectedPlan] = useState(null);
   const [liveStorage, setLiveStorage] = useState(null); // { storage_used_bytes, object_count }
   const [syncingStorage, setSyncingStorage] = useState(false);
+  const [cancellingDowngrade, setCancellingDowngrade] = useState(false);
   const storageSyncedRef = useRef(false);
   const hasToggledBillingRef = useRef(false);
+  const qc = useQueryClient();
+
+  const {
+    data: history = [],
+    isLoading: historyLoading,
+    refetch: refetchHistory,
+    isFetching: historyFetching,
+  } = useQuery({
+    queryKey: ["subscription-history", school?.id],
+    enabled: !!school?.id,
+    queryFn: async () => {
+      const res = await base44.functions.invoke("syncSubscriptionStatus", {
+        action: "get_history",
+        school_id: school.id,
+      });
+      const payload = res?.data ?? res;
+      return Array.isArray(payload?.history) ? payload.history : [];
+    },
+    staleTime: 60_000,
+  });
 
   useEffect(() => {
     if (!hasToggledBillingRef.current && rememberedPlan?.billing) {
@@ -167,6 +221,34 @@ export default function Subscription() {
     setSelectedPlan(null);
     clearSelectedPlan();
     await refresh();
+    qc.invalidateQueries({ queryKey: ["subscription-history", school?.id] });
+  };
+
+  const handleDowngradeScheduled = async (targetPlan) => {
+    setSelectedPlan(null);
+    toast.success(`Downgrade to ${PLANS[targetPlan]?.name || targetPlan} scheduled for ${formattedExpiry}.`);
+    await refresh();
+    qc.invalidateQueries({ queryKey: ["subscription-history", school?.id] });
+  };
+
+  const handleCancelScheduledDowngrade = async () => {
+    if (!school?.id || cancellingDowngrade) return;
+    setCancellingDowngrade(true);
+    try {
+      const res = await base44.functions.invoke("syncSubscriptionStatus", {
+        action: "cancel_scheduled_downgrade",
+        school_id: school.id,
+      });
+      const payload = res?.data ?? res;
+      if (payload?.error) throw new Error(payload.error);
+      toast.success("Scheduled downgrade cancelled.");
+      await refresh();
+      qc.invalidateQueries({ queryKey: ["subscription-history", school?.id] });
+    } catch (err) {
+      toast.error(err?.data?.error || err?.message || "Could not cancel scheduled downgrade.");
+    } finally {
+      setCancellingDowngrade(false);
+    }
   };
 
   const activePlanObj = PLANS[currentPlan] || PLANS.basic;
@@ -245,6 +327,7 @@ export default function Subscription() {
             isDowngrade={isSelectedDowngrade}
             currentPlanName={activePlanObj?.name}
             currentExpiry={formattedExpiry}
+            onDowngradeScheduled={handleDowngradeScheduled}
             onBack={() => setSelectedPlan(null)}
           />
         </main>
@@ -416,6 +499,38 @@ export default function Subscription() {
           </div>
         </section>
 
+        {/* Scheduled Downgrade Notice */}
+        {subscription?.scheduled_plan && (
+          <section className="bg-[#EEF3FF] dark:bg-[#0A52D4]/15 border-b lg:border border-[#0A52D4]/50 px-4 lg:px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-none">
+            <div className="flex items-start gap-3 min-w-0">
+              <Icon
+                name="schedule"
+                className="text-[#0A52D4] dark:text-[#B4C5FF] shrink-0 mt-0.5"
+                style={{ fontSize: "20px" }}
+              />
+              <div className="min-w-0">
+                <p className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED]">
+                  Downgrade scheduled to {PLANS[subscription.scheduled_plan]?.name || subscription.scheduled_plan}
+                </p>
+                <p className="text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-0.5 leading-snug">
+                  You&apos;ll keep all <strong>{activePlanObj?.name}</strong> features until{" "}
+                  <strong>{formattedExpiry}</strong>, then your plan will switch to{" "}
+                  <strong>{PLANS[subscription.scheduled_plan]?.name || subscription.scheduled_plan}</strong>{" "}
+                  ({subscription.scheduled_billing_mode === "annual" ? "Annual" : "Monthly"}).
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={handleCancelScheduledDowngrade}
+              disabled={cancellingDowngrade}
+              className="px-3 py-2 border border-[#0A52D4] bg-white dark:bg-[#1D1F27] text-[#0A52D4] dark:text-[#B4C5FF] text-[12px] font-semibold rounded-none hover:bg-[#DBE1FF]/40 disabled:opacity-50 shrink-0"
+            >
+              {cancellingDowngrade ? "Cancelling…" : "Cancel downgrade"}
+            </button>
+          </section>
+        )}
+
         {/* Section 2: Billing Cycle Toggle + Plans (Exact Stitch Layout) */}
         <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
@@ -510,11 +625,114 @@ export default function Subscription() {
                 billingMode={billingMode}
                 remainingDays={remainingDays}
                 expiryDate={formattedExpiry}
+                scheduledPlan={subscription?.scheduled_plan || null}
                 isSuggested={status === "trial" && !dismissedSuggestion && rememberedPlan?.plan === planId}
                 onSelect={handleSelectPlan}
               />
             ))}
           </div>
+        </section>
+
+        {/* Section 3: Subscription History */}
+        <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-col">
+              <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                BILLING &amp; PLAN LOG
+              </span>
+              <h2
+                style={FONT_HEADLINE}
+                className="text-[18px] leading-[24px] font-bold text-[#191B23] dark:text-[#E1E2ED]"
+              >
+                Subscription history
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={() => refetchHistory()}
+              disabled={historyFetching}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[11px] font-semibold uppercase tracking-[0.5px] text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#DBE1FF]/40 disabled:opacity-50 rounded-none"
+            >
+              <Icon
+                name="refresh"
+                className={historyFetching ? "animate-spin" : ""}
+                style={{ fontSize: "15px" }}
+              />
+              <span>Refresh</span>
+            </button>
+          </div>
+
+          {historyLoading ? (
+            <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654]">
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="p-3 flex items-center justify-between gap-3 animate-pulse">
+                  <div className="space-y-1.5 flex-1">
+                    <div className="h-4 bg-[#E7E7F2] dark:bg-[#282A32] w-48" />
+                    <div className="h-3 bg-[#EDEDF8] dark:bg-[#282A32] w-32" />
+                  </div>
+                  <div className="h-6 bg-[#EDEDF8] dark:bg-[#282A32] w-16" />
+                </div>
+              ))}
+            </div>
+          ) : history.length === 0 ? (
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] p-6 text-center rounded-none">
+              <p className="text-[13px] text-[#434654] dark:text-[#C3C6D7]">
+                No subscription payments or plan changes recorded yet.
+              </p>
+            </div>
+          ) : (
+            <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654] rounded-none">
+              {history.map((item) => {
+                const badge = HISTORY_STATUS_BADGE[item.status] || HISTORY_STATUS_BADGE.applied;
+                return (
+                  <div
+                    key={item.id}
+                    className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p
+                        style={FONT_HEADLINE}
+                        className="text-[14px] leading-[20px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                      >
+                        {item.summary}
+                      </p>
+                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px] text-[#434654] dark:text-[#C3C6D7] mt-0.5">
+                        <span>{formatExpiry(item.date)}</span>
+                        <span>·</span>
+                        <span>{item.method || "System"}</span>
+                        {item.reference && (
+                          <>
+                            <span>·</span>
+                            <span style={FONT_MONO} className="text-[11px] truncate max-w-[200px]">
+                              {item.reference}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      <span
+                        style={FONT_MONO}
+                        className="text-[13px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+                      >
+                        {typeof item.amount_ngn === "number" && item.amount_ngn > 0
+                          ? `₦${item.amount_ngn.toLocaleString("en-NG")}`
+                          : item.method === "Referral Reward"
+                          ? "Free"
+                          : "—"}
+                      </span>
+                      <span
+                        className={`px-2 py-0.5 text-[10px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none ${badge.cls}`}
+                      >
+                        {badge.label}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </section>
       </main>
     </div>
