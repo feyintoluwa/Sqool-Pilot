@@ -47,9 +47,11 @@ export default function PlanCard({
   currentPlan,
   status,
   billingMode = "monthly",
+  activeCycle = "monthly",
   remainingDays = null,
   expiryDate = null,
   scheduledPlan = null,
+  scheduledBillingMode = null,
   isSuggested = false,
   onSelect,
 }) {
@@ -57,15 +59,32 @@ export default function PlanCard({
   const plan = PLANS[planId];
   if (!plan) return null;
 
-  const isCurrent = currentPlan === planId && ["trial", "active"].includes(status);
-  const isScheduledTarget = Boolean(scheduledPlan && scheduledPlan === planId);
+  const isSamePlanAndCycle = currentPlan === planId && activeCycle === billingMode;
+  const isBillingCycleUpgrade =
+    status === "active" &&
+    currentPlan === planId &&
+    activeCycle === "monthly" &&
+    billingMode === "annual";
+  const isBillingCycleDowngrade =
+    status === "active" &&
+    currentPlan === planId &&
+    activeCycle === "annual" &&
+    billingMode === "monthly";
+  const isCurrent =
+    (status === "trial" && currentPlan === planId) ||
+    (status === "active" && isSamePlanAndCycle);
+  const isScheduledTarget = Boolean(
+    scheduledPlan &&
+      scheduledPlan === planId &&
+      (!scheduledBillingMode || scheduledBillingMode === billingMode)
+  );
   const isActiveUnexpired =
     isCurrent && status === "active" && (remainingDays === null || remainingDays > 0);
   const isSamePlanDueForRenewal =
     currentPlan === planId &&
     (status === "grace" ||
       status === "expired" ||
-      (status === "active" && remainingDays !== null && remainingDays <= 0));
+      (status === "active" && isSamePlanAndCycle && remainingDays !== null && remainingDays <= 0));
   const isPro = planId === "pro";
   const isMax = planId === "max";
   const price = plan.price?.[billingMode] ?? plan.price?.monthly ?? 0;
@@ -74,8 +93,11 @@ export default function PlanCard({
   const targetIdx = PLAN_ORDER.indexOf(planId);
   const isUpgrade =
     (status === "active" && currentIdx >= 0 && targetIdx > currentIdx) ||
+    isBillingCycleUpgrade ||
     (!isCurrent && status !== "active" && !isSamePlanDueForRenewal && (isPro || isMax));
-  const isSwitchDown = status === "active" && currentIdx >= 0 && targetIdx < currentIdx;
+  const isSwitchDown =
+    (status === "active" && currentIdx >= 0 && targetIdx < currentIdx) ||
+    isBillingCycleDowngrade;
 
   let ctaLabel = `Start ${plan.name} trial`;
   if (isScheduledTarget) {
@@ -86,6 +108,10 @@ export default function PlanCard({
     ctaLabel = `Renew ${plan.name}`;
   } else if (isCurrent && status === "trial") {
     ctaLabel = `Activate ${plan.name}`;
+  } else if (isBillingCycleUpgrade) {
+    ctaLabel = `Upgrade to ${plan.name} Annual`;
+  } else if (isBillingCycleDowngrade) {
+    ctaLabel = `Downgrade to ${plan.name} Monthly`;
   } else if (isUpgrade) {
     ctaLabel = `Upgrade to ${plan.name}`;
   } else if (isSwitchDown) {
