@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { checkReferralConversion } from "../../shared/referralReward.ts";
+import { checkReferralConversion, applyBankedRewardsForSchool } from "../../shared/referralReward.ts";
 import { recordPlatformAudit } from "../../shared/platform.ts";
 
 const AUDIT_ACTIONS = {
@@ -49,10 +49,6 @@ Deno.serve(async (req) => {
       else expiry.setMonth(expiry.getMonth() + 1);
       updates.expiry_date = expiry.toISOString().split('T')[0];
 
-      // Check referral conversion: if this school was referred, mark the referral successful
-      // and automatically apply the free-month reward to the referrer
-      await checkReferralConversion(base44, existing.school_id);
-
     } else if (action === 'reject') {
       updates.subscription_status = 'pending_payment';
       updates.payment_proof_url = null;
@@ -65,6 +61,19 @@ Deno.serve(async (req) => {
     }
 
     await base44.asServiceRole.entities.Subscription.update(subscription_id, updates);
+
+    if (action === 'approve' && updates.current_plan) {
+      const subRowAfter = (
+        await base44.asServiceRole.entities.Subscription.filter({ id: subscription_id }, '-created_date', 1)
+      )[0];
+      if (subRowAfter?.school_id) {
+        // Run referral conversion & banked rewards after subscription update so plan is saved first
+        await checkReferralConversion(base44, subRowAfter.school_id, {
+          referredPlan: updates.current_plan,
+        });
+        await applyBankedRewardsForSchool(base44, subRowAfter.school_id);
+      }
+    }
 
     // Best effort: a failed audit write must never fail the payment decision.
     const subscriptionRow = (
