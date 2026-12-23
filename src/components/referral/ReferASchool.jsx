@@ -31,6 +31,26 @@ function formatReferralDate(dateStr) {
   }
 }
 
+function getReferralDays(referral) {
+  if (Number(referral?.reward_days_earned) > 0) {
+    return Math.round(Number(referral.reward_days_earned));
+  }
+  if (Number(referral?.free_months_earned) > 0) {
+    return Math.round(Number(referral.free_months_earned) * 30);
+  }
+  return referral?.reward_status === "applied" || referral?.reward_status === "approved" ? 30 : 0;
+}
+
+function formatRewardDays(days) {
+  const d = Math.max(0, Math.round(Number(days) || 0));
+  if (d === 0) return "0 days";
+  const months = Math.floor(d / 30);
+  const rem = d % 30;
+  if (months > 0 && rem > 0) return `${months} mo ${rem}d`;
+  if (months > 0) return `${months} mo`;
+  return d === 1 ? "1 day" : `${d} days`;
+}
+
 function isReferralEarned(referral) {
   return (
     referral?.reward_status === "applied" ||
@@ -101,15 +121,21 @@ export default function ReferASchool() {
   const stats = useMemo(() => {
     const activeCount = referrals.filter(isReferralEarned).length;
     const pendingCount = referrals.filter(isReferralPending).length;
-    const freeMonths = referrals.reduce(
-      (sum, r) => sum + (Number(r.free_months_earned) || (r.reward_status === "applied" ? 1 : 0)),
+    const appliedDays = referrals.reduce(
+      (sum, r) => (r.reward_status === "applied" ? sum + getReferralDays(r) : sum),
+      0
+    );
+    const bankedDays = referrals.reduce(
+      (sum, r) => (r.reward_status === "approved" ? sum + getReferralDays(r) : sum),
       0
     );
     return {
       total: referrals.length,
       activeCount,
       pendingCount,
-      freeMonths,
+      appliedDays,
+      bankedDays,
+      totalDays: appliedDays + bankedDays,
     };
   }, [referrals]);
 
@@ -178,7 +204,7 @@ export default function ReferASchool() {
 
         <div className="flex flex-col gap-1">
           <span className="text-[12px] leading-[16px] text-white/90">
-            Earn 1 free month per referred school
+            Earn up to 1 free month per referred school
           </span>
           <h1
             style={FONT_HEADLINE}
@@ -214,16 +240,18 @@ export default function ReferASchool() {
 
             <div className="border border-[#15803D]/40 bg-[#DCFCE7]/30 dark:bg-emerald-950/30 p-3 flex flex-col gap-1 rounded-none">
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#14532D] dark:text-emerald-200">
-                FREE MONTHS EARNED
+                FREE TIME EARNED
               </span>
               <span
                 style={FONT_HEADLINE}
                 className="text-[24px] leading-[30px] tracking-[-0.25px] font-bold text-[#15803D] dark:text-emerald-400 tabular-nums"
               >
-                {stats.freeMonths} mo
+                {formatRewardDays(stats.totalDays)}
               </span>
               <span className="text-[12px] leading-[16px] text-[#14532D] dark:text-emerald-200/90 truncate">
-                Applied to {activePlanName}
+                {stats.bankedDays > 0
+                  ? `${formatRewardDays(stats.bankedDays)} banked · applies on paid plan`
+                  : `Applied to ${activePlanName}`}
               </span>
             </div>
           </div>
@@ -389,15 +417,25 @@ export default function ReferASchool() {
             <div className="border border-[#C3C6D7] dark:border-[#434654] divide-y divide-[#C3C6D7] dark:divide-[#434654] rounded-none">
               {filteredReferrals.map((r) => {
                 const earned = isReferralEarned(r);
-                const rejected = r.status === "rejected";
+                const applied = r.reward_status === "applied";
+                const banked = r.reward_status === "approved";
+                const underReview = r.status === "successful" && r.reward_status === "pending";
+                const rejected = r.status === "rejected" || r.reward_status === "rejected";
+                const days = getReferralDays(r);
+                const badgeText = days === 30 ? "+1 mo" : `+${days}d`;
                 const dateLabel = earned
                   ? formatReferralDate(r.date_converted || r.date_referred || r.created_date)
                   : formatReferralDate(r.date_referred || r.created_date);
                 const datePrefix = earned ? "Joined" : "Invited";
-                const planOrTier =
-                  r.plan_name ||
-                  r.billing_cycle ||
-                  (earned ? "Subscribed" : rejected ? "Declined" : "Trial");
+                const planOrTier = banked
+                  ? "Applies on paid plan"
+                  : underReview
+                    ? "Reward under review"
+                    : r.referred_plan
+                      ? `${String(r.referred_plan).charAt(0).toUpperCase() + String(r.referred_plan).slice(1)} plan`
+                      : r.plan_name ||
+                        r.billing_cycle ||
+                        (earned ? "Subscribed" : rejected ? "Declined" : "Trial");
 
                 return (
                   <div
@@ -417,16 +455,27 @@ export default function ReferASchool() {
                       </p>
                     </div>
 
-                    {earned ? (
+                    {applied ? (
                       <span
                         style={FONT_MONO}
                         className="px-2 py-1 bg-[#DCFCE7] text-[#14532D] dark:bg-emerald-950/70 dark:text-emerald-200 text-[11px] leading-[14px] font-semibold rounded-none shrink-0"
                       >
-                        +{Number(r.free_months_earned) || 1} mo
+                        {badgeText}
+                      </span>
+                    ) : banked ? (
+                      <span
+                        style={FONT_MONO}
+                        className="px-2 py-1 bg-[#DBE1FF] text-[#003CA4] dark:bg-blue-950/70 dark:text-blue-200 text-[11px] leading-[14px] font-semibold rounded-none shrink-0"
+                      >
+                        Banked ({badgeText})
                       </span>
                     ) : rejected ? (
                       <span className="px-2 py-1 bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A] dark:text-[#FFDAD6] text-[11px] leading-[14px] font-semibold rounded-none shrink-0">
                         Rejected
+                      </span>
+                    ) : underReview ? (
+                      <span className="px-2 py-1 bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/70 dark:text-amber-200 text-[11px] leading-[14px] font-semibold rounded-none shrink-0">
+                        Under review
                       </span>
                     ) : (
                       <span className="px-2 py-1 bg-[#FEF3C7] text-[#78350F] dark:bg-amber-950/70 dark:text-amber-200 text-[11px] leading-[14px] font-semibold rounded-none shrink-0">
