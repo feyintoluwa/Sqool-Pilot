@@ -21,7 +21,7 @@ import CompleteStep from "@/components/onboarding/CompleteStep";
 import ResumeSetupNotice from "@/components/onboarding/ResumeSetupNotice";
 import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors";
 import { upperName } from "@/lib/nameCase";
-import { generateReferralCode, attributeReferral } from "@/lib/referral";
+import { generateReferralCode, attributeReferral, getStoredReferralCode } from "@/lib/referral";
 import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
 import { captureSelectedPlanFromUrl, readSelectedPlan } from "@/lib/planSelection";
 
@@ -34,7 +34,13 @@ export default function SchoolOnboarding() {
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [school, setSchool] = useState({ name: "", school_type: "", state: "", city: "" });
+  const [school, setSchool] = useState(() => ({
+    name: "",
+    school_type: "",
+    state: "",
+    city: "",
+    referral_code: getStoredReferralCode() || "",
+  }));
   const [username, setUsername] = useState("");
   const [admin, setAdmin] = useState({ first_name: "", surname: "", phone: "", email: "" });
   const [passwords, setPasswords] = useState({ password: "", confirm: "" });
@@ -101,7 +107,7 @@ export default function SchoolOnboarding() {
       }
 
       // Attribute referral if a code is still stored (handles interrupted onboarding)
-      await attributeReferral(base44, existingSchool.id, existingSchool.name);
+      await attributeReferral(base44, existingSchool.id);
 
       // Ensure SchoolAdmin record exists
       const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: existingSchool.id, user_id: authUser.id });
@@ -192,7 +198,7 @@ export default function SchoolOnboarding() {
     await checkUserAuth();
 
     // Attribute referral AFTER app_role is set so RLS allows the Referral.create
-    await attributeReferral(base44, newSchool.id, newSchool.name);
+    await attributeReferral(base44, newSchool.id, school.referral_code);
 
     // Ensure SchoolAdmin record exists (skip if already created)
     const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: newSchool.id, user_id: user.id });
