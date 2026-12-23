@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
 import {
   PLAN_DEFAULT_ALLOWANCES,
   currentCycleKey,
@@ -9,6 +9,12 @@ import {
   todayLagos,
 } from '../../shared/aiCredits.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { fetchAllRows } from '../../shared/feeHelpers.ts';
+import {
+  currentMonthKey,
+  getBase44CreditCostUsd,
+  getBase44MonthlyQuota,
+} from '../../shared/base44Usage.ts';
 
 async function isSchoolAdminFor(svc: any, schoolId: string, user: any): Promise<boolean> {
   if (user.role === 'admin') return true;
@@ -213,11 +219,14 @@ export default async function (req: Request): Promise<Response> {
     }
 
     if (action === 'platform_overview') {
-      const [schools, wallets, pricing, txs] = await Promise.all([
-        svc.entities.School.list().then(toArray).catch(() => []),
-        svc.entities.AiWallet.list().then(toArray).catch(() => []),
+      const [schools, wallets, pricing, txs, integrationLogs] = await Promise.all([
+        fetchAllRows(svc.entities.School, {}).catch(() => []),
+        fetchAllRows(svc.entities.AiWallet, {}).catch(() => []),
         ensureFeaturePricing(svc),
-        svc.entities.AiCreditTransaction.list().then(toArray).catch(() => []),
+        fetchAllRows(svc.entities.AiCreditTransaction, {}).catch(() => []),
+        svc.entities.WorkspaceIntegrationLog
+          ? fetchAllRows(svc.entities.WorkspaceIntegrationLog, {}).catch(() => [])
+          : Promise.resolve([]),
       ]);
 
       const walletBySchool = new Map(wallets.map((w: any) => [w.school_id, w]));
@@ -235,6 +244,76 @@ export default async function (req: Request): Promise<Response> {
       const totalTopupCredits = sortedTxs
         .filter((t: any) => t.type === 'topup' && t.status === 'settled')
         .reduce((s: number, t: any) => s + (Number(t.credits) || 0), 0);
+
+      // Base44 Workspace Integration Credit usage (current UTC month)
+      const monthKey = currentMonthKey();
+      const monthlyQuota = getBase44MonthlyQuota();
+      const creditCostUsd = getBase44CreditCostUsd();
+      const rawMode = (Deno.env.get('AI_PROVIDER') || 'auto').trim().toLowerCase();
+      const aiProviderMode = rawMode === 'base44' || rawMode === 'gemini' ? rawMode : 'auto';
+      const hasGeminiKey = Boolean((Deno.env.get('GEMINI_API_KEY') || '').trim());
+
+      const sortedLogs = [...integrationLogs].sort((a: any, b: any) =>
+        String(b.created_date || '').localeCompare(String(a.created_date || ''))
+      );
+      const monthLogs = sortedLogs.filter((l: any) => l.month_key === monthKey);
+
+      let monthTotalCredits = 0;
+      let monthAiCredits = 0;
+      let monthEmailCredits = 0;
+      let monthFallbackCount = 0;
+      let monthEstCostUsd = 0;
+
+      const perSchoolMap = new Map<string, any>();
+      for (const l of monthLogs) {
+        const sid = String(l.school_id || 'platform');
+        const credits = Number(l.credits_used) || 1;
+        const cost = Number(l.est_cost_usd) || credits * creditCostUsd;
+        const isAi = l.integration_type === 'invoke_llm';
+        const isEmail = l.integration_type === 'send_email';
+        const isFallback = Boolean(l.fallback_from_gemini);
+
+        monthTotalCredits += credits;
+        if (isAi) monthAiCredits += credits;
+        if (isEmail) monthEmailCredits += credits;
+        if (isFallback) monthFallbackCount += 1;
+        monthEstCostUsd += cost;
+
+        const existing = perSchoolMap.get(sid) || {
+          school_id: sid,
+          school_name:
+            sid === 'platform'
+              ? 'Platform / System'
+              : schoolMap.get(sid)?.name || sid,
+          ai_credits: 0,
+          email_credits: 0,
+          other_credits: 0,
+          total_credits: 0,
+          fallback_count: 0,
+          est_cost_usd: 0,
+          calls: 0,
+        };
+        if (isAi) existing.ai_credits += credits;
+        else if (isEmail) existing.email_credits += credits;
+        else existing.other_credits += credits;
+        existing.total_credits += credits;
+        if (isFallback) existing.fallback_count += 1;
+        existing.est_cost_usd += cost;
+        existing.calls += 1;
+        perSchoolMap.set(sid, existing);
+      }
+
+      const perSchoolBase44 = Array.from(perSchoolMap.values())
+        .map((row) => ({
+          ...row,
+          est_cost_usd: Number(row.est_cost_usd.toFixed(4)),
+        }))
+        .sort((a, b) => b.total_credits - a.total_credits);
+
+      const usagePct =
+        monthlyQuota > 0
+          ? Number(((monthTotalCredits / monthlyQuota) * 100).toFixed(1))
+          : 0;
 
       const schoolRows = schools.map((s: any) => {
         const w = walletBySchool.get(s.id);
@@ -272,6 +351,27 @@ export default async function (req: Request): Promise<Response> {
           ...t,
           school_name: schoolMap.get(t.school_id)?.name || t.school_id,
         })),
+        base44_usage: {
+          month_key: monthKey,
+          monthly_quota: monthlyQuota,
+          credit_cost_usd: creditCostUsd,
+          ai_provider_mode: aiProviderMode,
+          has_gemini_key: hasGeminiKey,
+          month_total_credits: monthTotalCredits,
+          month_ai_credits: monthAiCredits,
+          month_email_credits: monthEmailCredits,
+          month_fallback_count: monthFallbackCount,
+          month_est_cost_usd: Number(monthEstCostUsd.toFixed(4)),
+          usage_pct: usagePct,
+          per_school: perSchoolBase44,
+          recent_logs: sortedLogs.slice(0, 100).map((l: any) => ({
+            ...l,
+            school_name:
+              l.school_id === 'platform'
+                ? 'Platform / System'
+                : schoolMap.get(l.school_id)?.name || l.school_id,
+          })),
+        },
       });
     }
 
