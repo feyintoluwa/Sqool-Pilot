@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
 import { canManageFees } from '../../shared/schoolAdminAccess.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 import {
   toArray,
   fetchAllRows,
@@ -132,7 +133,17 @@ export default async function (req: Request): Promise<Response> {
               )}\nOutstanding Balance: ${balStr}${
                 r.due_date ? `\nDue Date: ${String(r.due_date).slice(0, 10)}` : ''
               }${bankBlock}\n\nYou can view your fee statement and upload proof of payment in your Sqool Pilot Parent Portal.\n\n— ${schoolName}`,
-            }).catch(() => {})
+            })
+              .then(() =>
+                logWorkspaceIntegration(svc, {
+                  schoolId,
+                  integrationType: 'send_email',
+                  feature: 'fee_reminder_email',
+                  creditsUsed: 1,
+                  actorEmail: user?.email,
+                })
+              )
+              .catch(() => {})
           ),
           sendPushToRecipients(svc, {
             emails: recipients,
