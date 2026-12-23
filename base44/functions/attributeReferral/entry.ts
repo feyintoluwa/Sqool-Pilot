@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.60';
-import { schoolsShareOwner } from '../../shared/referralReward.ts';
+import { schoolsShareOwner, normPhone } from '../../shared/referralReward.ts';
 
 // Cap on unconverted referrals per referring school, so one referrer cannot stack fabricated claims.
 const MAX_PENDING_REFERRALS = 10;
@@ -44,6 +44,24 @@ export default async function (req) {
     // No self-referral, and no referring the schools of the same owner.
     if (referrer.id === newSchool.id) return Response.json({ skipped: 'self_referral' });
     if (schoolsShareOwner(referrer, newSchool, user)) return Response.json({ skipped: 'related_schools' });
+
+    // Block same normalized admin phone at attribution time
+    const refPhone = normPhone(referrer.admin_phone);
+    const newPhone = normPhone(newSchool.admin_phone);
+    if (refPhone && newPhone && refPhone === newPhone) {
+      return Response.json({ skipped: 'same_phone' });
+    }
+
+    // Block mutual / circular referrals (A refers B and B refers A)
+    const reverseRefs = unwrap(
+      await base44.asServiceRole.entities.Referral.filter({
+        referrer_school_id: newSchool.id,
+        referred_school_id: referrer.id,
+      }).catch(() => [])
+    );
+    if (reverseRefs.some((r) => r.status !== 'rejected')) {
+      return Response.json({ skipped: 'mutual_referral' });
+    }
 
     // One referral per referred school.
     const existing = unwrap(
