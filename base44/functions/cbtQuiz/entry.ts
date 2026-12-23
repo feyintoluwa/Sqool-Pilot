@@ -431,6 +431,9 @@ Each question must have exactly one unambiguous correct_option ("A", "B", "C", o
         run: async () => {
           const out = await callAiJson(svc, {
             prompt,
+            schoolId,
+            feature: 'cbt_quiz',
+            actorEmail: user?.email,
             response_json_schema: {
               type: 'object',
               properties: {
