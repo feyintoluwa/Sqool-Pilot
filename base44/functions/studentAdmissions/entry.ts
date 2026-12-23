@@ -11,6 +11,7 @@ import {
   requireSchoolStorageQuota,
 } from '../../shared/subscriptionGates.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -348,14 +349,34 @@ export default async function (req: Request): Promise<Response> {
               to,
               subject: `[${school.name}] ${title}`,
               body: `A new student admission application has been submitted:\n\nReference: ${appNumber}\nStudent: ${fullName}\nApplying for: ${className || 'Not specified'}\nParent/Guardian: ${parentName}\nPhone: ${parentPhone}\nEmail: ${parentEmail || '—'}\n\nReview and enroll in 1 click inside your Sqool Pilot Admin Portal → Admissions.`,
-            }).catch(() => {})
+            })
+              .then(() =>
+                logWorkspaceIntegration(svc, {
+                  schoolId: school.id,
+                  integrationType: 'send_email',
+                  feature: 'admissions_email',
+                  creditsUsed: 1,
+                  actorEmail: parentEmail || '',
+                })
+              )
+              .catch(() => {})
           ),
           parentEmail
             ? svc.integrations.Core.SendEmail({
                 to: parentEmail,
                 subject: `[${school.name}] Admission Application Received (${appNumber})`,
                 body: `Dear ${parentName},\n\nThank you for applying to ${school.name} for ${fullName}.\n\nYour application reference number is: ${appNumber}\nClass applied for: ${className || 'To be confirmed'}\n\nThe admissions office will review your application and contact you shortly.\n\n— ${school.name}`,
-              }).catch(() => {})
+              })
+                .then(() =>
+                  logWorkspaceIntegration(svc, {
+                    schoolId: school.id,
+                    integrationType: 'send_email',
+                    feature: 'admissions_email',
+                    creditsUsed: 1,
+                    actorEmail: parentEmail,
+                  })
+                )
+                .catch(() => {})
             : Promise.resolve(),
         ]);
       } catch {
@@ -440,7 +461,17 @@ export default async function (req: Request): Promise<Response> {
           body: `Dear ${app.parent_name},\n\n${statusMsg}${
             adminNotes ? `\n\nNote from Admissions: ${adminNotes}` : ''
           }\n\n— ${schoolName}`,
-        }).catch(() => {});
+        })
+          .then(() =>
+            logWorkspaceIntegration(svc, {
+              schoolId,
+              integrationType: 'send_email',
+              feature: 'admissions_email',
+              creditsUsed: 1,
+              actorEmail: user?.email,
+            })
+          )
+          .catch(() => {});
       }
 
       return Response.json({ success: true, application: updated });
@@ -515,7 +546,17 @@ export default async function (req: Request): Promise<Response> {
           }!\n\nAdmission Number: ${admNo}\n\nYou can create your Parent Portal account on Sqool Pilot using this email address to track attendance, grades, fees, and notices.\n\n— ${
             school?.name || 'School Administration'
           }`,
-        }).catch(() => {});
+        })
+          .then(() =>
+            logWorkspaceIntegration(svc, {
+              schoolId,
+              integrationType: 'send_email',
+              feature: 'admissions_email',
+              creditsUsed: 1,
+              actorEmail: user?.email,
+            })
+          )
+          .catch(() => {});
       }
 
       return Response.json({
