@@ -131,7 +131,26 @@ export default function Referrals() {
                       <td className="px-4 py-3">{r.referred_school_name || "—"}</td>
                       <td className="px-4 py-3 font-mono text-xs">{r.referral_code}</td>
                       <td className="px-4 py-3"><Badge className={`${sConf.color} text-xs`}>{sConf.label}</Badge></td>
-                      <td className="px-4 py-3"><Badge className={`${rConf.color} text-xs`}>{rConf.label}</Badge></td>
+                      <td className="px-4 py-3">
+                        <div className="flex flex-col gap-1 items-start">
+                          <Badge className={`${rConf.color} text-xs`}>{rConf.label}</Badge>
+                          {(r.referred_plan || r.reward_days_earned > 0) && (
+                            <span className="text-[11px] font-mono text-muted-foreground">
+                              {r.referred_plan ? `${r.referred_plan} → ${r.referrer_plan || "?"}` : ""}
+                              {r.reward_days_earned > 0 ? ` (+${r.reward_days_earned}d)` : ""}
+                            </span>
+                          )}
+                          {Array.isArray(r.fraud_flags) && r.fraud_flags.length > 0 && (
+                            <div className="flex flex-wrap gap-1">
+                              {r.fraud_flags.map((flag) => (
+                                <Badge key={flag} className="bg-red-100 text-red-700 text-[10px] px-1.5 py-0">
+                                  {flag.replace(/_/g, " ")}
+                                </Badge>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </td>
                       <td className="px-4 py-3 text-xs text-muted-foreground">
                         <div>Referred: {r.date_referred ? format(new Date(r.date_referred), "dd MMM yy") : "—"}</div>
                         {r.date_converted && <div>Converted: {format(new Date(r.date_converted), "dd MMM yy")}</div>}
@@ -172,14 +191,44 @@ export default function Referrals() {
                 {selected.date_referred && <div><span className="text-muted-foreground">Date referred:</span> <span className="ml-1">{format(new Date(selected.date_referred), "dd MMM yyyy")}</span></div>}
                 {selected.date_converted && <div><span className="text-muted-foreground">Date converted:</span> <span className="ml-1">{format(new Date(selected.date_converted), "dd MMM yyyy")}</span></div>}
                 {selected.reward_approved_by && <div className="col-span-2"><span className="text-muted-foreground">Approved by:</span> <span className="ml-1">{selected.reward_approved_by}</span></div>}
+                {(selected.referred_plan || selected.referrer_plan || selected.reward_days_earned > 0) && (
+                  <div className="col-span-2">
+                    <span className="text-muted-foreground">Plan / Reward:</span>{" "}
+                    <span className="font-mono text-xs ml-1">
+                      {selected.referred_plan || "?"} → {selected.referrer_plan || "?"} · +
+                      {selected.reward_days_earned || 30} free days
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {Array.isArray(selected.fraud_flags) && selected.fraud_flags.length > 0 && (
+                <div className="rounded-lg bg-red-50 border border-red-200 p-3 text-sm text-red-800 space-y-1">
+                  <p className="font-semibold">Anti-Fraud Flags Detected</p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {selected.fraud_flags.map((flag) => (
+                      <Badge key={flag} className="bg-red-100 text-red-800 text-xs">
+                        {flag.replace(/_/g, " ")}
+                      </Badge>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {selected.notes && (
+                <div className="rounded-lg bg-muted p-2.5 text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">Notes:</span> {selected.notes}
+                </div>
+              )}
 
               {selected.reward_status === "pending" && (
                 <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800 flex items-start gap-2">
                   <Clock className="h-4 w-4 shrink-0 mt-0.5" />
                   <div>
                     <p className="font-semibold">Reward Decision Required</p>
-                    <p className="text-xs mt-0.5">Approving will add 1 free month to the referrer's subscription if it's active. If the referrer has no active subscription, the reward will be marked as approved and can be applied later.</p>
+                    <p className="text-xs mt-0.5">
+                      Approving will add +{selected.reward_days_earned || 30} free day(s) to the referrer&apos;s subscription if it&apos;s active. If the referrer has no active subscription, the reward will be banked as approved and auto-applied when they subscribe.
+                    </p>
                   </div>
                 </div>
               )}
