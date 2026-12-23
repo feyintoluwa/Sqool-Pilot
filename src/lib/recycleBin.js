@@ -89,6 +89,10 @@ export async function restoreFromBin(binId) {
   if (!bin) throw new Error("Recycle Bin entry not found");
 
   const snapshot = { ...bin.snapshot };
+  const archivedClassIds = Array.isArray(snapshot._archived_class_ids)
+    ? snapshot._archived_class_ids.filter(Boolean)
+    : [];
+  delete snapshot._archived_class_ids;
   // Strip system fields so the database generates fresh ones
   for (const field of SYSTEM_FIELDS) {
     delete snapshot[field];
@@ -163,6 +167,32 @@ export async function restoreFromBin(binId) {
       ]);
     } else if (bin.entity_type === "Class") {
       await relinkEntity("Student", "class_id");
+    } else if (bin.entity_type === "Fee") {
+      for (const classId of archivedClassIds) {
+        try {
+          const res = await base44.entities.Class.filter({ id: classId });
+          const exists = res?.items?.length > 0 || res?.length > 0;
+          if (exists) {
+            await base44.entities.FeeClassMapping.create({
+              fee_id: restored.id,
+              class_id: classId,
+              school_id: bin.school_id,
+            }).catch(() => {});
+          }
+        } catch {
+          // Skip deleted class
+        }
+      }
+      if (restored.is_published) {
+        await base44.functions
+          .invoke("feeOperations", {
+            action: "sync_fee_records",
+            school_id: bin.school_id,
+            fee_id: restored.id,
+            notify_parents: false,
+          })
+          .catch(() => {});
+      }
     }
   }
 
