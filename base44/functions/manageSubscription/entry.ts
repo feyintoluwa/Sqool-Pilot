@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.25';
-import { checkReferralConversion } from "../../shared/referralReward.ts";
+import { checkReferralConversion, applyBankedRewardsForSchool } from "../../shared/referralReward.ts";
 import { recordPlatformAudit } from "../../shared/platform.ts";
 
 Deno.serve(async (req) => {
@@ -67,7 +67,8 @@ Deno.serve(async (req) => {
 
       if (sub) {
         await base44.asServiceRole.entities.Subscription.update(sub.id, updates);
-        await checkReferralConversion(base44, school_id);
+        await checkReferralConversion(base44, school_id, { referredPlan: plan });
+        await applyBankedRewardsForSchool(base44, school_id);
         await auditSubscription('SUBSCRIPTION_ACTIVATED', sub.id, school_id, `Activated ${plan} for ${duration_months || 1} month(s)${notes ? ` — ${notes}` : ''}`);
         return Response.json({ success: true, action: 'activate', subscription_id: sub.id });
       } else {
@@ -83,7 +84,8 @@ Deno.serve(async (req) => {
           approved_at: now,
           notes,
         });
-        await checkReferralConversion(base44, school_id);
+        await checkReferralConversion(base44, school_id, { referredPlan: plan });
+        await applyBankedRewardsForSchool(base44, school_id);
         await auditSubscription('SUBSCRIPTION_ACTIVATED', created.id, school_id, `Activated ${plan} for ${duration_months || 1} month(s)${notes ? ` — ${notes}` : ''}`);
         return Response.json({ success: true, action: 'activate', subscription_id: created.id });
       }
