@@ -66,6 +66,10 @@
     "paid_at": {
       "type": "string"
     },
+    "card_signature": {
+      "type": "string",
+      "description": "Paystack authorization signature used to detect same-card referral farming"
+    },
     "description": {
       "type": "string",
       "description": "Optional free-form note",
