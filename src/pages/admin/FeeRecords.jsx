@@ -7,7 +7,12 @@ import { base44 } from "@/api/base44Client";
 import { uploadSchoolFileToR2, useR2Url } from "@/lib/r2Client";
 import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
 import { buildFeeReminderWhatsAppText, openWhatsAppShare } from "@/lib/whatsappShare";
-import { filterValidFeeRecords, getFeeDisplayMeta, toArray } from "@/lib/feeUtils";
+import {
+  fetchAllEntities,
+  filterValidFeeRecords,
+  getFeeDisplayMeta,
+  toArray,
+} from "@/lib/feeUtils";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { getActiveTermValue } from "@/lib/academicTerm";
 import { useSubscription } from "@/hooks/useSubscription";
@@ -124,52 +129,44 @@ export default function FeeRecords() {
 
   const { data: fees = [], isFetched: feesFetched } = useQuery({
     queryKey: ["fees", schoolId],
-    queryFn: () => base44.entities.Fee.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
+    queryFn: () => fetchAllEntities(base44.entities.Fee, { school_id: schoolId }),
     enabled: !!schoolId,
   });
 
   const { data: rawRecords = [], isLoading } = useQuery({
     queryKey: ["fee_records", schoolId, termFilter, academicYearFilter],
     queryFn: () =>
-      base44.entities.FeeRecord.filter(
-        {
-          school_id: schoolId,
-          term: termFilter,
-          ...(academicYearFilter && academicYearFilter !== "all"
-            ? { academic_year_id: academicYearFilter }
-            : {}),
-        },
-        undefined,
-        5000
-      ).then(toArray),
+      fetchAllEntities(base44.entities.FeeRecord, {
+        school_id: schoolId,
+        term: termFilter,
+        ...(academicYearFilter && academicYearFilter !== "all"
+          ? { academic_year_id: academicYearFilter }
+          : {}),
+      }),
     enabled: !!schoolId,
   });
 
   const { data: payments = [] } = useQuery({
     queryKey: ["fee_payments", schoolId],
-    queryFn: () =>
-      base44.entities.FeePayment.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
+    queryFn: () => fetchAllEntities(base44.entities.FeePayment, { school_id: schoolId }),
     enabled: !!schoolId,
   });
 
   const { data: rawAllRecords = [] } = useQuery({
     queryKey: ["fee_records_all", schoolId],
-    queryFn: () =>
-      base44.entities.FeeRecord.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
+    queryFn: () => fetchAllEntities(base44.entities.FeeRecord, { school_id: schoolId }),
     enabled: !!schoolId,
   });
 
   const { data: students = [] } = useQuery({
     queryKey: ["students", schoolId],
-    queryFn: () =>
-      base44.entities.Student.filter({ school_id: schoolId }, undefined, 5000).then(toArray),
+    queryFn: () => fetchAllEntities(base44.entities.Student, { school_id: schoolId }),
     enabled: !!schoolId,
   });
 
   const { data: rawClasses = [] } = useQuery({
     queryKey: ["classes", schoolId],
-    queryFn: () =>
-      base44.entities.Class.filter({ school_id: schoolId }, undefined, 1000).then(toArray),
+    queryFn: () => fetchAllEntities(base44.entities.Class, { school_id: schoolId }),
     enabled: !!schoolId,
   });
 
@@ -208,16 +205,20 @@ export default function FeeRecords() {
       const removed = Number(data?.removed_orphans || 0);
       toast.success(
         removed > 0
-          ? `Removed ${removed} orphaned unpaid fee record${removed === 1 ? "" : "s"}`
-          : "No orphaned fee records found"
+          ? `Removed ${removed} old unpaid bill${removed === 1 ? "" : "s"}`
+          : "No old unpaid bills left to remove"
       );
       qc.invalidateQueries({ queryKey: ["fee_records"] });
       qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       qc.invalidateQueries({ queryKey: ["fee-records-dashboard"] });
       qc.invalidateQueries({ queryKey: ["fees-alerts"] });
       qc.invalidateQueries({ queryKey: ["fee_records_parent"] });
+      await Promise.all([
+        qc.refetchQueries({ queryKey: ["fee_records"] }),
+        qc.refetchQueries({ queryKey: ["fee_records_all"] }),
+      ]);
     } catch (e) {
-      toast.error(e?.response?.data?.error || e?.message || "Could not clean up orphaned records.");
+      toast.error(e?.response?.data?.error || e?.message || "Could not remove old unpaid bills.");
     } finally {
       setCleaningOrphans(false);
     }
@@ -316,7 +317,11 @@ export default function FeeRecords() {
       const parts = [];
       if (data?.created > 0) parts.push(`${data.created} created`);
       if (data?.updated > 0) parts.push(`${data.updated} updated`);
-      if (data?.removed_orphans > 0) parts.push(`${data.removed_orphans} orphan(s) cleaned`);
+      if (data?.removed_orphans > 0) {
+        parts.push(
+          `${data.removed_orphans} old bill${data.removed_orphans === 1 ? "" : "s"} removed`
+        );
+      }
       if (data?.removed_mismatched > 0) parts.push(`${data.removed_mismatched} mismatched removed`);
       toast.success(
         parts.length > 0
@@ -787,11 +792,11 @@ export default function FeeRecords() {
                 />
                 <p className="text-[12px] leading-[17px] text-[#93000A] dark:text-[#FFB4AB]">
                   <strong>
-                    {orphanCount} orphaned unpaid fee record{orphanCount === 1 ? "" : "s"}
+                    {orphanCount} old unpaid bill{orphanCount === 1 ? "" : "s"}
                   </strong>{" "}
-                  from deleted or unpublished fees {orphanCount === 1 ? "is" : "are"} currently
-                  hidden from totals and reports. Clean them up permanently to keep your database
-                  tidy.
+                  from deleted or unpublished fees {orphanCount === 1 ? "is" : "are"} hidden from
+                  your totals and reports. You can remove {orphanCount === 1 ? "it" : "them"}{" "}
+                  permanently to clear old records.
                 </p>
               </div>
               <button
@@ -800,7 +805,7 @@ export default function FeeRecords() {
                 onClick={handleCleanupOrphans}
                 className="px-3 py-1.5 bg-[#93000A] text-white text-[11px] font-semibold whitespace-nowrap rounded-none shrink-0 hover:bg-[#730008] disabled:opacity-60"
               >
-                {cleaningOrphans ? "Cleaning…" : "Clean up permanently"}
+                {cleaningOrphans ? "Removing…" : "Remove old bills"}
               </button>
             </div>
           )}
