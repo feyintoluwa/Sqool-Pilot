@@ -40,27 +40,18 @@ Deno.serve(async (req) => {
       return Response.json({ success: true, action: 'reject_reward' });
 
     } else if (action === 'apply_reward') {
-      // Apply a previously-approved reward to the referrer's now-active subscription
+      // Apply a previously-approved reward using shared UTC-safe proportional day logic
       if (referral.reward_status !== 'approved') {
         return Response.json({ error: 'Reward must be approved before applying' }, { status: 400 });
       }
-      const referrerSubs = await base44.asServiceRole.entities.Subscription.filter({ school_id: referral.referrer_school_id });
-      const referrerSub = referrerSubs[0];
-      if (!referrerSub || referrerSub.subscription_status !== 'active') {
+      const result = await applyReferralReward(base44, referral_id, user.email, notes || referral.notes);
+      if (result.error) {
+        return Response.json({ error: result.error }, { status: 400 });
+      }
+      if (result.reward_status !== 'applied') {
         return Response.json({ error: 'Referrer has no active subscription to extend' }, { status: 400 });
       }
-      const expiry = new Date(referrerSub.expiry_date || new Date());
-      const today = new Date();
-      const base = expiry > today ? expiry : today;
-      base.setMonth(base.getMonth() + 1);
-      await base44.asServiceRole.entities.Subscription.update(referrerSub.id, {
-        expiry_date: base.toISOString().split('T')[0],
-      });
-      await base44.asServiceRole.entities.Referral.update(referral_id, {
-        reward_status: 'applied',
-        reward_applied_date: new Date().toISOString().split('T')[0],
-      });
-      return Response.json({ success: true, action: 'apply_reward' });
+      return Response.json({ success: true, action: 'apply_reward', reward_days_earned: result.reward_days_earned, new_expiry: result.new_expiry });
 
     } else {
       return Response.json({ error: 'Invalid action' }, { status: 400 });
