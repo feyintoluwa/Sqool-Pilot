@@ -283,7 +283,6 @@ export default async function (req: Request): Promise<Response> {
           .filter(Boolean)
       );
 
-      let removedUnpaid = 0;
       let keptPaid = 0;
       const toDelete = recordList.filter((r: any) => {
         const hasPaid = Number(r.amount_paid || 0) > 0 || activePaymentRecordIds.has(r.id);
