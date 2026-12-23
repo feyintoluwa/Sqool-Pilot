@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 export default async function(req) {
   try {
@@ -54,6 +55,15 @@ Return the complete list as a JSON array inside the "holidays" key.`,
         },
         required: ["holidays"]
       }
+    });
+
+    await logWorkspaceIntegration(base44.asServiceRole, {
+      schoolId: school_id,
+      integrationType: 'invoke_llm',
+      feature: 'holidays_import',
+      model: 'gemini_3_8_flash',
+      creditsUsed: 1,
+      actorEmail: user?.email,
     });
 
     const holidays = llmResponse?.holidays || [];
