@@ -1,4 +1,4 @@
-import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
+import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 import { toArray, fetchAllRows, filterValidFeeRecords } from '../../shared/feeHelpers.ts';
