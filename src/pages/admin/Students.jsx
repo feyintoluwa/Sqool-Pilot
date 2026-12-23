@@ -317,6 +317,15 @@ export default function Students() {
           academicYearId: yearId,
           term,
         }).catch(() => {});
+        await base44.functions
+          .invoke("feeOperations", {
+            action: "sync_student_fees",
+            school_id: school.id,
+            student_id: student.id,
+            academic_year_id: yearId !== "default" ? yearId : undefined,
+            term,
+          })
+          .catch(() => {});
       }
       return student;
     },
@@ -343,6 +352,8 @@ export default function Students() {
     onSettled: () => {
       qc.invalidateQueries({ queryKey: ["students"] });
       qc.invalidateQueries({ queryKey: ["parent-links"] });
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
     },
   });
 
@@ -374,11 +385,20 @@ export default function Students() {
           term,
         }).catch(() => {});
       }
+      await base44.functions
+        .invoke("feeOperations", {
+          action: "sync_student_fees",
+          school_id: school.id,
+          student_id: id,
+        })
+        .catch(() => {});
       return data;
     },
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: ["students"] });
       qc.invalidateQueries({ queryKey: ["parent-links"] });
+      qc.invalidateQueries({ queryKey: ["fee_records"] });
+      qc.invalidateQueries({ queryKey: ["fee_records_all"] });
       toast.success("Student updated");
       const completionRate = getCompletionRate(data);
       base44.analytics.track({
