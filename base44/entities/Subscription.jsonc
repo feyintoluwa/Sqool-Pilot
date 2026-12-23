@@ -80,6 +80,27 @@
     "last_paystack_event_id": {
       "type": "string",
       "description": "Idempotency key for the most recent Paystack webhook event applied to this subscription"
+    },
+    "scheduled_plan": {
+      "type": "string",
+      "enum": [
+        "basic",
+        "pro",
+        "max"
+      ],
+      "description": "Lower-tier plan scheduled to take effect when the current paid period ends"
+    },
+    "scheduled_billing_mode": {
+      "type": "string",
+      "enum": [
+        "monthly",
+        "annual"
+      ],
+      "description": "Billing cycle for the scheduled plan change"
+    },
+    "scheduled_change_at": {
+      "type": "string",
+      "description": "ISO datetime when the scheduled downgrade was requested"
     }
   },
   "required": [
