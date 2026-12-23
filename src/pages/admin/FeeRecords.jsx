@@ -835,8 +835,10 @@ export default function FeeRecords() {
               onClick={() => generateMutation.mutate()}
               className="w-full inline-flex items-center justify-center gap-1.5 px-3 py-2.5 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] disabled:opacity-60 transition-colors duration-100"
             >
-              <Icon name="bolt" style={{ fontSize: "18px" }} />
-              <span>{generateMutation.isPending ? "Creating records…" : "Create records"}</span>
+              <Icon name="sync" style={{ fontSize: "18px" }} />
+              <span>
+                {generateMutation.isPending ? "Syncing records…" : "Sync & create records"}
+              </span>
             </button>
 
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
@@ -1026,9 +1028,35 @@ export default function FeeRecords() {
 
           {/* Section 3: Student Fee Records List */}
           <section className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] px-4 lg:px-5 py-4 flex flex-col gap-3">
-            <div className="flex items-center justify-between gap-2">
-              <span className={LABEL_CLS}>STUDENT FEE RECORDS</span>
-              <div className="flex items-center gap-2">
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div className="flex items-center gap-2.5 flex-wrap">
+                <span className={LABEL_CLS}>STUDENT FEE RECORDS</span>
+                <div className="inline-flex border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23]">
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("records")}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-none transition-colors ${
+                      viewMode === "records"
+                        ? "bg-[#0A52D4] text-white"
+                        : "text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23]"
+                    }`}
+                  >
+                    Per-fee
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setViewMode("ledger")}
+                    className={`px-2.5 py-1 text-[11px] font-semibold rounded-none transition-colors border-l border-[#C3C6D7] dark:border-[#434654] ${
+                      viewMode === "ledger"
+                        ? "bg-[#0A52D4] text-white"
+                        : "text-[#434654] dark:text-[#C3C6D7] hover:text-[#191B23]"
+                    }`}
+                  >
+                    By student ({studentLedgers.length})
+                  </button>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 flex-wrap">
                 {(classFilter !== "all" || statusFilter !== "all" || searchQuery) && (
                   <button
                     type="button"
@@ -1061,8 +1089,9 @@ export default function FeeRecords() {
                   style={FONT_MONO}
                   className="text-[11px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums"
                 >
-                  {filteredRecords.length}{" "}
-                  {filteredRecords.length === 1 ? "record" : "records"}
+                  {viewMode === "ledger"
+                    ? `${studentLedgers.length} ${studentLedgers.length === 1 ? "student" : "students"}`
+                    : `${filteredRecords.length} ${filteredRecords.length === 1 ? "record" : "records"}`}
                 </span>
               </div>
             </div>
@@ -1089,6 +1118,215 @@ export default function FeeRecords() {
               </div>
             ) : (
               <>
+                {viewMode === "ledger" ? (
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
+                    {pagedLedgers.map((ledger) => {
+                      const s = ledger.student;
+                      const badgeCls = STATUS_BADGE[ledger.status] || STATUS_BADGE.unpaid;
+                      const unpaidItems = ledger.items.filter((it) => it._balance > 0);
+                      const unpaidIds = unpaidItems.map((it) => it.id);
+                      const firstUnpaid = unpaidItems[0] || ledger.items[0];
+                      return (
+                        <div
+                          key={ledger.studentId || s?.id || ledger.items[0]?.id}
+                          className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] p-3.5 flex flex-col justify-between gap-2.5 rounded-none"
+                        >
+                          <div className="flex flex-col gap-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p
+                                  style={FONT_HEADLINE}
+                                  className="text-[15px] leading-[20px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
+                                >
+                                  {s?.full_name || "Unknown student"}
+                                </p>
+                                <div className="flex items-center flex-wrap gap-1 mt-1">
+                                  <span
+                                    style={FONT_MONO}
+                                    className="px-1.5 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[10px] leading-[14px] font-semibold text-[#191B23] dark:text-[#E1E2ED]"
+                                  >
+                                    {ledger.className}
+                                  </span>
+                                  {s?.admission_number && (
+                                    <span
+                                      style={FONT_MONO}
+                                      className="px-1.5 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[10px] leading-[14px] font-semibold text-[#434654] dark:text-[#C3C6D7]"
+                                    >
+                                      {s.admission_number}
+                                    </span>
+                                  )}
+                                  {s?.department && (
+                                    <span className="px-1.5 py-0.5 border border-[#C3C6D7] dark:border-[#434654] bg-[#EEF3FF] dark:bg-[#0A52D4]/15 text-[10px] leading-[14px] font-semibold text-[#0A52D4] dark:text-[#93B4FF] capitalize">
+                                      {s.department}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-1 shrink-0">
+                                {ledger.flagged && (
+                                  <Icon
+                                    name="flag"
+                                    className="text-[#BA1A1A]"
+                                    style={{ fontSize: "16px" }}
+                                  />
+                                )}
+                                <span
+                                  className={`px-2 py-0.5 text-[10px] leading-[14px] tracking-[0.5px] uppercase font-semibold rounded-none ${badgeCls}`}
+                                >
+                                  {ledger.status}
+                                </span>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-3 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654] bg-[#F3F3FE] dark:bg-[#191B23]">
+                              <div className="px-2.5 py-1.5">
+                                <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                                  Total Due
+                                </p>
+                                <p
+                                  style={FONT_MONO}
+                                  className="text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums"
+                                >
+                                  ₦{ledger.totalDue.toLocaleString("en-NG")}
+                                </p>
+                              </div>
+                              <div className="px-2.5 py-1.5">
+                                <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                                  Total Paid
+                                </p>
+                                <p
+                                  style={FONT_MONO}
+                                  className="text-[12px] font-semibold text-[#15803D] dark:text-[#86EFAC] tabular-nums"
+                                >
+                                  ₦{ledger.totalPaid.toLocaleString("en-NG")}
+                                </p>
+                              </div>
+                              <div className="px-2.5 py-1.5">
+                                <p className="text-[10px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">
+                                  Net Balance
+                                </p>
+                                <p
+                                  style={FONT_MONO}
+                                  className={`text-[12px] font-semibold tabular-nums ${
+                                    ledger.balance > 0
+                                      ? "text-[#D97706] dark:text-[#FCD34D]"
+                                      : "text-[#15803D] dark:text-[#86EFAC]"
+                                  }`}
+                                >
+                                  ₦{ledger.balance.toLocaleString("en-NG")}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="border border-[#C3C6D7]/80 dark:border-[#434654]/80 divide-y divide-[#C3C6D7]/60 dark:divide-[#434654]/60">
+                              {ledger.items.map((item) => {
+                                const meta = getFeeDisplayMeta(item, feeById);
+                                return (
+                                  <div
+                                    key={item.id}
+                                    className="px-2.5 py-1.5 flex items-center justify-between gap-2 text-[12px]"
+                                  >
+                                    <div className="min-w-0 flex-1">
+                                      <p className="font-medium text-[#191B23] dark:text-[#E1E2ED] truncate">
+                                        {meta.fullLabel}
+                                      </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 shrink-0">
+                                      <span
+                                        style={FONT_MONO}
+                                        className={`text-[11px] font-semibold tabular-nums ${
+                                          item._balance > 0
+                                            ? "text-[#D97706] dark:text-[#FCD34D]"
+                                            : "text-[#15803D] dark:text-[#86EFAC]"
+                                        }`}
+                                      >
+                                        {item._balance > 0
+                                          ? `₦${item._balance.toLocaleString("en-NG")}`
+                                          : "Paid"}
+                                      </span>
+                                      {item._balance > 0 && (
+                                        <button
+                                          type="button"
+                                          onClick={() => openPayDialog(item)}
+                                          className="px-2 py-0.5 bg-[#0A52D4] text-white text-[10px] font-semibold rounded-none hover:bg-[#003CA4]"
+                                        >
+                                          Pay
+                                        </button>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+
+                          {unpaidIds.length > 0 && (
+                            <div className="flex items-center justify-between gap-2 flex-wrap pt-1">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <button
+                                  type="button"
+                                  disabled={sendingBulkReminders}
+                                  onClick={() => handleSendReminders(unpaidIds, unpaidIds.length > 1)}
+                                  className="inline-flex items-center gap-1 px-2 py-1 border border-[#0A52D4]/40 bg-[#EEF3FF] dark:bg-[#0A52D4]/15 text-[11px] font-semibold text-[#0A52D4] dark:text-[#93B4FF] rounded-none hover:bg-[#DBE6FF] disabled:opacity-50"
+                                >
+                                  <Icon name="notifications_active" style={{ fontSize: "13px" }} />
+                                  <span>Remind</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    openWhatsAppShare({
+                                      phone: s?.parent_phone,
+                                      text: buildFeeReminderWhatsAppText({
+                                        schoolName: school?.name,
+                                        studentName: s?.full_name,
+                                        feeName:
+                                          unpaidItems.length === 1
+                                            ? getFeeDisplayMeta(firstUnpaid, feeById).fullLabel
+                                            : `${unpaidItems.length} outstanding fees`,
+                                        balance: ledger.balance,
+                                        dueDate: firstUnpaid?.due_date,
+                                        termLabel: selectedTermLabel,
+                                        appOrigin:
+                                          typeof window !== "undefined"
+                                            ? window.location.origin
+                                            : "https://sqoolpilot.com",
+                                      }),
+                                    })
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-1 border border-[#15803D]/50 bg-[#ECFDF5] dark:bg-emerald-950/50 text-[11px] font-semibold text-[#14532D] dark:text-emerald-300 hover:bg-[#DCFCE7] rounded-none"
+                                >
+                                  <Icon name="chat" style={{ fontSize: "13px" }} />
+                                  <span>WhatsApp</span>
+                                </button>
+                                {school?.require_fee_clearance_for_reports && s && (
+                                  <button
+                                    type="button"
+                                    disabled={togglingOverrideId === s.id}
+                                    onClick={() => handleToggleFeeOverride(s)}
+                                    className={`inline-flex items-center gap-1 px-2 py-1 border text-[11px] font-semibold rounded-none disabled:opacity-50 ${
+                                      s.fee_clearance_override
+                                        ? "border-[#0A52D4] bg-[#EEF3FF] text-[#0A52D4] dark:bg-[#0A52D4]/20 dark:text-[#93B4FF]"
+                                        : "border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4]"
+                                    }`}
+                                  >
+                                    <Icon
+                                      name={s.fee_clearance_override ? "lock_open" : "lock"}
+                                      style={{ fontSize: "13px" }}
+                                    />
+                                    <span>
+                                      {s.fee_clearance_override ? "Report Unlocked" : "Unlock Report"}
+                                    </span>
+                                  </button>
+                                )}
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
                   {pagedRecords.map((r) => {
                     const student = studentMap[r.student_id];
@@ -1096,10 +1334,9 @@ export default function FeeRecords() {
                     const due = Number(r.amount_due) || 0;
                     const paid = Number(r.amount_paid) || 0;
                     const bal = Math.max(0, due - paid);
-                    const recReceipts = (paymentsByRecordMap.get(r.id) || []).filter(
-                      (p) => p.receipt_url
-                    );
-                    const badgeCls = STATUS_BADGE[r.status] || STATUS_BADGE.unpaid;
+                    const feeMeta = getFeeDisplayMeta(r, feeById);
+                    const effStatus = getEffectiveStatus(r);
+                    const badgeCls = STATUS_BADGE[effStatus] || STATUS_BADGE.unpaid;
 
                     return (
                       <div
@@ -1132,7 +1369,7 @@ export default function FeeRecords() {
                                   </span>
                                 )}
                                 <span className="text-[12px] text-[#434654] dark:text-[#C3C6D7] ml-0.5 truncate">
-                                  · {r.fee_name}
+                                  · {feeMeta.fullLabel}
                                 </span>
                               </div>
                             </div>
@@ -1148,7 +1385,7 @@ export default function FeeRecords() {
                               <span
                                 className={`px-2 py-0.5 text-[10px] leading-[14px] tracking-[0.5px] uppercase font-semibold rounded-none ${badgeCls}`}
                               >
-                                {r.status || "unpaid"}
+                                {effStatus}
                               </span>
                             </div>
                           </div>
@@ -1335,6 +1572,7 @@ export default function FeeRecords() {
                     );
                   })}
                 </div>
+                )}
 
                 {/* Pagination */}
                 {totalPages > 1 && (
