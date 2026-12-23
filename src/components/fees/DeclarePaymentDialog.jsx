@@ -10,7 +10,17 @@ import { uploadSchoolFileToR2 } from "@/lib/r2Client";
 import { toast } from "sonner";
 import { format } from "date-fns";
 
-export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, student, parentEmail, school, onSuccess }) {
+export default function DeclarePaymentDialog({
+  open,
+  onOpenChange,
+  feeRecord,
+  feeLabel,
+  existingPayments = [],
+  student,
+  parentEmail,
+  school,
+  onSuccess,
+}) {
   const [amount, setAmount] = useState("");
   const [paymentDate, setPaymentDate] = useState(format(new Date(), "yyyy-MM-dd"));
   const [method, setMethod] = useState("bank_transfer");
@@ -21,7 +31,11 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const balance = feeRecord ? (feeRecord.amount_due || 0) - (feeRecord.amount_paid || 0) : 0;
+  const balance = feeRecord ? Math.max(0, (Number(feeRecord.amount_due) || 0) - (Number(feeRecord.amount_paid) || 0)) : 0;
+  const pendingAmount = (existingPayments || [])
+    .filter((p) => p && !p.is_voided && p.verification_status === "pending")
+    .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const availableBalance = Math.max(0, balance - pendingAmount);
 
   const resetForm = () => {
     setAmount("");
@@ -60,12 +74,20 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
 
   const handleSubmit = async () => {
     const amt = parseFloat(amount);
+    if (availableBalance <= 0) {
+      toast.error("Your full remaining balance is already pending verification.");
+      return;
+    }
     if (!amt || amt <= 0) {
       toast.error("Enter a valid amount");
       return;
     }
-    if (amt > balance) {
-      toast.error("Amount cannot exceed the outstanding balance");
+    if (amt > availableBalance + 0.01) {
+      toast.error(
+        pendingAmount > 0
+          ? `Amount cannot exceed ₦${availableBalance.toLocaleString()} (₦${pendingAmount.toLocaleString()} is already pending verification).`
+          : "Amount cannot exceed the outstanding balance"
+      );
       return;
     }
     if (!receiptUrl) {
@@ -113,8 +135,20 @@ export default function DeclarePaymentDialog({ open, onOpenChange, feeRecord, st
           <div className="space-y-4 py-2">
             <div className="p-3 rounded-xl bg-muted text-sm">
               <p className="font-medium">{student?.full_name || "Student"}</p>
-              <p className="text-muted-foreground">{feeRecord.fee_name}</p>
+              <p className="text-muted-foreground">{feeLabel || feeRecord.fee_name}</p>
               <p className="text-muted-foreground mt-1">Outstanding balance: <span className="font-semibold font-mono text-warning">₦{balance.toLocaleString()}</span></p>
+              {pendingAmount > 0 && (
+                <div className="mt-2 p-2 rounded-lg border border-amber-400/50 bg-amber-50 dark:bg-amber-950/30 text-xs text-amber-800 dark:text-amber-200">
+                  <p className="font-semibold">
+                    ₦{pendingAmount.toLocaleString()} is already awaiting verification.
+                  </p>
+                  <p>
+                    {availableBalance > 0
+                      ? `Remaining amount you can declare: ₦${availableBalance.toLocaleString()}.`
+                      : "Wait for the school to verify your pending payment before submitting another."}
+                  </p>
+                </div>
+              )}
             </div>
 
             {school?.bank_name && school?.bank_account_number && (
