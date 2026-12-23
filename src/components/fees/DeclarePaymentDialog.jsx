@@ -278,7 +278,13 @@ export default function DeclarePaymentDialog({
           <Button
             onClick={handleSubmit}
             loading={submitting}
-            disabled={!amount || parseFloat(amount) <= 0 || !receiptUrl || uploading}
+            disabled={
+              availableBalance <= 0 ||
+              !amount ||
+              parseFloat(amount) <= 0 ||
+              !receiptUrl ||
+              uploading
+            }
           >
             {submitting ? "Submitting..." : "Submit for verification"}
           </Button>
