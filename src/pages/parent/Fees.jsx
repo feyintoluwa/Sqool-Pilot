@@ -5,6 +5,7 @@ import { format, parseISO } from "date-fns";
 import { toast } from "sonner";
 import { base44 } from "@/api/base44Client";
 import { downloadPaymentReceiptPdf } from "@/lib/feeReceiptPdf";
+import { filterValidFeeRecords, getFeeDisplayMeta, toArray } from "@/lib/feeUtils";
 import Icon from "@/components/ui/icon";
 import { useParentContext } from "@/hooks/useParentContext";
 import { getActiveTermValue } from "@/lib/academicTerm";
@@ -21,8 +22,6 @@ import PageSkeleton from "@/components/shared/PageSkeleton";
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
 const FONT_MONO = { fontFamily: '"Spline Sans Mono", var(--font-mono), monospace' };
-
-const toArray = (r) => (Array.isArray(r) ? r : r?.items || []);
 
 const TERMS = [
   { value: "term_1", label: "1st Term" },
@@ -125,47 +124,46 @@ export default function ParentFees() {
   const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
     queryKey: ["parent-school-fees", schoolId],
     queryFn: () =>
-      schoolId ? base44.entities.Fee.filter({ school_id: schoolId }).then(toArray) : [],
+      schoolId ? base44.entities.Fee.filter({ school_id: schoolId }, undefined, 1000).then(toArray) : [],
     enabled: !!schoolId,
   });
+
+  const feeById = useMemo(() => new Map(schoolFees.map((f) => [f.id, f])), [schoolFees]);
 
   const { data: rawFeeRecords = [], isLoading: feesLoading } = useQuery({
     queryKey: ["fee_records_parent", activeStudentId, academicYearFilter, termFilter, schoolId],
     queryFn: () =>
-      base44.entities.FeeRecord.filter({
-        student_id: activeStudentId,
-        academic_year_id: academicYearFilter,
-        term: termFilter,
-        school_id: schoolId,
-      }).then(toArray),
+      base44.entities.FeeRecord.filter(
+        {
+          student_id: activeStudentId,
+          academic_year_id: academicYearFilter,
+          term: termFilter,
+          school_id: schoolId,
+        },
+        undefined,
+        500
+      ).then(toArray),
     enabled: !!activeStudentId && !!schoolId && !!academicYearFilter && !!termFilter,
   });
 
   const { data: payments = [] } = useQuery({
     queryKey: ["fee_payments_parent", activeStudentId, schoolId],
     queryFn: () =>
-      base44.entities.FeePayment.filter({
-        student_id: activeStudentId,
-        school_id: schoolId,
-      }).then(toArray),
+      base44.entities.FeePayment.filter(
+        {
+          student_id: activeStudentId,
+          school_id: schoolId,
+        },
+        undefined,
+        1000
+      ).then(toArray),
     enabled: !!activeStudentId && !!schoolId,
   });
 
   // Hide unpaid invoices whose Fee definition was unpublished or deleted (always keep paid records/receipts)
   const feeRecords = useMemo(() => {
     if (!schoolFeesFetched) return rawFeeRecords;
-    const feeById = new Map(schoolFees.map((f) => [f.id, f]));
-    const paidRecordIds = new Set(
-      payments
-        .filter((p) => !p.is_voided && p.verification_status !== "rejected")
-        .map((p) => p.fee_record_id)
-    );
-    return rawFeeRecords.filter((r) => {
-      if (Number(r.amount_paid || 0) > 0 || paidRecordIds.has(r.id)) return true;
-      if (!r.fee_id) return true;
-      const parentFee = feeById.get(r.fee_id);
-      return Boolean(parentFee && parentFee.is_published);
-    });
+    return filterValidFeeRecords(rawFeeRecords, schoolFees, payments);
   }, [rawFeeRecords, schoolFees, schoolFeesFetched, payments]);
 
   const totalDue = useMemo(
@@ -597,6 +595,7 @@ export default function ParentFees() {
                     const paid = Number(record.amount_paid) || 0;
                     const balance = Math.max(0, due - paid);
                     const badge = getInvoiceBadge(record, balance);
+                    const feeMeta = getFeeDisplayMeta(record, feeById);
                     const recPayments = paymentsForRecord(record.id);
                     const hasPending = recPayments.some(
                       (p) => p.verification_status === "pending"
@@ -610,7 +609,7 @@ export default function ParentFees() {
                               style={FONT_HEADLINE}
                               className="text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate"
                             >
-                              {record.fee_name}
+                              {feeMeta.fullLabel}
                               {selectedStudent ? ` · ${selectedStudent.full_name}` : ""}
                             </span>
                             <span className="text-[12px] leading-[16px] tabular-nums text-[#434654] dark:text-[#C3C6D7] truncate">
@@ -758,7 +757,7 @@ export default function ParentFees() {
                 <div className="p-4 border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-sm space-y-1">
                   <p className="font-semibold text-base">{selectedStudent?.full_name}</p>
                   <p className="text-muted-foreground">
-                    {receiptDialog.fee_name} —{" "}
+                    {getFeeDisplayMeta(receiptDialog, feeById).fullLabel} —{" "}
                     {TERMS.find((t) => t.value === receiptDialog.term)?.label}
                   </p>
                 </div>
@@ -833,6 +832,8 @@ export default function ParentFees() {
           open={!!declareDialog}
           onOpenChange={() => setDeclareDialog(null)}
           feeRecord={declareDialog}
+          feeLabel={declareDialog ? getFeeDisplayMeta(declareDialog, feeById).fullLabel : ""}
+          existingPayments={declareDialog ? paymentsForRecord(declareDialog.id) : []}
           student={selectedStudent}
           parentEmail={user?.email}
           school={schools[0]}
