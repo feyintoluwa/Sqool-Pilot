@@ -25,6 +25,18 @@ export default async function(req) {
     const subscription = await findSchoolSubscription(base44, school_id);
     if (subscription?.subscription_status === "suspended") throw new PaymentError(403, "This subscription is suspended. Contact Sqool Pilot support before paying.");
     if (subscription?.subscription_status === "pending_payment") throw new PaymentError(409, "Your earlier payment is still being reviewed. Wait for confirmation before paying again.");
+    const todayStr = new Date().toISOString().slice(0, 10);
+    if (
+      subscription?.subscription_status === "active" &&
+      subscription.current_plan === plan_id &&
+      subscription.expiry_date &&
+      String(subscription.expiry_date).slice(0, 10) > todayStr
+    ) {
+      throw new PaymentError(
+        409,
+        `Your ${plan_id.toUpperCase()} plan is still active until ${String(subscription.expiry_date).slice(0, 10)}. You can renew once it expires.`
+      );
+    }
     const recent = await base44.asServiceRole.entities.SubscriptionPayment.count({ user_id: user.id, created_date: { $gte: new Date(Date.now() - 600000).toISOString() } });
     if (recent >= 5) throw new PaymentError(429, "You have opened several checkouts. Wait a few minutes before trying again.");
     const reference = `sqool-${crypto.randomUUID()}`;
