@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { isPlatformAdmin, recordPlatformAudit } from '../../shared/platform.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 const VALID_CATEGORIES = new Set([
   'bug',
@@ -135,7 +136,17 @@ export default async function (req: Request): Promise<Response> {
               to,
               subject: `${notifTitle} — ${subject}`,
               body: `New support ticket submitted on Sqool Pilot:\n\nTicket: ${ticketNumber}\nPriority: ${priority.toUpperCase()}\nCategory: ${category}\nPlan: ${planTier.toUpperCase()}\nSchool: ${schoolName || '—'}\nFrom: ${userName} (${user.email || '—'}, ${userRole})\nPage: ${pageUrl || '—'}\n\nSubject: ${subject}\n\nMessage:\n${message}\n\nOpen Platform Support Inbox: https://sqoolpilot.com/platform/support`,
-            }).catch(() => {})
+            })
+              .then(() =>
+                logWorkspaceIntegration(svc, {
+                  schoolId: ticket?.school_id || 'platform',
+                  integrationType: 'send_email',
+                  feature: 'support_email',
+                  creditsUsed: 1,
+                  actorEmail: user?.email,
+                })
+              )
+              .catch(() => {})
           ),
           sendPushToRecipients(svc, {
             userIds: adminIds,
@@ -246,7 +257,17 @@ export default async function (req: Request): Promise<Response> {
             to: ticket.user_email,
             subject: `Re: [${ticket.ticket_number}] ${ticket.subject}`,
             body: `Hello ${ticket.user_name || ''},\n\nSqool Pilot Support has updated your ticket (${ticket.ticket_number} — ${nextStatus.replace('_', ' ').toUpperCase()}):\n\n${replyText || 'Your ticket status has been updated.'}\n\nYou can view your tickets in the Help & Support section of your Sqool Pilot portal.\n\n— Sqool Pilot Support`,
-          }).catch(() => {});
+          })
+            .then(() =>
+              logWorkspaceIntegration(svc, {
+                schoolId: ticket.school_id || 'platform',
+                integrationType: 'send_email',
+                feature: 'support_email',
+                creditsUsed: 1,
+                actorEmail: user?.email,
+              })
+            )
+            .catch(() => {});
         }
 
         if (ticket.user_id || ticket.user_email) {
