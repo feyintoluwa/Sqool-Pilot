@@ -3,6 +3,7 @@ import { getTeacherDescriptor } from '../../shared/faceDescriptors.ts';
 import { compareDescriptor, euclideanDistance, isValidDescriptor, validateImageUrl } from '../../shared/faceVerification.ts';
 import { isR2Key, keyBelongsTo, headObject, presignObject, deleteObject } from '../../shared/r2Storage.ts';
 import { notifySchoolAdmins } from '../../shared/webPush.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 // Records a teacher's clock-in only after the server has verified the capture itself.
 //
@@ -454,6 +455,14 @@ export default async function (req: Request): Promise<Response> {
           },
           required: ['same_person', 'confidence', 'reason'],
         },
+      });
+      await logWorkspaceIntegration(base44.asServiceRole, {
+        schoolId: teacher.school_id,
+        integrationType: 'invoke_llm',
+        feature: 'face_clockin_verify',
+        model: 'base44-invoke-llm-vision',
+        creditsUsed: 1,
+        actorEmail: user?.email,
       });
     } catch {
       // No unverified vector is ever accepted in place of this check: the capture is
