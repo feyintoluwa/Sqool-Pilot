@@ -72,6 +72,26 @@
       "default": 0,
       "description": "Number of free months earned from this referral"
     },
+    "reward_days_earned": {
+      "type": "number",
+      "default": 0,
+      "description": "Exact free subscription days earned from this referral (30 for same/higher tier, or proportional days for lower tier)"
+    },
+    "referred_plan": {
+      "type": "string",
+      "description": "Plan the referred school subscribed to (basic, pro, max)"
+    },
+    "referrer_plan": {
+      "type": "string",
+      "description": "Referrer school's plan when reward was calculated (basic, pro, max)"
+    },
+    "fraud_flags": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Automated anti-fraud flags detected on this referral (e.g. same_phone, same_payment_card, same_custom_domain, mutual_referral, annual_cap_reached)"
+    },
     "notes": {
       "type": "string",
       "description": "Optional free-form note",
