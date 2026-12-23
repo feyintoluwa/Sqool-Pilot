@@ -5,6 +5,7 @@ import { format, isToday, isYesterday } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useNotifications } from "@/hooks/useNotifications";
+import { filterValidFeeRecords, toArray } from "@/lib/feeUtils";
 import Icon from "@/components/ui/icon";
 import GlobalSearch from "@/components/shared/GlobalSearch";
 import PullToRefresh from "@/components/shared/PullToRefresh";
@@ -121,11 +122,28 @@ export default function AdminAlerts() {
     enabled: !!school?.id,
   });
 
-  const { data: feeRecords = [] } = useQuery({
-    queryKey: ["fees-alerts", school?.id],
-    queryFn: () => base44.entities.FeeRecord.filter({ school_id: school.id }).catch(() => []),
+  const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
+    queryKey: ["fees", school?.id],
+    queryFn: () =>
+      base44.entities.Fee.filter({ school_id: school.id }, undefined, 1000)
+        .then(toArray)
+        .catch(() => []),
     enabled: !!school?.id,
   });
+
+  const { data: rawFeeRecords = [] } = useQuery({
+    queryKey: ["fees-alerts", school?.id],
+    queryFn: () =>
+      base44.entities.FeeRecord.filter({ school_id: school.id }, undefined, 5000)
+        .then(toArray)
+        .catch(() => []),
+    enabled: !!school?.id,
+  });
+
+  const feeRecords = useMemo(
+    () => (schoolFeesFetched ? filterValidFeeRecords(rawFeeRecords, schoolFees) : rawFeeRecords),
+    [rawFeeRecords, schoolFees, schoolFeesFetched]
+  );
 
   const handleRefresh = async () => {
     await Promise.all([
@@ -134,6 +152,7 @@ export default function AdminAlerts() {
       qc.invalidateQueries({ queryKey: ["parent-links-alerts", school?.id] }),
       qc.invalidateQueries({ queryKey: ["teachers-alerts", school?.id] }),
       qc.invalidateQueries({ queryKey: ["fees-alerts", school?.id] }),
+      qc.invalidateQueries({ queryKey: ["fees", school?.id] }),
     ]);
   };
 
