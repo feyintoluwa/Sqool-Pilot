@@ -13,6 +13,7 @@ import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import { classifyDate, filterExpectedSchoolDayRecords } from "@/lib/schoolCalendar";
 import { useSubscription } from "@/hooks/useSubscription";
 import { useAuth } from "@/lib/AuthContext";
+import { filterValidFeeRecords, toArray as feeToArray } from "@/lib/feeUtils";
 import { canUseFeature } from "@/lib/subscriptionConfig";
 import UpgradeModal from "@/components/subscription/UpgradeModal";
 import ParentInviteModal from "@/components/admin/ParentInviteModal";
@@ -312,14 +313,26 @@ export default function StudentProfile() {
     enabled: !!id,
   });
 
-  const { data: feeRecords = [] } = useQuery({
+  const { data: schoolFees = [], isFetched: schoolFeesFetched } = useQuery({
+    queryKey: ["fees", studentSchoolId],
+    queryFn: () =>
+      base44.entities.Fee.filter({ school_id: studentSchoolId }, undefined, 1000).then(feeToArray),
+    enabled: !!studentSchoolId,
+  });
+
+  const { data: rawFeeRecords = [] } = useQuery({
     queryKey: ["student-fees", id],
     queryFn: () =>
-      base44.entities.FeeRecord.filter({ student_id: id }, { limit: 50 }).then((r) =>
+      base44.entities.FeeRecord.filter({ student_id: id }, { limit: 200 }).then((r) =>
         Array.isArray(r) ? r : r?.items || []
       ),
     enabled: !!id,
   });
+
+  const feeRecords = useMemo(
+    () => (schoolFeesFetched ? filterValidFeeRecords(rawFeeRecords, schoolFees) : rawFeeRecords),
+    [rawFeeRecords, schoolFees, schoolFeesFetched]
+  );
 
   const { data: parentLinks = [] } = useQuery({
     queryKey: ["student-parent-links", id],
