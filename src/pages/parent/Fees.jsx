@@ -66,7 +66,15 @@ function getInvoiceBadge(record, balance) {
 }
 
 export default function ParentFees() {
-  const { user, linkedStudents, schoolId, loading } = useParentContext();
+  const {
+    user,
+    linkedStudents,
+    schoolId,
+    activeChild: selectedStudent,
+    selectedChildId: activeStudentId,
+    setSelectedChildId: setSelectedStudentId,
+    loading,
+  } = useParentContext();
   const { context } = useAuthorization();
   const { totalUnread, markRead } = useNotifications();
   const outletCtx = useOutletContext() || {};
@@ -74,7 +82,6 @@ export default function ParentFees() {
 
   useStatusBarTint("#0A52D4");
 
-  const [selectedStudentId, setSelectedStudentId] = useState(null);
   const [academicYearFilter, setAcademicYearFilter] = useState("");
   const [termFilter, setTermFilter] = useState("");
   const [invoiceTab, setInvoiceTab] = useState("all"); // all | due | paid
@@ -87,9 +94,13 @@ export default function ParentFees() {
     markRead("fee");
   }, []);
 
+  // Reset year & term when switching between children in different schools
+  useEffect(() => {
+    setAcademicYearFilter("");
+    setTermFilter("");
+  }, [schoolId]);
+
   const now = new Date();
-  const activeStudentId = selectedStudentId || linkedStudents[0]?.id || null;
-  const selectedStudent = linkedStudents.find((s) => s.id === activeStudentId) || null;
 
   const { data: schools = [] } = useQuery({
     queryKey: ["school-parent-header", schoolId],
