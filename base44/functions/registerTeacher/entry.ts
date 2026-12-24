@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { requireSchoolLimit } from '../../shared/subscriptionGates.ts';
+import { resolveAuthorizationContext } from '../../shared/authorization.ts';
 
 function isExpired(record: any): boolean {
   if (record?.expires_at) {
@@ -120,12 +121,17 @@ export default async function(req: Request): Promise<Response> {
       );
     }
 
-    // 4. Check if teacher record already exists for this email in this school
+    // 4. Check if an active teacher record already exists for this email in this school.
+    // Archived or inactive records (from a previous tenure) do not block re-joining.
     const existingTeachers = await base44.asServiceRole.entities.Teacher.filter({
       email: user.email,
       school_id: school.id,
     });
-    const existing = Array.isArray(existingTeachers) ? existingTeachers[0] : null;
+    const existingList = Array.isArray(existingTeachers)
+      ? existingTeachers
+      : (existingTeachers as any)?.items || [];
+    const existing =
+      existingList.find((t: any) => !t.is_archived && t.status !== 'inactive') || null;
     if (existing && existing.user_id) {
       return Response.json(
         { error: 'You are already registered as a teacher in this school', field: 'inviteCode' },
@@ -206,6 +212,18 @@ export default async function(req: Request): Promise<Response> {
         used_at: '',
       }).catch(() => {});
       throw teacherErr;
+    }
+
+    // Force immediate authorization re-resolution so transferring teachers switch
+    // to their new school right away with no 15-minute cache lag or stale classes.
+    try {
+      const { patch } = await resolveAuthorizationContext(base44, user, { force: true });
+      await base44.asServiceRole.entities.User.update(user.id, {
+        ...(patch || {}),
+        my_class_ids: [],
+      });
+    } catch {
+      // Non-fatal: client refreshes auth context right after this call
     }
 
     return Response.json({
