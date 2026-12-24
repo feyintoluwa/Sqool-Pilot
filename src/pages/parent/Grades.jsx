@@ -62,7 +62,14 @@ function formatShortDate(dateStr) {
 }
 
 export default function ParentGrades() {
-  const { linkedStudents, schoolId, loading } = useParentContext();
+  const {
+    linkedStudents,
+    schoolId,
+    activeChild: activeChildObj,
+    selectedChildId: activeChildId,
+    setSelectedChildId,
+    loading,
+  } = useParentContext();
   const { context } = useAuthorization();
   const { subscription, userRole } = useSubscription(schoolId);
   const { totalUnread, markRead } = useNotifications();
@@ -71,7 +78,6 @@ export default function ParentGrades() {
 
   useStatusBarTint("#0A52D4");
 
-  const [selectedChildId, setSelectedChildId] = useState(null);
   const [academicYearId, setAcademicYearId] = useState("");
   const [termFilter, setTermFilter] = useState("term_1");
   const [termInitialized, setTermInitialized] = useState(false);
@@ -81,9 +87,13 @@ export default function ParentGrades() {
     markRead("grade");
   }, []);
 
+  // Reset year & term when switching between children in different schools
+  useEffect(() => {
+    setAcademicYearId("");
+    setTermInitialized(false);
+  }, [schoolId]);
+
   const now = new Date();
-  const activeChildId = selectedChildId || linkedStudents[0]?.id || null;
-  const activeChildObj = linkedStudents.find((s) => s.id === activeChildId) || null;
 
   const { data: schools = [] } = useQuery({
     queryKey: ["school-parent-header", schoolId],
