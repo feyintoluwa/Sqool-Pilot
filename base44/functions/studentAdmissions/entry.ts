@@ -12,6 +12,7 @@ import {
 } from '../../shared/subscriptionGates.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
+import { hasSchoolPermission } from '../../shared/schoolAdminAccess.ts';
 
 const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -65,26 +66,7 @@ async function resolveSchoolBySlugOrId(svc: any, rawSlug: string) {
 }
 
 async function verifyStudentAdmin(svc: any, user: any, schoolId: string): Promise<boolean> {
-  if (!user || !schoolId) return false;
-  if (user.role === 'admin') return true;
-  const schools = toArray(await svc.entities.School.filter({ id: schoolId }).catch(() => []));
-  const school = schools[0];
-  if (!school) return false;
-  if (school.created_by_id && school.created_by_id === user.id) return true;
-  const email = lower(user.email);
-  if (school.admin_email && lower(school.admin_email) === email) return true;
-
-  const admins = toArray(
-    await svc.entities.SchoolAdmin.filter({ school_id: schoolId }).catch(() => [])
-  );
-  return admins.some((a: any) => {
-    if (a.is_active === false || a.status === 'revoked' || a.status === 'suspended') return false;
-    const match = a.user_id === user.id || (email && lower(a.email) === email);
-    if (!match) return false;
-    if (a.role === 'owner' || a.can_manage_students === true) return true;
-    const perms = Array.isArray(a.permissions) ? a.permissions : [];
-    return perms.includes('*') || perms.includes('can_manage_students');
-  });
+  return hasSchoolPermission(svc, user, schoolId, 'can_manage_students');
 }
 
 async function generateNextAdmissionNumber(svc: any, schoolId: string, schoolName: string): Promise<string> {
