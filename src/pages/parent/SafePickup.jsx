@@ -48,12 +48,14 @@ function formatTime(iso) {
 
 export default function ParentSafePickup() {
   useStatusBarTint("#0A52D4");
-  const { linkedStudents = [], loading: parentLoading } = useParentContext();
+  const {
+    linkedStudents = [],
+    activeChild: activeStudent,
+    selectedChildId: activeStudentId,
+    setSelectedChildId: setSelectedStudentId,
+    loading: parentLoading,
+  } = useParentContext();
   const qc = useQueryClient();
-
-  const [selectedStudentId, setSelectedStudentId] = useState(null);
-  const activeStudentId = selectedStudentId || linkedStudents[0]?.id || null;
-  const activeStudent = linkedStudents.find((s) => s.id === activeStudentId) || null;
 
   const [showAdd, setShowAdd] = useState(false);
   const [form, setForm] = useState({ full_name: "", relationship: "Driver", phone: "", notes: "" });
