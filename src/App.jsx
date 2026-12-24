@@ -159,6 +159,13 @@ function HomeRoute() {
 // A hybrid school admin who also teaches may open the teacher shell.
 const allowTeachingStaff = (context) => !!context?.teacher_id;
 
+// A promoted teacher (in the Teacher shell with sub-admin permissions) may open
+// permitted /admin/* pages; DashboardLayout's resolveRouteAccess blocks ungranted ones.
+const allowPermittedSubAdmin = (context) =>
+  context?.shell === "teacher" &&
+  Array.isArray(context?.permissions) &&
+  context.permissions.length > 0;
+
 function AppRoutes() {
   const { status } = useAuthorization();
 
@@ -210,8 +217,8 @@ function AppRoutes() {
           <Route path="/platform/support" element={<PlatformSupportInbox />} />
         </Route>
 
-        {/* School Admin/Management Shell — owners and permitted sub-admins */}
-        <Route element={<ShellGuard shell="school"><DashboardLayout /></ShellGuard>}>
+        {/* School Admin/Management Shell — owners, sub-admins, and promoted staff with Admin Duties */}
+        <Route element={<ShellGuard shell="school" allow={allowPermittedSubAdmin}><DashboardLayout /></ShellGuard>}>
           <Route path="/admin" element={<AdminDashboard />} />
           <Route path="/admin/executive-brief" element={<ExecutiveBrief />} />
           <Route path="/admin/teachers" element={<Teachers />} />
