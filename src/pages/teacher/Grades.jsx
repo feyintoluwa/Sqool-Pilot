@@ -887,17 +887,17 @@ export default function TeacherGrades() {
       {/* ── MODE 1: RECORD BY STUDENT (PRIMARY) ────────────────────────────────── */}
       {entryMode === "student" ? (
         !selectedClass ? (
-          <Card className="border shadow-sm p-12 text-center text-muted-foreground rounded-none">
+          <Card className="border p-12 text-center text-muted-foreground rounded-none">
             Select an assigned class to record student grades.
           </Card>
         ) : activeClassStudents.length === 0 ? (
-          <Card className="border shadow-sm p-12 text-center text-muted-foreground rounded-none">
+          <Card className="border p-12 text-center text-muted-foreground rounded-none">
             No active students found in {selectedClassObj?.name || "this class"} yet.
           </Card>
         ) : (
           <div className="grid grid-cols-1 lg:grid-cols-[290px_1fr] gap-5 items-start">
             {/* Left Sidebar: Assigned Class Student Roster */}
-            <Card className="border shadow-sm overflow-hidden rounded-none">
+            <Card className="border overflow-hidden rounded-none">
               <div className="p-3 border-b border-border bg-muted/40 space-y-2.5">
                 <div className="flex items-center justify-between">
                   <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -1006,7 +1006,7 @@ export default function TeacherGrades() {
               {activeStudent && (
                 <>
                   {/* Active Student Header & Prev/Next Switcher */}
-                  <Card className="border shadow-sm p-4 rounded-none">
+                  <Card className="border p-4 rounded-none">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-3 min-w-0">
                         <div className="h-10 w-10 bg-primary text-primary-foreground flex items-center justify-center text-sm font-bold shrink-0">
@@ -1094,7 +1094,7 @@ export default function TeacherGrades() {
                   </Card>
 
                   {/* Student Enrolled Subjects Score Sheet */}
-                  <Card className="border shadow-sm overflow-hidden rounded-none">
+                  <Card className="border overflow-hidden rounded-none">
                     <div className="px-4 py-3 border-b border-border bg-muted/40 flex flex-wrap items-center justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold">
@@ -1270,7 +1270,7 @@ export default function TeacherGrades() {
                   {/* Step 2: Automated Teacher's Comments (Generated from this student's grades) */}
                   <Card
                     ref={commentPanelRef}
-                    className={`border shadow-sm overflow-hidden rounded-none transition-colors ${
+                    className={`border overflow-hidden rounded-none transition-colors ${
                       justRecordedGrades ? "border-primary ring-1 ring-primary" : ""
                     }`}
                   >
@@ -1511,7 +1511,7 @@ export default function TeacherGrades() {
             )}
 
           {selectedClass && selectedSubject && subjectEnrolledStudents.length > 0 ? (
-            <Card className="border shadow-sm overflow-hidden rounded-none">
+            <Card className="border overflow-hidden rounded-none">
               <div className="overflow-x-auto">
                 <div className="min-w-[660px]">
                   <div className="grid grid-cols-[1fr_72px_72px_72px_64px_64px_110px] gap-1.5 px-4 py-3 bg-muted/50 text-xs font-semibold text-muted-foreground uppercase tracking-wider">
@@ -1632,7 +1632,7 @@ export default function TeacherGrades() {
               </div>
             </Card>
           ) : (
-            <Card className="border shadow-sm p-12 text-center text-muted-foreground rounded-none">
+            <Card className="border p-12 text-center text-muted-foreground rounded-none">
               {!selectedClass
                 ? "Select an assigned class"
                 : classSubjects.length === 0
