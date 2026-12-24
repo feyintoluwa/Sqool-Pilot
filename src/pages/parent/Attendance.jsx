@@ -79,7 +79,14 @@ const CALENDAR_DOT = {
 };
 
 export default function ParentAttendance() {
-  const { user, linkedStudents, schoolId, loading } = useParentContext();
+  const {
+    user,
+    linkedStudents,
+    schoolId,
+    activeChild,
+    setSelectedChildId,
+    loading,
+  } = useParentContext();
   const { context } = useAuthorization();
   const { calendarData } = useSchoolCalendar(schoolId);
   const { totalUnread } = useNotifications();
@@ -88,7 +95,6 @@ export default function ParentAttendance() {
 
   useStatusBarTint("#0A52D4");
 
-  const [selectedChildId, setSelectedChildId] = useState(null);
   const [period, setPeriod] = useState("week"); // week | month | term
   const [currentMonth, setCurrentMonth] = useState(new Date());
   const [notifOpen, setNotifOpen] = useState(false);
@@ -101,15 +107,6 @@ export default function ParentAttendance() {
 
   const now = new Date();
   const today = format(now, "yyyy-MM-dd");
-
-  const activeChild = useMemo(() => {
-    if (linkedStudents.length === 0) return null;
-    if (selectedChildId) {
-      const found = linkedStudents.find((s) => s.id === selectedChildId);
-      if (found) return found;
-    }
-    return linkedStudents[0];
-  }, [linkedStudents, selectedChildId]);
 
   const activeChildId = activeChild?.id || null;
 
