@@ -15,6 +15,7 @@ import SwipeToClockInBar from "@/components/teacher/SwipeToClockInBar";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { resolveRouteAccess, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 import { useSubscription } from "@/hooks/useSubscription";
+import { useParentSelection } from "@/lib/parentActiveChild";
 import SubscriptionBanner from "@/components/subscription/SubscriptionBanner";
 import SubscriptionLockedScreen from "@/components/subscription/SubscriptionLockedScreen";
 import SchoolLogoMark from "@/components/shared/SchoolLogoMark";
@@ -61,6 +62,7 @@ export default function DashboardLayout() {
   useRealtimeSync();
   const location = useLocation();
   const { context } = useAuthorization();
+  const parentSelection = useParentSelection();
 
   // Lock outer html/body scroll while inside the authenticated app shell so iOS
   // Safari and standalone PWAs never rubber-band or shift the fixed header/bottom nav.
@@ -90,16 +92,25 @@ export default function DashboardLayout() {
           : context?.shell === "platform"
             ? "platform"
             : "parent";
+  const effectiveSchoolId =
+    role === "parent" && parentSelection.schoolId
+      ? parentSelection.schoolId
+      : context?.school_id;
   const schoolName =
-    context?.account_type === "platform_admin" ? "Sqool Pilot" : context?.school_name || "School";
+    context?.account_type === "platform_admin"
+      ? "Sqool Pilot"
+      : role === "parent" && parentSelection.schoolName
+        ? parentSelection.schoolName
+        : context?.school_name || "School";
   const schoolInitials = getSchoolInitials(schoolName);
 
   // Sub-admins only reach the areas granted to them — direct links included
   const access = resolveRouteAccess(context, location.pathname);
 
   // Real-time subscription enforcement (7-day trial, 3-day grace on paid plans)
+  // For multi-school parents, check subscription against the active child's school.
   const isPlatform = role === "platform" || context?.account_type === "platform_admin";
-  const { subscription, isLocked: subLocked } = useSubscription(isPlatform ? null : context?.school_id);
+  const { subscription, isLocked: subLocked } = useSubscription(isPlatform ? null : effectiveSchoolId);
   const isSchoolOwner = role === "admin" && context?.role === "owner";
   const isBillingOrSupportRoute =
     location.pathname === "/admin/subscription" ||
@@ -174,7 +185,7 @@ export default function DashboardLayout() {
           <div className="h-14 px-3.5 flex items-center justify-between gap-2.5">
             <div className="flex items-center gap-2.5 min-w-0 flex-1">
               <SchoolLogoMark
-                schoolId={isPlatform ? null : context?.school_id}
+                schoolId={isPlatform ? null : effectiveSchoolId}
                 schoolName={schoolName}
                 sizeClass="w-8 h-8"
                 fallbackClassName="bg-white text-[#0A52D4]"
