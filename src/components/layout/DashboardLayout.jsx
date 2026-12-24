@@ -53,9 +53,14 @@ export default function DashboardLayout() {
   }, [location.pathname]);
 
   // Shell, identity and permissions all come from the resolved context only.
+  const isDualRole = context?.shell === "school" && Boolean(context?.teacher_id);
+  const isOnTeacherPath =
+    location.pathname === "/teacher" || location.pathname.startsWith("/teacher/");
   const role =
     context?.shell === "school"
-      ? "admin"
+      ? isDualRole && isOnTeacherPath
+        ? "teacher"
+        : "admin"
       : context?.shell === "teacher"
         ? "teacher"
         : context?.shell === "parent"
