@@ -207,10 +207,11 @@ export default function Sidebar({ role, isOpen, onToggle }) {
     role === "admin"
       ? `${SCHOOL_ROLE_LABELS[context?.role] || "Admin"} Portal`
       : role === "teacher"
-        ? "Faculty Portal"
+        ? "Teacher Portal"
         : role === "parent"
           ? "Guardian Portal"
           : "Platform Portal";
+  const isDualRole = context?.shell === "school" && Boolean(context?.teacher_id);
 
   const navSections = (roleNavSections[role] || [])
     .map((section) => ({
@@ -300,6 +301,45 @@ export default function Sidebar({ role, isOpen, onToggle }) {
             <Icon name="close" style={{ fontSize: "18px" }} />
           </button>
         </div>
+
+        {/* Dual-Role Portal Switcher (Admin <-> Teacher) */}
+        {isDualRole && (
+          <div className="px-4 py-2.5 border-b border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#191B23] shrink-0">
+            <span className="block text-[10px] leading-[12px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] mb-1.5">
+              Portal
+            </span>
+            <div className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] rounded-none">
+              <Link
+                to="/admin"
+                onClick={() => {
+                  if (window.innerWidth < 1024) onToggle();
+                }}
+                className={cn(
+                  "px-2 py-1.5 text-[11px] font-semibold text-center transition-colors rounded-none",
+                  role === "admin"
+                    ? "bg-[#0A52D4] text-white"
+                    : "bg-white dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] dark:hover:bg-[#191B23]"
+                )}
+              >
+                Admin Portal
+              </Link>
+              <Link
+                to="/teacher"
+                onClick={() => {
+                  if (window.innerWidth < 1024) onToggle();
+                }}
+                className={cn(
+                  "px-2 py-1.5 text-[11px] font-semibold text-center border-l border-[#C3C6D7] dark:border-[#434654] transition-colors rounded-none",
+                  role === "teacher"
+                    ? "bg-[#0A52D4] text-white"
+                    : "bg-white dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] dark:hover:bg-[#191B23]"
+                )}
+              >
+                Teacher Portal
+              </Link>
+            </div>
+          </div>
+        )}
 
         {/* Navigation Groups */}
         <nav aria-label="Portal sections" className="flex-1 py-3 overflow-y-auto scrollbar-thin flex flex-col gap-4">
