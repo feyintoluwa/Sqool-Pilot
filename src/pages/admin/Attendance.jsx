@@ -104,7 +104,8 @@ async function fetchAllSchoolAttendance(schoolId) {
 }
 
 export default function AdminAttendance() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { subscription, canUse } = useSubscription(school?.id);
   const canExportAttendance = canUse("attendanceAnalyticsExport");
   const [showExportUpgrade, setShowExportUpgrade] = useState(false);
@@ -154,7 +155,7 @@ export default function AdminAttendance() {
     enabled: !!school,
   });
 
-  const { data: students = [], isLoading: studentsLoading } = useQuery({
+  const { data: rawStudents = [], isLoading: studentsLoading } = useQuery({
     queryKey: ["students", school?.id],
     queryFn: () =>
       school
@@ -165,7 +166,7 @@ export default function AdminAttendance() {
     enabled: !!school,
   });
 
-  const { data: classes = [] } = useQuery({
+  const { data: rawClasses = [] } = useQuery({
     queryKey: ["classes", school?.id],
     queryFn: () =>
       school
@@ -173,6 +174,16 @@ export default function AdminAttendance() {
         : [],
     enabled: !!school,
   });
+
+  const classes = useMemo(
+    () => (isScopedAdmin ? rawClasses.filter((c) => c.level === adminLevel) : rawClasses),
+    [rawClasses, isScopedAdmin, adminLevel]
+  );
+  const allowedClassIds = useMemo(() => new Set(classes.map((c) => c.id)), [classes]);
+  const students = useMemo(
+    () => (isScopedAdmin ? rawStudents.filter((s) => allowedClassIds.has(s.class_id)) : rawStudents),
+    [rawStudents, isScopedAdmin, allowedClassIds]
+  );
 
   const { data: academicYears = [] } = useQuery({
     queryKey: ["academic-years", school?.id],
