@@ -231,6 +231,9 @@ const pathToNotifType = {
 export default function Sidebar({ role, isOpen, onToggle }) {
   const location = useLocation();
   const { context } = useAuthorization();
+  const [adminDutiesOpen, setAdminDutiesOpen] = useState(
+    () => location.pathname === "/admin" || location.pathname.startsWith("/admin/")
+  );
   const displayName = context?.display_name || "";
   const userEmail = context?.email || "";
   const schoolName =
@@ -281,6 +284,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
     if (permittedDuties.length > 0) {
       navSections.splice(1, 0, {
         section: "Admin Duties",
+        collapsible: true,
         items: permittedDuties,
       });
     }
@@ -357,11 +361,41 @@ export default function Sidebar({ role, isOpen, onToggle }) {
                 idx > 0 && "border-t border-[#C3C6D7] dark:border-[#434654] pt-3"
               )}
             >
-              <div className="px-4 pb-1">
-                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                  {section.section}
-                </span>
-              </div>
+              {section.collapsible ? (
+                <button
+                  type="button"
+                  aria-expanded={adminDutiesOpen}
+                  onClick={() => setAdminDutiesOpen((v) => !v)}
+                  className={cn(
+                    "w-full px-4 py-2 flex items-center justify-between gap-2 text-left rounded-none transition-colors duration-100 hover:bg-[#F3F3FE] dark:hover:bg-[#191B23]",
+                    adminDutiesOpen || location.pathname.startsWith("/admin/")
+                      ? "text-[#0A52D4] dark:text-[#B4C5FF]"
+                      : "text-[#191B23] dark:text-[#E1E2ED]"
+                  )}
+                >
+                  <span className="flex items-center gap-2.5 min-w-0">
+                    <Icon name="admin_panel_settings" style={{ fontSize: "18px" }} className="shrink-0" />
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase truncate">
+                      {section.section}
+                    </span>
+                    <span className="px-1.5 py-0.5 text-[10px] leading-none font-semibold bg-[#F3F3FE] dark:bg-[#191B23] border border-[#C3C6D7] dark:border-[#434654] text-[#434654] dark:text-[#C3C6D7]">
+                      {section.items.length}
+                    </span>
+                  </span>
+                  <Icon
+                    name={adminDutiesOpen ? "expand_less" : "expand_more"}
+                    style={{ fontSize: "18px" }}
+                    className="shrink-0"
+                  />
+                </button>
+              ) : (
+                <div className="px-4 pb-1">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                    {section.section}
+                  </span>
+                </div>
+              )}
+              {(!section.collapsible || adminDutiesOpen) && (
               <ul className="flex flex-col">
                 {section.items.map((item) => {
                   const isActive = EXACT_PATHS.has(item.path)
@@ -389,7 +423,8 @@ export default function Sidebar({ role, isOpen, onToggle }) {
                           if (notifType && unread > 0) markRead(notifType);
                         }}
                         className={cn(
-                          "px-4 py-2 border-l-2 flex items-center gap-3 transition-colors duration-100 ease-out rounded-none",
+                          "py-2 border-l-2 flex items-center gap-3 transition-colors duration-100 ease-out rounded-none",
+                          section.collapsible ? "pl-6 pr-4" : "px-4",
                           isActive
                             ? "border-[#0A52D4] dark:border-[#B4C5FF] bg-[#F3F3FE] dark:bg-[#191B23] text-[#0A52D4] dark:text-[#B4C5FF]"
                             : "border-transparent text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] dark:hover:bg-[#191B23]"
@@ -432,6 +467,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
                   );
                 })}
               </ul>
+              )}
             </div>
           ))}
         </nav>
