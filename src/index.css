@@ -294,6 +294,23 @@
     main[data-mobile-fixed-shell="true"][data-standard-page="true"] {
       padding-top: calc(var(--mobile-header-total) + 1rem);
     }
+    /* Auto-detect ANY page rendering a Royal Blue full-bleed header band so it sits
+       flush beneath the fixed header with zero side/top frame gap on every role. */
+    main[data-mobile-fixed-shell="true"]:has(header[class*="bg-[#0A52D4]"]),
+    main[data-mobile-fixed-shell="true"]:has([data-fullbleed-header="true"]) {
+      padding-top: var(--mobile-header-total) !important;
+      padding-left: 0 !important;
+      padding-right: 0 !important;
+      background-color: #F4F7FC;
+    }
+    .dark main[data-mobile-fixed-shell="true"]:has(header[class*="bg-[#0A52D4]"]),
+    .dark main[data-mobile-fixed-shell="true"]:has([data-fullbleed-header="true"]) {
+      background-color: #11131B;
+    }
+    header[aria-label="Application header"]:has(~ main[data-mobile-fixed-shell="true"] header[class*="bg-[#0A52D4]"]),
+    header[aria-label="Application header"]:has(~ main[data-mobile-fixed-shell="true"] [data-fullbleed-header="true"]) {
+      border-bottom-width: 0 !important;
+    }
     main[data-mobile-fixed-shell="true"] header[class*="bg-[#0A52D4]"] {
       padding-top: 0.375rem !important;
       padding-bottom: 1.25rem !important;
