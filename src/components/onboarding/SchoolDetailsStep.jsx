@@ -107,7 +107,6 @@ export default function SchoolDetailsStep({ data, onChange, onNext, onBack, noti
                   <option value="nursery_primary">Nursery &amp; Primary</option>
                   <option value="secondary">Secondary School</option>
                   <option value="nursery_primary_secondary">Primary &amp; Secondary (K-12)</option>
-                  <option value="other">Other</option>
                 </select>
               </div>
 
