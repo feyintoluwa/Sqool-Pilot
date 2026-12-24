@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { requireSchoolLimit } from '../../shared/subscriptionGates.ts';
+import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 const PERMISSION_KEYS = [
   'can_manage_teachers',
@@ -12,10 +13,56 @@ const PERMISSION_KEYS = [
   'can_manage_admins',
 ];
 
+const PERMISSION_LABELS = {
+  can_manage_teachers: 'Manage Teachers',
+  can_manage_students: 'Manage Students',
+  can_manage_parents: 'Manage Parents',
+  can_manage_fees: 'Manage Fees',
+  can_manage_reports: 'Manage Reports',
+  can_view_finance: 'View Finance',
+  can_delete_records: 'Delete Records',
+};
+
 const LEVELS = ['all', 'primary', 'secondary'];
 
 // Positions available inside the single School Admin/Management shell.
-const SCHOOL_ROLES = ['admin', 'principal', 'vice_principal', 'accountant', 'hr', 'custom_subadmin'];
+const SCHOOL_ROLES = ['admin', 'principal', 'vice_principal', 'accountant', 'hr', 'admissions', 'custom_subadmin'];
+
+function resolveOrigin(req, body) {
+  const fromBody = typeof body?.app_origin === 'string' ? body.app_origin.trim() : '';
+  if (fromBody.startsWith('http://') || fromBody.startsWith('https://')) {
+    return fromBody.replace(/\/+$/, '');
+  }
+  const fromHeader = (req.headers.get('origin') || '').trim();
+  if (fromHeader.startsWith('http://') || fromHeader.startsWith('https://')) {
+    return fromHeader.replace(/\/+$/, '');
+  }
+  return 'https://sqoolpilot.com';
+}
+
+function buildInviteEmail({ schoolName, fullName, title, permissions, inviteUrl, inviterName }) {
+  const enabledLabels = Object.entries(PERMISSION_LABELS)
+    .filter(([key]) => permissions?.[key] === true)
+    .map(([, label]) => `• ${label}`);
+  const permText = enabledLabels.length
+    ? enabledLabels.join('\n')
+    : '• Basic dashboard access';
+  const roleLine = title || 'Sub-Admin';
+
+  return `Hello ${fullName || 'Administrator'},
+
+${inviterName || 'The school owner'} has added you as a ${roleLine} for ${schoolName || 'your school'} on Sqool Pilot.
+
+Your granted permissions:
+${permText}
+
+Sign in (or create your account) using this exact email address to activate your access:
+${inviteUrl}
+
+If you already have a Sqool Pilot account with this email, simply sign in and you will be connected automatically.
+
+— ${schoolName || 'Sqool Pilot'}`;
+}
 
 function cleanSchoolRole(value, fallback) {
   return SCHOOL_ROLES.includes(value) ? value : fallback;
@@ -134,7 +181,36 @@ export default async function (req) {
         }
       }
 
-      return Response.json({ record, invited });
+      const origin = resolveOrigin(req, body);
+      const inviteUrl = `${origin}/login?email=${encodeURIComponent(email)}`;
+      const cleanedPerms = cleanPermissions(body.permissions);
+      let emailSent = false;
+      try {
+        await svc.integrations.Core.SendEmail({
+          to: email,
+          subject: `[${school.name || 'Sqool Pilot'}] You've been added as ${record.title || 'Sub-Admin'}`,
+          body: buildInviteEmail({
+            schoolName: school.name,
+            fullName,
+            title: record.title || 'Sub-Admin',
+            permissions: cleanedPerms,
+            inviteUrl,
+            inviterName: user.full_name || user.email,
+          }),
+        });
+        emailSent = true;
+        await logWorkspaceIntegration(svc, {
+          schoolId,
+          integrationType: 'send_email',
+          feature: 'subadmin_invite_email',
+          creditsUsed: 1,
+          actorEmail: user.email,
+        });
+      } catch {
+        emailSent = false;
+      }
+
+      return Response.json({ record, invited, email_sent: emailSent, invite_url: inviteUrl });
     }
 
     const adminId = typeof body.admin_id === 'string' ? body.admin_id : '';
@@ -143,6 +219,49 @@ export default async function (req) {
     const target = asList(await svc.entities.SchoolAdmin.filter({ id: adminId, school_id: schoolId }))[0];
     if (!target) return Response.json({ error: 'Admin record not found.' }, { status: 404 });
     if (target.is_owner) return Response.json({ error: "The school owner's access cannot be changed." }, { status: 400 });
+
+    if (action === 'resend_invite') {
+      const targetEmail = cleanEmail(target.email);
+      if (!isValidEmail(targetEmail)) {
+        return Response.json({ error: 'This admin does not have a valid email address.' }, { status: 400 });
+      }
+      const isPending = typeof target.user_id === 'string' && target.user_id.includes('@');
+      if (isPending) {
+        try {
+          await svc.users.inviteUser(targetEmail, 'user');
+        } catch {
+          // non-fatal — email below still sends
+        }
+      }
+      const origin = resolveOrigin(req, body);
+      const inviteUrl = `${origin}/login?email=${encodeURIComponent(targetEmail)}`;
+      let emailSent = false;
+      try {
+        await svc.integrations.Core.SendEmail({
+          to: targetEmail,
+          subject: `[${school.name || 'Sqool Pilot'}] Reminder: Activate your ${target.title || 'Sub-Admin'} access`,
+          body: buildInviteEmail({
+            schoolName: school.name,
+            fullName: target.full_name,
+            title: target.title || 'Sub-Admin',
+            permissions: cleanPermissions(target),
+            inviteUrl,
+            inviterName: user.full_name || user.email,
+          }),
+        });
+        emailSent = true;
+        await logWorkspaceIntegration(svc, {
+          schoolId,
+          integrationType: 'send_email',
+          feature: 'subadmin_invite_email',
+          creditsUsed: 1,
+          actorEmail: user.email,
+        });
+      } catch {
+        emailSent = false;
+      }
+      return Response.json({ success: true, email_sent: emailSent, invite_url: inviteUrl });
+    }
 
     if (action === 'update_permissions') {
       const record = await svc.entities.SchoolAdmin.update(adminId, {
