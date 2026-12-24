@@ -2,6 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
 import { requireSchoolLimit } from '../../shared/subscriptionGates.ts';
 import { resolveAuthorizationContext } from '../../shared/authorization.ts';
 
+const toList = (res: any): any[] => (Array.isArray(res) ? res : res?.items || []);
+
 function isExpired(record: any): boolean {
   if (record?.expires_at) {
     const ts = Date.parse(record.expires_at);
@@ -51,7 +53,7 @@ export default async function(req: Request): Promise<Response> {
     const codes = await base44.asServiceRole.entities.InvitationCode.filter({
       code: lookupValue,
     });
-    const codeRecord = Array.isArray(codes) ? codes[0] : null;
+    const codeRecord = toList(codes)[0] || null;
     const recordType = codeRecord?.invitation_type || 'code';
 
     if (
@@ -111,9 +113,24 @@ export default async function(req: Request): Promise<Response> {
       );
     }
 
+    // 2b. If this invitation was bound to a specific email (e.g. HR hire), enforce it
+    const targetedEmail = String(
+      codeRecord.email || codeRecord.invited_email || codeRecord.teacher_email || ''
+    ).trim().toLowerCase();
+    if (targetedEmail && String(user.email || '').trim().toLowerCase() !== targetedEmail) {
+      return Response.json(
+        {
+          error: 'This invitation code was issued for a different email address.',
+          field: 'inviteCode',
+          status_reason: 'invalid',
+        },
+        { status: 403 }
+      );
+    }
+
     // 3. Get school from the invitation record (enforces school association)
     const schools = await base44.asServiceRole.entities.School.filter({ id: codeRecord.school_id });
-    const school = Array.isArray(schools) ? schools[0] : null;
+    const school = toList(schools)[0] || null;
     if (!school) {
       return Response.json(
         { error: 'School not found for this invitation', field: 'inviteCode', status_reason: 'invalid' },
@@ -159,7 +176,7 @@ export default async function(req: Request): Promise<Response> {
     const freshCheck = await base44.asServiceRole.entities.InvitationCode.filter({
       id: codeRecord.id,
     });
-    const fresh = Array.isArray(freshCheck) ? freshCheck[0] : null;
+    const fresh = toList(freshCheck)[0] || null;
     if (!fresh || fresh.used || fresh.revoked || isExpired(fresh)) {
       return Response.json(
         {
