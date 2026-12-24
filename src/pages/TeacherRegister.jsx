@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { BookOpen, ArrowRight, AlertCircle, CheckCircle2, Loader2, XCircle } from "@/lib/icons";
-import { motion } from "framer-motion";
-import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import OnboardingShell from "@/components/onboarding/OnboardingShell";
 
 export default function TeacherRegister() {
   const navigate = useNavigate();
@@ -77,92 +76,88 @@ export default function TeacherRegister() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <AppHeaderLogo className="w-64 h-auto mb-4" />
-          <h1 className="text-2xl font-bold">Teacher Registration</h1>
-          <p className="text-muted-foreground mt-2">Join your school using an invitation code</p>
+    <OnboardingShell
+      title="Teacher Registration"
+      subtitle="Join your school using an invitation code"
+      footer={
+        <>
+          Registering a new school?{" "}
+          <Link to="/school-register" className="text-[#0A52D4] dark:text-[#B4C5FF] font-semibold hover:underline">
+            Register here
+          </Link>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <div className="grid grid-cols-2 gap-3">
+          <div>
+            <Label>First Name</Label>
+            <Input
+              value={form.firstName}
+              onChange={(e) => {setForm((f) => ({ ...f, firstName: e.target.value }));setErrors((er) => ({ ...er, firstName: "" }));}}
+              placeholder="John"
+              className="mt-1.5 h-10 rounded-none" />
+            {errors.firstName && <p className="text-[#BA1A1A] text-xs mt-1">{errors.firstName}</p>}
+          </div>
+          <div>
+            <Label>Surname</Label>
+            <Input
+              value={form.surname}
+              onChange={(e) => {setForm((f) => ({ ...f, surname: e.target.value }));setErrors((er) => ({ ...er, surname: "" }));}}
+              placeholder="Smith"
+              className="mt-1.5 h-10 rounded-none" />
+            {errors.surname && <p className="text-[#BA1A1A] text-xs mt-1">{errors.surname}</p>}
+          </div>
         </div>
 
-        <Card className="p-6 border-0 shadow-lg space-y-5">
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <Label>First Name</Label>
-              <Input
-                value={form.firstName}
-                onChange={(e) => {setForm((f) => ({ ...f, firstName: e.target.value }));setErrors((er) => ({ ...er, firstName: "" }));}}
-                placeholder="John"
-                className="mt-1.5 h-10 rounded-xl" />
-              {errors.firstName && <p className="text-destructive text-xs mt-1">{errors.firstName}</p>}
+        <div>
+          <Label>School Username</Label>
+          <p className="text-xs text-[#434654] dark:text-[#C3C6D7] mb-1.5 mt-1">The unique username of your school</p>
+          <Input
+            value={form.schoolUsername}
+            onChange={(e) => {setForm((f) => ({ ...f, schoolUsername: e.target.value.toLowerCase() }));setErrors((er) => ({ ...er, schoolUsername: "" }));}}
+            placeholder="e.g. springfieldacademy"
+            className="mt-0 h-10 rounded-none font-mono" />
+          
+          {schoolLookup.status === "searching" &&
+          <div className="flex items-center gap-1.5 text-xs text-[#434654] dark:text-[#C3C6D7] mt-1">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking school...
             </div>
-            <div>
-              <Label>Surname</Label>
-              <Input
-                value={form.surname}
-                onChange={(e) => {setForm((f) => ({ ...f, surname: e.target.value }));setErrors((er) => ({ ...er, surname: "" }));}}
-                placeholder="Smith"
-                className="mt-1.5 h-10 rounded-xl" />
-              {errors.surname && <p className="text-destructive text-xs mt-1">{errors.surname}</p>}
+          }
+          {schoolLookup.status === "found" &&
+          <div className="flex items-center gap-1.5 text-xs text-[#15803D] mt-1">
+              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+              <span className="truncate">Found: {schoolLookup.name}</span>
             </div>
-          </div>
+          }
+          {schoolLookup.status === "not_found" && !errors.schoolUsername &&
+          <div className="flex items-center gap-1.5 text-xs text-[#BA1A1A] mt-1">
+              <XCircle className="h-3.5 w-3.5 shrink-0" /> No school found with this username
+            </div>
+          }
+          {errors.schoolUsername && <p className="text-[#BA1A1A] text-xs mt-1">{errors.schoolUsername}</p>}
+        </div>
 
-          <div>
-            <Label>School Username</Label>
-            <p className="text-xs text-muted-foreground mb-1.5">The unique username of your school</p>
-            <Input
-              value={form.schoolUsername}
-              onChange={(e) => {setForm((f) => ({ ...f, schoolUsername: e.target.value.toLowerCase() }));setErrors((er) => ({ ...er, schoolUsername: "" }));}}
-              placeholder="e.g. springfieldacademy"
-              className="mt-0 h-10 rounded-xl font-mono" />
-            
-            {schoolLookup.status === "searching" &&
-            <div className="flex items-center gap-1.5 text-xs text-muted-foreground mt-1">
-                <Loader2 className="h-3.5 w-3.5 animate-spin" /> Checking school...
-              </div>
-            }
-            {schoolLookup.status === "found" &&
-            <div className="flex items-center gap-1.5 text-xs text-success mt-1">
-                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-                <span className="truncate">Found: {schoolLookup.name}</span>
-              </div>
-            }
-            {schoolLookup.status === "not_found" && !errors.schoolUsername &&
-            <div className="flex items-center gap-1.5 text-xs text-destructive mt-1">
-                <XCircle className="h-3.5 w-3.5 shrink-0" /> No school found with this username
-              </div>
-            }
-            {errors.schoolUsername && <p className="text-destructive text-xs mt-1">{errors.schoolUsername}</p>}
-          </div>
+        <div>
+          <Label>Invitation Code</Label>
+          <Input
+            value={form.inviteCode}
+            onChange={(e) => {setForm((f) => ({ ...f, inviteCode: e.target.value.toUpperCase() }));setErrors((er) => ({ ...er, inviteCode: "" }));}}
+            placeholder="e.g. XKQT-8821"
+            className="mt-1.5 h-10 rounded-none font-mono tracking-widest" />
+          
+          {errors.inviteCode && <p className="text-[#BA1A1A] text-xs mt-1">{errors.inviteCode}</p>}
+        </div>
 
-          <div>
-            <Label>Invitation Code</Label>
-            <Input
-              value={form.inviteCode}
-              onChange={(e) => {setForm((f) => ({ ...f, inviteCode: e.target.value.toUpperCase() }));setErrors((er) => ({ ...er, inviteCode: "" }));}}
-              placeholder="e.g. XKQT-8821"
-              className="mt-1.5 h-10 rounded-xl font-mono tracking-widest" />
-            
-            {errors.inviteCode && <p className="text-destructive text-xs mt-1">{errors.inviteCode}</p>}
-          </div>
-
-          <Button
-            onClick={handleSubmit}
-            disabled={loading}
-            className="w-full h-11 rounded-xl font-semibold">
-            
-            {loading ? "Verifying..." : "Join School"}
-            <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-
-          <p className="text-center text-sm text-muted-foreground">
-            Registering a new school?{" "}
-            <Link to="/school-register" className="text-primary font-medium hover:underline">
-              Register here
-            </Link>
-          </p>
-        </Card>
-      </motion.div>
-    </div>);
+        <Button
+          onClick={handleSubmit}
+          disabled={loading}
+          className="w-full h-11 rounded-none font-semibold">
+          
+          {loading ? "Verifying..." : "Join School"}
+          <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>
+      </div>
+    </OnboardingShell>);
 
 }
