@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { requireSchoolLimit } from '../../shared/subscriptionGates.ts';
+import { hasSchoolPermission } from '../../shared/schoolAdminAccess.ts';
 
 const DEFAULT_CHECKLIST = [
   'Signed contract',
@@ -60,6 +61,15 @@ export default async function (req: Request): Promise<Response> {
     const app = (foundApps || [])[0];
     if (!app) {
       return Response.json({ error: 'Application not found.' }, { status: 404 });
+    }
+    if (!isPlatformAdmin) {
+      const allowed = await hasSchoolPermission(svc, user, app.school_id, 'can_manage_teachers');
+      if (!allowed) {
+        return Response.json(
+          { error: 'You do not have permission to hire applicants. Ask your school owner to enable Manage Teachers.' },
+          { status: 403 }
+        );
+      }
     }
     if (!isPlatformAdmin && app.school_id !== user.school_id) {
       return Response.json({ error: 'Forbidden: application belongs to another school.' }, { status: 403 });
