@@ -1,5 +1,8 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { syncParentStudentIds } from '../../shared/parentStudentIds.ts';
+import { resolveAuthorizationContext } from '../../shared/authorization.ts';
+
+const toList = (res: any): any[] => (Array.isArray(res) ? res : res?.items || []);
 
 function normalizeInviteCode(raw: string): string {
   const cleaned = String(raw || '').toUpperCase().replace(/[^A-Z0-9-]/g, '').trim();
@@ -15,10 +18,6 @@ export default async function (req: Request): Promise<Response> {
     const user = await base44.auth.me().catch((e: any) => (e?.status === 401 ? null : Promise.reject(e)));
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    if (user.app_role && user.app_role !== 'parent') {
-      return Response.json({ error: 'Only parent accounts can redeem parent invite codes.' }, { status: 403 });
-    }
-
     const svc = base44.asServiceRole;
     const body = await req.json().catch(() => ({}));
     const code = normalizeInviteCode(body.code || '');
@@ -26,8 +25,8 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'Please enter a valid invite code (e.g. PAR-7K9M2X).' }, { status: 400 });
     }
 
-    const invites = await svc.entities.ParentInviteCode.filter({ code }).catch(() => []);
-    const invite = invites?.[0] || null;
+    const invites = toList(await svc.entities.ParentInviteCode.filter({ code }).catch(() => []));
+    const invite = invites[0] || null;
     if (!invite) {
       return Response.json({ error: 'Invite code not found. Double-check the code from your school.' }, { status: 404 });
     }
@@ -42,8 +41,8 @@ export default async function (req: Request): Promise<Response> {
       svc.entities.Student.filter({ id: invite.student_id }).catch(() => []),
       svc.entities.School.filter({ id: invite.school_id }).catch(() => []),
     ]);
-    const student = studentRows?.[0] || null;
-    const school = schoolRows?.[0] || null;
+    const student = toList(studentRows)[0] || null;
+    const school = toList(schoolRows)[0] || null;
     if (!student) {
       return Response.json({ error: 'The student record for this invite code no longer exists.' }, { status: 404 });
     }
@@ -55,11 +54,13 @@ export default async function (req: Request): Promise<Response> {
       : (invite.relationship || 'Guardian');
 
     // Create or upgrade ParentStudentLink to approved
-    const existingLinks = await svc.entities.ParentStudentLink.filter({
-      parent_email: userEmail,
-      student_id: student.id,
-    }).catch(() => []);
-    const existing = existingLinks?.[0] || null;
+    const existingLinks = toList(
+      await svc.entities.ParentStudentLink.filter({
+        parent_email: userEmail,
+        student_id: student.id,
+      }).catch(() => [])
+    );
+    const existing = existingLinks[0] || null;
 
     if (existing) {
       await svc.entities.ParentStudentLink.update(existing.id, {
@@ -102,6 +103,17 @@ export default async function (req: Request): Promise<Response> {
 
     // Rebuild user.student_ids
     await syncParentStudentIds(base44, { id: user.id, email: userEmail });
+
+    // Force immediate authorization re-resolution so has_linked_children updates
+    // right away with no 15-minute cache lag (works for both parents and staff-parents).
+    try {
+      const { patch } = await resolveAuthorizationContext(base44, user, { force: true });
+      if (patch && Object.keys(patch).length > 0) {
+        await svc.entities.User.update(user.id, patch);
+      }
+    } catch {
+      // non-fatal
+    }
 
     return Response.json({
       success: true,
