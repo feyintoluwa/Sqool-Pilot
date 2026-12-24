@@ -227,6 +227,12 @@ async function deriveSchoolContext(base44, user) {
   const archivedTeacherRecords = allTeacherRecords.filter(
     (record) => record.is_archived === true
   );
+  const activeTeacherSchoolIds = new Set(teacherRecords.map((record) => record.school_id));
+  const departedTeacherSchoolIds = new Set(
+    allTeacherRecords
+      .filter((record) => record.is_archived === true || record.status === 'inactive')
+      .map((record) => record.school_id)
+  );
   const parentLinks = asList(parentLinkRaw);
   const ownedSchools = asList(ownedRaw);
 
@@ -262,6 +268,15 @@ async function deriveSchoolContext(base44, user) {
       ? ownerStamp === record.created_by_id || ownerStamp === record.created_by || ownerStamp === userId
       : record.is_owner === true && lower(record.email) === email;
     if (!trusted) return;
+    // Ignore leftover sub-admin grants at schools where the teacher has been
+    // archived or deactivated so joining a new school never triggers multiple_schools.
+    if (
+      !record.is_owner &&
+      departedTeacherSchoolIds.has(record.school_id) &&
+      !activeTeacherSchoolIds.has(record.school_id)
+    ) {
+      return;
+    }
     if (record.status !== 'active') {
       suspended.push(record);
       return;
