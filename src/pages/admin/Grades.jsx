@@ -69,7 +69,8 @@ const TERM_OPTIONS = [
 const toArray = (res) => (Array.isArray(res) ? res : res?.items || []);
 
 export default function AdminGrades() {
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const outletCtx = useOutletContext() || {};
   const { subscription } = useSubscription(school?.id);
   const { departments } = useSchoolDepartments(school?.id);
@@ -170,7 +171,7 @@ export default function AdminGrades() {
     }
   };
 
-  const { data: grades = [], isLoading } = useQuery({
+  const { data: rawGrades = [], isLoading } = useQuery({
     queryKey: ["grade-entries", school?.id, termFilter, selectedClass, academicYearId],
     queryFn: () => {
       if (!school) return [];
@@ -182,7 +183,7 @@ export default function AdminGrades() {
     enabled: !!school,
   });
 
-  const { data: students = [] } = useQuery({
+  const { data: rawStudents = [] } = useQuery({
     queryKey: ["students", school?.id],
     queryFn: () =>
       school
@@ -193,12 +194,26 @@ export default function AdminGrades() {
     enabled: !!school,
   });
 
-  const { data: classes = [] } = useQuery({
+  const { data: rawClasses = [] } = useQuery({
     queryKey: ["classes", school?.id],
     queryFn: () =>
       school ? base44.entities.Class.filter({ school_id: school.id }).then(toArray) : [],
     enabled: !!school,
   });
+
+  const classes = useMemo(
+    () => (isScopedAdmin ? rawClasses.filter((c) => c.level === adminLevel) : rawClasses),
+    [rawClasses, isScopedAdmin, adminLevel]
+  );
+  const allowedClassIds = useMemo(() => new Set(classes.map((c) => c.id)), [classes]);
+  const students = useMemo(
+    () => (isScopedAdmin ? rawStudents.filter((s) => allowedClassIds.has(s.class_id)) : rawStudents),
+    [rawStudents, isScopedAdmin, allowedClassIds]
+  );
+  const grades = useMemo(
+    () => (isScopedAdmin ? rawGrades.filter((g) => allowedClassIds.has(g.class_id)) : rawGrades),
+    [rawGrades, isScopedAdmin, allowedClassIds]
+  );
 
   const { data: subjects = [] } = useQuery({
     queryKey: ["subjects", school?.id],
