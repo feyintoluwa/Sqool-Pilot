@@ -165,6 +165,7 @@ function buildContext(user, fields) {
     teacher_id: fields.teacher_id || null,
     admin_record_id: fields.admin_record_id || null,
     admin_level: fields.admin_level || 'all',
+    available_schools: Array.isArray(fields.available_schools) ? fields.available_schools : [],
     has_linked_children: !!fields.has_linked_children,
     needs_onboarding: !!fields.needs_onboarding,
     resolved_at: new Date().toISOString(),
@@ -200,7 +201,7 @@ function unassignedContext(user) {
  * Returns a resolved context, or a needs-review context when the records
  * disagree about which school the account belongs to.
  */
-async function deriveSchoolContext(base44, user) {
+async function deriveSchoolContext(base44, user, options = {}) {
   const svc = base44.asServiceRole;
   const email = lower(user.email);
   const userId = user.id;
@@ -298,34 +299,64 @@ async function deriveSchoolContext(base44, user) {
   const staff = candidates.filter((candidate) => STAFF_ROLES.includes(candidate.role));
   const staffSchools = uniq(staff.map((candidate) => candidate.school_id));
 
-  // Records point at different schools: never guess, flag for the owner.
-  if (staffSchools.length > 1) {
-    return { state: 'needs_owner_review', reason: 'multiple_schools' };
-  }
-
   if (staff.length) {
-    const schoolId = staffSchools[0];
-    if (suspendedSchoolIds.has(schoolId)) return { state: 'platform_suspended', school_id: schoolId };
-    const best = staff
+    const availableSchools = staffSchools.map((sid) => {
+      const forSchool = staff.filter((c) => c.school_id === sid);
+      const top = forSchool
+        .slice()
+        .sort((a, b) => (ROLE_PRECEDENCE[b.role] || 0) - (ROLE_PRECEDENCE[a.role] || 0))[0];
+      return {
+        school_id: sid,
+        school_name: top?.school_name || schoolById.get(sid)?.name || 'School',
+        role: top?.role || 'teacher',
+      };
+    });
+
+    const preferredSchoolId = String(options?.preferredSchoolId || user.school_id || '').trim();
+    const sortedAll = staff
+      .slice()
+      .sort((a, b) => (ROLE_PRECEDENCE[b.role] || 0) - (ROLE_PRECEDENCE[a.role] || 0));
+    const schoolId =
+      preferredSchoolId && staffSchools.includes(preferredSchoolId)
+        ? preferredSchoolId
+        : sortedAll[0].school_id;
+
+    if (suspendedSchoolIds.has(schoolId)) {
+      const nonSuspended = staffSchools.find((sid) => !suspendedSchoolIds.has(sid));
+      if (!nonSuspended) {
+        return { state: 'platform_suspended', school_id: schoolId };
+      }
+    }
+
+    const activeSchoolId = suspendedSchoolIds.has(schoolId)
+      ? staffSchools.find((sid) => !suspendedSchoolIds.has(sid)) || schoolId
+      : schoolId;
+    if (suspendedSchoolIds.has(activeSchoolId)) {
+      return { state: 'platform_suspended', school_id: activeSchoolId };
+    }
+
+    const schoolStaff = staff.filter((c) => c.school_id === activeSchoolId);
+    const best = schoolStaff
       .slice()
       .sort((a, b) => (ROLE_PRECEDENCE[b.role] || 0) - (ROLE_PRECEDENCE[a.role] || 0))[0];
-    const adminCandidate = staff.find(
-      (candidate) => candidate.school_id === schoolId && candidate.role !== 'teacher' && candidate.record
+    const adminCandidate = schoolStaff.find(
+      (candidate) => candidate.role !== 'teacher' && candidate.record
     );
-    const teacherCandidate = staff.find(
-      (candidate) => candidate.school_id === schoolId && candidate.role === 'teacher' && candidate.record
+    const teacherCandidate = schoolStaff.find(
+      (candidate) => candidate.role === 'teacher' && candidate.record
     );
     const isOwner = best.role === 'owner';
     return {
       state: 'active',
       account_type: 'school_user',
-      school_id: schoolId,
+      school_id: activeSchoolId,
       school_name: best.school_name,
       role: best.role,
       permissions: isOwner ? ['*'] : permissionsFromRecord(adminCandidate?.record || best.record),
       teacher_id: teacherCandidate?.record?.id || null,
       admin_record_id: adminCandidate?.record?.id || null,
       admin_level: isOwner ? 'all' : (adminCandidate?.record?.level || 'all'),
+      available_schools: availableSchools,
       has_linked_children: parentLinks.length > 0,
     };
   }
@@ -464,6 +495,7 @@ async function resolvedFromStored(base44, user) {
     permissions: Array.isArray(user.auth_permissions) ? user.auth_permissions : [],
     teacher_id: user.teacher_id || null,
     admin_level: user.school_role === 'owner' ? 'all' : (user.admin_level || 'all'),
+    available_schools: Array.isArray(user.available_schools) ? user.available_schools : [],
     has_linked_children: hasLinkedChildren,
     auth_state: 'active',
   });
@@ -519,7 +551,7 @@ export async function resolveAuthorizationContext(base44, user, options = {}) {
     if (stored) return { context: stored, patch: {} };
   }
 
-  const derived = await deriveSchoolContext(base44, user);
+  const derived = await deriveSchoolContext(base44, user, options);
 
   if (derived.state === 'needs_owner_review') {
     const context = reviewContext(user, derived.reason, stored.school_id);
@@ -579,6 +611,7 @@ export async function resolveAuthorizationContext(base44, user, options = {}) {
       app_role: coarseAppRole(context.role) || '',
       teacher_id: context.teacher_id || '',
       admin_level: context.admin_level || 'all',
+      available_schools: context.available_schools || [],
       auth_resolved_at: context.resolved_at,
     }),
   };
