@@ -71,7 +71,7 @@ export default function HireConfirmationModal({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="w-full max-w-lg border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] rounded-none shadow-2xl">
+      <div className="w-full max-w-lg border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] rounded-none">
         {/* Header */}
         <div className="bg-[#0A52D4] text-white px-5 py-4 flex items-start justify-between gap-3">
           <div>
