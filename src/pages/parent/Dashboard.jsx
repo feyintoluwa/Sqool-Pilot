@@ -61,14 +61,22 @@ function getScoreBadge(total) {
 }
 
 export default function ParentDashboard() {
-  const { user, linkedStudents, pendingLinks = [], schoolId, loading, reload } = useParentContext();
+  const {
+    user,
+    linkedStudents,
+    pendingLinks = [],
+    schoolId,
+    activeChild,
+    setSelectedChildId,
+    loading,
+    reload,
+  } = useParentContext();
   const { context } = useAuthorization();
   const { calendarData } = useSchoolCalendar(schoolId);
   const { totalUnread } = useNotifications();
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
 
-  const [selectedChildId, setSelectedChildId] = useState(null);
   const [showAddChild, setShowAddChild] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
 
@@ -77,18 +85,13 @@ export default function ParentDashboard() {
   const now = new Date();
   const today = format(now, "yyyy-MM-dd");
 
-  const activeChild = useMemo(() => {
-    if (linkedStudents.length === 0) return null;
-    if (selectedChildId) {
-      const found = linkedStudents.find((s) => s.id === selectedChildId);
-      if (found) return found;
-    }
-    return linkedStudents[0];
-  }, [linkedStudents, selectedChildId]);
-
   const linkedStudentIds = useMemo(
-    () => linkedStudents.map((s) => s.id).filter(Boolean),
-    [linkedStudents]
+    () =>
+      linkedStudents
+        .filter((s) => !schoolId || !s.school_id || s.school_id === schoolId)
+        .map((s) => s.id)
+        .filter(Boolean),
+    [linkedStudents, schoolId]
   );
 
   const { data: schools = [] } = useQuery({
