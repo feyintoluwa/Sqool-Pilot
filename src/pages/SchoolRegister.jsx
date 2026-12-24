@@ -6,8 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ArrowRight, AlertCircle, Info } from "@/lib/icons";
-import { motion } from "framer-motion";
-import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import OnboardingShell from "@/components/onboarding/OnboardingShell";
 import { generateReferralCode, attributeReferral } from "@/lib/referral";
 
 export default function SchoolRegister() {
@@ -139,77 +138,73 @@ export default function SchoolRegister() {
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-primary/5 via-background to-primary/10 flex items-center justify-center p-4">
-      <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <AppHeaderLogo className="w-64 h-auto mb-4" />
-          <h1 className="text-2xl font-bold">Register Your School</h1>
-          <p className="text-muted-foreground mt-2">Create a Sqool Pilot account for your school</p>
+    <OnboardingShell
+      title="Register Your School"
+      subtitle="Create a Sqool Pilot account for your school"
+      footer={
+        <>
+          Are you a teacher?{" "}
+          <Link to="/teacher-register" className="text-[#0A52D4] dark:text-[#B4C5FF] font-semibold hover:underline">
+            Register with invite code
+          </Link>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        {/* Password requirements reminder */}
+        <div className="flex items-start gap-2.5 p-3 rounded-none bg-[#F3F3FE] dark:bg-[#191B23] border border-[#C3C6D7] dark:border-[#434654] border-l-[3px] border-l-[#0A52D4] text-xs text-[#434654] dark:text-[#C3C6D7]">
+          <Info className="h-4 w-4 text-[#0A52D4] dark:text-[#B4C5FF] shrink-0 mt-0.5" />
+          <div>
+            <p className="font-semibold text-[#191B23] dark:text-[#E1E2ED] mb-1">Password Requirements</p>
+            <p>Your account password must include: <strong>letters</strong>, <strong>numbers</strong>, and at least one <strong>special character</strong> (e.g. @, #, !, $).</p>
+          </div>
         </div>
 
-        <Card className="p-6 border-0 shadow-lg space-y-5">
-          {/* Password requirements reminder */}
-          <div className="flex items-start gap-2.5 p-3 rounded-xl bg-primary/5 border border-primary/20 text-xs text-muted-foreground">
-            <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
-            <div>
-              <p className="font-semibold text-foreground mb-1">Password Requirements</p>
-              <p>Your account password must include: <strong>letters</strong>, <strong>numbers</strong>, and at least one <strong>special character</strong> (e.g. @, #, !, $).</p>
-            </div>
+        {globalError &&
+        <div className="flex items-center gap-2 p-3 rounded-none border border-[#BA1A1A]/30 bg-[#FFDAD6]/40 dark:bg-[#93000A]/30 text-[#93000A] dark:text-[#FFDAD6] text-sm">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            {globalError}
           </div>
+        }
 
-          {globalError &&
-          <div className="flex items-center gap-2 p-3 rounded-xl bg-destructive/10 text-destructive text-sm">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              {globalError}
-            </div>
+        <div>
+          <Label>School Name</Label>
+          <Input
+            value={form.schoolName}
+            onChange={(e) => {
+              setForm((f) => ({ ...f, schoolName: e.target.value }));
+              setErrors((er) => ({ ...er, schoolName: "" }));
+            }}
+            placeholder="e.g. Springfield Academy"
+            className="mt-1.5 h-10 rounded-none" />
+          
+          {errors.schoolName && <p className="text-[#BA1A1A] text-xs mt-1">{errors.schoolName}</p>}
+        </div>
+
+        <div>
+          <Label>School Username</Label>
+          <p className="text-xs text-[#434654] dark:text-[#C3C6D7] mb-1.5 mt-1">Min. 5 characters — lowercase letters, numbers and underscores only</p>
+          <Input
+            value={form.username}
+            onChange={(e) => handleUsernameChange(e.target.value)}
+            placeholder="e.g. spring_academy"
+            className="mt-0 h-10 rounded-none font-mono" />
+          
+          {errors.username && <p className="text-[#BA1A1A] text-xs mt-1">{errors.username}</p>}
+          {form.username && !errors.username &&
+          <p className="text-[#15803D] text-xs mt-1">✓ Username looks good</p>
           }
+        </div>
 
-          <div>
-            <Label>School Name</Label>
-            <Input
-              value={form.schoolName}
-              onChange={(e) => {
-                setForm((f) => ({ ...f, schoolName: e.target.value }));
-                setErrors((er) => ({ ...er, schoolName: "" }));
-              }}
-              placeholder="e.g. Springfield Academy"
-              className="mt-1.5 h-10 rounded-xl" />
-            
-            {errors.schoolName && <p className="text-destructive text-xs mt-1">{errors.schoolName}</p>}
-          </div>
-
-          <div>
-            <Label>School Username</Label>
-            <p className="text-xs text-muted-foreground mb-1.5">Min. 5 characters — lowercase letters, numbers and underscores only</p>
-            <Input
-              value={form.username}
-              onChange={(e) => handleUsernameChange(e.target.value)}
-              placeholder="e.g. spring_academy"
-              className="mt-0 h-10 rounded-xl font-mono" />
-            
-            {errors.username && <p className="text-destructive text-xs mt-1">{errors.username}</p>}
-            {form.username && !errors.username &&
-            <p className="text-success text-xs mt-1">✓ Username looks good</p>
-            }
-          </div>
-
-          <Button
-            onClick={handleSubmit}
-            disabled={loading || !!errors.username || !form.schoolName || !form.username}
-            className="w-full h-11 rounded-xl font-semibold">
-            
-            {loading ? "Creating school..." : "Register School"}
-            <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-
-          <p className="text-center text-sm text-muted-foreground">
-            Are you a teacher?{" "}
-            <Link to="/teacher-register" className="text-primary font-medium hover:underline">
-              Register with invite code
-            </Link>
-          </p>
-        </Card>
-      </motion.div>
-    </div>);
+        <Button
+          onClick={handleSubmit}
+          disabled={loading || !!errors.username || !form.schoolName || !form.username}
+          className="w-full h-11 rounded-none font-semibold">
+          
+          {loading ? "Creating school..." : "Register School"}
+          <ArrowRight className="ml-2 h-4 w-4" />
+        </Button>
+      </div>
+    </OnboardingShell>);
 
 }
