@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { format, differenceInCalendarDays, parseISO } from "date-fns";
 import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { useSubscription } from "@/hooks/useSubscription";
 import { checkStudentLimit, checkStaffLimit } from "@/components/subscription/LimitGuard";
 import LimitReachedModal from "@/components/subscription/LimitReachedModal";
@@ -89,6 +90,8 @@ export default function RecycleBinPage() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
   const { school, loading: schoolLoading } = useSchoolContext();
+  const { context } = useAuthorization();
+  const isOwner = context?.role === "owner" || context?.account_type === "platform_admin";
   const { subscription, userRole } = useSubscription(school?.id);
   const qc = useQueryClient();
   const purgedRef = useRef(false);
@@ -248,6 +251,10 @@ export default function RecycleBinPage() {
   };
 
   const handlePurgeOne = async (id, name) => {
+    if (!isOwner) {
+      toast.error("Only the school owner can permanently delete records.");
+      return;
+    }
     setBusy(true);
     try {
       await permanentlyDeleteFromBin(id);
@@ -261,6 +268,10 @@ export default function RecycleBinPage() {
   };
 
   const handleEmptyBin = async () => {
+    if (!isOwner) {
+      toast.error("Only the school owner can permanently delete records.");
+      return;
+    }
     if (filteredItems.length === 0) return;
     setBusy(true);
     try {
@@ -415,7 +426,7 @@ export default function RecycleBinPage() {
             <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
               RECOVERABLE ITEMS ({filteredItems.length})
             </span>
-            {filteredItems.length > 0 && (
+            {isOwner && filteredItems.length > 0 && (
               <button
                 type="button"
                 disabled={busy}
@@ -426,6 +437,11 @@ export default function RecycleBinPage() {
               >
                 Empty bin
               </button>
+            )}
+            {!isOwner && (
+              <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
+                You can restore items. Only the school owner can permanently delete records.
+              </span>
             )}
           </div>
 
@@ -551,21 +567,23 @@ export default function RecycleBinPage() {
                         <span>Restore</span>
                       </button>
 
-                      <button
-                        type="button"
-                        disabled={busy}
-                        aria-label={`Delete ${item.display_name || "item"} permanently`}
-                        onClick={() =>
-                          setPurgeConfirm({
-                            type: "one",
-                            id: item.id,
-                            name: item.display_name,
-                          })
-                        }
-                        className="inline-flex items-center justify-center px-2.5 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#BA1A1A] dark:text-[#FFB4AB] hover:bg-[#FFDAD6] dark:hover:bg-[#93000A]/40 rounded-none transition-colors duration-100 disabled:opacity-50"
-                      >
-                        <Icon name="delete_forever" style={{ fontSize: "18px" }} />
-                      </button>
+                      {isOwner && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          aria-label={`Delete ${item.display_name || "item"} permanently`}
+                          onClick={() =>
+                            setPurgeConfirm({
+                              type: "one",
+                              id: item.id,
+                              name: item.display_name,
+                            })
+                          }
+                          className="inline-flex items-center justify-center px-2.5 py-2 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#BA1A1A] dark:text-[#FFB4AB] hover:bg-[#FFDAD6] dark:hover:bg-[#93000A]/40 rounded-none transition-colors duration-100 disabled:opacity-50"
+                        >
+                          <Icon name="delete_forever" style={{ fontSize: "18px" }} />
+                        </button>
+                      )}
                     </div>
                   </article>
                 );
