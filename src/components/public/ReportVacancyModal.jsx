@@ -61,15 +61,15 @@ export default function ReportVacancyModal({ vacancy, open, onClose }) {
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="w-full max-w-md border border-border-strong bg-background shadow-xl">
-        <div className="flex items-start justify-between gap-3 border-b border-border px-5 py-4">
+      <div className="w-full max-w-md border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] rounded-none">
+        <div className="flex items-start justify-between gap-3 border-b border-[#C3C6D7] dark:border-[#434654] px-5 py-4">
           <div className="min-w-0">
-            <p className="label-mono text-[11px] uppercase tracking-wider text-red-700">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#BA1A1A]">
               Flag Suspicious Listing
             </p>
             <h2
               id="report-vacancy-title"
-              className="mt-0.5 text-base font-semibold text-ink truncate"
+              className="mt-0.5 font-['Red_Hat_Text',sans-serif] text-base font-bold text-[#191B23] dark:text-[#E1E2ED] truncate"
             >
               Report Vacancy
             </h2>
@@ -79,7 +79,7 @@ export default function ReportVacancyModal({ vacancy, open, onClose }) {
             onClick={onClose}
             disabled={submitting}
             aria-label="Close report modal"
-            className="h-8 w-8 shrink-0 flex items-center justify-center border border-border text-muted-foreground hover:text-ink hover:border-border-strong"
+            className="h-8 w-8 shrink-0 flex items-center justify-center rounded-none border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] hover:border-[#0A52D4] hover:text-[#0A52D4] transition-colors duration-100 ease-out"
           >
             ✕
           </button>
