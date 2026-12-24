@@ -53,14 +53,10 @@ export default function DashboardLayout() {
   }, [location.pathname]);
 
   // Shell, identity and permissions all come from the resolved context only.
-  const isDualRole = context?.shell === "school" && Boolean(context?.teacher_id);
-  const isOnTeacherPath =
-    location.pathname === "/teacher" || location.pathname.startsWith("/teacher/");
+  // Promoted teachers stay inside the Teacher shell with an "Admin Duties" menu.
   const role =
     context?.shell === "school"
-      ? isDualRole && isOnTeacherPath
-        ? "teacher"
-        : "admin"
+      ? "admin"
       : context?.shell === "teacher"
         ? "teacher"
         : context?.shell === "parent"
@@ -127,7 +123,8 @@ export default function DashboardLayout() {
         location.pathname === "/teacher/ai-assistant" ||
         location.pathname === "/teacher/cbt" ||
         location.pathname === "/teacher/pickup" ||
-        location.pathname === "/teacher/support")) ||
+        location.pathname === "/teacher/support" ||
+        location.pathname.startsWith("/admin/"))) ||
     (role === "parent" &&
       (location.pathname === "/parent" ||
         location.pathname === "/parent/attendance" ||
