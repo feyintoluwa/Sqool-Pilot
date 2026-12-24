@@ -4,6 +4,7 @@ import { isR2Key, presignObject } from '../../shared/r2Storage.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
 import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
+import { hasSchoolPermission } from '../../shared/schoolAdminAccess.ts';
 
 const toArray = (r: any) => (Array.isArray(r) ? r : r?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -44,28 +45,14 @@ async function getApprovedParentLinks(svc: any, email: string) {
 async function isSchoolStaffOrAdmin(svc: any, user: any, schoolId: string): Promise<boolean> {
   if (!user || !schoolId) return false;
   if (user.role === 'admin') return true;
+  if (await hasSchoolPermission(svc, user, schoolId, 'can_manage_students')) return true;
+
+  // Teachers on gate duty may also look up and log pickups
   const email = lower(user.email);
-  const [schools, admins, teachers] = await Promise.all([
-    svc.entities.School.filter({ id: schoolId }).catch(() => []),
-    svc.entities.SchoolAdmin.filter({ school_id: schoolId }).catch(() => []),
-    svc.entities.Teacher.filter({ school_id: schoolId }).catch(() => []),
-  ]);
-  const school = toArray(schools)[0];
-  if (school?.created_by_id && school.created_by_id === user.id) return true;
-  if (school?.admin_email && lower(school.admin_email) === email) return true;
-
-  if (
-    toArray(admins).some(
-      (a: any) =>
-        a.is_active !== false &&
-        a.status !== 'revoked' &&
-        (a.user_id === user.id || (email && lower(a.email) === email))
-    )
-  ) {
-    return true;
-  }
-
-  return toArray(teachers).some(
+  const teachers = toArray(
+    await svc.entities.Teacher.filter({ school_id: schoolId }).catch(() => [])
+  );
+  return teachers.some(
     (t: any) =>
       !t.is_archived &&
       t.status !== 'inactive' &&
