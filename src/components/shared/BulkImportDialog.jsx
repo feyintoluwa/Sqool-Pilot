@@ -128,10 +128,10 @@ export default function BulkImportDialog({
             exit={{ opacity: 0, y: -20 }}
             className="fixed top-4 left-1/2 -translate-x-1/2 z-[200] w-[calc(100vw-2rem)] max-w-md"
           >
-            <div className={`flex items-center gap-3 border p-4 shadow-lg ${
+            <div className={`flex items-center gap-3 rounded-none border p-4 ${
               loading
-                ? "bg-primary text-primary-foreground border-primary"
-                : "bg-emerald-600 text-white border-emerald-600"
+                ? "bg-[#0A52D4] text-white border-[#003CA4]"
+                : "bg-[#15803D] text-white border-[#14532D]"
             }`}>
               {loading ? (
                 <>
@@ -160,60 +160,60 @@ export default function BulkImportDialog({
       <DialogContent className="w-full max-w-[95vw] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            <Upload className="h-5 w-5" />{title}
+            <Upload className="h-5 w-5 text-[#0A52D4]" />{title}
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
           {/* Template download */}
-          <div className="flex items-center justify-between rounded-xl bg-muted/50 px-4 py-3">
+          <div className="flex items-center justify-between rounded-none bg-[#F3F3FE] dark:bg-[#191B23] border border-[#C3C6D7] dark:border-[#434654] px-4 py-3 gap-3">
             <div>
-              <p className="text-sm font-medium">Download template</p>
-              <p className="text-xs text-muted-foreground">Use this CSV template to format your data correctly.</p>
+              <p className="text-sm font-semibold text-[#191B23] dark:text-[#E1E2ED]">Download template</p>
+              <p className="text-xs text-[#434654] dark:text-[#C3C6D7]">Use this CSV template to format your data correctly.</p>
             </div>
-            <Button variant="outline" size="sm" className="rounded-xl shrink-0" onClick={downloadTemplate}>
+            <Button variant="outline" size="sm" className="rounded-none shrink-0" onClick={downloadTemplate}>
               <Download className="h-4 w-4 mr-1" />CSV
             </Button>
           </div>
 
           {/* File picker */}
           {!result && (
-            <label className={`flex flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed border-border p-6 cursor-pointer hover:bg-muted/30 transition-colors ${loading ? "opacity-50 pointer-events-none" : ""}`}>
-              <Upload className="h-6 w-6 text-muted-foreground" />
-              <span className="text-sm font-medium">{file ? file.name : "Click to upload CSV"}</span>
-              <span className="text-xs text-muted-foreground">Only .csv files are supported</span>
+            <label className={`flex flex-col items-center justify-center gap-2 rounded-none border border-dashed border-[#737686] dark:border-[#8D90A0] bg-[#F3F3FE]/60 dark:bg-[#191B23]/60 p-6 cursor-pointer hover:border-[#0A52D4] hover:bg-[#DBE1FF]/20 transition-colors duration-100 ease-out ${loading ? "opacity-50 pointer-events-none" : ""}`}>
+              <Upload className="h-6 w-6 text-[#0A52D4] dark:text-[#B4C5FF]" />
+              <span className="text-sm font-semibold text-[#191B23] dark:text-[#E1E2ED]">{file ? file.name : "Click to upload CSV"}</span>
+              <span className="text-xs text-[#434654] dark:text-[#C3C6D7]">Only .csv files are supported</span>
               <input ref={inputRef} type="file" accept=".csv" className="hidden" onChange={handleFile} />
             </label>
           )}
 
           {/* Preview */}
           {preview && !result && (
-            <div className="rounded-xl border border-border overflow-hidden">
-              <div className="bg-muted/40 px-4 py-2 flex items-center justify-between">
-                <span className="text-xs font-medium text-muted-foreground">Preview</span>
+            <div className="rounded-none border border-[#C3C6D7] dark:border-[#434654] overflow-hidden">
+              <div className="bg-[#F3F3FE] dark:bg-[#191B23] border-b border-[#C3C6D7] dark:border-[#434654] px-4 py-2 flex items-center justify-between">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#434654] dark:text-[#C3C6D7]">Preview</span>
                 <Badge variant="secondary">{preview.rows.length} rows detected</Badge>
               </div>
               <div className="overflow-x-auto max-h-48">
                 <table className="w-full text-xs">
                   <thead>
-                    <tr className="border-b border-border bg-muted/20">
+                    <tr className="border-b border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE]/60 dark:bg-[#191B23]/60">
                       {preview.headers.map((h) => (
-                        <th key={h} className="px-3 py-2 text-left text-xs font-medium uppercase tracking-wider text-muted-foreground">{h.replace(/_/g, " ")}</th>
+                        <th key={h} className="px-3 py-2 text-left text-[11px] font-semibold uppercase tracking-[0.5px] text-[#434654] dark:text-[#C3C6D7]">{h.replace(/_/g, " ")}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
                     {preview.rows.slice(0, 5).map((row, i) => (
-                      <tr key={i} className="border-b border-border last:border-0">
+                      <tr key={i} className="border-b border-[#C3C6D7] dark:border-[#434654] last:border-0">
                         {preview.headers.map((h) => (
-                          <td key={h} className="px-3 py-1.5 truncate max-w-[120px]">{row[h] || "—"}</td>
+                          <td key={h} className="px-3 py-1.5 truncate max-w-[120px] tabular-nums">{row[h] || "—"}</td>
                         ))}
                       </tr>
                     ))}
                   </tbody>
                 </table>
                 {preview.rows.length > 5 && (
-                  <p className="text-xs text-muted-foreground text-center py-2">+{preview.rows.length - 5} more rows</p>
+                  <p className="text-xs text-[#434654] dark:text-[#C3C6D7] text-center py-2">+{preview.rows.length - 5} more rows</p>
                 )}
               </div>
             </div>
@@ -223,25 +223,25 @@ export default function BulkImportDialog({
           {result && (
             <div className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-center">
-                  <CheckCircle2 className="h-5 w-5 text-emerald-600 mx-auto mb-1" />
-                  <p className="text-lg font-bold text-emerald-700">{result.success}</p>
-                  <p className="text-xs text-emerald-600">Imported</p>
+                <div className="rounded-none bg-[#DCFCE7] border border-[#15803D]/30 p-3 text-center">
+                  <CheckCircle2 className="h-5 w-5 text-[#15803D] mx-auto mb-1" />
+                  <p className="text-lg font-bold text-[#14532D] tabular-nums">{result.success}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.5px] text-[#14532D]">Imported</p>
                 </div>
-                <div className="rounded-xl bg-red-50 border border-red-200 p-3 text-center">
-                  <XCircle className="h-5 w-5 text-red-500 mx-auto mb-1" />
-                  <p className="text-lg font-bold text-red-600">{result.failed}</p>
-                  <p className="text-xs text-red-500">Failed</p>
+                <div className="rounded-none bg-[#FFDAD6] border border-[#BA1A1A]/30 p-3 text-center">
+                  <XCircle className="h-5 w-5 text-[#BA1A1A] mx-auto mb-1" />
+                  <p className="text-lg font-bold text-[#93000A] tabular-nums">{result.failed}</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.5px] text-[#93000A]">Failed</p>
                 </div>
               </div>
               {result.errors?.length > 0 && (
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 max-h-36 overflow-y-auto space-y-1">
+                <div className="rounded-none bg-[#FEF3C7] border border-[#D97706]/30 p-3 max-h-36 overflow-y-auto space-y-1">
                   <div className="flex items-center gap-1.5 mb-2">
-                    <AlertTriangle className="h-4 w-4 text-amber-600" />
-                    <span className="text-xs font-medium text-amber-700">Errors</span>
+                    <AlertTriangle className="h-4 w-4 text-[#D97706]" />
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.5px] text-[#78350F]">Errors</span>
                   </div>
                   {result.errors.map((err, i) => (
-                    <p key={i} className="text-xs text-amber-700">{err}</p>
+                    <p key={i} className="text-xs text-[#78350F]">{err}</p>
                   ))}
                 </div>
               )}
@@ -250,20 +250,20 @@ export default function BulkImportDialog({
         </div>
 
         <DialogFooter>
-          <Button variant="outline" onClick={() => handleClose(false)} className="rounded-xl">
+          <Button variant="outline" onClick={() => handleClose(false)} className="rounded-none">
             {result ? "Close" : "Cancel"}
           </Button>
           {!result && (
             <Button
               onClick={handleImport}
               disabled={!preview?.rows?.length || loading}
-              className="rounded-xl"
+              className="rounded-none"
             >
               {loading ? <><Loader2 className="h-4 w-4 mr-2 animate-spin" />Importing…</> : `Import ${preview?.rows?.length || ""} records`}
             </Button>
           )}
           {result && (
-            <Button onClick={reset} variant="outline" className="rounded-xl">
+            <Button onClick={reset} variant="outline" className="rounded-none">
               Import more
             </Button>
           )}
