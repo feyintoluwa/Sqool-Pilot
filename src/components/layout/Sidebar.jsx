@@ -21,6 +21,34 @@ function getInitials(name, fallback = "SP") {
   return (words[0][0] + words[words.length - 1][0]).toUpperCase();
 }
 
+// Admin Duties items shown inside the Teacher sidebar for promoted staff.
+// Each item is shown ONLY when the owner granted the matching permission.
+const ADMIN_DUTIES_ITEMS = [
+  { label: "Executive Brief", icon: "summarize", path: "/admin/executive-brief", perm: "can_view_finance" },
+  { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
+  { label: "Admissions", icon: "how_to_reg", path: "/admin/admissions", perm: "can_manage_students" },
+  { label: "ID Cards & QR", icon: "badge", path: "/admin/id-cards", perm: "can_manage_students" },
+  { label: "Safe Pickup Gate", icon: "verified_user", path: "/admin/pickup", perm: "can_manage_students" },
+  { label: "Classes", icon: "meeting_room", path: "/admin/classes", perm: "can_manage_students" },
+  { label: "Student Attendance", icon: "fact_check", path: "/admin/attendance", perm: "can_manage_students" },
+  { label: "Teachers", icon: "group", path: "/admin/teachers", perm: "can_manage_teachers" },
+  { label: "Staff Attendance", icon: "schedule", path: "/admin/teacher-attendance", perm: "can_manage_teachers" },
+  { label: "Timetable Management", icon: "calendar_view_week", path: "/admin/hr/timetable", perm: "can_manage_teachers" },
+  { label: "Hiring & Onboarding", icon: "work", path: "/admin/hr", perm: "can_manage_teachers" },
+  { label: "Staff Records", icon: "badge", path: "/admin/hr/staff-records", perm: "can_manage_teachers" },
+  { label: "Departments & Subjects", icon: "menu_book", path: "/admin/subjects", perm: "can_manage_teachers" },
+  { label: "AI Usage & Credits", icon: "auto_awesome", path: "/admin/ai-usage", perm: "can_manage_teachers" },
+  { label: "Fee Structure", icon: "account_balance_wallet", path: "/admin/fee-structure", perm: "can_manage_fees" },
+  { label: "Fee Records", icon: "receipt_long", path: "/admin/fee-records", perm: "can_manage_fees" },
+  { label: "Grades & Results", icon: "grade", path: "/admin/grades", perm: "can_manage_reports" },
+  { label: "CBT & Homework", icon: "quiz", path: "/admin/cbt", perm: "can_manage_reports" },
+  { label: "Report Card Settings", icon: "description", path: "/admin/report-card-settings", perm: "can_manage_reports" },
+  { label: "Academic Years", icon: "calendar_today", path: "/admin/academic-years", perm: "can_manage_reports" },
+  { label: "Parent Links", icon: "link", path: "/admin/parent-links", perm: "can_manage_parents" },
+  { label: "School Archive", icon: "inventory_2", path: "/admin/archive", perm: "can_delete_records" },
+  { label: "Recycle Bin", icon: "delete_sweep", path: "/admin/recycle-bin", perm: "can_delete_records" },
+];
+
 const roleNavSections = {
   admin: [
     {
@@ -45,7 +73,12 @@ const roleNavSections = {
         { label: "Report Card Settings", icon: "description", path: "/admin/report-card-settings", perm: "can_manage_reports" },
         { label: "Departments & Subjects", icon: "menu_book", path: "/admin/subjects", perm: "can_manage_teachers" },
         { label: "Academic Years", icon: "calendar_today", path: "/admin/academic-years", perm: "can_manage_reports" },
-        { label: "School Calendar", icon: "event_note", path: "/admin/calendar" },
+        {
+          label: "School Calendar",
+          icon: "event_note",
+          path: "/admin/calendar",
+          anyPerm: ["can_manage_students", "can_manage_reports", "can_manage_teachers"],
+        },
       ],
     },
     {
@@ -203,15 +236,21 @@ export default function Sidebar({ role, isOpen, onToggle }) {
   const schoolName =
     context?.account_type === "platform_admin" ? "Sqool Pilot" : context?.school_name || "School";
 
+  const hasAdminDuties =
+    role === "teacher" &&
+    Array.isArray(context?.permissions) &&
+    context.permissions.length > 0;
+
   const portalSubtitle =
     role === "admin"
       ? `${SCHOOL_ROLE_LABELS[context?.role] || "Admin"} Portal`
       : role === "teacher"
-        ? "Teacher Portal"
+        ? hasAdminDuties
+          ? `Teacher · ${SCHOOL_ROLE_LABELS[context?.role] || "Sub-Admin"}`
+          : "Teacher Portal"
         : role === "parent"
           ? "Guardian Portal"
           : "Platform Portal";
-  const isDualRole = context?.shell === "school" && Boolean(context?.teacher_id);
 
   const navSections = (roleNavSections[role] || [])
     .map((section) => ({
@@ -221,24 +260,30 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         if (item.ownerOnly && context?.role !== "owner") return false;
         if (item.schoolAdminOnly && !isSchoolAdministrator(context)) return false;
         if (item.perm && !hasPermission(context, item.perm)) return false;
+        if (
+          item.anyPerm &&
+          context?.role !== "owner" &&
+          !item.anyPerm.some((p) => hasPermission(context, p))
+        ) {
+          return false;
+        }
         return true;
       }),
     }))
     .filter((section) => section.items.length > 0);
 
-  // For hybrid admins who also teach, add a "My Teaching" section
-  if (role === "admin" && context?.teacher_id) {
-    navSections.push({
-      section: "My Teaching",
-      items: [
-        { label: "My Class", icon: "meeting_room", path: "/teacher/class" },
-        { label: "My Attendance", icon: "schedule", path: "/teacher/my-attendance" },
-        { label: "My Timetable", icon: "calendar_view_week", path: "/teacher/timetable" },
-        { label: "My Grades", icon: "grade", path: "/teacher/grades" },
-        { label: "CBT & Homework", icon: "quiz", path: "/teacher/cbt" },
-        { label: "AI Teaching Assistant", icon: "auto_awesome", path: "/teacher/ai-assistant" },
-      ],
-    });
+  // For promoted teachers (sub-admins who also teach), append an "Admin Duties"
+  // section containing ONLY the tools their owner granted them.
+  if (hasAdminDuties) {
+    const permittedDuties = ADMIN_DUTIES_ITEMS.filter((item) =>
+      hasPermission(context, item.perm)
+    );
+    if (permittedDuties.length > 0) {
+      navSections.splice(1, 0, {
+        section: "Admin Duties",
+        items: permittedDuties,
+      });
+    }
   }
 
   const { countByType, totalUnread, markRead } = useNotifications();
@@ -301,45 +346,6 @@ export default function Sidebar({ role, isOpen, onToggle }) {
             <Icon name="close" style={{ fontSize: "18px" }} />
           </button>
         </div>
-
-        {/* Dual-Role Portal Switcher (Admin <-> Teacher) */}
-        {isDualRole && (
-          <div className="px-4 py-2.5 border-b border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#191B23] shrink-0">
-            <span className="block text-[10px] leading-[12px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] mb-1.5">
-              Portal
-            </span>
-            <div className="grid grid-cols-2 border border-[#C3C6D7] dark:border-[#434654] rounded-none">
-              <Link
-                to="/admin"
-                onClick={() => {
-                  if (window.innerWidth < 1024) onToggle();
-                }}
-                className={cn(
-                  "px-2 py-1.5 text-[11px] font-semibold text-center transition-colors rounded-none",
-                  role === "admin"
-                    ? "bg-[#0A52D4] text-white"
-                    : "bg-white dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] dark:hover:bg-[#191B23]"
-                )}
-              >
-                Admin Portal
-              </Link>
-              <Link
-                to="/teacher"
-                onClick={() => {
-                  if (window.innerWidth < 1024) onToggle();
-                }}
-                className={cn(
-                  "px-2 py-1.5 text-[11px] font-semibold text-center border-l border-[#C3C6D7] dark:border-[#434654] transition-colors rounded-none",
-                  role === "teacher"
-                    ? "bg-[#0A52D4] text-white"
-                    : "bg-white dark:bg-[#11131B] text-[#191B23] dark:text-[#E1E2ED] hover:bg-[#F3F3FE] dark:hover:bg-[#191B23]"
-                )}
-              >
-                Teacher Portal
-              </Link>
-            </div>
-          </div>
-        )}
 
         {/* Navigation Groups */}
         <nav aria-label="Portal sections" className="flex-1 py-3 overflow-y-auto scrollbar-thin flex flex-col gap-4">
