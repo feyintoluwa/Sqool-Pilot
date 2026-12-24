@@ -164,7 +164,7 @@ export default function OAuthConsent() {
   if (reconnect) {
     return (
       <AuthLayout icon={ShieldCheck} title="Reconnect required">
-        <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div className="p-3 rounded-none border border-[#BA1A1A]/30 bg-[#FFDAD6]/40 dark:bg-[#93000A]/30 text-[#93000A] dark:text-[#FFDAD6] text-sm">
           {reconnect}
         </div>
       </AuthLayout>
@@ -177,7 +177,7 @@ export default function OAuthConsent() {
   if (error && !info) {
     return (
       <AuthLayout icon={ShieldCheck} title="Authorize access">
-        <div className="p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div className="p-3 rounded-none border border-[#BA1A1A]/30 bg-[#FFDAD6]/40 dark:bg-[#93000A]/30 text-[#93000A] dark:text-[#FFDAD6] text-sm">
           {error}
         </div>
       </AuthLayout>
@@ -193,7 +193,7 @@ export default function OAuthConsent() {
       subtitle={`${client} wants to access ${appName} on your behalf`}
     >
       {error && (
-        <div className="mb-4 p-3 rounded-lg bg-destructive/10 text-destructive text-sm">
+        <div className="mb-4 p-3 rounded-none border border-[#BA1A1A]/30 bg-[#FFDAD6]/40 dark:bg-[#93000A]/30 text-[#93000A] dark:text-[#FFDAD6] text-sm">
           {error}
         </div>
       )}
