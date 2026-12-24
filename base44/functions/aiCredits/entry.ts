@@ -15,27 +15,10 @@ import {
   getBase44CreditCostUsd,
   getBase44MonthlyQuota,
 } from '../../shared/base44Usage.ts';
+import { hasSchoolPermission } from '../../shared/schoolAdminAccess.ts';
 
 async function isSchoolAdminFor(svc: any, schoolId: string, user: any): Promise<boolean> {
-  if (user.role === 'admin') return true;
-  const userSchoolId = user.school_id || user.data?.school_id;
-  const userAppRole = user.app_role || user.data?.app_role;
-  if (userAppRole === 'admin' && userSchoolId === schoolId) return true;
-
-  const schools = toArray(await svc.entities.School.filter({ id: schoolId }).catch(() => []));
-  const school = schools[0];
-  if (!school) return false;
-  if (school.created_by_id && school.created_by_id === user.id) return true;
-  const email = String(user.email || '').trim().toLowerCase();
-  if (email && String(school.owner_email || '').trim().toLowerCase() === email) return true;
-
-  const admins = toArray(
-    await svc.entities.SchoolAdmin.filter({ school_id: schoolId, status: 'active' }).catch(() => [])
-  );
-  return admins.some(
-    (a: any) =>
-      a.user_id === user.id || (email && String(a.email || '').trim().toLowerCase() === email)
-  );
+  return hasSchoolPermission(svc, user, schoolId, 'can_manage_teachers');
 }
 
 export default async function (req: Request): Promise<Response> {
