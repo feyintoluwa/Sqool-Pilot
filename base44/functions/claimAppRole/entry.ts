@@ -23,7 +23,7 @@ const canManageParents = async (svc, school, user) => {
     (record) =>
       record.user_id === user.id &&
       record.can_manage_parents === true &&
-      record.created_by_id === school.created_by_id
+      (record.created_by_id === school.created_by_id || record.created_by === school.created_by_id)
   );
 };
 
@@ -39,7 +39,7 @@ const schoolFromGrant = async (svc, record, user) => {
   if (!school) return null;
   const ownerStamp = school.created_by_id;
   const trusted = ownerStamp
-    ? ownerStamp === record.created_by_id || ownerStamp === user.id
+    ? ownerStamp === record.created_by_id || ownerStamp === record.created_by || ownerStamp === user.id
     : record.is_owner === true &&
       String(record.email || '').toLowerCase() === String(user.email || '').toLowerCase();
   return trusted ? school : null;
@@ -89,8 +89,13 @@ export default async function (req: Request): Promise<Response> {
 
       const targets = await svc.entities.User.filter({ email });
       const target = targets[0] || null;
-      if (!target || target.app_role === 'admin' || target.app_role === 'teacher') {
+      if (!target) {
         return Response.json({ success: true, updated: false });
+      }
+      // Keep staff roles/school_id untouched, while still syncing their linked children
+      if (target.app_role === 'admin' || target.app_role === 'teacher') {
+        const studentIds = await syncParentStudentIds(base44, { id: target.id, email });
+        return Response.json({ success: true, updated: false, student_ids: studentIds });
       }
 
       await svc.entities.User.update(target.id, withValues({ app_role: 'parent', school_id: schoolId }));
