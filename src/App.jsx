@@ -166,6 +166,9 @@ const allowPermittedSubAdmin = (context) =>
   Array.isArray(context?.permissions) &&
   context.permissions.length > 0;
 
+// Staff (teachers/admins) who also have linked children may open the Parent Portal.
+const allowParentAccess = (context) => Boolean(context?.has_linked_children);
+
 function AppRoutes() {
   const { status } = useAuthorization();
 
@@ -277,8 +280,8 @@ function AppRoutes() {
           <Route path="/teacher/support" element={<SupportCenter />} />
         </Route>
 
-        {/* Parent Shell */}
-        <Route element={<ShellGuard shell="parent"><DashboardLayout /></ShellGuard>}>
+        {/* Parent Shell — parents, and staff who also have linked children */}
+        <Route element={<ShellGuard shell="parent" allow={allowParentAccess}><DashboardLayout /></ShellGuard>}>
           <Route path="/parent" element={<ParentDashboard />} />
           <Route path="/parent/attendance" element={<ParentAttendance />} />
           <Route path="/parent/grades" element={<ParentGrades />} />
