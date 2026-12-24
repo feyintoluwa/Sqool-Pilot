@@ -95,7 +95,15 @@ function formatDateLabel(dateStr) {
 }
 
 export default function ParentNotices() {
-  const { schoolId, user, linkedStudents, loading } = useParentContext();
+  const {
+    schoolId,
+    schools: parentSchools = [],
+    isMultiSchool,
+    setSelectedSchoolId,
+    user,
+    linkedStudents,
+    loading,
+  } = useParentContext();
   const { context } = useAuthorization();
   const { notifications, totalUnread, markOneRead, markAllRead } = useNotifications();
   const outletCtx = useOutletContext() || {};
@@ -373,6 +381,28 @@ export default function ParentNotices() {
                 </span>
               </span>
             </div>
+
+            {isMultiSchool && (
+              <div className="flex flex-wrap gap-1.5">
+                {parentSchools.map((sch) => {
+                  const selected = sch.id === schoolId;
+                  return (
+                    <button
+                      key={sch.id}
+                      type="button"
+                      onClick={() => setSelectedSchoolId(sch.id)}
+                      className={`px-2.5 py-1.5 text-[11px] font-semibold border rounded-none transition-colors ${
+                        selected
+                          ? "bg-[#0A52D4] text-white border-[#0A52D4]"
+                          : "bg-white dark:bg-[#191B23] text-[#434654] dark:text-[#C3C6D7] border-[#C3C6D7] dark:border-[#434654] hover:bg-[#F3F3FE] dark:hover:bg-[#282A32]"
+                      }`}
+                    >
+                      {sch.name}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
 
             <div
               className="grid grid-cols-4 border border-[#C3C6D7] dark:border-[#434654] divide-x divide-[#C3C6D7] dark:divide-[#434654]"
