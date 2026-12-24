@@ -26,6 +26,30 @@ export default async function (req: Request): Promise<Response> {
       if (!target) return Response.json({ error: 'Account not found' }, { status: 404 });
     }
 
+    const action = String(body?.action || '').trim();
+
+    if (action === 'switch_school') {
+      const requestedSchoolId = String(body?.school_id || '').trim();
+      if (!requestedSchoolId) {
+        return Response.json({ error: 'school_id is required' }, { status: 400 });
+      }
+      const { context, patch } = await resolveAuthorizationContext(base44, target, {
+        force: true,
+        preferredSchoolId: requestedSchoolId,
+      });
+      if (context?.school_id !== requestedSchoolId) {
+        return Response.json(
+          { error: 'You do not have access to that school.' },
+          { status: 403 }
+        );
+      }
+      await base44.asServiceRole.entities.User.update(target.id, {
+        ...(patch || {}),
+        my_class_ids: [],
+      }).catch(() => ({}));
+      return Response.json({ authenticated: true, context });
+    }
+
     const { context, patch } = await resolveAuthorizationContext(base44, target, {
       force: body?.force === true,
     });
