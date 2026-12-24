@@ -1,6 +1,7 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { hasSchoolPermission } from '../../shared/schoolAdminAccess.ts';
 import { toArray, fetchAllRows, filterValidFeeRecords } from '../../shared/feeHelpers.ts';
 import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
@@ -337,13 +338,12 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const isPlatformAdmin = user.role === 'admin';
-    const appRole = user.app_role || user.data?.app_role;
-    const isSchoolAdmin =
-      appRole === 'admin' && (user.school_id === schoolId || user.data?.school_id === schoolId);
+    const canViewExecutiveBrief =
+      isPlatformAdmin || (await hasSchoolPermission(base44, user, schoolId, 'can_view_finance'));
 
-    if (!isPlatformAdmin && !isSchoolAdmin) {
+    if (!canViewExecutiveBrief) {
       return Response.json(
-        { error: 'Only school administrators can view the Executive Brief.' },
+        { error: 'You do not have permission to view the Executive Brief. Ask your school owner to enable View Finance.' },
         { status: 403 }
       );
     }
