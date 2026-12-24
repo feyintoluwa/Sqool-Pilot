@@ -1,5 +1,6 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { hasSchoolPermission } from '../../shared/schoolAdminAccess.ts';
 
 const ALLOWED_DURATION_HOURS = new Set([24, 168, 720]); // 24h, 7d, 30d
 
@@ -24,29 +25,8 @@ async function verifySchoolAdmin(svc: any, schoolId: string, user: any): Promise
   const school = rows[0] || null;
   if (!school) return { ok: false, school: null };
 
-  if (user.role === 'admin') return { ok: true, school };
-  if (school.created_by_id && school.created_by_id === user.id) return { ok: true, school };
-
-  const userEmail = String(user.email || '').trim().toLowerCase();
-  if (school.owner_email && String(school.owner_email).trim().toLowerCase() === userEmail) {
-    return { ok: true, school };
-  }
-
-  const userAppRole = user.app_role || user.data?.app_role;
-  const userSchoolId = user.school_id || user.data?.school_id;
-  if (userAppRole === 'admin' && userSchoolId === school.id) {
-    return { ok: true, school };
-  }
-
-  const adminRecords = toArray(
-    await svc.entities.SchoolAdmin.filter({ school_id: school.id, status: 'active' }).catch(() => [])
-  );
-  const isListedAdmin = adminRecords.some(
-    (r: any) =>
-      r.user_id === user.id ||
-      (userEmail && String(r.email || '').trim().toLowerCase() === userEmail)
-  );
-  return { ok: isListedAdmin, school };
+  const ok = await hasSchoolPermission(svc, user, schoolId, 'can_manage_teachers');
+  return { ok, school };
 }
 
 export default async function (req: Request): Promise<Response> {
