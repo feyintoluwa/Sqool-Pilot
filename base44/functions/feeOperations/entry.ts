@@ -1,5 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
-import { canManageFees } from '../../shared/schoolAdminAccess.ts';
+import { canManageFees, isSchoolOwner } from '../../shared/schoolAdminAccess.ts';
 import { sendPushToRecipients } from '../../shared/webPush.ts';
 import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 import {
@@ -34,6 +34,59 @@ export default async function (req: Request): Promise<Response> {
     }
 
     const svc = base44.asServiceRole;
+
+    // ── 0. Update School Bank Details (Owner Only) ──────────────────────────
+    if (action === 'update_bank_details') {
+      const ownerOk = user.role === 'admin' || (await isSchoolOwner(base44, user, schoolId));
+      if (!ownerOk) {
+        return Response.json(
+          { error: 'Only the school owner can update school bank details.', code: 'owner_only' },
+          { status: 403 }
+        );
+      }
+
+      const bankName = String(body.bank_name || '').trim().slice(0, 120);
+      const bankAccountNumber = String(body.bank_account_number || '').trim().slice(0, 40);
+      const bankAccountName = String(body.bank_account_name || '').trim().slice(0, 160);
+      const bankPaymentNote = String(body.bank_payment_note || '').trim().slice(0, 300);
+
+      if (!bankName || !bankAccountNumber) {
+        return Response.json(
+          { error: 'Bank name and account number are required.' },
+          { status: 400 }
+        );
+      }
+
+      const cleaned = {
+        bank_name: bankName,
+        bank_account_number: bankAccountNumber,
+        bank_account_name: bankAccountName,
+        bank_payment_note: bankPaymentNote,
+      };
+
+      const schools = toArray(await svc.entities.School.filter({ id: schoolId }).catch(() => []));
+      const school = schools[0];
+      if (!school) return Response.json({ error: 'School not found' }, { status: 404 });
+
+      await svc.entities.School.update(schoolId, cleaned);
+
+      await svc.entities.AuditLog.create({
+        school_id: schoolId,
+        actor_id: user.id || '',
+        actor_name: user.full_name || user.email || 'Owner',
+        actor_email: user.email || '',
+        action: 'UPDATE_BANK_DETAILS',
+        target_type: 'School',
+        target_id: schoolId,
+        target_name: school.name || 'School',
+        details: JSON.stringify({
+          bank_name: cleaned.bank_name,
+          bank_account_number: cleaned.bank_account_number,
+        }),
+      }).catch(() => {});
+
+      return Response.json({ success: true, bank: cleaned });
+    }
 
     // ── 1. Send Fee Reminders (Single or Bulk) ──────────────────────────────
     if (action === 'send_reminders') {
