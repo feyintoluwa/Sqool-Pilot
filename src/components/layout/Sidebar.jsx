@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { useQueryClient } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import Icon from "@/components/ui/icon";
 import { base44 } from "@/api/base44Client";
@@ -231,7 +232,10 @@ const pathToNotifType = {
 
 export default function Sidebar({ role, isOpen, onToggle }) {
   const location = useLocation();
-  const { context } = useAuthorization();
+  const navigate = useNavigate();
+  const qc = useQueryClient();
+  const { context, refresh: refreshAuthz } = useAuthorization();
+  const [switchingSchool, setSwitchingSchool] = useState(false);
   const parentSelection = useParentSelection();
   const [adminDutiesOpen, setAdminDutiesOpen] = useState(
     () => location.pathname === "/admin" || location.pathname.startsWith("/admin/")
@@ -248,6 +252,39 @@ export default function Sidebar({ role, isOpen, onToggle }) {
       : role === "parent" && parentSelection.schoolName
         ? parentSelection.schoolName
         : context?.school_name || "School";
+
+  const availableSchools = Array.isArray(context?.available_schools)
+    ? context.available_schools
+    : [];
+  const showSchoolSwitcher =
+    role !== "parent" && role !== "platform" && availableSchools.length > 1;
+  const showParentViewLink =
+    role !== "parent" && role !== "platform" && Boolean(context?.has_linked_children);
+  const showBackToStaffPortal =
+    role === "parent" &&
+    context?.shell !== "parent" &&
+    context?.shell !== "platform" &&
+    Boolean(context?.home_route);
+
+  const handleSwitchSchool = async (nextSchoolId) => {
+    if (!nextSchoolId || nextSchoolId === context?.school_id || switchingSchool) return;
+    setSwitchingSchool(true);
+    try {
+      const res = await base44.functions.invoke("resolveAuthorization", {
+        action: "switch_school",
+        school_id: nextSchoolId,
+      });
+      const nextContext = res?.data?.context || res?.context || null;
+      await qc.invalidateQueries();
+      await refreshAuthz().catch(() => {});
+      if (window.innerWidth < 1024) onToggle();
+      navigate(nextContext?.home_route || "/admin", { replace: true });
+    } catch {
+      // keep current school on failure
+    } finally {
+      setSwitchingSchool(false);
+    }
+  };
 
   const hasAdminDuties =
     role === "teacher" &&
@@ -360,6 +397,66 @@ export default function Sidebar({ role, isOpen, onToggle }) {
             <Icon name="close" style={{ fontSize: "18px" }} />
           </button>
         </div>
+
+        {/* Multi-School Switcher (proprietors & visiting teachers) */}
+        {showSchoolSwitcher && (
+          <div className="px-4 py-2.5 border-b border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#191B23] shrink-0">
+            <label
+              htmlFor="sidebar-school-switcher"
+              className="block text-[10px] leading-[12px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] mb-1"
+            >
+              Active School
+            </label>
+            <select
+              id="sidebar-school-switcher"
+              disabled={switchingSchool}
+              value={context?.school_id || ""}
+              onChange={(e) => handleSwitchSchool(e.target.value)}
+              className="w-full h-9 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#11131B] px-2.5 text-[12px] font-semibold text-[#191B23] dark:text-[#E1E2ED] rounded-none disabled:opacity-60"
+            >
+              {availableSchools.map((sch) => (
+                <option key={sch.school_id} value={sch.school_id}>
+                  {sch.school_name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Staff <-> Parent View Switch for teachers/admins who are also parents */}
+        {showParentViewLink && (
+          <div className="px-4 py-2 border-b border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] shrink-0">
+            <Link
+              to="/parent"
+              onClick={() => {
+                if (window.innerWidth < 1024) onToggle();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[#0A52D4]/40 bg-white dark:bg-[#11131B] text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#0A52D4] hover:text-white transition-colors rounded-none"
+            >
+              <span className="flex items-center gap-2 min-w-0 truncate">
+                <Icon name="family_restroom" style={{ fontSize: "16px" }} className="shrink-0" />
+                <span className="truncate">My Children (Parent View)</span>
+              </span>
+              <Icon name="arrow_forward" style={{ fontSize: "14px" }} className="shrink-0" />
+            </Link>
+          </div>
+        )}
+        {showBackToStaffPortal && (
+          <div className="px-4 py-2 border-b border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] shrink-0">
+            <Link
+              to={context.home_route}
+              onClick={() => {
+                if (window.innerWidth < 1024) onToggle();
+              }}
+              className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 border border-[#0A52D4]/40 bg-white dark:bg-[#11131B] text-[11px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#0A52D4] hover:text-white transition-colors rounded-none"
+            >
+              <span className="flex items-center gap-2 min-w-0 truncate">
+                <Icon name="arrow_back" style={{ fontSize: "14px" }} className="shrink-0" />
+                <span className="truncate">Back to School Portal</span>
+              </span>
+            </Link>
+          </div>
+        )}
 
         {/* Navigation Groups */}
         <nav aria-label="Portal sections" className="flex-1 py-3 overflow-y-auto scrollbar-thin flex flex-col gap-4">
