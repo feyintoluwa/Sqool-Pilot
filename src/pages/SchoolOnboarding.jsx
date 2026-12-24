@@ -20,12 +20,15 @@ import SchoolModeStep from "@/components/onboarding/SchoolModeStep";
 import CompleteStep from "@/components/onboarding/CompleteStep";
 import ResumeSetupNotice from "@/components/onboarding/ResumeSetupNotice";
 import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors";
-import { upperName } from "@/lib/nameCase";
-import { generateReferralCode, attributeReferral, getStoredReferralCode } from "@/lib/referral";
+import { attributeReferral, getStoredReferralCode } from "@/lib/referral";
 import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
 import { captureSelectedPlanFromUrl, readSelectedPlan } from "@/lib/planSelection";
 
+import { upperName } from "@/lib/nameCase";
 export default function SchoolOnboarding() {
+  const isAdditionalSchool =
+    typeof window !== "undefined" &&
+    new URLSearchParams(window.location.search).get("new") === "1";
   const navigate = useNavigate();
   const { isAuthenticated, user: authUser, checkUserAuth } = useAuth();
   const { refresh: refreshAuthorization } = useAuthorization();
@@ -70,6 +73,13 @@ export default function SchoolOnboarding() {
       const parts = fullName.split(/\s+/);
       setAdmin((a) => ({ ...a, first_name: parts[0] || "", surname: parts.slice(1).join(" ") || "", email: authUser?.email || "" }));
       setIsAuthed(true);
+
+      // Existing proprietors opening /school-register?new=1 start a fresh school cleanly
+      if (isAdditionalSchool) {
+        setStep(1);
+        setLoading(false);
+        return;
+      }
 
       // Look for an existing school — try admin_user_id first (most reliable),
       // then school_id, then admin_email as fallback
@@ -170,61 +180,26 @@ export default function SchoolOnboarding() {
   }, [navigate, isAuthenticated, authUser]);
 
   const createSchoolAndAdmin = async () => {
-    const user = await base44.auth.me();
-
-    // Idempotency: if a school already exists for this user, reuse it instead
-    // of creating a duplicate (happens when createSchoolAndAdmin is retried
-    // after a partial failure or when resuming an interrupted onboarding)
-    const existingResult = await base44.entities.School.filter({ admin_user_id: user.id });
-    const existingSchool = existingResult?.items?.[0] || existingResult?.[0];
-
-    let newSchool;
-    if (existingSchool) {
-      newSchool = existingSchool;
-    } else {
-      let referralCode = generateReferralCode();
-      let codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
-      while (codeCheck.length > 0) {
-        referralCode = generateReferralCode();
-        codeCheck = await base44.entities.School.filter({ referral_code: referralCode });
-      }
-      newSchool = await base44.entities.School.create({
-        name: upperName(school.name), username, school_type: school.school_type, state: school.state, city: school.city,
-        admin_email: user.email, admin_user_id: user.id, admin_phone: admin.phone, referral_code: referralCode,
-      });
+    const res = await base44.functions.invoke("registerSchool", {
+      name: school.name,
+      username,
+      school_type: school.school_type,
+      state: school.state,
+      city: school.city,
+      admin_name: upperName(`${admin.first_name} ${admin.surname}`.trim()),
+      admin_phone: admin.phone,
+      allow_additional: isAdditionalSchool,
+    });
+    const data = res?.data ?? res;
+    if (data?.error || !data?.school?.id) {
+      throw new Error(data?.error || "Could not create your school.");
     }
+    const newSchool = data.school;
 
-    await base44.functions.invoke("claimAppRole", { role: "admin" });
     await checkUserAuth();
 
-    // Attribute referral AFTER app_role is set so RLS allows the Referral.create
+    // Attribute referral AFTER school + owner role exist on the server
     await attributeReferral(base44, newSchool.id, school.referral_code);
-
-    // Ensure SchoolAdmin record exists (skip if already created)
-    const adminRecords = await base44.entities.SchoolAdmin.filter({ school_id: newSchool.id, user_id: user.id });
-    const adminList = adminRecords?.items || adminRecords;
-    if (adminList.length === 0) {
-      await base44.entities.SchoolAdmin.create({
-        school_id: newSchool.id, user_id: user.id, full_name: upperName(`${admin.first_name} ${admin.surname}`.trim() || user.full_name || user.email),
-        email: user.email, created_by: user.id, is_owner: true, status: "active",
-        can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
-        can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
-        can_delete_records: true, can_manage_admins: true,
-      });
-    }
-
-    // Ensure Subscription exists (7-day free trial, skip if already created)
-    const subRecords = await base44.entities.Subscription.filter({ school_id: newSchool.id });
-    const subList = subRecords?.items || subRecords;
-    if (subList.length === 0) {
-      const now = new Date();
-      const today = now.toISOString().split("T")[0];
-      const trialExpiry = new Date(now.getTime() + 7 * 86400000).toISOString().split("T")[0];
-      await base44.entities.Subscription.create({
-        school_id: newSchool.id, current_plan: "basic", subscription_status: "trial",
-        start_date: today, expiry_date: trialExpiry, billing_mode: "monthly",
-      });
-    }
 
     const chosenPlan = readSelectedPlan();
     if (chosenPlan?.plan) {
@@ -240,7 +215,15 @@ export default function SchoolOnboarding() {
   };
 
   const handleSchoolDetailsNext = () => {
-    if (!username) setUsername(school.name.toLowerCase().replace(/[^a-z0-9]/g, ""));
+    if (!username) {
+      const slug = school.name
+        .toLowerCase()
+        .replace(/[^a-z0-9\s-]/g, "")
+        .trim()
+        .replace(/[\s-]+/g, "-")
+        .slice(0, 30);
+      setUsername(slug);
+    }
     setStep(2);
   };
 
