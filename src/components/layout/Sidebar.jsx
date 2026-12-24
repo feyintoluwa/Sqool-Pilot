@@ -8,6 +8,7 @@ import { useTheme } from "@/lib/ThemeContext";
 import DeleteAccountDialog from "@/components/shared/DeleteAccountDialog";
 import { usePendingPhotoApprovals } from "@/hooks/usePendingPhotoApprovals";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
+import { useParentSelection } from "@/lib/parentActiveChild";
 import { hasPermission, isSchoolAdministrator, SCHOOL_ROLE_LABELS } from "@/lib/authorization/model";
 import SchoolLogoMark from "@/components/shared/SchoolLogoMark";
 
@@ -231,13 +232,22 @@ const pathToNotifType = {
 export default function Sidebar({ role, isOpen, onToggle }) {
   const location = useLocation();
   const { context } = useAuthorization();
+  const parentSelection = useParentSelection();
   const [adminDutiesOpen, setAdminDutiesOpen] = useState(
     () => location.pathname === "/admin" || location.pathname.startsWith("/admin/")
   );
   const displayName = context?.display_name || "";
   const userEmail = context?.email || "";
+  const effectiveSchoolId =
+    role === "parent" && parentSelection.schoolId
+      ? parentSelection.schoolId
+      : context?.school_id;
   const schoolName =
-    context?.account_type === "platform_admin" ? "Sqool Pilot" : context?.school_name || "School";
+    context?.account_type === "platform_admin"
+      ? "Sqool Pilot"
+      : role === "parent" && parentSelection.schoolName
+        ? parentSelection.schoolName
+        : context?.school_name || "School";
 
   const hasAdminDuties =
     role === "teacher" &&
@@ -324,7 +334,7 @@ export default function Sidebar({ role, isOpen, onToggle }) {
         >
           <div className="flex items-center gap-3 min-w-0">
             <SchoolLogoMark
-              schoolId={context?.account_type === "platform_admin" ? null : context?.school_id}
+              schoolId={context?.account_type === "platform_admin" ? null : effectiveSchoolId}
               schoolName={schoolName}
               sizeClass="w-9 h-9"
               fallbackClassName="bg-[#0A52D4] text-white"
