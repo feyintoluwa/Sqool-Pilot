@@ -82,8 +82,14 @@ export default function DashboardLayout() {
 
   // Shell, identity and permissions all come from the resolved context only.
   // Promoted teachers stay inside the Teacher shell with an "Admin Duties" menu.
-  const role =
-    context?.shell === "school"
+  // Staff who also have linked children switch to the Parent nav while on /parent/*.
+  const isStaffViewingParent =
+    Boolean(context?.has_linked_children) &&
+    context?.shell !== "parent" &&
+    (location.pathname === "/parent" || location.pathname.startsWith("/parent/"));
+  const role = isStaffViewingParent
+    ? "parent"
+    : context?.shell === "school"
       ? "admin"
       : context?.shell === "teacher"
         ? "teacher"
