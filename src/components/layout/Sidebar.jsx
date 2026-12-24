@@ -27,7 +27,7 @@ const roleNavSections = {
       section: "School",
       items: [
         { label: "Dashboard", icon: "dashboard", path: "/admin" },
-        { label: "Executive Brief", icon: "summarize", path: "/admin/executive-brief", schoolAdminOnly: true },
+        { label: "Executive Brief", icon: "summarize", path: "/admin/executive-brief", perm: "can_view_finance" },
         { label: "Students", icon: "school", path: "/admin/students", perm: "can_manage_students" },
         { label: "Admissions", icon: "how_to_reg", path: "/admin/admissions", perm: "can_manage_students" },
         { label: "ID Cards & QR", icon: "badge", path: "/admin/id-cards", perm: "can_manage_students" },
@@ -78,17 +78,17 @@ const roleNavSections = {
       section: "Billing & AI",
       items: [
         { label: "Subscription", icon: "credit_card", path: "/admin/subscription", ownerOnly: true },
-        { label: "AI Usage & Credits", icon: "auto_awesome", path: "/admin/ai-usage" },
-        { label: "Refer a School", icon: "person_add", path: "/admin/refer" },
+        { label: "AI Usage & Credits", icon: "auto_awesome", path: "/admin/ai-usage", perm: "can_manage_teachers" },
+        { label: "Refer a School", icon: "person_add", path: "/admin/refer", ownerOnly: true },
       ],
     },
     {
       section: "System",
       items: [
-        { label: "Admin Management", icon: "admin_panel_settings", path: "/admin/admin-management", perm: "can_manage_admins" },
-        { label: "School Archive", icon: "inventory_2", path: "/admin/archive", schoolAdminOnly: true },
+        { label: "Admin Management", icon: "admin_panel_settings", path: "/admin/admin-management", ownerOnly: true },
+        { label: "School Archive", icon: "inventory_2", path: "/admin/archive", perm: "can_delete_records" },
         { label: "Recycle Bin", icon: "delete_sweep", path: "/admin/recycle-bin", perm: "can_delete_records" },
-        { label: "Settings", icon: "settings", path: "/admin/settings" },
+        { label: "Settings", icon: "settings", path: "/admin/settings", ownerOnly: true },
         { label: "Help & Support", icon: "support_agent", path: "/admin/support" },
       ],
     },
