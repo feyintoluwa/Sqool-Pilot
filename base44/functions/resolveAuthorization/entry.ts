@@ -2,8 +2,8 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { resolveAuthorizationContext } from '../../shared/authorization.ts';
 
 // Returns the signed-in account's authorization context (including sub-admin
-// campus level scoping and Teacher-shell Admin Duties): the single source of
-// truth every shell, route guard and permission check reads.
+// campus level scoping, Teacher-shell Admin Duties, and departed-staff guards):
+// the single source of truth every shell, route guard and permission check reads.
 export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
