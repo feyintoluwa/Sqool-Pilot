@@ -20,11 +20,11 @@ export default function ConfirmDeleteDialog({
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle className="flex items-center gap-2">
-            <span className="flex items-center justify-center h-8 w-8 rounded-full bg-destructive/10 text-destructive shrink-0">
+          <AlertDialogTitle className="flex items-center gap-3">
+            <span className="flex items-center justify-center h-9 w-9 rounded-none border border-[#BA1A1A]/30 bg-[#FFDAD6] dark:bg-[#93000A] text-[#93000A] dark:text-[#FFDAD6] shrink-0">
               <AlertTriangle className="h-4 w-4" />
             </span>
-            {title}
+            <span>{title}</span>
           </AlertDialogTitle>
           <AlertDialogDescription>
             {description}
@@ -35,7 +35,7 @@ export default function ConfirmDeleteDialog({
           <AlertDialogAction
             onClick={onConfirm}
             disabled={loading}
-            className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            className="bg-[#BA1A1A] text-white hover:bg-[#93000A] border border-[#BA1A1A]"
           >
             {loading && <Loader2 className="h-4 w-4 animate-spin" />}
             {loading ? "Deleting..." : confirmLabel}
