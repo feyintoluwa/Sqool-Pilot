@@ -34,11 +34,11 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
 
   if (sent) {
     return (
-      <Card className="border shadow-sm">
+      <Card>
         <CardContent className="flex flex-col items-center gap-3 py-10 text-center">
-          <CheckCircle2 className="h-10 w-10 text-green-500" />
-          <p className="font-semibold text-lg">Message sent</p>
-          <p className="text-sm text-muted-foreground max-w-xs">
+          <CheckCircle2 className="h-10 w-10 text-[#15803D]" />
+          <p className="font-['Red_Hat_Text',sans-serif] font-bold text-lg text-[#191B23] dark:text-[#E1E2ED]">Message sent</p>
+          <p className="text-sm text-[#434654] dark:text-[#C3C6D7] max-w-xs">
             Your message has been delivered to the school admin. They will get back to you soon.
           </p>
           <Button variant="outline" className="mt-2" onClick={() => { setSent(false); setForm({ type: "feedback", subject: "", message: "" }); }}>
@@ -50,20 +50,20 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
   }
 
   return (
-    <Card className="border shadow-sm">
+    <Card>
       <CardHeader className="pb-3">
         <CardTitle className="flex items-center gap-2 text-base">
-          <MessageSquarePlus className="h-4 w-4 text-primary" />
+          <MessageSquarePlus className="h-4 w-4 text-[#0A52D4] dark:text-[#B4C5FF]" />
           Message the school
         </CardTitle>
-        <p className="text-xs text-muted-foreground">
+        <p className="text-xs text-[#434654] dark:text-[#C3C6D7]">
           Send a question or feedback directly to the school admin.
         </p>
       </CardHeader>
       <CardContent className="space-y-4">
         {studentNames.length > 0 && (
           <div>
-            <Label className="text-xs text-muted-foreground mb-1.5 block">Regarding</Label>
+            <Label className="mb-1.5 block">Regarding</Label>
             <div className="flex flex-wrap gap-1.5">
               {studentNames.map((name) => (
                 <Badge key={name} variant="secondary" className="text-xs">{name}</Badge>
@@ -88,7 +88,7 @@ export default function FeedbackForm({ schoolId, parentEmail, parentName, studen
             </Select>
           </div>
           <div>
-            <Label>Subject <span className="text-muted-foreground font-normal">(optional)</span></Label>
+            <Label>Subject <span className="text-[#737686] font-normal normal-case tracking-normal">(optional)</span></Label>
             <Input
               className="mt-1.5"
               placeholder="e.g. Exam schedule"
