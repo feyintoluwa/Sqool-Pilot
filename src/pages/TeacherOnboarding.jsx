@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import AppLoader from "@/components/shared/AppLoader";
 import OnboardingShell from "@/components/onboarding/OnboardingShell";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,7 @@ const LINK_STATUS_META = {
 export default function TeacherOnboarding() {
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const { refresh: refreshAuthz } = useAuthorization();
   const [step, setStep] = useState(0);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -165,6 +167,7 @@ export default function TeacherOnboarding() {
         return;
       }
       await base44.functions.invoke("claimAppRole", { role: "teacher" });
+      await refreshAuthz().catch(() => {});
       setLinkedSchool(data.school_name);
       setStep(6);
     } catch (err) {
