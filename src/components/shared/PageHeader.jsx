@@ -16,12 +16,12 @@ export default function PageHeader({ title, description, actions }) {
   const showBack = !ROOT_PATHS.includes(location.pathname);
 
   return (
-    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 mb-6 border-b border-[#C3C6D7] dark:border-[#434654]">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 mb-6 bg-white dark:bg-[#1D1F27] border border-[#C3C6D7] dark:border-[#434654] border-t-[3px] border-t-[#0A52D4]">
       <div className="min-w-0 flex items-start gap-2.5">
         {showBack && (
           <button
             onClick={goBack}
-            className="lg:hidden mt-0.5 h-8 w-8 shrink-0 rounded-none border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] hover:border-[#0A52D4] hover:text-[#0A52D4] transition-colors duration-100 ease-out"
+            className="lg:hidden mt-0.5 h-8 w-8 shrink-0 rounded-none border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] hover:border-[#0A52D4] hover:text-[#0A52D4] transition-colors duration-100 ease-out"
             aria-label="Go back"
           >
             <ChevronLeft className="h-4 w-4" />
