@@ -293,14 +293,14 @@ export default function TeacherAttendance() {
             </div>
           )}
 
-          <Card className="border shadow-sm overflow-hidden">
+          <Card className="overflow-hidden">
             <div className="divide-y divide-border">
               {classStudents.map((s) => {
                 const currentStatus = attendanceMap[s.id] || "present";
                 return (
                   <div key={s.id} className={`flex items-center justify-between px-4 sm:px-5 py-3 gap-3 ${!isWindowOpen ? "opacity-70" : ""}`}>
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary shrink-0">
+                      <div className="h-8 w-8 sm:h-9 sm:w-9 rounded-none border border-[#0A52D4]/20 bg-[#DBE1FF] dark:bg-[#334477] flex items-center justify-center text-sm font-bold text-[#0A52D4] dark:text-[#DBE1FF] shrink-0">
                         {s.full_name?.charAt(0)}
                       </div>
                       <span className="font-medium text-sm truncate">{s.full_name}</span>
@@ -371,7 +371,7 @@ export default function TeacherAttendance() {
           </Card>
         </>
       ) : (
-        <Card className="border shadow-sm p-12 text-center text-muted-foreground">
+        <Card className="p-12 text-center text-muted-foreground">
           {selectedClass ? "No active students in this class" : "Select a class to mark attendance"}
         </Card>
       )}
