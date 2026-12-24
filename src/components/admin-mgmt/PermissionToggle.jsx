@@ -9,7 +9,6 @@ const PERMISSIONS = [
   { key: "can_manage_reports", label: "Manage Reports", desc: "Publish and manage report cards" },
   { key: "can_view_finance", label: "View Finance", desc: "See fee collection and revenue" },
   { key: "can_delete_records", label: "Delete Records", desc: "Permanently delete data" },
-  { key: "can_manage_admins", label: "Manage Admins", desc: "Add and set up sub-admins" },
 ];
 
 export { PERMISSIONS };
