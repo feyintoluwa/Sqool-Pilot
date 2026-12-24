@@ -5,6 +5,7 @@ import { base44 } from "@/api/base44Client";
 import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { getActiveTermValue } from "@/lib/academicTerm";
 import { useAuth } from "@/lib/AuthContext";
+import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
 import Icon from "@/components/ui/icon";
 import PageSkeleton from "@/components/shared/PageSkeleton";
@@ -70,6 +71,8 @@ export default function FeeStructure() {
   const outletCtx = useOutletContext() || {};
   const { school, isMultiLevel, loading: schoolLoading } = useSchoolContext();
   const { user } = useAuth();
+  const { context } = useAuthorization();
+  const isOwner = context?.role === "owner" || context?.account_type === "platform_admin";
   const schoolId = school?.id;
   const qc = useQueryClient();
 
@@ -133,8 +136,14 @@ export default function FeeStructure() {
         bank_account_name: payload.bank_account_name.trim(),
         bank_payment_note: payload.bank_payment_note.trim(),
       };
-      await base44.entities.School.update(schoolId, cleaned);
-      return cleaned;
+      const res = await base44.functions.invoke("feeOperations", {
+        action: "update_bank_details",
+        school_id: schoolId,
+        ...cleaned,
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      return data?.bank || cleaned;
     },
     onSuccess: (cleaned) => {
       setSavedBank(cleaned);
@@ -1056,17 +1065,23 @@ export default function FeeStructure() {
                 </p>
               )}
             </div>
-            <button
-              type="button"
-              onClick={() => setShowBankForm((v) => !v)}
-              className="px-3 py-1.5 border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#0A52D4] hover:text-white transition-colors rounded-none shrink-0"
-            >
-              {showBankForm
-                ? "Close"
-                : effectiveBank
-                  ? "Change Bank Details"
-                  : "Add Bank Details"}
-            </button>
+            {isOwner ? (
+              <button
+                type="button"
+                onClick={() => setShowBankForm((v) => !v)}
+                className="px-3 py-1.5 border border-[#0A52D4] bg-[#F3F3FE] dark:bg-[#191B23] text-[12px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:bg-[#0A52D4] hover:text-white transition-colors rounded-none shrink-0"
+              >
+                {showBankForm
+                  ? "Close"
+                  : effectiveBank
+                    ? "Change Bank Details"
+                    : "Add Bank Details"}
+              </button>
+            ) : (
+              <span className="border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.4px] text-[#434654] dark:text-[#C3C6D7] rounded-none shrink-0">
+                Owner Only
+              </span>
+            )}
           </div>
 
           {/* Saved Bank Details Display Card */}
@@ -1118,7 +1133,7 @@ export default function FeeStructure() {
             </div>
           )}
 
-          {showBankForm && (
+          {isOwner && showBankForm && (
             <form
               onSubmit={(e) => {
                 e.preventDefault();
