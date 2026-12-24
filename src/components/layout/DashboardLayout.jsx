@@ -29,6 +29,32 @@ function getSchoolInitials(name) {
   return `${words[0][0]}${words[1][0]}`.toUpperCase();
 }
 
+const STANDARD_ADMIN_PATHS = new Set([
+  "/admin/admin-management",
+  "/admin/notices",
+  "/admin/invite-codes",
+]);
+
+const FULLBLEED_TEACHER_PATHS = new Set([
+  "/teacher",
+  "/teacher/my-attendance",
+  "/teacher/ai-assistant",
+  "/teacher/cbt",
+  "/teacher/pickup",
+  "/teacher/support",
+]);
+
+const FULLBLEED_PARENT_PATHS = new Set([
+  "/parent",
+  "/parent/attendance",
+  "/parent/grades",
+  "/parent/cbt",
+  "/parent/fees",
+  "/parent/notices",
+  "/parent/pickup",
+  "/parent/support",
+]);
+
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const mainRef = useRef(null);
@@ -83,57 +109,12 @@ export default function DashboardLayout() {
   const showLockedWall = !isPlatform && subLocked && !isBillingOrSupportRoute;
   const showSubBanner =
     role === "admin" && !isPlatform && !showLockedWall && location.pathname !== "/admin/subscription";
-  const isAdminDashboard =
-    (role === "admin" &&
-      (location.pathname === "/admin" ||
-        location.pathname === "/admin/executive-brief" ||
-        location.pathname === "/admin/students" ||
-        location.pathname.startsWith("/admin/students/") ||
-        location.pathname === "/admin/admissions" ||
-        location.pathname === "/admin/id-cards" ||
-        location.pathname === "/admin/pickup" ||
-        location.pathname === "/admin/classes" ||
-        location.pathname === "/admin/parent-links" ||
-        location.pathname === "/admin/alerts" ||
-        location.pathname === "/admin/attendance" ||
-        location.pathname === "/admin/grades" ||
-        location.pathname === "/admin/cbt" ||
-        location.pathname === "/admin/teachers" ||
-        location.pathname === "/admin/hr" ||
-        location.pathname.startsWith("/admin/hr/") ||
-        location.pathname === "/admin/teacher-attendance" ||
-        location.pathname === "/admin/teacher-attendance-config" ||
-        location.pathname.startsWith("/admin/teachers/") ||
-        location.pathname === "/admin/subjects" ||
-        location.pathname === "/admin/departments" ||
-        location.pathname === "/admin/report-card-settings" ||
-        location.pathname === "/admin/settings" ||
-        location.pathname === "/admin/academic-years" ||
-        location.pathname === "/admin/calendar" ||
-        location.pathname === "/admin/fee-structure" ||
-        location.pathname === "/admin/fee-records" ||
-        location.pathname === "/admin/ai-usage" ||
-        location.pathname === "/admin/subscription" ||
-        location.pathname === "/admin/refer" ||
-        location.pathname === "/admin/recycle-bin" ||
-        location.pathname === "/admin/archive" ||
-        location.pathname === "/admin/support")) ||
-    (role === "teacher" &&
-      (location.pathname === "/teacher" ||
-        location.pathname === "/teacher/ai-assistant" ||
-        location.pathname === "/teacher/cbt" ||
-        location.pathname === "/teacher/pickup" ||
-        location.pathname === "/teacher/support" ||
-        location.pathname.startsWith("/admin/"))) ||
-    (role === "parent" &&
-      (location.pathname === "/parent" ||
-        location.pathname === "/parent/attendance" ||
-        location.pathname === "/parent/grades" ||
-        location.pathname === "/parent/cbt" ||
-        location.pathname === "/parent/fees" ||
-        location.pathname === "/parent/notices" ||
-        location.pathname === "/parent/pickup" ||
-        location.pathname === "/parent/support"));
+  const pathname = location.pathname;
+  const isFullBleedPage =
+    ((pathname === "/admin" || pathname.startsWith("/admin/")) &&
+      !STANDARD_ADMIN_PATHS.has(pathname)) ||
+    FULLBLEED_TEACHER_PATHS.has(pathname) ||
+    FULLBLEED_PARENT_PATHS.has(pathname);
 
   // Always paint the iOS status bar & Dynamic Island solid Sqool Pilot Royal Blue (#0A52D4)
   // across every authenticated dashboard so it blends seamlessly with the fixed mobile header.
@@ -180,9 +161,7 @@ export default function DashboardLayout() {
         <header
           aria-label="Application header"
           className={`lg:hidden fixed top-0 left-0 right-0 z-40 bg-[#0A52D4] text-white ${
-            isAdminDashboard || location.pathname === "/teacher/my-attendance"
-              ? ""
-              : "border-b border-[#003CA4]"
+            isFullBleedPage ? "" : "border-b border-[#003CA4]"
           }`}
           style={{
             backgroundColor: "#0A52D4",
@@ -262,9 +241,9 @@ export default function DashboardLayout() {
         <main
           ref={mainRef}
           data-mobile-fixed-shell="true"
-          data-standard-page={!isAdminDashboard ? "true" : undefined}
+          data-standard-page={!isFullBleedPage ? "true" : undefined}
           className={`flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain lg:pt-8 lg:pb-8 min-h-0 scrollbar-thin ${
-            isAdminDashboard
+            isFullBleedPage
               ? "px-0 lg:px-8 bg-[#F4F7FC] dark:bg-[#11131B]"
               : "px-4 sm:px-6 lg:px-8 bg-background"
           }`}
