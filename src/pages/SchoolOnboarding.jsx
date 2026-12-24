@@ -343,7 +343,7 @@ export default function SchoolOnboarding() {
   if (step === 2) return <UsernameStep school={school} username={username} onChange={setUsername} onNext={() => setStep(3)} onBack={() => setStep(1)} />;
   if (step === 3) return <AdminAccountStep data={admin} onChange={setAdmin} onNext={handleAdminNext} onBack={() => setStep(2)} isAuthed={isAuthed} loading={submitting} error={error} />;
   if (step === 4) return <SecureAccountStep passwords={passwords} onChange={setPasswords} onNext={handleSecureNext} onBack={() => setStep(3)} loading={submitting} error={error} emailTaken={emailTaken} />;
-  if (step === 5) return <OtpStep email={admin.email} onVerify={handleOtpVerify} onBack={() => setStep(4)} loading={submitting} error={error} />;
+  if (step === 5) return <OtpStep email={admin.email} onVerify={handleOtpVerify} onBack={() => setStep(4)} onChangeEmail={() => setStep(3)} loading={submitting} error={error} />;
 
   if (step === 6) return (
     <OnboardingShell title="Let's set up your school" subtitle="We'll get the basics ready so you can start using Sqool Pilot.">
