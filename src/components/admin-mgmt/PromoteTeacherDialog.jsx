@@ -33,19 +33,19 @@ export default function PromoteTeacherDialog({ open, onOpenChange, teacher, onSa
           <DialogTitle>Promote to Admin</DialogTitle>
         </DialogHeader>
         <div className="space-y-4 py-2">
-          <div className="flex items-center gap-3 p-3 rounded-xl bg-muted/30 border border-border">
-            <div className="h-10 w-10 rounded-full bg-primary/10 flex items-center justify-center text-sm font-semibold text-primary">
+          <div className="flex items-center gap-3 p-3 rounded-none bg-[#F3F3FE] dark:bg-[#191B23] border border-[#C3C6D7] dark:border-[#434654]">
+            <div className="h-10 w-10 rounded-none border border-[#0A52D4]/20 bg-[#DBE1FF] dark:bg-[#334477] flex items-center justify-center text-sm font-semibold text-[#0A52D4] dark:text-[#DBE1FF]">
               {teacher?.full_name?.charAt(0)}
             </div>
             <div>
-              <p className="font-medium text-sm">{teacher?.full_name}</p>
-              <p className="text-xs text-muted-foreground">{teacher?.email}</p>
+              <p className="font-semibold text-sm text-[#191B23] dark:text-[#E1E2ED]">{teacher?.full_name}</p>
+              <p className="text-xs text-[#434654] dark:text-[#C3C6D7]">{teacher?.email}</p>
             </div>
           </div>
           <div>
             <Label>Post / Title</Label>
             <Input
-              className="mt-1.5 h-10 rounded-xl"
+              className="mt-1.5 h-10 rounded-none"
               value={form.title}
               onChange={(e) => setForm((f) => ({ ...f, title: e.target.value }))}
               placeholder="e.g. Principal, Vice Principal"
@@ -57,7 +57,7 @@ export default function PromoteTeacherDialog({ open, onOpenChange, teacher, onSa
           </div>
           <div>
             <Label>Level Scope</Label>
-            <p className="text-xs text-muted-foreground mt-1 mb-1.5">Which campus can this admin manage?</p>
+            <p className="text-xs text-[#434654] dark:text-[#C3C6D7] mt-1 mb-1.5">Which campus can this admin manage?</p>
             <div className="flex gap-2">
               {[
                 { value: "all", label: "All" },
@@ -68,10 +68,10 @@ export default function PromoteTeacherDialog({ open, onOpenChange, teacher, onSa
                   key={value}
                   type="button"
                   onClick={() => setForm((f) => ({ ...f, level: value }))}
-                  className={`flex-1 px-3 py-2 rounded-xl text-sm font-medium border transition-colors ${
+                  className={`flex-1 px-3 py-2 rounded-none text-sm font-semibold border transition-colors duration-100 ease-out ${
                     form.level === value
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-input bg-background hover:bg-accent"
+                      ? "border-[#0A52D4] bg-[#0A52D4] text-white"
+                      : "border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] hover:border-[#0A52D4]"
                   }`}
                 >
                   {label}
@@ -80,7 +80,7 @@ export default function PromoteTeacherDialog({ open, onOpenChange, teacher, onSa
             </div>
           </div>
           <div>
-            <p className="text-sm font-medium mb-2">Permissions</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.6px] text-[#434654] dark:text-[#C3C6D7] mb-2">Permissions</p>
             <PermissionToggle
               permissions={form}
               onChange={(key, val) => setForm((f) => ({ ...f, [key]: val }))}
@@ -88,8 +88,8 @@ export default function PromoteTeacherDialog({ open, onOpenChange, teacher, onSa
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={() => onOpenChange(false)} className="rounded-xl">Cancel</Button>
-          <Button onClick={handleSubmit} disabled={saving || !form.title.trim()} className="rounded-xl">
+          <Button variant="outline" onClick={() => onOpenChange(false)} className="rounded-none">Cancel</Button>
+          <Button onClick={handleSubmit} disabled={saving || !form.title.trim()} className="rounded-none">
             {saving ? "Promoting..." : "Promote to Admin"}
           </Button>
         </DialogFooter>
