@@ -463,7 +463,8 @@ function LiveIdCardPreview({ person, school, sessionName, surnameFirst }) {
 
 export default function AdminIdCards() {
   useStatusBarTint("#0A52D4");
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { subscription, canUse, loading: subLoading, userRole } = useSubscription(school?.id);
   const [upgradeFeature, setUpgradeFeature] = useState(null);
   const schoolId = school?.id;
@@ -476,23 +477,40 @@ export default function AdminIdCards() {
   const [previewPerson, setPreviewPerson] = useState(null);
   const [generating, setGenerating] = useState(false);
 
-  const { data: students = [], isLoading: loadingStudents } = useQuery({
+  const { data: rawStudents = [], isLoading: loadingStudents } = useQuery({
     queryKey: ["students", schoolId],
     enabled: !!schoolId,
     queryFn: () => fetchAllEntities(base44.entities.Student, { school_id: schoolId }),
   });
 
-  const { data: teachers = [], isLoading: loadingTeachers } = useQuery({
+  const { data: rawTeachers = [], isLoading: loadingTeachers } = useQuery({
     queryKey: ["teachers", schoolId],
     enabled: !!schoolId,
     queryFn: () => fetchAllEntities(base44.entities.Teacher, { school_id: schoolId }),
   });
 
-  const { data: classes = [] } = useQuery({
+  const { data: rawClasses = [] } = useQuery({
     queryKey: ["classes", schoolId],
     enabled: !!schoolId,
     queryFn: () => fetchAllEntities(base44.entities.Class, { school_id: schoolId }),
   });
+
+  const classes = useMemo(
+    () => (isScopedAdmin ? rawClasses.filter((c) => c.level === adminLevel) : rawClasses),
+    [rawClasses, isScopedAdmin, adminLevel]
+  );
+  const allowedClassIds = useMemo(() => new Set(classes.map((c) => c.id)), [classes]);
+  const students = useMemo(
+    () => (isScopedAdmin ? rawStudents.filter((s) => allowedClassIds.has(s.class_id)) : rawStudents),
+    [rawStudents, isScopedAdmin, allowedClassIds]
+  );
+  const teachers = useMemo(
+    () =>
+      isScopedAdmin
+        ? rawTeachers.filter((t) => !t.level || t.level === "both" || t.level === adminLevel)
+        : rawTeachers,
+    [rawTeachers, isScopedAdmin, adminLevel]
+  );
 
   const { data: academicYears = [] } = useQuery({
     queryKey: ["academic_years", schoolId],
