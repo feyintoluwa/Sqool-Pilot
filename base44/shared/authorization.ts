@@ -136,7 +136,20 @@ function displayNameOf(user) {
 function buildContext(user, fields) {
   const account_type = fields.account_type || null;
   const role = fields.role || null;
-  const shell = account_type === 'platform_admin' ? 'platform' : shellForRole(role);
+  // Promoted staff (non-owner sub-admins who also hold an active Teacher record)
+  // stay inside the Teacher shell with an "Admin Duties" menu instead of being
+  // forced into the full School Owner shell.
+  const isPromotedTeacher =
+    account_type !== 'platform_admin' &&
+    role !== 'owner' &&
+    Boolean(fields.teacher_id) &&
+    ADMIN_SCHOOL_ROLES.includes(role);
+  const shell =
+    account_type === 'platform_admin'
+      ? 'platform'
+      : isPromotedTeacher
+        ? 'teacher'
+        : shellForRole(role);
   const context = {
     user_id: user.id,
     email: user.email || '',
@@ -246,7 +259,7 @@ async function deriveSchoolContext(base44, user) {
     if (!school) return;
     const ownerStamp = school.created_by_id;
     const trusted = ownerStamp
-      ? ownerStamp === record.created_by_id || ownerStamp === userId
+      ? ownerStamp === record.created_by_id || ownerStamp === record.created_by || ownerStamp === userId
       : record.is_owner === true && lower(record.email) === email;
     if (!trusted) return;
     if (record.status !== 'active') {
