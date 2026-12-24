@@ -53,7 +53,8 @@ export default function TimetableManagement() {
   useStatusBarTint("#0A52D4");
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
-  const { school, loading: schoolLoading } = useSchoolContext();
+  const { school, adminLevel, loading: schoolLoading } = useSchoolContext();
+  const isScopedAdmin = adminLevel === "primary" || adminLevel === "secondary";
   const { user } = useAuth();
   const { subscription, canUse } = useSubscription(school?.id);
   const [upgradeFeature, setUpgradeFeature] = useState(null);
@@ -86,7 +87,7 @@ export default function TimetableManagement() {
     queryFn: () => base44.entities.Subject.filter({ school_id: school.id }),
   });
 
-  const { data: teachers = [] } = useQuery({
+  const { data: rawTeachers = [] } = useQuery({
     queryKey: ["tt-teachers", school?.id],
     enabled: Boolean(school?.id),
     queryFn: () =>
@@ -94,6 +95,21 @@ export default function TimetableManagement() {
         (Array.isArray(r) ? r : r?.items || []).filter((t) => !t.is_archived)
       ),
   });
+
+  const teachers = useMemo(
+    () =>
+      isScopedAdmin
+        ? rawTeachers.filter((t) => !t.level || t.level === "both" || t.level === adminLevel)
+        : rawTeachers,
+    [rawTeachers, isScopedAdmin, adminLevel]
+  );
+
+  useEffect(() => {
+    if (isScopedAdmin && level !== adminLevel) {
+      setLevel(adminLevel);
+      setSelectedVersionId("");
+    }
+  }, [isScopedAdmin, adminLevel, level]);
 
   const { data: academicYears = [] } = useQuery({
     queryKey: ["tt-years", school?.id],
@@ -485,29 +501,35 @@ export default function TimetableManagement() {
 
             <div className="flex flex-wrap items-center gap-2">
               {/* Per-Level Switcher (Primary / Secondary / All) */}
-              <div className="inline-flex border border-white/40 bg-[#003CA4]">
-                {[
-                  { key: "all", label: `All (${classes.length})` },
-                  { key: "primary", label: `Primary (${levelCounts.primary})` },
-                  { key: "secondary", label: `Secondary (${levelCounts.secondary})` },
-                ].map((lv) => (
-                  <button
-                    key={lv.key}
-                    type="button"
-                    onClick={() => {
-                      setLevel(lv.key);
-                      setSelectedVersionId("");
-                    }}
-                    className={`h-9 px-2.5 text-[11px] font-semibold transition-colors ${
-                      level === lv.key
-                        ? "bg-white text-[#0A52D4]"
-                        : "text-white hover:bg-white/15"
-                    }`}
-                  >
-                    {lv.label}
-                  </button>
-                ))}
-              </div>
+              {isScopedAdmin ? (
+                <div className="inline-flex items-center h-9 px-3 border border-white/40 bg-[#003CA4] text-white text-[11px] font-semibold uppercase tracking-[0.4px]">
+                  {adminLevel === "primary" ? "Primary Campus" : "Secondary Campus"}
+                </div>
+              ) : (
+                <div className="inline-flex border border-white/40 bg-[#003CA4]">
+                  {[
+                    { key: "all", label: `All (${classes.length})` },
+                    { key: "primary", label: `Primary (${levelCounts.primary})` },
+                    { key: "secondary", label: `Secondary (${levelCounts.secondary})` },
+                  ].map((lv) => (
+                    <button
+                      key={lv.key}
+                      type="button"
+                      onClick={() => {
+                        setLevel(lv.key);
+                        setSelectedVersionId("");
+                      }}
+                      className={`h-9 px-2.5 text-[11px] font-semibold transition-colors ${
+                        level === lv.key
+                          ? "bg-white text-[#0A52D4]"
+                          : "text-white hover:bg-white/15"
+                      }`}
+                    >
+                      {lv.label}
+                    </button>
+                  ))}
+                </div>
+              )}
 
               <select
                 aria-label="Select term"
