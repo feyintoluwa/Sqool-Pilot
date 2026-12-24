@@ -181,7 +181,7 @@ export default function ApplicationMessageModal({
         if (e.target === e.currentTarget && !sending) onClose();
       }}
     >
-      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] rounded-none shadow-2xl">
+      <div className="w-full max-w-2xl max-h-[92vh] overflow-y-auto border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] text-[#191B23] dark:text-[#E1E2ED] rounded-none">
         {/* Header */}
         <div className="sticky top-0 z-10 flex items-center justify-between gap-3 border-b border-[#C3C6D7] dark:border-[#434654] bg-[#0A52D4] px-5 py-4 text-white">
           <div className="min-w-0">
