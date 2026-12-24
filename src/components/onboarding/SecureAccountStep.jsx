@@ -43,11 +43,19 @@ export default function SecureAccountStep({
   const handleSubmit = (e) => {
     e.preventDefault();
     if (loading) return;
-    if (pw.length < 8) {
+    if (!hasLen) {
       setLocalError("Password must be at least 8 characters.");
       return;
     }
-    if (pw !== confirm) {
+    if (!hasUpper) {
+      setLocalError("Password must include at least one uppercase letter.");
+      return;
+    }
+    if (!hasNumOrSymbol) {
+      setLocalError("Password must include at least one number or symbol.");
+      return;
+    }
+    if (!matches) {
       setLocalError("Passwords do not match.");
       return;
     }
