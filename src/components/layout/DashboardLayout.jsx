@@ -258,7 +258,7 @@ export default function DashboardLayout() {
             {showSubBanner && (
               <SubscriptionBanner subscription={subscription} isOwner={isSchoolOwner} />
             )}
-            <Suspense fallback={<PageSkeleton variant={isAdminDashboard ? "band" : "plain"} />}>
+            <Suspense fallback={<PageSkeleton variant={isFullBleedPage ? "band" : "plain"} />}>
               {showLockedWall ? (
                 <SubscriptionLockedScreen
                   subscription={subscription}
