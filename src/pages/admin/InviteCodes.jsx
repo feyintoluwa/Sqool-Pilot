@@ -256,7 +256,7 @@ export default function InviteCodes() {
       />
 
       {/* Temporary Teacher Registration Link Section */}
-      <Card className="p-5 border shadow-sm space-y-4">
+      <Card className="p-5 space-y-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <div className="flex items-center gap-2">
@@ -467,7 +467,7 @@ export default function InviteCodes() {
               return (
                 <Card
                   key={c.id}
-                  className={`p-5 border shadow-sm ${status !== "active" ? "opacity-65" : ""}`}
+                  className={`p-5 ${status !== "active" ? "opacity-65" : ""}`}
                 >
                   <div className="flex items-start justify-between mb-3">
                     <Badge className={badgeCls}>{statusLabel}</Badge>
