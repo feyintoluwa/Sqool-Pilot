@@ -154,7 +154,7 @@ export default function TeacherAttendancePage() {
     return (
       <div>
         <PageHeader title="My Attendance" />
-        <Card className="border-0 shadow-sm p-8 text-center text-muted-foreground">No teacher profile linked to your account.</Card>
+        <Card className="p-8 text-center text-muted-foreground">No teacher profile linked to your account.</Card>
       </div>
     );
   }
@@ -178,7 +178,7 @@ export default function TeacherAttendancePage() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6 max-w-3xl">
         {/* Status card */}
-        <Card className="border-0 shadow-sm p-6 space-y-5">
+        <Card className="p-6 space-y-5">
           <h3 className="font-semibold">Today — {format(new Date(), "EEEE, d MMM yyyy")}</h3>
 
           {/* Iframe GPS warning */}
@@ -226,7 +226,7 @@ export default function TeacherAttendancePage() {
               onClick={locateUser}
               disabled={gpsStatus === "watching"}
               style={{ touchAction: "manipulation" }}
-              className="w-full flex items-center justify-center gap-2 rounded-lg border border-input bg-background px-3 py-2 text-sm font-medium shadow-sm hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:pointer-events-none transition-colors"
+              className="w-full flex items-center justify-center gap-2 rounded-none border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-sm font-medium hover:bg-accent hover:text-accent-foreground disabled:opacity-50 disabled:pointer-events-none transition-colors"
             >
               {gpsStatus === "watching"
                 ? <><Loader2 className="h-3.5 w-3.5 animate-spin" />Detecting…</>
@@ -334,7 +334,7 @@ export default function TeacherAttendancePage() {
         />
 
         {/* Face recognition setup card */}
-        <Card className="border-0 shadow-sm p-6 space-y-4">
+        <Card className="p-6 space-y-4">
           <div className="flex items-center gap-2">
             <ScanFace className="h-5 w-5 text-primary" />
             <h3 className="font-semibold">Face Recognition</h3>
@@ -398,7 +398,7 @@ export default function TeacherAttendancePage() {
         />
 
         {/* History */}
-        <Card className="border-0 shadow-sm p-6">
+        <Card className="p-6">
           <h3 className="font-semibold mb-4">Recent History</h3>
           {allRecords.length === 0 ? (
             <p className="text-sm text-muted-foreground">No records yet</p>
