@@ -2,6 +2,7 @@ import { createClientFromRequest } from 'npm:@base44/sdk@0.8.54';
 import { resolveAuthorizationContext } from '../../shared/authorization.ts';
 import { deactivateUserSchoolPush } from '../../shared/webPush.ts';
 import { requireSchoolFeature } from '../../shared/subscriptionGates.ts';
+import { hasSchoolPermission, isSchoolOwner } from '../../shared/schoolAdminAccess.ts';
 
 const toArray = (res: any) => (Array.isArray(res) ? res : res?.items || []);
 const lower = (v: any) => String(v || '').trim().toLowerCase();
@@ -186,10 +187,6 @@ async function offboardTeacherOnArchive(base44: any, svc: any, schoolId: string,
 
 async function verifySchoolAdmin(svc: any, user: any, requestedSchoolId?: string) {
   if (!user) return { ok: false, status: 401, error: 'Unauthorized' };
-  if (user.app_role && user.app_role !== 'admin') {
-    return { ok: false, status: 403, error: 'School Archive is restricted to School Administrators.' };
-  }
-
   const schoolId = String(requestedSchoolId || user.school_id || '').trim();
   if (!schoolId) return { ok: false, status: 400, error: 'school_id is required' };
 
@@ -197,21 +194,17 @@ async function verifySchoolAdmin(svc: any, user: any, requestedSchoolId?: string
   const school = schools[0] || null;
   if (!school) return { ok: false, status: 404, error: 'School not found' };
 
-  const isOwner = Boolean(school.created_by_id && school.created_by_id === user.id);
-  if (isOwner) return { ok: true, school, isOwner: true };
+  const owner = user.role === 'admin' || (await isSchoolOwner({ asServiceRole: svc }, user, schoolId));
+  if (owner) return { ok: true, school, isOwner: true };
 
-  const grants = toArray(
-    await svc.entities.SchoolAdmin.filter({ school_id: school.id, status: 'active' }).catch(() => [])
-  );
-  const matchedGrant = grants.find(
-    (g: any) =>
-      (g.user_id === user.id ||
-        String(g.email || '').toLowerCase() === String(user.email || '').toLowerCase()) &&
-      (!school.created_by_id || g.created_by_id === school.created_by_id)
-  );
-  if (matchedGrant) return { ok: true, school, isOwner: false, grant: matchedGrant };
+  const allowed = await hasSchoolPermission(svc, user, schoolId, 'can_delete_records');
+  if (allowed) return { ok: true, school, isOwner: false };
 
-  return { ok: false, status: 403, error: 'Only School Administrators can access School Archive.' };
+  return {
+    ok: false,
+    status: 403,
+    error: 'You do not have permission to access School Archive. Ask your school owner to enable Delete Records.',
+  };
 }
 
 function getEntityForType(svc: any, recordType: string) {
