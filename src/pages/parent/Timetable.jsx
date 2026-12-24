@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { base44 } from "@/api/base44Client";
 import { useParentContext } from "@/hooks/useParentContext";
@@ -7,16 +7,13 @@ import AppLoader from "@/components/shared/AppLoader";
 import { WEEKDAYS } from "@/lib/timetableSolver";
 
 export default function ParentTimetable() {
-  const { schoolId, linkedStudents = [], loading } = useParentContext();
-  const [selectedChildId, setSelectedChildId] = useState("");
-
-  const activeChild = useMemo(() => {
-    if (selectedChildId) {
-      const found = linkedStudents.find((s) => s.id === selectedChildId);
-      if (found) return found;
-    }
-    return linkedStudents[0] || null;
-  }, [linkedStudents, selectedChildId]);
+  const {
+    schoolId,
+    linkedStudents = [],
+    activeChild,
+    setSelectedChildId,
+    loading,
+  } = useParentContext();
 
   const { data: versions = [], isLoading } = useQuery({
     queryKey: ["parent-published-timetable", schoolId],
