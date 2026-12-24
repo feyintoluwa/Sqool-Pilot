@@ -12,7 +12,7 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Crown, Shield, UserPlus, Settings, PauseCircle, PlayCircle, Trash2, AlertTriangle, ShieldAlert, Clock } from "@/lib/icons";
+import { Crown, Shield, UserPlus, Settings, PauseCircle, PlayCircle, Trash2, ShieldAlert, Clock, Copy, Mail } from "@/lib/icons";
 import PageHeader from "@/components/shared/PageHeader";
 import AdminFormDialog from "@/components/admin-mgmt/AdminFormDialog";
 import EditPermissionsDialog from "@/components/admin-mgmt/EditPermissionsDialog";
@@ -32,6 +32,7 @@ export default function AdminManagement() {
   const [editAdmin, setEditAdmin] = useState(null);
   const [confirmRemoveAdmin, setConfirmRemoveAdmin] = useState(null);
   const [removingAdmin, setRemovingAdmin] = useState(false);
+  const [resendingId, setResendingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const [limitModal, setLimitModal] = useState(null);
 
@@ -39,6 +40,12 @@ export default function AdminManagement() {
     queryKey: ["school-admins", school?.id],
     queryFn: () => base44.entities.SchoolAdmin.filter({ school_id: school.id }),
     enabled: !!school,
+  });
+
+  const { data: teachers = [] } = useQuery({
+    queryKey: ["school-teachers-for-admin", school?.id],
+    queryFn: () => base44.entities.Teacher.filter({ school_id: school.id }),
+    enabled: !!school && showAdd,
   });
 
   const { data: auditLogs = [] } = useQuery({
@@ -69,9 +76,12 @@ export default function AdminManagement() {
         school_id: school.id,
         full_name: form.full_name,
         email: form.email,
+        user_id: form.user_id || "",
+        level: form.level || "all",
         school_role: form.school_role,
         title: form.title,
         permissions: permFields,
+        app_origin: window.location.origin,
       });
       logAuditAction({
         schoolId: school.id, actor: user,
@@ -81,13 +91,52 @@ export default function AdminManagement() {
       });
       qc.invalidateQueries({ queryKey: ["school-admins"] });
       setShowAdd(false);
-      toast.success(res.data?.invited
-        ? `Invite sent to ${form.email}`
-        : `${form.full_name} added. Ask them to sign up with ${form.email} to activate their access.`);
+      if (form.user_id) {
+        toast.success(
+          res.data?.email_sent
+            ? `${form.full_name} promoted to sub-admin and notified by email.`
+            : `${form.full_name} promoted to sub-admin.`
+        );
+      } else if (res.data?.email_sent || res.data?.invited) {
+        toast.success(`Invite email sent to ${form.email}`);
+      } else {
+        toast.success(`${form.full_name} added. Share the login link or ask them to sign up with ${form.email}.`);
+      }
     } catch (err) {
       toast.error(err?.response?.data?.error || err?.message || "Could not add this sub-admin.");
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleResendInvite = async (admin) => {
+    setResendingId(admin.id);
+    try {
+      const res = await base44.functions.invoke("manageSchoolAdmin", {
+        action: "resend_invite",
+        school_id: school.id,
+        admin_id: admin.id,
+        app_origin: window.location.origin,
+      });
+      if (res.data?.email_sent) {
+        toast.success(`Invite resent to ${admin.email}`);
+      } else {
+        toast.warning("Invite email could not be sent right now. Try Copy Link instead.");
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.error || err?.message || "Could not resend invite.");
+    } finally {
+      setResendingId(null);
+    }
+  };
+
+  const handleCopyInviteLink = async (admin) => {
+    const link = `${window.location.origin}/login?email=${encodeURIComponent(admin.email || "")}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast.success("Invite link copied to clipboard");
+    } catch {
+      toast.info(link);
     }
   };
 
@@ -252,7 +301,31 @@ export default function AdminManagement() {
 
                   {/* Actions */}
                   {!admin.is_owner && isOwner && (
-                    <div className="flex gap-2 shrink-0">
+                    <div className="flex flex-wrap gap-2 shrink-0">
+                      {isPendingAdmin(admin) && (
+                        <>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            onClick={() => handleCopyInviteLink(admin)}
+                            title="Copy sign-in invite link"
+                          >
+                            <Copy className="h-3.5 w-3.5 mr-1" />Copy Link
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="rounded-lg"
+                            disabled={resendingId === admin.id}
+                            onClick={() => handleResendInvite(admin)}
+                            title="Resend invite email"
+                          >
+                            <Mail className="h-3.5 w-3.5 mr-1" />
+                            {resendingId === admin.id ? "Sending..." : "Resend"}
+                          </Button>
+                        </>
+                      )}
                       <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setEditAdmin(admin)}>
                         <Settings className="h-3.5 w-3.5 mr-1" />Permissions
                       </Button>
@@ -320,7 +393,15 @@ export default function AdminManagement() {
         </TabsContent>
       </Tabs>
 
-      <AdminFormDialog open={showAdd} onOpenChange={setShowAdd} onSubmit={handleAddAdmin} saving={saving} />
+      <AdminFormDialog
+        open={showAdd}
+        onOpenChange={setShowAdd}
+        onSubmit={handleAddAdmin}
+        saving={saving}
+        teachers={teachers}
+        existingAdminEmails={admins.map((a) => String(a.email || "").toLowerCase())}
+        isMultiLevel={school?.school_type === "both"}
+      />
       <EditPermissionsDialog open={!!editAdmin} onOpenChange={(o) => { if (!o) setEditAdmin(null); }} admin={editAdmin} onSave={handleSavePermissions} saving={saving} />
       <ConfirmDeleteDialog
         open={!!confirmRemoveAdmin}
