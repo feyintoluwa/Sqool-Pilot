@@ -294,11 +294,11 @@ export default function AdminManagement() {
         <TabsContent value="admins">
           <div className="space-y-3">
             {admins.map((admin) => (
-              <Card key={admin.id} className="border shadow-sm p-4">
+              <Card key={admin.id} className="p-4">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-3">
                   {/* Avatar + Info */}
                   <div className="flex items-center gap-3 flex-1 min-w-0">
-                    <div className={`h-10 w-10 rounded-full flex items-center justify-center text-sm font-bold shrink-0 ${admin.is_owner ? "bg-amber-100 text-amber-700" : "bg-primary/10 text-primary"}`}>
+                    <div className={`h-10 w-10 rounded-none border border-[#C3C6D7] dark:border-[#434654] flex items-center justify-center text-sm font-bold shrink-0 ${admin.is_owner ? "bg-[#FEF3C7] text-[#78350F] border-[#D97706]/30" : "bg-primary/10 text-primary"}`}>
                       {admin.is_owner ? <Crown className="h-5 w-5" /> : admin.full_name?.charAt(0)}
                     </div>
                     <div className="min-w-0">
@@ -388,7 +388,7 @@ export default function AdminManagement() {
               </Card>
             ))}
             {admins.length === 0 && (
-              <Card className="border shadow-sm p-12 text-center text-muted-foreground">
+              <Card className="p-12 text-center text-muted-foreground">
                 No admins found. Add a sub-admin to get started.
               </Card>
             )}
@@ -464,7 +464,7 @@ export default function AdminManagement() {
               </button>
             )}
           </div>
-          <Card className="border shadow-sm">
+          <Card>
             {filteredLogs.length === 0 ? (
               <div className="p-12 text-center text-muted-foreground">
                 {sortedLogs.length === 0 ? "No audit log entries yet" : "No audit log entries match your filters"}
@@ -473,7 +473,7 @@ export default function AdminManagement() {
               <div className="divide-y divide-border">
                 {filteredLogs.slice(0, 100).map((log) => (
                   <div key={log.id} className="p-4 flex items-start gap-3">
-                    <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center shrink-0 mt-0.5">
+                    <div className="h-8 w-8 rounded-none border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] flex items-center justify-center shrink-0 mt-0.5">
                       <Clock className="h-4 w-4 text-muted-foreground" />
                     </div>
                     <div className="flex-1 min-w-0">
