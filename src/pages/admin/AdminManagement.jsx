@@ -22,12 +22,27 @@ import { isPendingAdmin } from "@/lib/adminPermissions";
 import { format } from "date-fns";
 import { toast } from "sonner";
 
+const matchesAuditCategory = (log, category) => {
+  if (category === "all") return true;
+  const act = String(log?.action || "").toUpperCase();
+  if (category === "admin") return act.includes("ADMIN") || act.includes("PERMISSION") || act.includes("OWNER");
+  if (category === "fees") return act.includes("FEE") || act.includes("PAYMENT") || act.includes("BANK") || act.includes("DISCOUNT") || act.includes("SURCHARGE");
+  if (category === "students") return act.includes("STUDENT") || act.includes("ADMISSION") || act.includes("CLASS") || act.includes("GRADE") || act.includes("REPORT");
+  if (category === "staff") return act.includes("TEACHER") || act.includes("STAFF") || act.includes("HIRE") || act.includes("INVITE");
+  if (category === "deletions") return act.includes("DELETE") || act.includes("REMOVE") || act.includes("ARCHIVE") || act.includes("PURGE");
+  return true;
+};
+
 export default function AdminManagement() {
   const { school, loading: schoolLoading } = useSchoolContext();
   const { subscription, userRole, getLimit } = useSubscription(school?.id);
   const { isOwner, loading: permLoading } = useAdminPermissions(school);
   const qc = useQueryClient();
 
+  const [activeTab, setActiveTab] = useState("admins");
+  const [auditActorFilter, setAuditActorFilter] = useState("all");
+  const [auditCategoryFilter, setAuditCategoryFilter] = useState("all");
+  const [auditSearch, setAuditSearch] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [editAdmin, setEditAdmin] = useState(null);
   const [confirmRemoveAdmin, setConfirmRemoveAdmin] = useState(null);
@@ -236,6 +251,21 @@ export default function AdminManagement() {
     })
     .sort((a, b) => (b.created_date || "").localeCompare(a.created_date || ""));
 
+  const filteredLogs = sortedLogs.filter((log) => {
+    if (auditActorFilter !== "all") {
+      if (String(log.actor_email || "").toLowerCase() !== auditActorFilter) return false;
+    }
+    if (!matchesAuditCategory(log, auditCategoryFilter)) return false;
+    const q = auditSearch.trim().toLowerCase();
+    if (q) {
+      const hay = `${log.action || ""} ${log.target_name || ""} ${log.actor_name || ""} ${log.actor_email || ""} ${log.details || ""}`.toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+  const hasActiveAuditFilter =
+    auditActorFilter !== "all" || auditCategoryFilter !== "all" || auditSearch.trim().length > 0;
+
   return (
     <div>
       <PageHeader
@@ -255,7 +285,7 @@ export default function AdminManagement() {
         }
       />
 
-      <Tabs defaultValue="admins">
+      <Tabs value={activeTab} onValueChange={setActiveTab}>
         <TabsList className="mb-6">
           <TabsTrigger value="admins">Admins</TabsTrigger>
           <TabsTrigger value="audit">Audit Log</TabsTrigger>
@@ -300,46 +330,60 @@ export default function AdminManagement() {
                   </div>
 
                   {/* Actions */}
-                  {!admin.is_owner && isOwner && (
-                    <div className="flex flex-wrap gap-2 shrink-0">
-                      {isPendingAdmin(admin) && (
-                        <>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg"
-                            onClick={() => handleCopyInviteLink(admin)}
-                            title="Copy sign-in invite link"
-                          >
-                            <Copy className="h-3.5 w-3.5 mr-1" />Copy Link
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            className="rounded-lg"
-                            disabled={resendingId === admin.id}
-                            onClick={() => handleResendInvite(admin)}
-                            title="Resend invite email"
-                          >
-                            <Mail className="h-3.5 w-3.5 mr-1" />
-                            {resendingId === admin.id ? "Sending..." : "Resend"}
-                          </Button>
-                        </>
-                      )}
-                      <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setEditAdmin(admin)}>
-                        <Settings className="h-3.5 w-3.5 mr-1" />Permissions
-                      </Button>
-                      <Button
-                        size="sm" variant="outline" className={`rounded-lg ${admin.status === "suspended" ? "text-emerald-600 border-emerald-300" : "text-amber-600 border-amber-300"}`}
-                        onClick={() => handleToggleSuspend(admin)}
-                      >
-                        {admin.status === "suspended" ? <PlayCircle className="h-3.5 w-3.5" /> : <PauseCircle className="h-3.5 w-3.5" />}
-                      </Button>
-                      <Button size="sm" variant="outline" className="rounded-lg text-destructive border-destructive/30 hover:bg-destructive hover:text-white" onClick={() => setConfirmRemoveAdmin(admin)}>
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-                  )}
+                  <div className="flex flex-wrap gap-2 shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-lg"
+                      onClick={() => {
+                        setAuditActorFilter(String(admin.email || "").toLowerCase());
+                        setActiveTab("audit");
+                      }}
+                      title="View this administrator's activity log"
+                    >
+                      <Clock className="h-3.5 w-3.5 mr-1" />Activity
+                    </Button>
+                    {!admin.is_owner && isOwner && (
+                      <>
+                        {isPendingAdmin(admin) && (
+                          <>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="rounded-lg"
+                              onClick={() => handleCopyInviteLink(admin)}
+                              title="Copy sign-in invite link"
+                            >
+                              <Copy className="h-3.5 w-3.5 mr-1" />Copy Link
+                            </Button>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              className="rounded-lg"
+                              disabled={resendingId === admin.id}
+                              onClick={() => handleResendInvite(admin)}
+                              title="Resend invite email"
+                            >
+                              <Mail className="h-3.5 w-3.5 mr-1" />
+                              {resendingId === admin.id ? "Sending..." : "Resend"}
+                            </Button>
+                          </>
+                        )}
+                        <Button size="sm" variant="outline" className="rounded-lg" onClick={() => setEditAdmin(admin)}>
+                          <Settings className="h-3.5 w-3.5 mr-1" />Permissions
+                        </Button>
+                        <Button
+                          size="sm" variant="outline" className={`rounded-lg ${admin.status === "suspended" ? "text-emerald-600 border-emerald-300" : "text-amber-600 border-amber-300"}`}
+                          onClick={() => handleToggleSuspend(admin)}
+                        >
+                          {admin.status === "suspended" ? <PlayCircle className="h-3.5 w-3.5" /> : <PauseCircle className="h-3.5 w-3.5" />}
+                        </Button>
+                        <Button size="sm" variant="outline" className="rounded-lg text-destructive border-destructive/30 hover:bg-destructive hover:text-white" onClick={() => setConfirmRemoveAdmin(admin)}>
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </>
+                    )}
+                  </div>
                 </div>
               </Card>
             ))}
@@ -362,12 +406,72 @@ export default function AdminManagement() {
               </span>
             </div>
           )}
+          <div className="mb-3 grid grid-cols-1 sm:grid-cols-3 gap-2">
+            <select
+              aria-label="Filter by administrator"
+              value={auditActorFilter}
+              onChange={(e) => setAuditActorFilter(e.target.value)}
+              className="h-9 border border-border bg-background px-2.5 text-xs rounded-none"
+            >
+              <option value="all">All Administrators</option>
+              {admins.map((a) => {
+                const emailVal = String(a.email || "").toLowerCase();
+                if (!emailVal) return null;
+                return (
+                  <option key={a.id} value={emailVal}>
+                    {a.full_name || a.email} ({a.is_owner ? "Owner" : a.title || "Sub-Admin"})
+                  </option>
+                );
+              })}
+            </select>
+            <select
+              aria-label="Filter by action category"
+              value={auditCategoryFilter}
+              onChange={(e) => setAuditCategoryFilter(e.target.value)}
+              className="h-9 border border-border bg-background px-2.5 text-xs rounded-none"
+            >
+              <option value="all">All Actions</option>
+              <option value="admin">Admin & Access</option>
+              <option value="fees">Fees & Bank</option>
+              <option value="students">Students & Academics</option>
+              <option value="staff">Staff & HR</option>
+              <option value="deletions">Deletions</option>
+            </select>
+            <input
+              type="text"
+              value={auditSearch}
+              onChange={(e) => setAuditSearch(e.target.value)}
+              placeholder="Search target, action, or details..."
+              className="h-9 border border-border bg-background px-2.5 text-xs rounded-none"
+            />
+          </div>
+          <div className="mb-3 flex items-center justify-between text-xs text-muted-foreground">
+            <span>
+              Showing <strong className="text-foreground">{filteredLogs.length}</strong> of{" "}
+              <strong className="text-foreground">{sortedLogs.length}</strong> events
+            </span>
+            {hasActiveAuditFilter && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuditActorFilter("all");
+                  setAuditCategoryFilter("all");
+                  setAuditSearch("");
+                }}
+                className="text-primary font-semibold hover:underline"
+              >
+                Reset filters
+              </button>
+            )}
+          </div>
           <Card className="border shadow-sm">
-            {sortedLogs.length === 0 ? (
-              <div className="p-12 text-center text-muted-foreground">No audit log entries yet</div>
+            {filteredLogs.length === 0 ? (
+              <div className="p-12 text-center text-muted-foreground">
+                {sortedLogs.length === 0 ? "No audit log entries yet" : "No audit log entries match your filters"}
+              </div>
             ) : (
               <div className="divide-y divide-border">
-                {sortedLogs.slice(0, 100).map((log) => (
+                {filteredLogs.slice(0, 100).map((log) => (
                   <div key={log.id} className="p-4 flex items-start gap-3">
                     <div className="h-8 w-8 rounded-full bg-muted flex items-center justify-center shrink-0 mt-0.5">
                       <Clock className="h-4 w-4 text-muted-foreground" />
