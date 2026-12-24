@@ -17,6 +17,7 @@ export const SCHOOL_ROLES = [
   'vice_principal',
   'accountant',
   'hr',
+  'admissions',
   'custom_subadmin',
   'teacher',
   'parent',
@@ -31,6 +32,7 @@ export const ADMIN_SCHOOL_ROLES = [
   'vice_principal',
   'accountant',
   'hr',
+  'admissions',
   'custom_subadmin',
 ];
 
@@ -56,6 +58,7 @@ const ROLE_PRECEDENCE = {
   vice_principal: 45,
   accountant: 40,
   hr: 40,
+  admissions: 35,
   custom_subadmin: 30,
   teacher: 20,
   parent: 10,
