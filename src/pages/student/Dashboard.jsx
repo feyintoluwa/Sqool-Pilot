@@ -32,7 +32,7 @@ export default function StudentDashboard() {
         Your results, fees and attendance are published by your school. Contact the school office if
         anything here is wrong.
       </p>
-      <Button variant="outline" className="rounded-xl" onClick={() => base44.auth.logout("/login")}>
+      <Button variant="outline" className="rounded-xl" onClick={() => base44.auth.logout("/signin")}>
         Sign out
       </Button>
     </div>
