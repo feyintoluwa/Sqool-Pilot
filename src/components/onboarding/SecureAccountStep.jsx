@@ -114,7 +114,7 @@ export default function SecureAccountStep({
 
             {emailTaken && (
               <Link
-                to="/login"
+                to="/signin"
                 className="block text-center text-[13px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
               >
                 Log in and continue your school setup
