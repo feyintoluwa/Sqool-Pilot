@@ -455,56 +455,58 @@ export default function FaceCaptureModal({
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent
         overlayClassName={ringLightActive ? "!bg-white transition-colors duration-200" : "transition-colors duration-200"}
-        className={`sm:max-w-[400px] p-0 gap-0 overflow-hidden rounded-none border border-[#C3C6D7] dark:border-[#434654] transition-colors duration-200 [&>button]:hidden ${
+        className={`inset-0 left-0 top-0 translate-x-0 translate-y-0 w-screen max-w-none h-[100dvh] max-h-none border-0 p-0 gap-0 flex flex-col overflow-hidden rounded-none transition-colors duration-200 [&>button]:hidden ${
           ringLightActive ? "bg-white dark:bg-white" : "bg-[#F4F7FC] dark:bg-[#11131B]"
         }`}
       >
         {/* Slim Royal Blue Top Bar */}
-        <div className="bg-[#0A52D4] text-white px-4 py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={handleClose}
-              aria-label="Close face verification"
-              className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
-            >
-              <ArrowLeft className="h-[18px] w-[18px]" />
-            </button>
-            <DialogHeader className="space-y-0 pr-0 text-left min-w-0">
-              <DialogTitle className="font-['Red_Hat_Text',sans-serif] text-[16px] leading-[22px] font-semibold text-white truncate">
-                Face verification
-              </DialogTitle>
-              <DialogDescription className="text-[12px] leading-[16px] text-white/90 truncate">
-                Step 2 of 2 · {shiftLabel}
-              </DialogDescription>
-            </DialogHeader>
+        <div className="w-full bg-[#0A52D4] text-white shrink-0 pt-[env(safe-area-inset-top)]">
+          <div className="w-full max-w-md mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={handleClose}
+                aria-label="Close face verification"
+                className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
+              >
+                <ArrowLeft className="h-[18px] w-[18px]" />
+              </button>
+              <DialogHeader className="space-y-0 pr-0 text-left min-w-0">
+                <DialogTitle className="font-['Red_Hat_Text',sans-serif] text-[16px] leading-[22px] font-semibold text-white truncate">
+                  Face verification
+                </DialogTitle>
+                <DialogDescription className="text-[12px] leading-[16px] text-white/90 truncate">
+                  Step 2 of 2 · {shiftLabel}
+                </DialogDescription>
+              </DialogHeader>
+            </div>
+            <span className="font-mono text-[13px] leading-[18px] font-semibold text-white tabular-nums shrink-0">
+              {clockText}
+            </span>
           </div>
-          <span className="font-mono text-[13px] leading-[18px] font-semibold text-white tabular-nums shrink-0">
-            {clockText}
-          </span>
         </div>
 
-        {/* Main Content */}
-        <div className="px-4 py-4 flex flex-col gap-4">
+        {/* Full-height Main Content */}
+        <div className="flex-1 w-full max-w-md mx-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] flex flex-col gap-3 overflow-y-auto">
           {error && (
-            <div className="flex items-start gap-2 rounded-none bg-[#FFDAD6] dark:bg-[#93000A]/40 border border-[#BA1A1A]/30 px-3 py-2.5 text-[12px] leading-[16px] text-[#93000A] dark:text-[#FFDAD6]">
+            <div className="flex items-start gap-2 rounded-none bg-[#FFDAD6] dark:bg-[#93000A]/40 border border-[#BA1A1A]/30 px-3 py-2.5 text-[12px] leading-[16px] text-[#93000A] dark:text-[#FFDAD6] shrink-0">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
               <span>{error}</span>
             </div>
           )}
 
           {isLowLight && (
-            <div className="rounded-none bg-[#FEF3C7] border border-[#F59E0B]/40 px-3 py-2 text-[11px] leading-[15px] text-[#78350F]">
+            <div className="rounded-none bg-[#FEF3C7] border border-[#F59E0B]/40 px-3 py-2 text-[11px] leading-[15px] text-[#78350F] shrink-0">
               {ringLightActive
                 ? "Low light detected — screen light is on. Turn up your phone brightness or face a light source if needed."
-                : "Low light detected. Turn up your phone brightness or tap Boost light below."}
+                : "Low light detected. Turn up your phone brightness or tap Boost below."}
             </div>
           )}
 
           {/* Centered Rounded-Square Viewfinder */}
-          <div className="flex items-center justify-center py-1">
+          <div className="flex-1 min-h-[280px] flex items-center justify-center py-2">
             <div
-              className={`relative w-[260px] h-[260px] sm:w-[280px] sm:h-[280px] bg-[#0C0E15] border-2 ${viewfinderBorder} rounded-[32px] overflow-hidden flex flex-col items-center justify-center transition-all duration-200 ${
+              className={`relative w-[280px] h-[280px] bg-[#0C0E15] border-2 ${viewfinderBorder} rounded-[32px] overflow-hidden flex flex-col items-center justify-center transition-all duration-200 ${
                 ringLightActive ? "ring-8 ring-white" : ""
               }`}
             >
@@ -559,134 +561,137 @@ export default function FaceCaptureModal({
 
           <canvas ref={canvasRef} className="hidden" />
 
-          {/* Docked Biometric Status Card */}
-          <div className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] rounded-none p-3 flex flex-col gap-2.5">
-            <div className="flex items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-none bg-[#DBE1FF] dark:bg-[#334477] text-[#0A52D4] dark:text-[#DBE1FF] flex items-center justify-center text-[11px] font-semibold shrink-0">
-                  {teacherInitials}
+          {/* Bottom-docked Controls */}
+          <div className="mt-auto flex flex-col gap-3 shrink-0">
+            {/* Docked Biometric Status Card */}
+            <div className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] rounded-none p-3 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="w-8 h-8 rounded-none bg-[#DBE1FF] dark:bg-[#334477] text-[#0A52D4] dark:text-[#DBE1FF] flex items-center justify-center text-[11px] font-semibold shrink-0">
+                    {teacherInitials}
+                  </div>
+                  <div className="flex flex-col min-w-0">
+                    <span className="font-['Red_Hat_Text',sans-serif] text-[15px] leading-[20px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                      {teacherName}
+                    </span>
+                    <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                      {teacherSubtitle}
+                    </span>
+                  </div>
                 </div>
-                <div className="flex flex-col min-w-0">
-                  <span className="font-['Red_Hat_Text',sans-serif] text-[15px] leading-[20px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
-                    {teacherName}
-                  </span>
-                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
-                    {teacherSubtitle}
-                  </span>
-                </div>
-              </div>
-              <span
-                className={`px-1.5 py-0.5 font-mono text-[10px] leading-[14px] font-semibold uppercase tracking-[0.4px] rounded-none whitespace-nowrap shrink-0 ${statusBadge.cls}`}
-              >
-                {statusBadge.label}
-              </span>
-            </div>
-
-            <div className="grid grid-cols-2 border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 gap-2">
-              <div className="flex items-center justify-between gap-1.5 min-w-0">
-                <div className="flex items-center gap-1.5 min-w-0">
-                  <Sun
-                    className={`h-4 w-4 shrink-0 ${
-                      lightingGood
-                        ? "text-[#15803D] dark:text-[#86EFAC]"
-                        : "text-[#D97706] dark:text-[#FDE68A]"
-                    }`}
-                  />
-                  <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
-                    {lightingText}
-                  </span>
-                </div>
-                {cameraActive && (
-                  <button
-                    type="button"
-                    onClick={() => setRingLightOverride((prev) => !(prev !== null ? prev : isLowLight))}
-                    className={`px-1.5 py-0.5 font-mono text-[9px] leading-[12px] font-semibold uppercase tracking-[0.3px] rounded-none border shrink-0 transition-colors ${
-                      ringLightActive
-                        ? "bg-[#FEF3C7] text-[#78350F] border-[#F59E0B]/60"
-                        : "bg-[#F3F3FE] text-[#434654] border-[#C3C6D7] hover:border-[#0A52D4] dark:bg-[#282A32] dark:text-[#C3C6D7] dark:border-[#434654]"
-                    }`}
-                  >
-                    {ringLightActive ? "Light ON" : "Boost"}
-                  </button>
-                )}
-              </div>
-              <div className="flex items-center gap-1.5 min-w-0">
-                <MapPin className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#86EFAC]" />
-                <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
-                  {insideGeofence ? "Inside geofence" : "Location ready"}
+                <span
+                  className={`px-1.5 py-0.5 font-mono text-[10px] leading-[14px] font-semibold uppercase tracking-[0.4px] rounded-none whitespace-nowrap shrink-0 ${statusBadge.cls}`}
+                >
+                  {statusBadge.label}
                 </span>
               </div>
-            </div>
-          </div>
 
-          {/* Primary Action Footer */}
-          <div className="flex gap-2.5">
-            {step === "camera" && !cameraStarted && (
-              <Button
-                className="flex-1 rounded-none h-11 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
-                onClick={startCamera}
-              >
-                <Camera className="h-[18px] w-[18px]" />
-                Start camera
-              </Button>
-            )}
-            {step === "camera" && cameraStarted && !error && (
-              <Button
-                className="flex-1 rounded-none h-11 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
-                onClick={capturePhoto}
-                disabled={readiness.status === "ready"}
-              >
-                <Camera className="h-[18px] w-[18px]" />
-                {readiness.status === "ready" ? "Capturing…" : "Take photo"}
-              </Button>
-            )}
-            {step === "camera" && error && (
-              <Button
-                className="flex-1 rounded-none h-11 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px] gap-2"
-                variant="outline"
-                onClick={startCamera}
-              >
-                <RefreshCw className="h-4 w-4" />
-                Retry camera
-              </Button>
-            )}
-            {step === "preview" && (
-              <>
+              <div className="grid grid-cols-2 border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 gap-2">
+                <div className="flex items-center justify-between gap-1.5 min-w-0">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <Sun
+                      className={`h-4 w-4 shrink-0 ${
+                        lightingGood
+                          ? "text-[#15803D] dark:text-[#86EFAC]"
+                          : "text-[#D97706] dark:text-[#FDE68A]"
+                      }`}
+                    />
+                    <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
+                      {lightingText}
+                    </span>
+                  </div>
+                  {cameraActive && (
+                    <button
+                      type="button"
+                      onClick={() => setRingLightOverride((prev) => !(prev !== null ? prev : isLowLight))}
+                      className={`px-1.5 py-0.5 font-mono text-[9px] leading-[12px] font-semibold uppercase tracking-[0.3px] rounded-none border shrink-0 transition-colors ${
+                        ringLightActive
+                          ? "bg-[#FEF3C7] text-[#78350F] border-[#F59E0B]/60"
+                          : "bg-[#F3F3FE] text-[#434654] border-[#C3C6D7] hover:border-[#0A52D4] dark:bg-[#282A32] dark:text-[#C3C6D7] dark:border-[#434654]"
+                      }`}
+                    >
+                      {ringLightActive ? "Light ON" : "Boost"}
+                    </button>
+                  )}
+                </div>
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <MapPin className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#86EFAC]" />
+                  <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
+                    {insideGeofence ? "Inside geofence" : "Location ready"}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Primary Action Footer */}
+            <div className="flex gap-2.5">
+              {step === "camera" && !cameraStarted && (
                 <Button
+                  className="flex-1 rounded-none h-12 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
+                  onClick={startCamera}
+                >
+                  <Camera className="h-[18px] w-[18px]" />
+                  Start camera
+                </Button>
+              )}
+              {step === "camera" && cameraStarted && !error && (
+                <Button
+                  className="flex-1 rounded-none h-12 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
+                  onClick={capturePhoto}
+                  disabled={readiness.status === "ready"}
+                >
+                  <Camera className="h-[18px] w-[18px]" />
+                  {readiness.status === "ready" ? "Capturing…" : "Take photo"}
+                </Button>
+              )}
+              {step === "camera" && error && (
+                <Button
+                  className="flex-1 rounded-none h-12 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px] gap-2"
                   variant="outline"
-                  className="rounded-none h-11 px-4 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px] gap-1.5"
-                  onClick={retake}
+                  onClick={startCamera}
                 >
                   <RefreshCw className="h-4 w-4" />
-                  Retake
+                  Retry camera
                 </Button>
-                <Button
-                  className="flex-1 rounded-none h-11 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
-                  onClick={verify}
-                >
-                  <ShieldCheck className="h-[18px] w-[18px]" />
-                  Verify &amp; clock in
-                </Button>
-              </>
-            )}
-            {step === "verifying" && (
-              <>
-                <Button
-                  disabled
-                  className="flex-1 rounded-none h-11 bg-[#0A52D4] text-white font-semibold text-[14px] gap-2"
-                >
-                  <Loader2 className="h-4 w-4 animate-spin" />
-                  Verifying…
-                </Button>
-                <Button
-                  variant="outline"
-                  className="rounded-none h-11 px-4 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px]"
-                  onClick={retake}
-                >
-                  Cancel
-                </Button>
-              </>
-            )}
+              )}
+              {step === "preview" && (
+                <>
+                  <Button
+                    variant="outline"
+                    className="rounded-none h-12 px-4 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px] gap-1.5"
+                    onClick={retake}
+                  >
+                    <RefreshCw className="h-4 w-4" />
+                    Retake
+                  </Button>
+                  <Button
+                    className="flex-1 rounded-none h-12 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
+                    onClick={verify}
+                  >
+                    <ShieldCheck className="h-[18px] w-[18px]" />
+                    Verify &amp; clock in
+                  </Button>
+                </>
+              )}
+              {step === "verifying" && (
+                <>
+                  <Button
+                    disabled
+                    className="flex-1 rounded-none h-12 bg-[#0A52D4] text-white font-semibold text-[14px] gap-2"
+                  >
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Verifying…
+                  </Button>
+                  <Button
+                    variant="outline"
+                    className="rounded-none h-12 px-4 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px]"
+                    onClick={retake}
+                  >
+                    Cancel
+                  </Button>
+                </>
+              )}
+            </div>
           </div>
         </div>
       </DialogContent>
