@@ -996,6 +996,7 @@ export default function AdminGrades() {
                     <Label className={LABEL_CLS}>{label}</Label>
                     <Input
                       type="number"
+inputMode="decimal"
                       min={0}
                       max={100}
                       value={configForm[field] ?? ""}
@@ -1039,6 +1040,7 @@ export default function AdminGrades() {
                   <Label className={LABEL_CLS}>Low Attendance Threshold (%)</Label>
                   <Input
                     type="number"
+inputMode="decimal"
                     min={0}
                     max={100}
                     value={configForm.attendance_threshold ?? ""}
