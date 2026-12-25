@@ -44,7 +44,7 @@
         "secondary",
         "both"
       ],
-      "description": "Campus this teacher is assigned to (primary, secondary, or both). If not set, the system derives it from the teacher's assigned class level. Used to select the correct geo-fence and schedule for clock-in."
+      "description": "Campus this teacher is assigned to (primary, secondary, or both). Used to select the correct geo-fence and schedule for clock-in."
     },
     "reference_photo_url": {
       "type": "string",
