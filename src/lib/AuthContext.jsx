@@ -140,7 +140,7 @@ export const AuthProvider = ({ children }) => {
     
     if (shouldRedirect) {
       // Redirect to custom login page after logout
-      base44.auth.logout('/login');
+      base44.auth.logout('/signin');
     } else {
       // Just remove the token without redirect
       base44.auth.logout();
@@ -150,7 +150,7 @@ export const AuthProvider = ({ children }) => {
   const navigateToLogin = () => {
     // Navigate to our custom login page with return URL (no full reload)
     const currentUrl = window.location.pathname + window.location.search;
-    navigate(`/login?returnTo=${encodeURIComponent(currentUrl)}`);
+    navigate(`/signin?returnTo=${encodeURIComponent(currentUrl)}`);
   };
 
   return (
