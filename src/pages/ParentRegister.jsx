@@ -1,9 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Loader2 } from "@/lib/icons";
 import { formatNigerianPhone } from "@/lib/phone";
 import { isValidEmail, suggestEmail } from "@/lib/email";
+import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors";
 import ResendCodeButton from "@/components/shared/ResendCodeButton";
 import { useAuth } from "@/lib/AuthContext";
 import { upperName } from "@/lib/nameCase";
@@ -13,6 +14,7 @@ const FONT_HEADLINE = { fontFamily: "'Red Hat Text', sans-serif" };
 const FONT_BODY = { fontFamily: "'Instrument Sans', sans-serif" };
 const FONT_MONO = { fontFamily: "'Spline Sans Mono', monospace" };
 const INVITE_STORAGE_KEY = "sqoolpilot_parent_invite_code";
+const DRAFT_STORAGE_KEY = "sqool_parent_onboarding_draft_v1";
 
 function MatIcon({ name, className = "", style = {} }) {
   return (
@@ -43,11 +45,47 @@ function readInitialInviteCode(search) {
   }
 }
 
+function readDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft) {
+  try {
+    sessionStorage.setItem(DRAFT_STORAGE_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_STORAGE_KEY);
+  } catch {
+    // ignore
+  }
+}
+
+function displayLocalPhone(phone) {
+  const raw = String(phone || "").trim();
+  if (raw.startsWith("+234")) return raw.slice(4);
+  if (raw.startsWith("234") && raw.length > 10) return raw.slice(3);
+  if (raw.startsWith("0")) return raw.slice(1);
+  return raw;
+}
+
 export default function ParentRegister() {
   useStatusBarTint("#0A52D4");
   const location = useLocation();
   const prefill = location.state?.prefill;
   const { isAuthenticated, user } = useAuth();
+  const initialDraft = useRef(readDraft()).current;
 
   const initialNameParts = String(prefill?.fullName || "")
     .trim()
@@ -55,10 +93,14 @@ export default function ParentRegister() {
     .filter(Boolean);
 
   const [inviteCode, setInviteCode] = useState(() => readInitialInviteCode(location.search));
-  const [firstName, setFirstName] = useState(upperName(initialNameParts[0] || ""));
-  const [surname, setSurname] = useState(upperName(initialNameParts.slice(1).join(" ") || ""));
-  const [phone, setPhone] = useState("");
-  const [email, setEmail] = useState(prefill?.email || "");
+  const [firstName, setFirstName] = useState(
+    initialNameParts[0] || initialDraft?.firstName || ""
+  );
+  const [surname, setSurname] = useState(
+    initialNameParts.slice(1).join(" ") || initialDraft?.surname || ""
+  );
+  const [phone, setPhone] = useState(initialDraft?.phone || "");
+  const [email, setEmail] = useState(prefill?.email || initialDraft?.email || "");
   const [password, setPassword] = useState(prefill?.password || "");
   const [confirmPassword, setConfirmPassword] = useState(prefill?.password || "");
   const [showPassword, setShowPassword] = useState(false);
@@ -66,8 +108,10 @@ export default function ParentRegister() {
   const [loading, setLoading] = useState(false);
   const [googlePending, setGooglePending] = useState(false);
   const [error, setError] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
+  const [emailTaken, setEmailTaken] = useState(false);
+  const [otpSent, setOtpSent] = useState(Boolean(initialDraft?.otpSent));
   const [otp, setOtp] = useState("");
+  const [otpPassword, setOtpPassword] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [googleUser, setGoogleUser] = useState(false);
   const [linkedChildren, setLinkedChildren] = useState([]);
@@ -78,8 +122,22 @@ export default function ParentRegister() {
     if (fromUrl && fromUrl !== inviteCode) setInviteCode(fromUrl);
   }, [location.search]);
 
-  // Returning from Google sign-up: the name and email come from the Google
-  // account, so the parent only has to confirm their phone number.
+  // Persist non-sensitive onboarding fields so mobile OTP app-switching never wipes progress.
+  useEffect(() => {
+    if (linkedChildren.length > 0) return;
+    writeDraft({
+      firstName,
+      surname,
+      phone,
+      email,
+      otpSent: otpSent && !googleUser,
+    });
+  }, [firstName, surname, phone, email, otpSent, googleUser, linkedChildren.length]);
+
+  // Returning from Google sign-up or arriving already signed in:
+  // - Existing parents go straight to /parent-connect (with code if present).
+  // - Signed-in staff (teachers/admins) with a parent invite code go straight
+  //   to /parent-connect?code=... so they can link their child without losing their staff role.
   useEffect(() => {
     if (!isAuthenticated || !user) return;
     if (user.app_role === "parent") {
@@ -91,16 +149,46 @@ export default function ParentRegister() {
       return;
     }
     if (user.app_role) {
+      if (inviteCode) {
+        window.location.href = `/parent-connect?code=${encodeURIComponent(inviteCode)}`;
+        return;
+      }
       window.location.href = "/";
       return;
     }
     const fullName = (user.full_name || `${user.first_name || ""} ${user.last_name || ""}`).trim();
     const parts = fullName.split(/\s+/).filter(Boolean);
-    setFirstName(upperName(parts[0] || ""));
-    setSurname(upperName(parts.slice(1).join(" ") || ""));
+    setFirstName((prev) => parts[0] || prev);
+    setSurname((prev) => parts.slice(1).join(" ") || prev);
     setEmail(user.email || "");
     setGoogleUser(true);
+    setOtpSent(false);
   }, [isAuthenticated, user, inviteCode, linkedChildren.length]);
+
+  const handleLocalPhoneChange = (val) => {
+    const digits = String(val || "").replace(/\D+/g, "");
+    if (!digits) {
+      setPhone("");
+      return;
+    }
+    const stripped = digits.startsWith("234")
+      ? digits.slice(3)
+      : digits.startsWith("0")
+        ? digits.slice(1)
+        : digits;
+    setPhone(formatNigerianPhone(`+234${stripped.slice(0, 10)}`));
+  };
+
+  const localPhone = displayLocalPhone(phone);
+  const localDigits = localPhone.replace(/\D+/g, "");
+  const isValidPhone = localDigits.length === 10;
+  const incompletePhone = localDigits.length > 0 && localDigits.length < 10;
+
+  const hasLen = password.length >= 8;
+  const hasLetter = /[A-Za-z]/.test(password);
+  const hasNumber = /[0-9]/.test(password);
+  const hasSpecial = /[^A-Za-z0-9]/.test(password);
+  const passwordsMatch = password.length > 0 && password === confirmPassword;
 
   const clearInviteCode = () => {
     setInviteCode("");
@@ -112,6 +200,7 @@ export default function ParentRegister() {
   // After account verification (OTP or Google), redeem any invite code and/or
   // auto-link any children whose guardian email or phone matches.
   const finishParentLinking = async () => {
+    clearDraft();
     const linked = [];
     let inviteNotice = "";
 
@@ -172,16 +261,19 @@ export default function ParentRegister() {
   const handleRegister = async (e) => {
     e.preventDefault();
     setError("");
+    setEmailTaken(false);
+    const cleanEmail = email.trim().toLowerCase();
+
     if (!firstName.trim() || !surname.trim()) {
       setError("Please enter your first name and surname.");
       return;
     }
-    if (!phone.trim()) {
-      setError("Please enter your phone number.");
+    if (!isValidPhone) {
+      setError("Enter a valid 10-digit Nigerian phone number (e.g. 803 123 4567).");
       return;
     }
-    if (!isValidEmail(email)) {
-      const suggestion = suggestEmail(email);
+    if (!isValidEmail(cleanEmail)) {
+      const suggestion = suggestEmail(cleanEmail);
       setError(
         suggestion
           ? `That email looks incomplete. Did you mean ${suggestion}?`
@@ -189,25 +281,35 @@ export default function ParentRegister() {
       );
       return;
     }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    if (password.length < 8) {
+    if (!hasLen) {
       setError("Password must be at least 8 characters.");
       return;
     }
+    if (!hasLetter || !hasNumber || !hasSpecial) {
+      setError("Password must include letters, numbers, and at least one special character (e.g. @, #, !).");
+      return;
+    }
+    if (!passwordsMatch) {
+      setError("Passwords do not match.");
+      return;
+    }
+    setEmail(cleanEmail);
     setLoading(true);
     try {
       await base44.auth.register({
-        email: email.trim(),
+        email: cleanEmail,
         password,
         full_name: upperName(`${firstName} ${surname}`.trim()),
       });
       setOtpSent(true);
       setLoading(false);
     } catch (err) {
-      setError(err?.message || "Could not create account. Please try again.");
+      if (isEmailAlreadyRegistered(err)) {
+        setEmailTaken(true);
+        setError(EMAIL_TAKEN_MESSAGE);
+      } else {
+        setError(err?.message || "Could not create account. Please try again.");
+      }
       setLoading(false);
     }
   };
@@ -229,8 +331,8 @@ export default function ParentRegister() {
   const handleGoogleComplete = async (e) => {
     e.preventDefault();
     setError("");
-    if (!phone.trim()) {
-      setError("Please enter your phone number.");
+    if (!isValidPhone) {
+      setError("Enter a valid 10-digit Nigerian phone number (e.g. 803 123 4567).");
       return;
     }
     setLoading(true);
@@ -254,12 +356,24 @@ export default function ParentRegister() {
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
     setError("");
+    const cleanEmail = email.trim().toLowerCase();
+    const activePassword = password || otpPassword;
+    if (otp.replace(/\D+/g, "").length !== 6) {
+      setError("Enter the 6-digit verification code sent to your email.");
+      return;
+    }
+    if (!activePassword) {
+      setError("Please enter the password you created to finish signing in.");
+      return;
+    }
     setVerifying(true);
     try {
-      await base44.auth.verifyOtp({ email: email.trim(), otpCode: otp.trim() });
-      await base44.auth.loginViaEmailPassword(email.trim(), password);
+      await base44.auth.verifyOtp({ email: cleanEmail, otpCode: otp.trim() });
+      await base44.auth.loginViaEmailPassword(cleanEmail, activePassword);
       await base44.functions.invoke("claimAppRole", { role: "parent" });
-      await base44.auth.updateMe({ phone: phone.trim() });
+      if (phone.trim()) {
+        await base44.auth.updateMe({ phone: phone.trim() });
+      }
       let attempts = 0;
       let me = await base44.auth.me();
       while (me?.app_role !== "parent" && attempts < 5) {
@@ -273,6 +387,13 @@ export default function ParentRegister() {
       setVerifying(false);
     }
   };
+
+  const signInReturnPath = inviteCode
+    ? `/parent-connect?code=${encodeURIComponent(inviteCode)}`
+    : "/parent-connect";
+  const signInRecoveryUrl = `/signin?returnTo=${encodeURIComponent(signInReturnPath)}${
+    email.trim() ? `&email=${encodeURIComponent(email.trim().toLowerCase())}` : ""
+  }`;
 
   return (
     <div
@@ -425,15 +546,37 @@ export default function ParentRegister() {
                     id="otp"
                     type="text"
                     inputMode="numeric"
+                    autoComplete="one-time-code"
                     maxLength={6}
                     placeholder="123456"
                     value={otp}
-                    onChange={(e) => setOtp(e.target.value)}
+                    onChange={(e) => setOtp(e.target.value.replace(/\D+/g, "").slice(0, 6))}
                     required
                     style={FONT_MONO}
                     className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2.5 text-center text-[18px] tracking-[0.35em] font-semibold text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
                   />
                 </div>
+
+                {!password && (
+                  <div className="flex flex-col gap-1">
+                    <label
+                      htmlFor="otp-password"
+                      className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]"
+                    >
+                      CONFIRM YOUR PASSWORD
+                    </label>
+                    <input
+                      id="otp-password"
+                      type="password"
+                      autoComplete="current-password"
+                      placeholder="Re-enter the password you created"
+                      value={otpPassword}
+                      onChange={(e) => setOtpPassword(e.target.value)}
+                      required
+                      className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] text-[#191B23] dark:text-[#E1E2ED] focus:border-[#0A52D4] focus:outline-none rounded-none"
+                    />
+                  </div>
+                )}
 
                 <button
                   type="submit"
@@ -453,8 +596,25 @@ export default function ParentRegister() {
                   )}
                 </button>
 
-                <ResendCodeButton email={email} />
+                <ResendCodeButton email={email.trim().toLowerCase()} />
               </form>
+
+              <div className="pt-3 border-t border-[#C3C6D7] dark:border-[#434654] flex items-center justify-between gap-3">
+                <span className="text-[12px] text-[#434654] dark:text-[#C3C6D7]">
+                  Wrong email address?
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOtpSent(false);
+                    setOtp("");
+                    setError("");
+                  }}
+                  className="text-[13px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
+                >
+                  Change email
+                </button>
+              </div>
             </section>
           ) : (
             <section className="bg-white dark:bg-[#1D1F27] border-b border-[#C3C6D7] dark:border-[#434654] px-4 sm:px-5 py-6 flex flex-col gap-4">
@@ -496,9 +656,60 @@ export default function ParentRegister() {
                 </h2>
               </div>
 
+              {!googleUser && (
+                <>
+                  <button
+                    type="button"
+                    onClick={handleGoogleSignUp}
+                    disabled={googlePending || loading}
+                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100 disabled:opacity-60"
+                  >
+                    {googlePending ? (
+                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                    ) : (
+                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                        <path
+                          fill="#4285F4"
+                          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                        />
+                        <path
+                          fill="#34A853"
+                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                        />
+                        <path
+                          fill="#FBBC05"
+                          d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                        />
+                        <path
+                          fill="#EA4335"
+                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                        />
+                      </svg>
+                    )}
+                    <span>Continue with Google</span>
+                  </button>
+
+                  <div className="flex items-center gap-3">
+                    <div className="flex-1 h-px bg-[#C3C6D7] dark:bg-[#434654]" />
+                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                      OR CONTINUE WITH EMAIL
+                    </span>
+                    <div className="flex-1 h-px bg-[#C3C6D7] dark:bg-[#434654]" />
+                  </div>
+                </>
+              )}
+
               {error && (
-                <div className="p-3 border border-[#BA1A1A] bg-[#FFDAD6]/60 text-[#93000A] text-[13px] font-medium rounded-none">
-                  {error}
+                <div className="p-3 border border-[#BA1A1A] bg-[#FFDAD6]/60 text-[#93000A] text-[13px] font-medium rounded-none flex flex-col gap-2">
+                  <span>{error}</span>
+                  {emailTaken && (
+                    <Link
+                      to={signInRecoveryUrl}
+                      className="text-[13px] font-semibold text-[#0A52D4] hover:underline"
+                    >
+                      Sign in and link your child
+                    </Link>
+                  )}
                 </div>
               )}
 
@@ -520,7 +731,7 @@ export default function ParentRegister() {
                       required
                       autoComplete="given-name"
                       value={firstName}
-                      onChange={(e) => setFirstName(upperName(e.target.value))}
+                      onChange={(e) => setFirstName(e.target.value)}
                       placeholder="Adaeze"
                       className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
                     />
@@ -539,7 +750,7 @@ export default function ParentRegister() {
                       required
                       autoComplete="family-name"
                       value={surname}
-                      onChange={(e) => setSurname(upperName(e.target.value))}
+                      onChange={(e) => setSurname(e.target.value)}
                       placeholder="Okonkwo"
                       className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
                     />
@@ -553,20 +764,35 @@ export default function ParentRegister() {
                   >
                     PHONE NUMBER
                   </label>
-                  <input
-                    id="phone-number"
-                    type="tel"
-                    required
-                    autoComplete="tel"
-                    value={phone}
-                    onChange={(e) => setPhone(formatNigerianPhone(e.target.value))}
-                    placeholder="+2348012345678"
-                    style={FONT_MONO}
-                    className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none rounded-none"
-                  />
-                  <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
-                    Use the email or phone registered with your child's school for instant auto-linking.
-                  </span>
+                  <div className="flex items-stretch border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] focus-within:border-[#0A52D4]">
+                    <span
+                      style={FONT_MONO}
+                      className="px-3 bg-[#EDEDF8] dark:bg-[#282A32] border-r border-[#C3C6D7] dark:border-[#434654] flex items-center text-[13px] font-semibold text-[#434654] dark:text-[#C3C6D7] tabular-nums shrink-0"
+                    >
+                      +234
+                    </span>
+                    <input
+                      id="phone-number"
+                      type="tel"
+                      inputMode="tel"
+                      required
+                      autoComplete="tel"
+                      value={localPhone}
+                      onChange={(e) => handleLocalPhoneChange(e.target.value)}
+                      placeholder="803 123 4567"
+                      style={FONT_MONO}
+                      className="flex-1 min-w-0 bg-transparent border-0 px-3 py-2 text-[13px] leading-[18px] font-semibold tabular-nums text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:outline-none rounded-none"
+                    />
+                  </div>
+                  {incompletePhone ? (
+                    <span className="text-[11px] text-[#78350F] dark:text-amber-300">
+                      Enter a valid 10-digit Nigerian number (e.g. 803 123 4567).
+                    </span>
+                  ) : (
+                    <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
+                      Use the email or phone registered with your child's school for instant auto-linking.
+                    </span>
+                  )}
                 </div>
 
                 <div className="flex flex-col gap-1">
@@ -584,6 +810,7 @@ export default function ParentRegister() {
                     autoComplete="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    onBlur={() => setEmail((v) => v.trim().toLowerCase())}
                     placeholder="you@example.com"
                     className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] px-3 py-2 text-[14px] leading-[20px] text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:border-[#0A52D4] focus:outline-none disabled:opacity-60 rounded-none"
                   />
@@ -621,9 +848,6 @@ export default function ParentRegister() {
                           />
                         </button>
                       </div>
-                      <span className="text-[11px] text-[#434654] dark:text-[#C3C6D7]">
-                        Include letters, numbers, and at least one special character (e.g. @, #, !).
-                      </span>
                     </div>
 
                     <div className="flex flex-col gap-1">
@@ -657,6 +881,30 @@ export default function ParentRegister() {
                         </button>
                       </div>
                     </div>
+
+                    <ul className="grid grid-cols-2 gap-x-3 gap-y-1 pt-0.5 text-[11px]">
+                      {[
+                        { label: "8+ characters", ok: hasLen },
+                        { label: "Letters & numbers", ok: hasLetter && hasNumber },
+                        { label: "1 special character", ok: hasSpecial },
+                        { label: "Passwords match", ok: passwordsMatch },
+                      ].map((req) => (
+                        <li
+                          key={req.label}
+                          className={`flex items-center gap-1 ${
+                            req.ok
+                              ? "text-[#15803D] dark:text-emerald-400 font-semibold"
+                              : "text-[#434654] dark:text-[#C3C6D7]"
+                          }`}
+                        >
+                          <MatIcon
+                            name={req.ok ? "check_circle" : "radio_button_unchecked"}
+                            style={{ fontSize: "14px" }}
+                          />
+                          <span>{req.label}</span>
+                        </li>
+                      ))}
+                    </ul>
                   </>
                 )}
 
@@ -679,55 +927,12 @@ export default function ParentRegister() {
                 </button>
               </form>
 
-              {!googleUser && (
-                <>
-                  <div className="flex items-center gap-3">
-                    <div className="flex-1 h-px bg-[#C3C6D7] dark:bg-[#434654]" />
-                    <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
-                      OR
-                    </span>
-                    <div className="flex-1 h-px bg-[#C3C6D7] dark:bg-[#434654]" />
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={handleGoogleSignUp}
-                    disabled={googlePending || loading}
-                    className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#F3F3FE] dark:hover:bg-[#282A32] transition-colors duration-100 disabled:opacity-60"
-                  >
-                    {googlePending ? (
-                      <Loader2 className="w-4 h-4 animate-spin shrink-0" />
-                    ) : (
-                      <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                        <path
-                          fill="#4285F4"
-                          d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                        />
-                        <path
-                          fill="#34A853"
-                          d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                        />
-                        <path
-                          fill="#FBBC05"
-                          d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                        />
-                        <path
-                          fill="#EA4335"
-                          d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                        />
-                      </svg>
-                    )}
-                    <span>Sign up with Google</span>
-                  </button>
-                </>
-              )}
-
               <div className="pt-2 border-t border-[#C3C6D7] dark:border-[#434654] flex items-center justify-between gap-3">
                 <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
                   Already registered?
                 </span>
                 <Link
-                  to={inviteCode ? `/signin?returnTo=${encodeURIComponent(`/parent-connect?code=${inviteCode}`)}` : "/signin"}
+                  to={signInRecoveryUrl}
                   className="text-[14px] leading-[18px] font-semibold text-[#0A52D4] hover:text-[#003CA4]"
                 >
                   Sign in
