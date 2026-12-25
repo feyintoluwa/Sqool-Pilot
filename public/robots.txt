@@ -5,6 +5,7 @@ Disallow: /teacher
 Disallow: /parent
 Disallow: /login
 Disallow: /signup
+Disallow: /forgot-password
 Disallow: /payment
 Disallow: /reset-password
 Disallow: /parent-connect
