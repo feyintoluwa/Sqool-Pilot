@@ -54,7 +54,7 @@ export default function AccessReviewPending({ context }) {
           disabled={leaving}
           onClick={() => {
             setLeaving(true);
-            base44.auth.logout("/login");
+            base44.auth.logout("/signin");
           }}
         >
           {leaving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
