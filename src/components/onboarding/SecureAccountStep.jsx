@@ -11,6 +11,7 @@ const LABEL_CLS =
   "text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]";
 
 export default function SecureAccountStep({
+  email,
   passwords,
   onChange,
   onNext,
@@ -114,7 +115,9 @@ export default function SecureAccountStep({
 
             {emailTaken && (
               <Link
-                to="/signin"
+                to={`/signin?returnTo=${encodeURIComponent("/school-register")}${
+                  email ? `&email=${encodeURIComponent(String(email).trim().toLowerCase())}` : ""
+                }`}
                 className="block text-center text-[13px] font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
               >
                 Log in and continue your school setup
