@@ -146,7 +146,7 @@ export default function AdminManagement() {
   };
 
   const handleCopyInviteLink = async (admin) => {
-    const link = `${window.location.origin}/login?email=${encodeURIComponent(admin.email || "")}`;
+    const link = `${window.location.origin}/signin?email=${encodeURIComponent(admin.email || "")}`;
     try {
       await navigator.clipboard.writeText(link);
       toast.success("Invite link copied to clipboard");
