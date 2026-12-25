@@ -200,39 +200,62 @@
       #11131B 100%
     );
   }
-  /* Lock document scroll while inside the fixed authenticated app shell so iOS
-     Safari and standalone PWAs never rubber-band the outer viewport or shift
-     the permanently fixed top header and bottom navigation bar. */
-  html.app-shell-locked,
-  html.app-shell-locked body,
-  html.app-shell-locked #root {
-    overflow: hidden;
-    height: 100%;
-    overscroll-behavior: none;
+  /* Default mobile browser tab layout: let the document scroll naturally so mobile
+     Safari, Edge, and Chrome automatically collapse their URL bar and hide their
+     bottom toolbar when scrolling inside app portals. */
+  .app-shell-root {
+    min-height: 100dvh;
+    width: 100%;
   }
 
-  /* Fix iOS standalone PWA (black-translucent + viewport-fit=cover) short-viewport
-     bug where 100% / 100dvh renders ~54px short at the bottom of the screen. */
-  .app-shell-root {
-    position: fixed;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    width: 100%;
-    height: 100%;
+  /* Lock document scroll only on desktop split-pane (>= 1024px) where the sidebar
+     stays fixed next to an independently scrolling <main>. */
+  @media (min-width: 1024px) {
+    html.app-shell-locked,
+    html.app-shell-locked body,
+    html.app-shell-locked #root {
+      overflow: hidden;
+      height: 100%;
+      overscroll-behavior: none;
+    }
+    .app-shell-root {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+    }
   }
+
+  /* Lock document scroll inside installed standalone / fullscreen PWAs (where
+     there is no browser toolbar) and fix iOS black-translucent short-viewport. */
   @media (display-mode: standalone), (display-mode: fullscreen) {
     html.app-shell-locked,
     html.app-shell-locked body,
     html.app-shell-locked #root {
+      overflow: hidden;
       height: 100vh !important;
       min-height: 100vh !important;
       min-height: 100lvh !important;
+      overscroll-behavior: none;
     }
     .app-shell-root {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100%;
       height: 100vh;
       min-height: 100lvh;
+      overflow: hidden;
+    }
+    main[data-mobile-fixed-shell="true"] {
+      overflow-y: auto;
+      overscroll-behavior-y: contain;
     }
   }
 
