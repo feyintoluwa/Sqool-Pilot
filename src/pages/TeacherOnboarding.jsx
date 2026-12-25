@@ -302,7 +302,7 @@ export default function TeacherOnboarding() {
       : inviteCode.trim()
       ? `/teacher-register?code=${encodeURIComponent(inviteCode.trim())}`
       : "/teacher-register";
-    navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+    navigate(`/signin?returnTo=${encodeURIComponent(returnTo)}`);
   };
 
   if (loading || (submitting && step === 0)) {
@@ -348,7 +348,7 @@ export default function TeacherOnboarding() {
             </Button>
             <Button
               variant="outline"
-              onClick={() => navigate("/login")}
+              onClick={() => navigate("/signin")}
               className="w-full h-11"
             >
               <LogIn className="h-4 w-4 mr-2" />
@@ -364,7 +364,7 @@ export default function TeacherOnboarding() {
     return (
       <TeacherWelcomeStep
         onJoin={() => setStep(1)}
-        onLogin={() => navigate("/login")}
+        onLogin={() => navigate("/signin")}
       />
     );
   if (step === 1)
