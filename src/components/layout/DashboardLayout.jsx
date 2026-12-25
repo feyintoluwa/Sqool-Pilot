@@ -73,11 +73,12 @@ export default function DashboardLayout() {
     };
   }, []);
 
-  // Reset independent scroll container to the top whenever the user switches pages.
+  // Reset scroll position to the top whenever the user switches pages.
   useEffect(() => {
     if (mainRef.current) {
       mainRef.current.scrollTop = 0;
     }
+    window.scrollTo(0, 0);
   }, [location.pathname]);
 
   // Shell, identity and permissions all come from the resolved context only.
@@ -167,13 +168,13 @@ export default function DashboardLayout() {
 
   return (
     <>
-    <div className="app-shell-root flex bg-[#F4F7FC] dark:bg-[#11131B] overflow-hidden">
+    <div className="app-shell-root flex bg-[#F4F7FC] dark:bg-[#11131B] lg:overflow-hidden">
       {/* Opaque solid #0A52D4 backing for the iOS status bar / Dynamic Island */}
       <div className="status-bar-surface" aria-hidden="true" />
 
       <Sidebar role={role} isOpen={sidebarOpen} onToggle={() => setSidebarOpen(false)} />
 
-      <div className="flex-1 flex flex-col min-w-0 min-h-0 h-full">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 lg:h-full">
         {/* Permanently fixed solid Royal Blue mobile top bar across ALL portals (zero blur/transparency) */}
         <header
           aria-label="Application header"
@@ -259,7 +260,7 @@ export default function DashboardLayout() {
           ref={mainRef}
           data-mobile-fixed-shell="true"
           data-standard-page={!isFullBleedPage ? "true" : undefined}
-          className={`flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain lg:pt-8 lg:pb-8 min-h-0 scrollbar-thin ${
+          className={`flex-1 lg:overflow-y-auto overflow-x-clip lg:overscroll-y-contain lg:pt-8 lg:pb-8 min-h-0 scrollbar-thin ${
             isFullBleedPage
               ? "px-0 lg:px-8 bg-[#F4F7FC] dark:bg-[#11131B]"
               : "px-4 sm:px-6 lg:px-8 bg-background"
