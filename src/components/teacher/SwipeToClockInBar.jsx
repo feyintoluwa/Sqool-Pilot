@@ -6,7 +6,7 @@ import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import { classifyDate } from "@/lib/schoolCalendar";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
 import { format } from "date-fns";
-import { MapPin, Loader2, ExternalLink, LogIn, ScanFace } from "@/lib/icons";
+import { MapPin, Loader2, ExternalLink, ScanFace } from "@/lib/icons";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
@@ -23,9 +23,6 @@ function timeToMinutes(hhmm) {
 function nowMinutes() {
   const now = new Date();
   return now.getHours() * 60 + now.getMinutes();
-}
-function nowTimeString() {
-  return new Date().toTimeString().slice(0, 8);
 }
 const isInIframe = () => {
   try {
@@ -126,18 +123,64 @@ export default function SwipeToClockInBar() {
     setShowFaceModal(true);
   };
 
-  // GPS status chip
-  let chip = { label: "Getting GPS…", cls: "bg-amber-50 text-amber-700 border-amber-200", spin: true };
+  // Sharp Royal Blue Stitch GPS status badge
+  let chip = {
+    label: "Getting GPS…",
+    cls: "bg-[#FEF3C7] text-[#78350F] dark:bg-[#78350F]/40 dark:text-[#FDE68A]",
+    spin: true,
+  };
   if (status === "weak") {
-    chip = { label: "Weak GPS…", cls: "bg-amber-50 text-amber-800 border-amber-200", spin: true };
+    chip = {
+      label: "Weak GPS…",
+      cls: "bg-[#FEF3C7] text-[#78350F] dark:bg-[#78350F]/40 dark:text-[#FDE68A]",
+      spin: true,
+    };
   } else if (status === "ok" && inFence === true) {
-    chip = { label: "Within premises", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", spin: false };
+    chip = {
+      label: "Within premises",
+      cls: "bg-[#DCFCE7] text-[#14532D] dark:bg-[#14532D]/40 dark:text-[#86EFAC]",
+      spin: false,
+    };
   } else if (status === "ok" && inFence === false) {
-    chip = { label: "Outside premises", cls: "bg-red-50 text-red-700 border-red-200", spin: false };
+    chip = {
+      label: "Outside premises",
+      cls: "bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A]/40 dark:text-[#FFB4AB]",
+      spin: false,
+    };
   } else if (status === "ok" && inFence === null) {
-    chip = { label: "GPS ready", cls: "bg-secondary text-secondary-foreground", spin: false };
+    chip = {
+      label: "GPS ready",
+      cls: "bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF]",
+      spin: false,
+    };
   } else if (status === "error") {
-    chip = { label: "GPS error", cls: "bg-red-50 text-red-700 border-red-200", spin: false };
+    chip = {
+      label: "GPS error",
+      cls: "bg-[#FFDAD6] text-[#93000A] dark:bg-[#93000A]/40 dark:text-[#FFB4AB]",
+      spin: false,
+    };
+  }
+
+  let helperText = "Swiping opens your camera for a quick live face check.";
+  if (status === "error") {
+    helperText = errorMsg || "Enable location access to clock in.";
+  } else if (status === "weak") {
+    helperText = "Weak GPS signal. Move near a window or open area.";
+  } else if (status === "ok" && inFence === false) {
+    helperText = "Move within school premises to unlock clock-in.";
+  }
+
+  const metaParts = [];
+  if (distanceMeters != null) {
+    metaParts.push(`${metersToFeet(distanceMeters)} ft`);
+  }
+  if (accuracy != null) {
+    metaParts.push(`±${metersToFeet(accuracy)} ft`);
+  }
+  if (metaParts.length === 0 && schedule?.clock_in_start && schedule?.clock_in_end) {
+    metaParts.push(`${schedule.clock_in_start}–${schedule.clock_in_end}`);
+  } else if (fenceConfig && distanceMeters != null) {
+    metaParts.push(`limit ${metersToFeet(fenceConfig.radius_meters ?? 200)} ft`);
   }
 
   const inIframe = isInIframe();
@@ -151,23 +194,15 @@ export default function SwipeToClockInBar() {
             animate={{ y: 0, opacity: 1 }}
             exit={{ y: 80, opacity: 0 }}
             transition={{ type: "spring", stiffness: 300, damping: 30 }}
-            className="fixed left-0 right-0 bottom-[calc(4.5rem+env(safe-area-inset-bottom))] lg:bottom-6 lg:left-auto lg:right-6 lg:max-w-sm z-40 px-3 lg:px-0"
+            className="fixed left-0 right-0 bottom-[calc(3.5rem+var(--mobile-bottom-pad,8px))] lg:bottom-6 lg:left-auto lg:right-6 lg:w-full lg:max-w-sm z-40"
           >
-            <div className="rounded-2xl border border-border bg-card shadow-lg p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2 min-w-0">
-                  <div className="h-8 w-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0">
-                    <LogIn className="h-4 w-4 text-primary" />
-                  </div>
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold leading-none truncate">Clock-in is open</p>
-                    <p className="text-[11px] text-muted-foreground mt-0.5">
-                      {schedule?.clock_in_start} – {schedule?.clock_in_end}
-                    </p>
-                  </div>
-                </div>
+            <div className="bg-white dark:bg-[#1D1F27] border-t border-b lg:border border-[#C3C6D7] dark:border-[#434654] rounded-none px-4 py-3.5 flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7] truncate">
+                  Swipe to start face verification
+                </span>
                 <span
-                  className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-[10px] font-medium shrink-0 ${chip.cls}`}
+                  className={`inline-flex items-center gap-1 rounded-none px-2 py-0.5 text-[10px] leading-[14px] font-semibold uppercase tracking-[0.4px] whitespace-nowrap shrink-0 ${chip.cls}`}
                 >
                   {chip.spin ? (
                     <Loader2 className="h-2.5 w-2.5 animate-spin" />
@@ -179,13 +214,13 @@ export default function SwipeToClockInBar() {
               </div>
 
               {inIframe ? (
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-800 flex items-center justify-between gap-2">
+                <div className="rounded-none bg-[#FEF3C7] dark:bg-[#78350F]/30 border border-[#F59E0B]/40 px-3 py-2.5 text-[12px] leading-[16px] text-[#78350F] dark:text-[#FDE68A] flex items-center justify-between gap-2">
                   <span>Open in browser to use GPS.</span>
                   <a
                     href={window.location.href}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 font-medium underline shrink-0"
+                    className="inline-flex items-center gap-1 font-semibold underline shrink-0"
                   >
                     <ExternalLink className="h-3 w-3" /> Open
                   </a>
@@ -193,16 +228,16 @@ export default function SwipeToClockInBar() {
               ) : !faceReady ? (
                 <Link
                   to="/teacher/my-attendance"
-                  className="block rounded-xl bg-amber-50 border border-amber-200 p-2.5 text-xs text-amber-800"
+                  className="block rounded-none bg-[#FEF3C7] dark:bg-[#78350F]/30 border border-[#F59E0B]/40 px-3 py-2.5 text-[12px] leading-[16px] text-[#78350F] dark:text-[#FDE68A] hover:bg-[#FDE68A]/40 transition-colors"
                 >
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <ScanFace className="h-3.5 w-3.5" /> Set up face recognition to clock in
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <ScanFace className="h-3.5 w-3.5 shrink-0" /> Set up face recognition to clock in
                   </span>
-                  <p className="mt-0.5 text-amber-700">Tap to set up your reference photo.</p>
+                  <p className="mt-0.5 opacity-90">Tap to set up your reference photo.</p>
                 </Link>
               ) : (
                 <SlideToConfirm
-                  label="Slide to Clock In"
+                  label="Swipe to clock in"
                   completeLabel="Verifying…"
                   onComplete={handleSlideComplete}
                   disabled={busy || status !== "ok"}
@@ -210,12 +245,17 @@ export default function SwipeToClockInBar() {
                 />
               )}
 
-              {distanceMeters != null && !inIframe && faceReady && (
-                <p className="text-[11px] text-muted-foreground text-center">
-                  {metersToFeet(distanceMeters)} ft from school
-                  {accuracy != null ? ` · ±${metersToFeet(accuracy)} ft accuracy` : ""}
-                  {fenceConfig ? ` · limit ${metersToFeet(fenceConfig.radius_meters ?? 200)} ft` : ""}
-                </p>
+              {!inIframe && faceReady && (
+                <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
+                  <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
+                    {helperText}
+                  </p>
+                  {metaParts.length > 0 && (
+                    <span className="font-mono text-[11px] leading-[14px] tabular-nums text-[#6B7280] dark:text-[#9CA3AF] whitespace-nowrap">
+                      {metaParts.join(" · ")}
+                    </span>
+                  )}
+                </div>
               )}
             </div>
           </motion.div>
