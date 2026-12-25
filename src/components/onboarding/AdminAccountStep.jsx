@@ -267,7 +267,7 @@ export default function AdminAccountStep({
                 <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
                   Already have an account?{" "}
                   <Link
-                    to="/login"
+                    to="/signin"
                     className="font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
                   >
                     Sign in
