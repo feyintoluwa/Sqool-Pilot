@@ -11,7 +11,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SlideToConfirm from "@/components/teacher/SlideToConfirm";
-import { resolveFence, resolveSchedule } from "@/lib/teacherGeofence";
+import { resolveFences, resolveSchedule } from "@/lib/teacherGeofence";
 import { loadFaceModels } from "@/lib/faceRecognition";
 import { toast } from "sonner";
 
@@ -74,11 +74,12 @@ export default function SwipeToClockInBar() {
 
   const config = configs.find((c) => c.setup_completed) || configs[0];
   const todayRecord = todayRecords[0];
-  const fenceConfig = resolveFence(config, teacherLevel, school?.school_type);
+  const fences = resolveFences(config, teacherLevel, school?.school_type);
   const schedule = resolveSchedule(config, teacherLevel, school?.school_type);
 
-  const { accuracy, status, errorMsg, distanceMeters, inFence, bestCoords, start, stop } =
-    useGeolocationWatch(fenceConfig);
+  const { accuracy, status, errorMsg, distanceMeters, inFence, matchedFence, bestCoords, start, stop } =
+    useGeolocationWatch(fences);
+  const fenceConfig = matchedFence || fences[0] || null;
 
   const inWindow = schedule
     ? (timeToMinutes(schedule.clock_in_start) === null || currentMinutes >= timeToMinutes(schedule.clock_in_start)) &&
@@ -106,6 +107,11 @@ export default function SwipeToClockInBar() {
       setResetTrigger((t) => t + 1);
       return;
     }
+    if (status === "weak") {
+      toast.error("GPS signal is weak. Step near a window or open area and wait a moment.");
+      setResetTrigger((t) => t + 1);
+      return;
+    }
     if (inFence === false) {
       toast.error("You must be within school premises to clock in.");
       setResetTrigger((t) => t + 1);
@@ -122,7 +128,9 @@ export default function SwipeToClockInBar() {
 
   // GPS status chip
   let chip = { label: "Getting GPS…", cls: "bg-amber-50 text-amber-700 border-amber-200", spin: true };
-  if (status === "ok" && inFence === true) {
+  if (status === "weak") {
+    chip = { label: "Weak GPS…", cls: "bg-amber-50 text-amber-800 border-amber-200", spin: true };
+  } else if (status === "ok" && inFence === true) {
     chip = { label: "Within premises", cls: "bg-emerald-50 text-emerald-700 border-emerald-200", spin: false };
   } else if (status === "ok" && inFence === false) {
     chip = { label: "Outside premises", cls: "bg-red-50 text-red-700 border-red-200", spin: false };
@@ -224,6 +232,7 @@ export default function SwipeToClockInBar() {
         teacher={teacher}
         clockInLat={bestCoords?.lat ?? null}
         clockInLng={bestCoords?.lng ?? null}
+        clockInAccuracy={bestCoords?.accuracy ?? null}
         onVerified={() => {
           setShowFaceModal(false);
           setBusy(false);
