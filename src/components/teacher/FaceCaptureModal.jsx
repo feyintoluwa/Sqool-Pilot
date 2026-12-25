@@ -1,7 +1,17 @@
 import { useRef, useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Camera, RefreshCw, CheckCircle2, Loader2, AlertCircle } from "@/lib/icons";
+import {
+  Camera,
+  RefreshCw,
+  Loader2,
+  AlertCircle,
+  ArrowLeft,
+  ShieldCheck,
+  Sun,
+  MapPin,
+  ScanFace,
+} from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
 import { getFaceEmbedding, loadFaceModels } from "@/lib/faceRecognition";
@@ -10,7 +20,31 @@ import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame"
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
 
-export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApprovalSubmitted, teacher, clockInLat, clockInLng, clockInAccuracy }) {
+function formatClockTime() {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+}
+
+function getTeacherInitials(name) {
+  const parts = String(name || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  if (parts.length === 0) return "ST";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+export default function FaceCaptureModal({
+  open,
+  onClose,
+  onVerified,
+  onAdminApprovalSubmitted,
+  teacher,
+  clockInLat,
+  clockInLng,
+  clockInAccuracy,
+}) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -20,6 +54,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
   const [capturedUrl, setCapturedUrl] = useState(null);
   const [error, setError] = useState(null);
   const [statusText, setStatusText] = useState("");
+  const [clockText, setClockText] = useState(formatClockTime);
 
   useEffect(() => {
     if (!open) {
@@ -29,7 +64,11 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       setCapturedUrl(null);
       setError(null);
       setStatusText("");
+      return;
     }
+    setClockText(formatClockTime());
+    const interval = setInterval(() => setClockText(formatClockTime()), 30000);
+    return () => clearInterval(interval);
   }, [open]);
 
   // Warm the face models as soon as the dialog opens. They are a one-time,
@@ -76,14 +115,19 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: "user", width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false,
+      });
       streamRef.current = stream;
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
       }
     } catch (err) {
       if (err.name === "NotAllowedError" || err.name === "PermissionDeniedError") {
-        setError("Camera permission denied. Please tap 'Allow' when the browser asks, or go to your browser settings and enable camera access for this site, then try again.");
+        setError(
+          "Camera permission denied. Please tap 'Allow' when the browser asks, or go to your browser settings and enable camera access for this site, then try again."
+        );
       } else if (err.name === "NotFoundError" || err.name === "DevicesNotFoundError") {
         setError("No camera found on this device.");
       } else if (err.name === "NotReadableError" || err.name === "TrackStartError") {
@@ -154,7 +198,9 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       });
 
       if (res.data?.status === "pending") {
-        toast.info("Face verification timed out. Your clock-in has been sent to an admin for approval. You'll be notified once it's reviewed.");
+        toast.info(
+          "Face verification timed out. Your clock-in has been sent to an admin for approval. You'll be notified once it's reviewed."
+        );
         stopCamera();
         setStatusText("");
         onAdminApprovalSubmitted?.();
@@ -164,7 +210,8 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
         setStatusText("");
       }
     } catch (err) {
-      const msg = err?.response?.data?.error || err?.message || "Could not submit for admin approval. Please try again.";
+      const msg =
+        err?.response?.data?.error || err?.message || "Could not submit for admin approval. Please try again.";
       setError(msg);
       setStep("preview");
       setStatusText("");
@@ -185,7 +232,9 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
       //    match (which would send the teacher to admin approval unnecessarily).
       setStatusText("Loading face recognition model…");
       const modelsReady = await Promise.race([
-        loadFaceModels().then(() => true).catch(() => false),
+        loadFaceModels()
+          .then(() => true)
+          .catch(() => false),
         new Promise((resolve) => setTimeout(() => resolve("timeout"), 30000)),
       ]);
 
@@ -307,94 +356,257 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
     onClose();
   };
 
+  const shiftLabel = new Date().getHours() < 12 ? "Morning shift" : "Afternoon shift";
+  const teacherName = teacher?.full_name || teacher?.name || "Staff member";
+  const teacherInitials = getTeacherInitials(teacherName);
+  const teacherSubtitle =
+    [teacher?.campus_name || teacher?.campus, teacher?.department || teacher?.subject]
+      .filter(Boolean)
+      .join(" · ") || "Staff verification";
+
+  const viewfinderBorder =
+    readiness.status === "ready" && cameraActive
+      ? "border-[#4ADE80]"
+      : readiness.status === "dark" && cameraActive
+      ? "border-[#D97706]"
+      : "border-[#B4C5FF]";
+
+  let statusBadge = {
+    label: "Ready",
+    cls: "bg-[#EDEDF8] text-[#434654] dark:bg-[#282A32] dark:text-[#C3C6D7]",
+  };
+  if (step === "verifying") {
+    statusBadge = {
+      label: "Verifying",
+      cls: "bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF]",
+    };
+  } else if (step === "preview") {
+    statusBadge = {
+      label: "Captured",
+      cls: "bg-[#DBE1FF] text-[#1B2E5F] dark:bg-[#334477] dark:text-[#DBE1FF]",
+    };
+  } else if (cameraActive && readiness.status === "ready") {
+    statusBadge = {
+      label: "Face aligned",
+      cls: "bg-[#DCFCE7] text-[#14532D] dark:bg-[#14532D]/40 dark:text-[#86EFAC]",
+    };
+  } else if (cameraActive) {
+    statusBadge = {
+      label: "Aligning",
+      cls: "bg-[#FEF3C7] text-[#78350F] dark:bg-[#78350F]/40 dark:text-[#FDE68A]",
+    };
+  }
+
+  const lightingText = cameraActive
+    ? readiness.lightingOk
+      ? "Lighting OK"
+      : readiness.lighting || "Check lighting"
+    : "Lighting ready";
+  const lightingGood = !cameraActive || readiness.lightingOk;
+  const insideGeofence = clockInLat != null && clockInLng != null;
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Camera className="h-5 w-5" />Identity Verification</DialogTitle>
-          <DialogDescription>Take a selfie to verify your identity before clocking in.</DialogDescription>
-        </DialogHeader>
+      <DialogContent className="sm:max-w-[400px] p-0 gap-0 overflow-hidden rounded-none border border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#11131B] [&>button]:hidden">
+        {/* Slim Royal Blue Top Bar */}
+        <div className="bg-[#0A52D4] text-white px-4 py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <button
+              type="button"
+              onClick={handleClose}
+              aria-label="Close face verification"
+              className="inline-flex items-center justify-center w-9 h-9 border border-white/40 text-white bg-[#0A52D4] rounded-none hover:bg-[#003CA4] transition-colors shrink-0"
+            >
+              <ArrowLeft className="h-[18px] w-[18px]" />
+            </button>
+            <DialogHeader className="space-y-0 pr-0 text-left min-w-0">
+              <DialogTitle className="font-['Red_Hat_Text',sans-serif] text-[16px] leading-[22px] font-semibold text-white truncate">
+                Face verification
+              </DialogTitle>
+              <DialogDescription className="text-[12px] leading-[16px] text-white/90 truncate">
+                Step 2 of 2 · {shiftLabel}
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+          <span className="font-mono text-[13px] leading-[18px] font-semibold text-white tabular-nums shrink-0">
+            {clockText}
+          </span>
+        </div>
 
-        <div className="space-y-4">
+        {/* Main Content */}
+        <div className="px-4 py-4 flex flex-col gap-4">
           {error && (
-            <div className="flex items-start gap-2 rounded-xl bg-red-50 border border-red-200 p-3 text-sm text-red-700">
+            <div className="flex items-start gap-2 rounded-none bg-[#FFDAD6] dark:bg-[#93000A]/40 border border-[#BA1A1A]/30 px-3 py-2.5 text-[12px] leading-[16px] text-[#93000A] dark:text-[#FFDAD6]">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
-              {error}
+              <span>{error}</span>
             </div>
           )}
 
-          {/* Camera / preview area */}
-          <div className="relative rounded-xl overflow-hidden bg-black aspect-[4/3]">
-            <FaceCameraStage
-              videoRef={videoRef}
-              active={cameraActive}
-              ready={readiness.status === "ready"}
-              guidance={readiness.message}
-              lighting={readiness.lighting}
-              lightingOk={readiness.lightingOk}
-            />
-            {step === "camera" && !cameraStarted && (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-white">
-                <Camera className="h-10 w-10 opacity-60" />
-                <p className="text-sm opacity-70">Tap "Start Camera" to begin</p>
-                <p className="text-xs opacity-50 px-6 text-center">Face the light and remove sunglasses or hats for best results</p>
-              </div>
-            )}
-            {(step === "preview" || step === "verifying") && !!capturedUrl && (
-              <img src={capturedUrl} alt="Captured selfie" className="w-full h-full object-cover" />
-            )}
-            {step === "verifying" && (
-              <div className="absolute inset-0 bg-black/60 flex flex-col items-center justify-center gap-2 text-white">
-                <Loader2 className="h-8 w-8 animate-spin" />
-                <p className="text-sm font-medium">{statusText || "Verifying identity…"}</p>
-              </div>
-            )}
-          </div>
+          {/* Centered Rounded-Square Viewfinder */}
+          <div className="flex items-center justify-center py-1">
+            <div
+              className={`relative w-[260px] h-[260px] sm:w-[280px] sm:h-[280px] bg-[#0C0E15] border-2 ${viewfinderBorder} rounded-[32px] overflow-hidden flex flex-col items-center justify-center transition-colors duration-200`}
+            >
+              <FaceCameraStage
+                videoRef={videoRef}
+                active={cameraActive}
+                ready={readiness.status === "ready"}
+                guidance={readiness.message}
+                lighting={readiness.lighting}
+                lightingOk={readiness.lightingOk}
+                frameStyle="stitch"
+              />
 
-          {cameraActive && readiness.status !== "dark" && (
-            <p className="text-center text-xs text-muted-foreground -mt-1">Position your face inside the oval.</p>
-          )}
+              {step === "camera" && !cameraStarted && (
+                <>
+                  <div
+                    className="absolute inset-3 border border-[#B4C5FF]/45 rounded-[22px] pointer-events-none"
+                    aria-hidden="true"
+                  />
+                  <div className="relative z-10 flex flex-col items-center justify-center px-6 text-center">
+                    <ScanFace className="h-14 w-14 text-[#B4C5FF]" />
+                    <span className="font-mono text-[13px] leading-[18px] font-semibold uppercase tracking-wider text-[#E1E2ED] mt-2">
+                      Ready to scan
+                    </span>
+                    <p className="text-[12px] leading-[16px] text-[#C3C6D7] max-w-[180px] mt-1">
+                      Look straight ahead inside the frame
+                    </p>
+                  </div>
+                </>
+              )}
+
+              {(step === "preview" || step === "verifying") && !!capturedUrl && (
+                <>
+                  <img src={capturedUrl} alt="Captured selfie" className="w-full h-full object-cover" />
+                  <div
+                    className="absolute inset-3 border border-[#B4C5FF]/55 rounded-[22px] pointer-events-none"
+                    aria-hidden="true"
+                  />
+                </>
+              )}
+
+              {step === "verifying" && (
+                <div className="absolute inset-0 bg-[#0C0E15]/70 flex flex-col items-center justify-center gap-2 text-white px-4 text-center z-20">
+                  <Loader2 className="h-8 w-8 animate-spin text-[#B4C5FF]" />
+                  <p className="text-[13px] leading-[18px] font-semibold">
+                    {statusText || "Verifying identity…"}
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
 
           <canvas ref={canvasRef} className="hidden" />
 
-          {/* Actions */}
-          <div className="flex gap-3">
+          {/* Docked Biometric Status Card */}
+          <div className="border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] rounded-none p-3 flex flex-col gap-2.5">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-none bg-[#DBE1FF] dark:bg-[#334477] text-[#0A52D4] dark:text-[#DBE1FF] flex items-center justify-center text-[11px] font-semibold shrink-0">
+                  {teacherInitials}
+                </div>
+                <div className="flex flex-col min-w-0">
+                  <span className="font-['Red_Hat_Text',sans-serif] text-[15px] leading-[20px] font-semibold text-[#191B23] dark:text-[#E1E2ED] truncate">
+                    {teacherName}
+                  </span>
+                  <span className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7] truncate">
+                    {teacherSubtitle}
+                  </span>
+                </div>
+              </div>
+              <span
+                className={`px-1.5 py-0.5 font-mono text-[10px] leading-[14px] font-semibold uppercase tracking-[0.4px] rounded-none whitespace-nowrap shrink-0 ${statusBadge.cls}`}
+              >
+                {statusBadge.label}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 gap-2">
+              <div className="flex items-center gap-1.5 min-w-0">
+                <Sun
+                  className={`h-4 w-4 shrink-0 ${
+                    lightingGood
+                      ? "text-[#15803D] dark:text-[#86EFAC]"
+                      : "text-[#D97706] dark:text-[#FDE68A]"
+                  }`}
+                />
+                <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
+                  {lightingText}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 min-w-0">
+                <MapPin className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#86EFAC]" />
+                <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
+                  {insideGeofence ? "Inside geofence" : "Location ready"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Primary Action Footer */}
+          <div className="flex gap-2.5">
             {step === "camera" && !cameraStarted && (
-              <Button className="flex-1 rounded-xl" onClick={startCamera}>
-                <Camera className="h-4 w-4 mr-2" />Start Camera
+              <Button
+                className="flex-1 rounded-none h-11 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
+                onClick={startCamera}
+              >
+                <Camera className="h-[18px] w-[18px]" />
+                Start camera
               </Button>
             )}
             {step === "camera" && cameraStarted && !error && (
               <Button
-                className="flex-1 rounded-xl"
+                className="flex-1 rounded-none h-11 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
                 onClick={capturePhoto}
                 disabled={readiness.status === "ready"}
               >
-                <Camera className="h-4 w-4 mr-2" />
-                {readiness.status === "ready" ? "Capturing…" : "Take Photo"}
+                <Camera className="h-[18px] w-[18px]" />
+                {readiness.status === "ready" ? "Capturing…" : "Take photo"}
               </Button>
             )}
             {step === "camera" && error && (
-              <Button className="flex-1 rounded-xl" variant="outline" onClick={startCamera}>
-                <RefreshCw className="h-4 w-4 mr-2" />Retry Camera
+              <Button
+                className="flex-1 rounded-none h-11 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px] gap-2"
+                variant="outline"
+                onClick={startCamera}
+              >
+                <RefreshCw className="h-4 w-4" />
+                Retry camera
               </Button>
             )}
             {step === "preview" && (
               <>
-                <Button variant="outline" className="flex-1 rounded-xl" onClick={retake}>
-                  <RefreshCw className="h-4 w-4 mr-2" />Retake
+                <Button
+                  variant="outline"
+                  className="rounded-none h-11 px-4 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px] gap-1.5"
+                  onClick={retake}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                  Retake
                 </Button>
-                <Button className="flex-1 rounded-xl" onClick={verify}>
-                  <CheckCircle2 className="h-4 w-4 mr-2" />Verify & Clock In
+                <Button
+                  className="flex-1 rounded-none h-11 bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
+                  onClick={verify}
+                >
+                  <ShieldCheck className="h-[18px] w-[18px]" />
+                  Verify &amp; clock in
                 </Button>
               </>
             )}
             {step === "verifying" && (
               <>
-                <Button disabled className="flex-1 rounded-xl">
-                  <Loader2 className="h-4 w-4 mr-2 animate-spin" />Verifying…
+                <Button
+                  disabled
+                  className="flex-1 rounded-none h-11 bg-[#0A52D4] text-white font-semibold text-[14px] gap-2"
+                >
+                  <Loader2 className="h-4 w-4 animate-spin" />
+                  Verifying…
                 </Button>
-                <Button variant="outline" className="rounded-xl" onClick={retake}>
+                <Button
+                  variant="outline"
+                  className="rounded-none h-11 px-4 border-[#C3C6D7] dark:border-[#434654] font-semibold text-[14px]"
+                  onClick={retake}
+                >
                   Cancel
                 </Button>
               </>
