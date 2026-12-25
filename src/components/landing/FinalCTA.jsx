@@ -4,7 +4,7 @@ import { useNavigate } from "react-router-dom";
 export default function FinalCTA() {
   const navigate = useNavigate();
   const start = () => navigate("/school-register");
-  const login = () => navigate("/login");
+  const login = () => navigate("/signin");
 
   return (
     <section className="py-20 px-4 sm:px-8 border-t border-border bg-muted/20">
