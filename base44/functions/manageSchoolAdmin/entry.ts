@@ -182,7 +182,7 @@ export default async function (req) {
       }
 
       const origin = resolveOrigin(req, body);
-      const inviteUrl = `${origin}/login?email=${encodeURIComponent(email)}`;
+      const inviteUrl = `${origin}/signin?email=${encodeURIComponent(email)}`;
       const cleanedPerms = cleanPermissions(body.permissions);
       let emailSent = false;
       try {
@@ -234,7 +234,7 @@ export default async function (req) {
         }
       }
       const origin = resolveOrigin(req, body);
-      const inviteUrl = `${origin}/login?email=${encodeURIComponent(targetEmail)}`;
+      const inviteUrl = `${origin}/signin?email=${encodeURIComponent(targetEmail)}`;
       let emailSent = false;
       try {
         await svc.integrations.Core.SendEmail({
