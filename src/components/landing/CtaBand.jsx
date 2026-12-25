@@ -23,7 +23,7 @@ export default function CtaBand({
               Create an account
             </AppButton>
             <AppButton {...authLinkProps("/signin")} variant="inverseOutline">
-              Log in
+              Sign in
             </AppButton>
           </div>
         </div>
