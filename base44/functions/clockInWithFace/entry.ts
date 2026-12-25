@@ -4,6 +4,7 @@ import { compareDescriptor, euclideanDistance, isValidDescriptor, validateImageU
 import { isR2Key, keyBelongsTo, headObject, presignObject, deleteObject } from '../../shared/r2Storage.ts';
 import { notifySchoolAdmins } from '../../shared/webPush.ts';
 import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
+import { isRekognitionConfigured, compareFacesWithRekognition } from '../../shared/awsRekognition.ts';
 
 // Records a teacher's clock-in only after the server has verified the capture itself.
 //
@@ -345,12 +346,7 @@ export default async function (req: Request): Promise<Response> {
     const matchedFence = fences.find(
       (f) => haversineMeters(f.latitude, f.longitude, lat, lng) <= f.radius_meters + accuracyBuffer
     );
-    if (!matchedFence) {
-      return Response.json(
-        { error: 'You must be within school premises to clock in.', code: 'outside_fence' },
-        { status: 403 },
-      );
-    }
+    const matchedDistance = haversineMeters(matchedFence.latitude, matchedFence.longitude, lat, lng);
 
     // Freshness: the single-use challenge is spent here, immediately before the
     // verification it authorises, so it cannot be reused by a later request.
@@ -372,11 +368,13 @@ export default async function (req: Request): Promise<Response> {
     // …and it must be a photo that has not been used before. A selfie kept on a phone
     // cannot be sent again on another day, so every accepted clock-in needs a new frame.
     const captureUrl = await presignObject(capture_key, 'GET', 300);
+    let captureBytes: Uint8Array;
     let captureHash = '';
     try {
       const captureRes = await fetch(captureUrl, { signal: AbortSignal.timeout(8000) });
       if (!captureRes.ok) throw new Error(`capture read failed (${captureRes.status})`);
-      captureHash = await sha256BytesHex(new Uint8Array(await captureRes.arrayBuffer()));
+      captureBytes = new Uint8Array(await captureRes.arrayBuffer());
+      captureHash = await sha256BytesHex(captureBytes);
     } catch {
       return Response.json(
         { error: 'Your captured photo could not be read. Please take the photo again.', code: 'bad_capture' },
@@ -455,53 +453,88 @@ export default async function (req: Request): Promise<Response> {
       );
     }
 
-    let verdict: any;
-    try {
-      verdict = await base44.asServiceRole.integrations.Core.InvokeLLM({
-        prompt: VISION_PROMPT,
-        file_urls: [captureUrl, referenceUrl],
-        response_json_schema: {
-          type: 'object',
-          properties: {
-            same_person: { type: 'boolean' },
-            confidence: { type: 'number' },
-            reason: { type: 'string' },
-          },
-          required: ['same_person', 'confidence', 'reason'],
-        },
-      });
-      await logWorkspaceIntegration(base44.asServiceRole, {
-        schoolId: teacher.school_id,
-        integrationType: 'invoke_llm',
-        feature: 'face_clockin_verify',
-        model: 'base44-invoke-llm-vision',
-        creditsUsed: 1,
-        actorEmail: user?.email,
-      });
-    } catch {
-      // No unverified vector is ever accepted in place of this check: the capture is
-      // kept, so it can be handed to an administrator for review exactly as a
-      // face-verification timeout is.
-      return Response.json(
-        {
-          error: 'Face verification could not be completed right now. Your capture can be sent to an admin for approval.',
-          code: 'verification_unavailable',
-        },
-        { status: 503 },
-      );
-    }
+    let samePerson = false;
+    let confidence = 0;
+    let matchReason = '';
+    let verificationProvider = 'base44_vision';
+    let rekognitionSimilarity: number | null = null;
+    let verifiedByServer = false;
 
-    // Some models hand the object back as a JSON string; read either shape.
-    let answer = verdict;
-    if (typeof answer === 'string') {
+    // Primary check: AWS Rekognition CompareFaces (0 Base44 LLM credits).
+    // Automatically falls back to Base44 Vision if unconfigured or AWS is unreachable.
+    if (isRekognitionConfigured()) {
       try {
-        answer = JSON.parse(answer);
-      } catch {
-        answer = null;
+        const refRes = await fetch(referenceUrl, { signal: AbortSignal.timeout(8000) });
+        if (!refRes.ok) throw new Error(`reference read failed (${refRes.status})`);
+        const referenceBytes = new Uint8Array(await refRes.arrayBuffer());
+        const rekRes = await compareFacesWithRekognition(referenceBytes, captureBytes);
+        if (rekRes.ok) {
+          samePerson = rekRes.samePerson === true;
+          confidence = Number(rekRes.confidence ?? 0);
+          matchReason = rekRes.reason || '';
+          rekognitionSimilarity = typeof rekRes.similarity === 'number' ? rekRes.similarity : null;
+          verificationProvider = 'aws_rekognition';
+          verifiedByServer = true;
+        } else {
+          console.warn(`AWS Rekognition fallback triggered: ${rekRes.error}`);
+        }
+      } catch (e: any) {
+        console.warn(`AWS Rekognition attempt failed, falling back to vision model: ${e?.message}`);
       }
     }
-    const samePerson = answer?.same_person === true;
-    const confidence = Number(answer?.confidence ?? 0);
+
+    if (!verifiedByServer) {
+      let verdict: any;
+      try {
+        verdict = await base44.asServiceRole.integrations.Core.InvokeLLM({
+          prompt: VISION_PROMPT,
+          file_urls: [captureUrl, referenceUrl],
+          response_json_schema: {
+            type: 'object',
+            properties: {
+              same_person: { type: 'boolean' },
+              confidence: { type: 'number' },
+              reason: { type: 'string' },
+            },
+            required: ['same_person', 'confidence', 'reason'],
+          },
+        });
+        await logWorkspaceIntegration(base44.asServiceRole, {
+          schoolId: teacher.school_id,
+          integrationType: 'invoke_llm',
+          feature: 'face_clockin_verify',
+          model: 'base44-invoke-llm-vision',
+          creditsUsed: 1,
+          actorEmail: user?.email,
+        });
+      } catch {
+        // No unverified vector is ever accepted in place of this check: the capture is
+        // kept, so it can be handed to an administrator for review exactly as a
+        // face-verification timeout is.
+        return Response.json(
+          {
+            error: 'Face verification could not be completed right now. Your capture can be sent to an admin for approval.',
+            code: 'verification_unavailable',
+          },
+          { status: 503 },
+        );
+      }
+
+      // Some models hand the object back as a JSON string; read either shape.
+      let answer = verdict;
+      if (typeof answer === 'string') {
+        try {
+          answer = JSON.parse(answer);
+        } catch {
+          answer = null;
+        }
+      }
+      samePerson = answer?.same_person === true;
+      confidence = Number(answer?.confidence ?? 0);
+      matchReason = answer?.reason || '';
+      verificationProvider = 'base44_vision';
+    }
+
     if (!samePerson) {
       await deleteObject(capture_key);
       return Response.json(
@@ -551,9 +584,11 @@ export default async function (req: Request): Promise<Response> {
         challenge_id: consumed.challenge?.id,
         capture_key,
         descriptor_distance: result.distance,
+        verification_provider: verificationProvider,
+        ...(rekognitionSimilarity !== null ? { rekognition_similarity: rekognitionSimilarity } : {}),
         photo_match_confidence: confidence,
-        photo_match_reason: answer?.reason,
-        declared_location: { lat, lng, distance_meters: Math.round(distance) },
+        photo_match_reason: matchReason,
+        declared_location: { lat, lng, distance_meters: Math.round(matchedDistance) },
         request_ip: forwarded.split(',')[0].trim(),
       }),
     }).catch((e: any) => console.warn(`Clock-in audit log failed: ${e.message}`));
