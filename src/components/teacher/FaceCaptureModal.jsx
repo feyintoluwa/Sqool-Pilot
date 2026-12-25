@@ -48,6 +48,7 @@ export default function FaceCaptureModal({
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
+  const wakeLockRef = useRef(null);
 
   const [step, setStep] = useState("camera"); // camera | preview | verifying
   const [cameraStarted, setCameraStarted] = useState(false);
@@ -55,6 +56,7 @@ export default function FaceCaptureModal({
   const [error, setError] = useState(null);
   const [statusText, setStatusText] = useState("");
   const [clockText, setClockText] = useState(formatClockTime);
+  const [ringLightOverride, setRingLightOverride] = useState(null); // null = auto, true/false = manual
 
   useEffect(() => {
     if (!open) {
@@ -64,6 +66,7 @@ export default function FaceCaptureModal({
       setCapturedUrl(null);
       setError(null);
       setStatusText("");
+      setRingLightOverride(null);
       return;
     }
     setClockText(formatClockTime());
@@ -80,6 +83,44 @@ export default function FaceCaptureModal({
 
   const cameraActive = open && step === "camera" && cameraStarted && !error;
 
+  // Keep the screen awake and prevent auto-dimming while the camera is active.
+  useEffect(() => {
+    if (!cameraActive) return undefined;
+    let cancelled = false;
+
+    const requestWakeLock = async () => {
+      if (typeof navigator === "undefined" || !("wakeLock" in navigator)) return;
+      try {
+        const sentinel = await navigator.wakeLock.request("screen");
+        if (cancelled) {
+          sentinel.release().catch(() => {});
+        } else {
+          wakeLockRef.current = sentinel;
+        }
+      } catch {
+        // Wake Lock may be unavailable or denied; fail silently.
+      }
+    };
+
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === "visible" && !cancelled) {
+        requestWakeLock();
+      }
+    };
+
+    requestWakeLock();
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+
+    return () => {
+      cancelled = true;
+      document.removeEventListener("visibilitychange", handleVisibilityChange);
+      if (wakeLockRef.current) {
+        wakeLockRef.current.release().catch(() => {});
+        wakeLockRef.current = null;
+      }
+    };
+  }, [cameraActive]);
+
   // Grabs the raw, un-mirrored frame once, already at upload size, so the
   // descriptor matches the reference photo and the same canvas can be analysed
   // locally without a second decode.
@@ -90,6 +131,7 @@ export default function FaceCaptureModal({
     const url = canvasPreviewUrl(canvas);
     setCapturedUrl(url);
     setStep("preview");
+    setRingLightOverride(null);
     stopCamera();
     return url;
   };
@@ -150,6 +192,7 @@ export default function FaceCaptureModal({
   const retake = () => {
     setCapturedUrl(null);
     setCameraStarted(false);
+    setRingLightOverride(null);
     setStep("camera");
   };
 
@@ -397,6 +440,9 @@ export default function FaceCaptureModal({
     };
   }
 
+  const isLowLight = cameraActive && (readiness.status === "dark" || readiness.lightingOk === false);
+  const ringLightActive = cameraActive && (ringLightOverride !== null ? ringLightOverride : isLowLight);
+
   const lightingText = cameraActive
     ? readiness.lightingOk
       ? "Lighting OK"
@@ -407,7 +453,12 @@ export default function FaceCaptureModal({
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
-      <DialogContent className="sm:max-w-[400px] p-0 gap-0 overflow-hidden rounded-none border border-[#C3C6D7] dark:border-[#434654] bg-[#F4F7FC] dark:bg-[#11131B] [&>button]:hidden">
+      <DialogContent
+        overlayClassName={ringLightActive ? "!bg-white transition-colors duration-200" : "transition-colors duration-200"}
+        className={`sm:max-w-[400px] p-0 gap-0 overflow-hidden rounded-none border border-[#C3C6D7] dark:border-[#434654] transition-colors duration-200 [&>button]:hidden ${
+          ringLightActive ? "bg-white dark:bg-white" : "bg-[#F4F7FC] dark:bg-[#11131B]"
+        }`}
+      >
         {/* Slim Royal Blue Top Bar */}
         <div className="bg-[#0A52D4] text-white px-4 py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
@@ -442,10 +493,20 @@ export default function FaceCaptureModal({
             </div>
           )}
 
+          {isLowLight && (
+            <div className="rounded-none bg-[#FEF3C7] border border-[#F59E0B]/40 px-3 py-2 text-[11px] leading-[15px] text-[#78350F]">
+              {ringLightActive
+                ? "Low light detected — screen light is on. Turn up your phone brightness or face a light source if needed."
+                : "Low light detected. Turn up your phone brightness or tap Boost light below."}
+            </div>
+          )}
+
           {/* Centered Rounded-Square Viewfinder */}
           <div className="flex items-center justify-center py-1">
             <div
-              className={`relative w-[260px] h-[260px] sm:w-[280px] sm:h-[280px] bg-[#0C0E15] border-2 ${viewfinderBorder} rounded-[32px] overflow-hidden flex flex-col items-center justify-center transition-colors duration-200`}
+              className={`relative w-[260px] h-[260px] sm:w-[280px] sm:h-[280px] bg-[#0C0E15] border-2 ${viewfinderBorder} rounded-[32px] overflow-hidden flex flex-col items-center justify-center transition-all duration-200 ${
+                ringLightActive ? "ring-8 ring-white" : ""
+              }`}
             >
               <FaceCameraStage
                 videoRef={videoRef}
@@ -522,17 +583,32 @@ export default function FaceCaptureModal({
             </div>
 
             <div className="grid grid-cols-2 border-t border-[#C3C6D7] dark:border-[#434654] pt-2.5 gap-2">
-              <div className="flex items-center gap-1.5 min-w-0">
-                <Sun
-                  className={`h-4 w-4 shrink-0 ${
-                    lightingGood
-                      ? "text-[#15803D] dark:text-[#86EFAC]"
-                      : "text-[#D97706] dark:text-[#FDE68A]"
-                  }`}
-                />
-                <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
-                  {lightingText}
-                </span>
+              <div className="flex items-center justify-between gap-1.5 min-w-0">
+                <div className="flex items-center gap-1.5 min-w-0">
+                  <Sun
+                    className={`h-4 w-4 shrink-0 ${
+                      lightingGood
+                        ? "text-[#15803D] dark:text-[#86EFAC]"
+                        : "text-[#D97706] dark:text-[#FDE68A]"
+                    }`}
+                  />
+                  <span className="text-[12px] leading-[16px] text-[#191B23] dark:text-[#E1E2ED] truncate">
+                    {lightingText}
+                  </span>
+                </div>
+                {cameraActive && (
+                  <button
+                    type="button"
+                    onClick={() => setRingLightOverride((prev) => !(prev !== null ? prev : isLowLight))}
+                    className={`px-1.5 py-0.5 font-mono text-[9px] leading-[12px] font-semibold uppercase tracking-[0.3px] rounded-none border shrink-0 transition-colors ${
+                      ringLightActive
+                        ? "bg-[#FEF3C7] text-[#78350F] border-[#F59E0B]/60"
+                        : "bg-[#F3F3FE] text-[#434654] border-[#C3C6D7] hover:border-[#0A52D4] dark:bg-[#282A32] dark:text-[#C3C6D7] dark:border-[#434654]"
+                    }`}
+                  >
+                    {ringLightActive ? "Light ON" : "Boost"}
+                  </button>
+                )}
               </div>
               <div className="flex items-center gap-1.5 min-w-0">
                 <MapPin className="h-4 w-4 shrink-0 text-[#15803D] dark:text-[#86EFAC]" />
