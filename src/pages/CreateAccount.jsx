@@ -77,7 +77,7 @@ export default function CreateAccount() {
 
             <span className="px-2 py-1 bg-[#003CA4] text-white border border-white/30 rounded-none shrink-0">
               <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold">
-                Step 1 of 2
+                Get Started
               </span>
             </span>
           </div>
