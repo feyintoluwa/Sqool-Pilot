@@ -4,6 +4,7 @@ module.exports = {
     content: ["./index.html", "./src/**/*.{ts,tsx,js,jsx}"],
   theme: {
   	extend: {
+  		opacity: Object.fromEntries(Array.from({ length: 101 }, (_, i) => [i, String(i / 100)])),
   		fontFamily: {
   			sans: ['"Instrument Sans"', 'sans-serif'],
   			body: ['"Instrument Sans"', 'sans-serif'],

@@ -1,0 +1,80 @@
+{
+  "description": "Per-school log of Base44 Workspace Integration Credit usage (InvokeLLM, SendEmail, GenerateImage, etc.)",
+  "properties": {
+    "actor_email": {
+      "description": "Email of the user who triggered the integration call (if available)",
+      "type": "string"
+    },
+    "credits_used": {
+      "default": 1,
+      "description": "Estimated Base44 workspace integration credits consumed by this call",
+      "type": "number"
+    },
+    "est_cost_usd": {
+      "default": 0.005,
+      "description": "Estimated USD cost based on BASE44_CREDIT_COST_USD",
+      "type": "number"
+    },
+    "fallback_from_gemini": {
+      "default": false,
+      "description": "True when this call fell back to Base44 Core.InvokeLLM after Gemini failed",
+      "type": "boolean"
+    },
+    "feature": {
+      "description": "Feature or backend function tag (e.g. lesson_note, cbt_quiz, fee_reminder_email)",
+      "type": "string"
+    },
+    "integration_type": {
+      "description": "Base44 integration type invoked",
+      "enum": [
+        "invoke_llm",
+        "send_email",
+        "generate_image",
+        "other"
+      ],
+      "type": "string"
+    },
+    "model": {
+      "description": "Model name or provider label used for this call",
+      "type": "string"
+    },
+    "month_key": {
+      "description": "UTC billing month key in YYYY-MM format",
+      "type": "string"
+    },
+    "school_id": {
+      "description": "School ID associated with the call, or 'platform' for platform-level calls",
+      "type": "string"
+    }
+  },
+  "required": [
+    "school_id",
+    "integration_type",
+    "feature",
+    "month_key"
+  ],
+  "rls": {
+    "create": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "delete": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "read": {
+      "user_condition": {
+        "role": "admin"
+      }
+    },
+    "update": {
+      "user_condition": {
+        "role": "admin"
+      }
+    }
+  },
+  "type": "object",
+  "name": "WorkspaceIntegrationLog"
+}
