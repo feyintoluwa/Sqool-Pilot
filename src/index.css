@@ -120,11 +120,15 @@
   --mobile-bottom-pad: max(env(safe-area-inset-bottom, 0px), 8px);
 }
 
+/* Extra iOS-only clearance in standalone PWA for Dynamic Island & Home Indicator.
+   Android PWAs already render cleanly below the status bar and above the nav bar. */
 @media (display-mode: standalone), (display-mode: fullscreen) {
-  :root {
-    --mobile-header-top-pad: calc(env(safe-area-inset-top, 0px) + 22px);
-    --mobile-header-total: calc(var(--mobile-header-top-pad) + 56px);
-    --mobile-bottom-pad: max(env(safe-area-inset-bottom, 0px), 20px);
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      --mobile-header-top-pad: calc(env(safe-area-inset-top, 0px) + 22px);
+      --mobile-header-total: calc(var(--mobile-header-top-pad) + 56px);
+      --mobile-bottom-pad: max(env(safe-area-inset-bottom, 0px), 20px);
+    }
   }
 }
 
