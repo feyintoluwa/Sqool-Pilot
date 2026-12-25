@@ -727,7 +727,7 @@ export default function ParentRegister() {
                   Already registered?
                 </span>
                 <Link
-                  to={inviteCode ? `/login?returnTo=${encodeURIComponent(`/parent-connect?code=${inviteCode}`)}` : "/login"}
+                  to={inviteCode ? `/signin?returnTo=${encodeURIComponent(`/parent-connect?code=${inviteCode}`)}` : "/signin"}
                   className="text-[14px] leading-[18px] font-semibold text-[#0A52D4] hover:text-[#003CA4]"
                 >
                   Sign in
