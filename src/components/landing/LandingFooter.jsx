@@ -36,7 +36,7 @@ const cols = [
     title: "Get started",
     links: [
       { label: "Create an account", authPath: "/create-account" },
-      { label: "Log in", authPath: "/login" },
+      { label: "Log in", authPath: "/signin" },
     ],
   },
 ];
