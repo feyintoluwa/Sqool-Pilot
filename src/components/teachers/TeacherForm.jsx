@@ -22,7 +22,7 @@ export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPendin
     email: "",
     subject: "",
     phone: "",
-    level: "",
+    level: "primary",
     status: "active",
     staff_id: "",
     employment_type: "Full-time",
@@ -39,7 +39,7 @@ export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPendin
   const handleSubmit = () => {
     const fullName = upperName(`${form.first_name} ${form.surname}`.trim());
     const { first_name, surname, id, created_date, updated_date, created_by, ...rest } = form;
-    onSubmit({ ...rest, full_name: fullName });
+    onSubmit({ ...rest, level: rest.level || "primary", full_name: fullName });
   };
 
   return (
@@ -179,22 +179,21 @@ export default function TeacherForm({ initial = {}, onSubmit, onCancel, isPendin
           <div className="sm:col-span-2">
             <Label>Campus</Label>
             <p className="text-xs text-muted-foreground mt-1 mb-1.5">
-              Used to select the correct geo-fence for clock-in. Leave Auto to derive from assigned
-              class.
+              Select the campus used for geo-fenced clock-in and staff filtering.
             </p>
             <div className="flex gap-2">
-              {["", "primary", "secondary"].map((lvl) => (
+              {["primary", "secondary", "both"].map((lvl) => (
                 <button
-                  key={lvl || "auto"}
+                  key={lvl}
                   type="button"
                   onClick={() => set("level", lvl)}
-                  className={`flex-1 px-3 py-2 rounded-none text-sm font-medium border transition-colors ${
-                    (form.level || "") === lvl
-                      ? "border-primary bg-primary/10 text-primary"
-                      : "border-input bg-background hover:bg-accent"
+                  className={`flex-1 px-3 py-2 rounded-none text-sm font-semibold border transition-colors duration-100 ease-out ${
+                    (form.level || "primary") === lvl
+                      ? "border-[#0A52D4] bg-[#0A52D4] text-white"
+                      : "border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] hover:border-[#0A52D4]"
                   }`}
                 >
-                  {lvl === "" ? "Auto" : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                  {lvl === "both" ? "Both" : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
                 </button>
               ))}
             </div>
