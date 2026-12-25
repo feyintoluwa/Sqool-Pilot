@@ -73,7 +73,7 @@ export default function ParentConnect() {
       const isAuth = await base44.auth.isAuthenticated();
       if (!isAuth) {
         const returnTo = `/parent-connect${location.search || ""}`;
-        navigate(`/login?returnTo=${encodeURIComponent(returnTo)}`);
+        navigate(`/signin?returnTo=${encodeURIComponent(returnTo)}`);
         return;
       }
       const user = await base44.auth.me();
@@ -364,7 +364,7 @@ export default function ParentConnect() {
             ) : (
               <button
                 type="button"
-                onClick={() => base44.auth.logout("/login")}
+                onClick={() => base44.auth.logout("/signin")}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
               >
                 <MatIcon name="logout" style={{ fontSize: "16px" }} />
