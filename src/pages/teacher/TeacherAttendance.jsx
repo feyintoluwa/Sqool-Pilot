@@ -17,7 +17,7 @@ import SetupFaceReferenceModal from "@/components/teacher/SetupFaceReferenceModa
 import TeacherFaceSetupGate from "@/components/attendance-setup/TeacherFaceSetupGate";
 import { ScanFace, ShieldCheck, AlertTriangle, RefreshCw } from "@/lib/icons";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
-import { resolveFence, resolveSchedule } from "@/lib/teacherGeofence";
+import { resolveFences, resolveSchedule } from "@/lib/teacherGeofence";
 import { loadFaceModels } from "@/lib/faceRecognition";
 
 function timeToMinutes(hhmm) {
@@ -105,23 +105,33 @@ export default function TeacherAttendancePage() {
   const config = configs.find((c) => c.setup_completed) || configs[0];
   const todayRecord = todayRecords[0];
 
-  const fenceConfig = resolveFence(config, teacherLevel, school?.school_type);
+  const fences = resolveFences(config, teacherLevel, school?.school_type);
   const schedule = resolveSchedule(config, teacherLevel, school?.school_type);
-  const { accuracy: gpsAccuracy, status: gpsStatus, errorMsg, distanceMeters, inFence, bestCoords, start: locateUser } =
-    useGeolocationWatch(fenceConfig);
+  const { accuracy: gpsAccuracy, status: gpsStatus, errorMsg, distanceMeters, inFence, matchedFence, bestCoords, start: locateUser } =
+    useGeolocationWatch(fences);
+  const fenceConfig = matchedFence || fences[0] || null;
   const gpsDistance = distanceMeters != null ? metersToFeet(distanceMeters) : null;
 
   const clockOutMutation = useMutation({
-    mutationFn: ({ id, lat, lng }) =>
-      base44.entities.TeacherAttendance.update(id, {
-        clock_out_time: nowTimeString(),
+    mutationFn: async ({ id, lat, lng, accuracy }) => {
+      const res = await base44.functions.invoke("clockOutTeacher", {
+        teacher_id: teacher.id,
+        attendance_id: id,
         clock_out_lat: lat,
         clock_out_lng: lng,
-      }),
+        clock_out_accuracy: accuracy ?? null,
+      });
+      const data = res?.data ?? res;
+      if (data?.error) throw new Error(data.error);
+      return data;
+    },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
       qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
       toast.success("Clocked out successfully!");
+    },
+    onError: (err) => {
+      toast.error(err?.response?.data?.error || err?.message || "Could not clock out. Please try again.");
     },
   });
 
@@ -144,7 +154,12 @@ export default function TeacherAttendancePage() {
     if (!config) return toast.error("Attendance not set up.");
     if (inFence === false) return toast.error("You must be within school premises to clock out.");
 
-    clockOutMutation.mutate({ id: todayRecord.id, lat: bestCoords.lat, lng: bestCoords.lng });
+    clockOutMutation.mutate({
+      id: todayRecord.id,
+      lat: bestCoords.lat,
+      lng: bestCoords.lng,
+      accuracy: bestCoords.accuracy ?? null,
+    });
   };
 
   if (schoolLoading)
@@ -206,11 +221,17 @@ export default function TeacherAttendancePage() {
               <span className="text-sm text-muted-foreground flex items-center gap-1.5"><MapPin className="h-4 w-4" />GPS Location</span>
               {gpsStatus === "idle" && <span className="text-xs text-muted-foreground">Tap button below</span>}
               {gpsStatus === "watching" && <span className="text-xs flex items-center gap-1 text-muted-foreground"><Loader2 className="h-3 w-3 animate-spin" />Detecting…</span>}
+              {gpsStatus === "weak" && <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-xs">Weak GPS — Refining…</Badge>}
               {gpsStatus === "ok" && inFence === true && <Badge className="bg-emerald-50 text-emerald-700 border-emerald-200 text-xs">Within Premises ✓</Badge>}
               {gpsStatus === "ok" && inFence === false && <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">Outside Premises</Badge>}
               {gpsStatus === "ok" && inFence === null && <Badge className="bg-secondary text-secondary-foreground text-xs">Location OK</Badge>}
               {gpsStatus === "error" && <Badge className="bg-red-50 text-red-700 border-red-200 text-xs">GPS Error</Badge>}
             </div>
+            {gpsStatus === "weak" && (
+              <p className="text-xs text-amber-700">
+                Waiting for accurate GPS lock ({gpsAccuracy != null ? `±${metersToFeet(gpsAccuracy)} ft` : "weak signal"}) — move near a window or open area.
+              </p>
+            )}
             {gpsStatus === "ok" && gpsDistance !== null && (
               <p className="text-xs text-muted-foreground">
                 {gpsDistance} ft from school
@@ -321,6 +342,7 @@ export default function TeacherAttendancePage() {
           teacher={teacher}
           clockInLat={bestCoords?.lat ?? null}
           clockInLng={bestCoords?.lng ?? null}
+          clockInAccuracy={bestCoords?.accuracy ?? null}
           onVerified={() => {
             setShowFaceModal(false);
             qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
