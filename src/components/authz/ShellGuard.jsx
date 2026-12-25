@@ -42,7 +42,7 @@ export default function ShellGuard({ shell, allow, children }) {
     );
   }
 
-  if (!context) return <Navigate to="/login" replace />;
+  if (!context) return <Navigate to="/signin" replace />;
   if (context.auth_state === "platform_suspended") return <SuspendedSchoolScreen context={context} />;
   if (context.auth_state === "needs_owner_review") return <AccessReviewPending context={context} />;
 
