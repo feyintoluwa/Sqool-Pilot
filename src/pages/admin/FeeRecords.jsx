@@ -1701,6 +1701,7 @@ export default function FeeRecords() {
                   <input
                     id="pay-amount"
                     type="number"
+inputMode="decimal"
                     min="1"
                     step="any"
                     value={payForm.amount}
@@ -1887,6 +1888,7 @@ export default function FeeRecords() {
                 <label className={LABEL_CLS}>DISCOUNT AMOUNT (₦)</label>
                 <input
                   type="number"
+inputMode="decimal"
                   min="0"
                   value={discountAmount}
                   onChange={(e) => setDiscountAmount(e.target.value)}
@@ -1983,6 +1985,7 @@ export default function FeeRecords() {
                   <label className={LABEL_CLS}>EXTRA AMOUNT TO ADD (₦)</label>
                   <input
                     type="number"
+inputMode="decimal"
                     min="0"
                     value={extraChargeAmount}
                     onChange={(e) => setExtraChargeAmount(e.target.value)}
