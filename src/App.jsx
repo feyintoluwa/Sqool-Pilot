@@ -190,7 +190,7 @@ function AppRoutes() {
         <Route path="/contact" element={<Contact />} />
         <Route path="/terms" element={<Terms />} />
         <Route path="/privacy" element={<Privacy />} />
-        <Route path="/login" element={<Login />} />
+        <Route path="/login" element={<Navigate to={`/signin${window.location.search}`} replace />} />
         <Route path="/signin" element={<Login />} />
         <Route path="/register" element={<Navigate to={`/create-account${window.location.search}`} replace />} />
         <Route path="/create-account" element={<CreateAccount />} />
