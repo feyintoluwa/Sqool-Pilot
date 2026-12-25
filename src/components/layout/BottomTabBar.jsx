@@ -5,7 +5,7 @@ import {
   LayoutDashboard, GraduationCap, BookCopy, ClipboardList, Trophy, Receipt, Bell, School, ShieldCheck,
 } from "@/lib/icons";
 import { useNotifications } from "@/hooks/useNotifications";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import NotificationPanel from "@/components/shared/NotificationPanel";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import { hasPermission } from "@/lib/authorization/model";
@@ -38,6 +38,69 @@ const TAB_CONFIG = {
   ],
 };
 
+const NON_TEXT_INPUT_TYPES = new Set([
+  "checkbox", "radio", "button", "submit", "reset", "file", "range", "color", "image", "hidden",
+]);
+
+function isTextEditable(el) {
+  if (!el) return false;
+  if (el.isContentEditable) return true;
+  if (el.tagName === "TEXTAREA") return true;
+  if (el.tagName === "INPUT") {
+    return !NON_TEXT_INPUT_TYPES.has((el.type || "text").toLowerCase());
+  }
+  return false;
+}
+
+function useKeyboardOpen() {
+  const [open, setOpen] = useState(false);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+
+    const checkViewport = () => {
+      if (window.innerWidth >= 1024) {
+        setOpen(false);
+        return;
+      }
+      const vv = window.visualViewport;
+      if (vv && window.innerHeight - vv.height > 140) {
+        setOpen(true);
+      } else if (!isTextEditable(document.activeElement)) {
+        setOpen(false);
+      }
+    };
+
+    const onFocusIn = (e) => {
+      if (window.innerWidth < 1024 && isTextEditable(e.target)) {
+        setOpen(true);
+      }
+    };
+
+    const onFocusOut = () => {
+      // Delay briefly so moving focus directly between inputs doesn't flash the bar
+      setTimeout(() => {
+        if (!isTextEditable(document.activeElement)) {
+          const vv = window.visualViewport;
+          const stillShrunk = vv && window.innerHeight - vv.height > 140;
+          if (!stillShrunk) setOpen(false);
+        }
+      }, 120);
+    };
+
+    window.visualViewport?.addEventListener("resize", checkViewport);
+    document.addEventListener("focusin", onFocusIn);
+    document.addEventListener("focusout", onFocusOut);
+    return () => {
+      window.visualViewport?.removeEventListener("resize", checkViewport);
+      document.removeEventListener("focusin", onFocusIn);
+      document.removeEventListener("focusout", onFocusOut);
+    };
+  }, []);
+
+  return open;
+}
+
 export default function BottomTabBar({ role }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -49,6 +112,11 @@ export default function BottomTabBar({ role }) {
   });
   const { totalUnread } = useNotifications();
   const [notifOpen, setNotifOpen] = useState(false);
+  const keyboardOpen = useKeyboardOpen();
+
+  if (keyboardOpen) {
+    return <NotificationPanel open={notifOpen} onClose={() => setNotifOpen(false)} />;
+  }
 
   if (role === "admin" || role === "teacher" || role === "parent") {
     return (
