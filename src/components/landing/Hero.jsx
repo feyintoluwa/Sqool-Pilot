@@ -24,7 +24,7 @@ export default function Hero() {
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-2.5">
               <AppButton {...authLinkProps("/create-account")}>Create an account</AppButton>
-              <AppButton {...authLinkProps("/signin")} variant="outline">Log in</AppButton>
+              <AppButton {...authLinkProps("/signin")} variant="outline">Sign in</AppButton>
               <LinkButton href="#product" className="sm:ml-1">See how it works</LinkButton>
             </div>
             <dl className="mt-10 grid max-w-lg grid-cols-2 gap-x-6 gap-y-4 border-t border-border pt-6 sm:grid-cols-3">
