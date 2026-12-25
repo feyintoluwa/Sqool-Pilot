@@ -73,6 +73,14 @@ export default function Teachers() {
   const outletCtx = useOutletContext() || {};
   const qc = useQueryClient();
 
+  const defaultCampus = school?.school_type === "secondary" ? "secondary" : "primary";
+  const campusOptions =
+    school?.school_type === "nursery_primary"
+      ? ["primary"]
+      : school?.school_type === "secondary"
+        ? ["secondary"]
+        : ["primary", "secondary", "both"];
+
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState({
     first_name: "",
@@ -80,8 +88,14 @@ export default function Teachers() {
     email: "",
     subject: "",
     phone: "",
-    level: "",
+    level: defaultCampus,
   });
+
+  useEffect(() => {
+    if (open && !form.level) {
+      setForm((f) => ({ ...f, level: defaultCampus }));
+    }
+  }, [open, defaultCampus, form.level]);
   const [search, setSearch] = useState("");
   const [levelFilter, setLevelFilter] = useState("all"); // "all" | "primary" | "secondary" | "unassigned"
   const [statusTab, setStatusTab] = useState("all"); // "all" | "in" | "absent" | "leave"
@@ -152,7 +166,7 @@ export default function Teachers() {
   });
 
   const resetForm = () =>
-    setForm({ first_name: "", surname: "", email: "", subject: "", phone: "", level: "" });
+    setForm({ first_name: "", surname: "", email: "", subject: "", phone: "", level: defaultCampus });
 
   const createMutation = useMutation({
     mutationFn: (data) =>
@@ -865,31 +879,23 @@ export default function Teachers() {
               <div>
                 <Label>Campus</Label>
                 <p className="text-xs text-muted-foreground mt-1 mb-1.5">
-                  Used to select the correct geo-fence for clock-in. Leave blank to derive from the
-                  teacher&#39;s assigned class.
+                  Select the campus used for geo-fenced clock-in and staff filtering.
                 </p>
                 <div className="flex flex-wrap gap-2">
-                  {(school?.school_type === "nursery_primary"
-                    ? ["", "primary"]
-                    : school?.school_type === "secondary"
-                      ? ["", "secondary"]
-                      : ["", "primary", "secondary", "both"]
-                  ).map((lvl) => (
+                  {campusOptions.map((lvl) => (
                     <button
-                      key={lvl || "auto"}
+                      key={lvl}
                       type="button"
                       onClick={() => setForm({ ...form, level: lvl })}
-                      className={`flex-1 min-w-[72px] px-3 py-2 rounded-none text-sm font-medium border transition-colors ${
-                        form.level === lvl
-                          ? "border-primary bg-primary/10 text-primary"
-                          : "border-input bg-background hover:bg-accent"
+                      className={`flex-1 min-w-[72px] px-3 py-2 rounded-none text-sm font-semibold border transition-colors duration-100 ease-out ${
+                        (form.level || defaultCampus) === lvl
+                          ? "border-[#0A52D4] bg-[#0A52D4] text-white"
+                          : "border-[#C3C6D7] dark:border-[#434654] bg-[#F3F3FE] dark:bg-[#191B23] text-[#191B23] dark:text-[#E1E2ED] hover:border-[#0A52D4]"
                       }`}
                     >
-                      {lvl === ""
-                        ? "Auto"
-                        : lvl === "both"
-                          ? "Both"
-                          : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
+                      {lvl === "both"
+                        ? "Both"
+                        : lvl.charAt(0).toUpperCase() + lvl.slice(1)}
                     </button>
                   ))}
                 </div>
@@ -903,6 +909,7 @@ export default function Teachers() {
                 onClick={() =>
                   createMutation.mutate({
                     ...form,
+                    level: form.level || defaultCampus,
                     full_name: upperName(`${form.first_name} ${form.surname}`.trim()),
                   })
                 }
