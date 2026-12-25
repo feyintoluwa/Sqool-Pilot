@@ -346,6 +346,12 @@ export default async function (req: Request): Promise<Response> {
     const matchedFence = fences.find(
       (f) => haversineMeters(f.latitude, f.longitude, lat, lng) <= f.radius_meters + accuracyBuffer
     );
+    if (!matchedFence) {
+      return Response.json(
+        { error: 'You must be within school premises to clock in.', code: 'outside_fence' },
+        { status: 403 },
+      );
+    }
     const matchedDistance = haversineMeters(matchedFence.latitude, matchedFence.longitude, lat, lng);
 
     // Freshness: the single-use challenge is spent here, immediately before the
