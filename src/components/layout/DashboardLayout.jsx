@@ -59,10 +59,34 @@ const FULLBLEED_PARENT_PATHS = new Set([
 export default function DashboardLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const mainRef = useRef(null);
+  const sidebarPushedRef = useRef(false);
   useRealtimeSync();
   const location = useLocation();
   const { context } = useAuthorization();
   const parentSelection = useParentSelection();
+
+  // Android back button / gesture closes the mobile sidebar drawer instead of
+  // navigating away from the current page.
+  useEffect(() => {
+    if (typeof window === "undefined") return undefined;
+    if (sidebarOpen && window.innerWidth < 1024 && !sidebarPushedRef.current) {
+      window.history.pushState({ sqoolSidebar: true }, "");
+      sidebarPushedRef.current = true;
+    } else if (!sidebarOpen && sidebarPushedRef.current) {
+      sidebarPushedRef.current = false;
+      if (window.history.state?.sqoolSidebar) {
+        window.history.back();
+      }
+    }
+    const onPopState = () => {
+      if (sidebarPushedRef.current) {
+        sidebarPushedRef.current = false;
+        setSidebarOpen(false);
+      }
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, [sidebarOpen]);
 
   // Lock outer html/body scroll while inside the authenticated app shell so iOS
   // Safari and standalone PWAs never rubber-band or shift the fixed header/bottom nav.
