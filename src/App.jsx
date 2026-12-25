@@ -15,6 +15,7 @@ import AddToHomeScreenPrompt from "@/components/shared/AddToHomeScreenPrompt";
 import CookieConsentBanner from "@/components/shared/CookieConsentBanner";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import AppHeaderLogo from "@/components/layout/AppHeaderLogo";
+import BrandSpinner from "@/components/shared/BrandSpinner";
 import { Loader2 } from "@/lib/icons";
 import ShellGuard from "@/components/authz/ShellGuard";
 import AuthorizationErrorScreen from "@/components/authz/AuthorizationErrorScreen";
@@ -128,7 +129,7 @@ const DashboardLayout = lazy(() => import("./components/layout/DashboardLayout")
 function DefaultSpinner() {
   return (
     <div className="flex items-center justify-center min-h-[100dvh]">
-      <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+      <BrandSpinner size={32} />
     </div>
   );
 }
