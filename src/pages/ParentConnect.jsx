@@ -40,6 +40,7 @@ export default function ParentConnect() {
 
   const [checking, setChecking] = useState(true);
   const [hasAnyChildLink, setHasAnyChildLink] = useState(false);
+  const [isStaffParent, setIsStaffParent] = useState(false);
   const [parentName, setParentName] = useState("");
   const [parentEmail, setParentEmail] = useState("");
   const [mode, setMode] = useState(urlCode ? "invite" : "invite"); // "invite" | "lookup"
@@ -78,8 +79,9 @@ export default function ParentConnect() {
       }
       const user = await base44.auth.me();
       if (user?.app_role && user.app_role !== "parent") {
-        navigate("/");
-        return;
+        // Staff-parent support: allow teachers/admins to link their children
+        // without overwriting their primary staff app_role.
+        setIsStaffParent(true);
       }
       if (!user?.app_role) {
         await base44.functions.invoke("claimAppRole", { role: "parent" });
@@ -128,8 +130,9 @@ export default function ParentConnect() {
     const t = setTimeout(async () => {
       try {
         const schools = await base44.entities.School.filter({ username });
-        if (schools.length > 0) {
-          setSchoolLookup({ status: "found", name: schools[0].name || "" });
+        const schoolList = Array.isArray(schools) ? schools : schools?.items || [];
+        if (schoolList.length > 0) {
+          setSchoolLookup({ status: "found", name: schoolList[0].name || "" });
         } else {
           setSchoolLookup({ status: "not_found", name: "" });
         }
@@ -255,7 +258,7 @@ export default function ParentConnect() {
         return;
       }
       const me = await base44.auth.me().catch(() => null);
-      if (!me?.school_id || me?.app_role !== "parent") {
+      if (!me?.app_role) {
         await base44.functions.invoke("claimAppRole", { role: "parent" }).catch(() => {});
       }
       // Redirect automatically to the Parent Dashboard where pending approval status is displayed
@@ -353,9 +356,9 @@ export default function ParentConnect() {
                 <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
                 <span>Back</span>
               </button>
-            ) : hasAnyChildLink ? (
+            ) : hasAnyChildLink || isStaffParent ? (
               <BackLink
-                to="/parent"
+                to={hasAnyChildLink ? "/parent" : "/"}
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
               >
                 <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
