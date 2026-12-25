@@ -76,7 +76,22 @@ export function validateTransaction(payment, transaction) {
     }
   }
   const refOk = String(transaction.reference || "") === String(payment.reference || "");
-  const amtOk = Number(transaction.amount) === Number(payment.amount_kobo);
+  const expectedKobo = Number(payment.amount_kobo);
+  const paidKobo = Number(transaction.amount);
+  const requestedKobo = Number(transaction.requested_amount);
+  const feesKobo = Number(transaction.fees);
+  const netKobo =
+    Number.isFinite(paidKobo) && Number.isFinite(feesKobo) ? paidKobo - feesKobo : NaN;
+  // Accept exact amount (merchant absorbs fees) OR fee-passed amount where
+  // customer paid >= expected and requested_amount or (amount - fees) matches expected.
+  const amtOk =
+    Number.isFinite(expectedKobo) &&
+    expectedKobo > 0 &&
+    Number.isFinite(paidKobo) &&
+    paidKobo >= expectedKobo &&
+    (paidKobo === expectedKobo ||
+      requestedKobo === expectedKobo ||
+      (Number.isFinite(netKobo) && Math.abs(netKobo - expectedKobo) <= 100));
   const curOk = String(transaction.currency || "NGN").toUpperCase() === "NGN";
   const emailOk =
     String(transaction.customer?.email || "").trim().toLowerCase() ===
