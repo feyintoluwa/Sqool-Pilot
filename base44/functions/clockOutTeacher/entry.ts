@@ -32,11 +32,9 @@ const haversineMeters = (lat1: number, lon1: number, lat2: number, lon2: number)
   const dLon = toRad(lon2 - lon1);
   const a =
     Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLngRad(dLon) / 2) ** 2;
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
   return 2 * R * Math.asin(Math.sqrt(a));
 };
-
-const dLngRad = (rad: number) => rad;
 
 const resolveLevel = async (base44: any, teacher: any) => {
   if (teacher.level === 'primary' || teacher.level === 'secondary' || teacher.level === 'both') {
