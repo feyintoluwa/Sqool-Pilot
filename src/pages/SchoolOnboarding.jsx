@@ -4,11 +4,6 @@ import { base44 } from "@/api/base44Client";
 import { useAuth } from "@/lib/AuthContext";
 import { useAuthorization } from "@/lib/authorization/AuthorizationContext";
 import AppLoader from "@/components/shared/AppLoader";
-import { Button } from "@/components/ui/button";
-import { Check, ArrowRight } from "@/lib/icons";
-import OnboardingShell from "@/components/onboarding/OnboardingShell";
-import SetupProgress from "@/components/onboarding/SetupProgress";
-import WelcomeStep from "@/components/onboarding/WelcomeStep";
 import SchoolDetailsStep from "@/components/onboarding/SchoolDetailsStep";
 import UsernameStep from "@/components/onboarding/UsernameStep";
 import AdminAccountStep from "@/components/onboarding/AdminAccountStep";
@@ -23,29 +18,68 @@ import { isEmailAlreadyRegistered, EMAIL_TAKEN_MESSAGE } from "@/lib/authErrors"
 import { attributeReferral, getStoredReferralCode } from "@/lib/referral";
 import { generateSubjectRecordsForClasses } from "@/lib/nigerianCurriculum";
 import { captureSelectedPlanFromUrl, readSelectedPlan } from "@/lib/planSelection";
-
 import { upperName } from "@/lib/nameCase";
+
+const DRAFT_KEY = "sqool_school_onboarding_draft_v1";
+
+function readDraft() {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === "object" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeDraft(draft) {
+  try {
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // ignore storage quota / privacy mode errors
+  }
+}
+
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // ignore
+  }
+}
+
 export default function SchoolOnboarding() {
   const isAdditionalSchool =
     typeof window !== "undefined" &&
     new URLSearchParams(window.location.search).get("new") === "1";
+  const initialDraft = useRef(isAdditionalSchool ? null : readDraft()).current;
+
   const navigate = useNavigate();
   const { isAuthenticated, user: authUser, checkUserAuth } = useAuth();
   const { refresh: refreshAuthorization } = useAuthorization();
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => {
+    const saved = Number(initialDraft?.step);
+    return saved >= 1 && saved <= 5 ? saved : 1;
+  });
   const [isAuthed, setIsAuthed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [school, setSchool] = useState(() => ({
-    name: "",
-    school_type: "",
-    state: "",
-    city: "",
-    referral_code: getStoredReferralCode() || "",
+    name: initialDraft?.school?.name || "",
+    school_type: initialDraft?.school?.school_type || "",
+    state: initialDraft?.school?.state || "",
+    city: initialDraft?.school?.city || "",
+    referral_code: initialDraft?.school?.referral_code || getStoredReferralCode() || "",
   }));
-  const [username, setUsername] = useState("");
-  const [admin, setAdmin] = useState({ first_name: "", surname: "", phone: "", email: "" });
+  const [username, setUsername] = useState(() => initialDraft?.username || "");
+  const [admin, setAdmin] = useState(() => ({
+    first_name: initialDraft?.admin?.first_name || "",
+    surname: initialDraft?.admin?.surname || "",
+    phone: initialDraft?.admin?.phone || "",
+    email: initialDraft?.admin?.email || "",
+  }));
   const [passwords, setPasswords] = useState({ password: "", confirm: "" });
   const [schoolId, setSchoolId] = useState(null);
   const [summary, setSummary] = useState({ classes: 0 });
@@ -58,9 +92,34 @@ export default function SchoolOnboarding() {
     captureSelectedPlanFromUrl();
   }, []);
 
+  // Persist non-sensitive onboarding draft so mobile app-switching (e.g. OTP email copy
+  // or Google OAuth redirect) never wipes school/admin details.
+  useEffect(() => {
+    if (isAdditionalSchool) return;
+    if (step >= 1 && step <= 5) {
+      writeDraft({
+        step,
+        school: {
+          name: school.name || "",
+          school_type: school.school_type || "",
+          state: school.state || "",
+          city: school.city || "",
+          referral_code: school.referral_code || "",
+        },
+        username: username || "",
+        admin: {
+          first_name: admin.first_name || "",
+          surname: admin.surname || "",
+          phone: admin.phone || "",
+          email: admin.email || "",
+        },
+      });
+    }
+  }, [isAdditionalSchool, step, school, username, admin]);
+
   // Resume detection: check what setup records already exist and jump to the
-  // first unfinished step. This handles users whose account was created and
-  // email verified but never completed school setup due to a network failure.
+  // first unfinished step. Handles users whose account was created and
+  // email verified (or signed in with Google) but never completed school setup.
   useEffect(() => {
     if (!isAuthenticated || !authUser) return;
     if (hasResumedRef.current) return; // only run once — don't re-trigger when authUser updates mid-onboarding
@@ -70,8 +129,15 @@ export default function SchoolOnboarding() {
     const checkAndResume = async () => {
       setLoading(true);
       const fullName = authUser?.full_name || `${authUser?.first_name || ""} ${authUser?.last_name || ""}`.trim();
-      const parts = fullName.split(/\s+/);
-      setAdmin((a) => ({ ...a, first_name: parts[0] || "", surname: parts.slice(1).join(" ") || "", email: authUser?.email || "" }));
+      const parts = fullName.split(/\s+/).filter(Boolean);
+      const draft = isAdditionalSchool ? null : readDraft();
+
+      setAdmin((a) => ({
+        first_name: parts[0] || a.first_name || draft?.admin?.first_name || "",
+        surname: parts.slice(1).join(" ") || a.surname || draft?.admin?.surname || "",
+        phone: a.phone || draft?.admin?.phone || "",
+        email: authUser?.email || a.email || "",
+      }));
       setIsAuthed(true);
 
       // Existing proprietors opening /school-register?new=1 start a fresh school cleanly
@@ -98,8 +164,25 @@ export default function SchoolOnboarding() {
       if (cancelled) return;
 
       if (!existingSchool) {
-        // No school found — start fresh at school details
-        setStep(1);
+        // Restore saved school draft if returning from Google OAuth / Sign-in
+        const hasDraftSchool = Boolean(
+          draft?.school?.name &&
+            draft?.school?.state &&
+            draft?.school?.city &&
+            draft?.username
+        );
+        if (draft?.school) {
+          setSchool((s) => ({
+            ...s,
+            name: draft.school.name || s.name,
+            school_type: draft.school.school_type || s.school_type,
+            state: draft.school.state || s.state,
+            city: draft.school.city || s.city,
+            referral_code: draft.school.referral_code || s.referral_code,
+          }));
+        }
+        if (draft?.username) setUsername(draft.username);
+        setStep(hasDraftSchool ? 3 : 1);
         setLoading(false);
         return;
       }
@@ -108,6 +191,7 @@ export default function SchoolOnboarding() {
       setSchoolId(existingSchool.id);
       setSchool({ name: existingSchool.name || "", school_type: existingSchool.school_type || "", state: existingSchool.state || "", city: existingSchool.city || "" });
       setUsername(existingSchool.username || "");
+      clearDraft();
 
       // Ensure app_role and school_id are set on the user (may be missing if
       // createSchoolAndAdmin was interrupted before updateMe completed)
@@ -125,7 +209,7 @@ export default function SchoolOnboarding() {
       if (adminList.length === 0) {
         await base44.entities.SchoolAdmin.create({
           school_id: existingSchool.id, user_id: authUser.id,
-          full_name: upperName(`${parts[0]} ${parts.slice(1).join(" ")}`.trim() || authUser?.full_name || authUser?.email),
+          full_name: upperName(`${parts[0] || ""} ${parts.slice(1).join(" ")}`.trim() || authUser?.full_name || authUser?.email),
           email: authUser.email, created_by: authUser.id, is_owner: true, status: "active",
           can_manage_teachers: true, can_manage_students: true, can_manage_parents: true,
           can_manage_fees: true, can_manage_reports: true, can_view_finance: true,
@@ -164,7 +248,6 @@ export default function SchoolOnboarding() {
 
       if (yearList.length > 0) {
         // Academic year exists — essential setup is complete, go to dashboard.
-        // Re-resolve first so the dashboard guard no longer sees an unfinished setup.
         await refreshAuthorization();
         navigate("/admin");
       } else {
@@ -177,7 +260,7 @@ export default function SchoolOnboarding() {
 
     checkAndResume();
     return () => { cancelled = true; };
-  }, [navigate, isAuthenticated, authUser]);
+  }, [navigate, isAuthenticated, authUser, isAdditionalSchool]);
 
   const createSchoolAndAdmin = async () => {
     const res = await base44.functions.invoke("registerSchool", {
@@ -195,6 +278,7 @@ export default function SchoolOnboarding() {
       throw new Error(data?.error || "Could not create your school.");
     }
     const newSchool = data.school;
+    clearDraft();
 
     await checkUserAuth();
 
@@ -230,16 +314,28 @@ export default function SchoolOnboarding() {
   const handleAdminNext = async () => {
     if (isAuthed) {
       setSubmitting(true); setError("");
-      try { await createSchoolAndAdmin(); setStep(6); }
+      try { await createSchoolAndAdmin(); setStep(7); }
       catch (err) { setError(err?.message || "Could not create your school."); }
       setSubmitting(false);
-    } else { setStep(4); }
+    } else {
+      const cleanEmail = String(admin.email || "").trim().toLowerCase();
+      if (cleanEmail !== admin.email) {
+        setAdmin((a) => ({ ...a, email: cleanEmail }));
+      }
+      setStep(4);
+    }
   };
 
   const handleSecureNext = async () => {
     setSubmitting(true); setError(""); setEmailTaken(false);
+    const cleanEmail = String(admin.email || "").trim().toLowerCase();
     try {
-      await base44.auth.register({ email: admin.email, password: passwords.password, full_name: upperName(`${admin.first_name} ${admin.surname}`.trim()) });
+      await base44.auth.register({
+        email: cleanEmail,
+        password: passwords.password,
+        full_name: upperName(`${admin.first_name} ${admin.surname}`.trim()),
+      });
+      setAdmin((a) => ({ ...a, email: cleanEmail }));
       setStep(5);
     } catch (err) {
       if (isEmailAlreadyRegistered(err)) {
@@ -254,13 +350,14 @@ export default function SchoolOnboarding() {
 
   const handleOtpVerify = async (otpCode) => {
     setSubmitting(true); setError("");
+    const cleanEmail = String(admin.email || "").trim().toLowerCase();
     try {
-      await base44.auth.verifyOtp({ email: admin.email, otpCode });
-      await base44.auth.loginViaEmailPassword(admin.email, passwords.password);
+      await base44.auth.verifyOtp({ email: cleanEmail, otpCode });
+      await base44.auth.loginViaEmailPassword(cleanEmail, passwords.password);
       let attempts = 0; let me = await base44.auth.me();
       while (!me && attempts < 5) { await new Promise((r) => setTimeout(r, 400)); me = await base44.auth.me(); attempts++; }
       await createSchoolAndAdmin();
-      setStep(6);
+      setStep(7);
     } catch (err) { setError(err?.message || "Invalid or expired verification code."); }
     setSubmitting(false);
   };
@@ -303,6 +400,7 @@ export default function SchoolOnboarding() {
   // Setup is finished: refresh the resolved context before the dashboard opens,
   // otherwise its guard still reads the setup as incomplete and sends them back.
   const handleGoToDashboard = async () => {
+    clearDraft();
     await refreshAuthorization();
     navigate("/admin");
   };
@@ -321,31 +419,12 @@ export default function SchoolOnboarding() {
 
   const resumeNotice = resumed ? <ResumeSetupNotice /> : null;
 
-  if (step === 0) return <WelcomeStep onCreate={() => setStep(1)} onLogin={() => navigate("/signin")} />;
-  if (step === 1) return <SchoolDetailsStep data={school} onChange={setSchool} onNext={handleSchoolDetailsNext} onBack={isAuthed ? undefined : () => setStep(0)} />;
+  if (step === 1) return <SchoolDetailsStep data={school} onChange={setSchool} onNext={handleSchoolDetailsNext} onBack={isAuthed ? undefined : () => navigate("/create-account")} />;
   if (step === 2) return <UsernameStep school={school} username={username} onChange={setUsername} onNext={() => setStep(3)} onBack={() => setStep(1)} />;
   if (step === 3) return <AdminAccountStep data={admin} onChange={setAdmin} onNext={handleAdminNext} onBack={() => setStep(2)} isAuthed={isAuthed} loading={submitting} error={error} />;
-  if (step === 4) return <SecureAccountStep passwords={passwords} onChange={setPasswords} onNext={handleSecureNext} onBack={() => setStep(3)} loading={submitting} error={error} emailTaken={emailTaken} />;
+  if (step === 4) return <SecureAccountStep email={admin.email} passwords={passwords} onChange={setPasswords} onNext={handleSecureNext} onBack={() => setStep(3)} loading={submitting} error={error} emailTaken={emailTaken} />;
   if (step === 5) return <OtpStep email={admin.email} onVerify={handleOtpVerify} onBack={() => setStep(4)} onChangeEmail={() => setStep(3)} loading={submitting} error={error} />;
-
-  if (step === 6) return (
-    <OnboardingShell title="Let's set up your school" subtitle="We'll get the basics ready so you can start using Sqool Pilot.">
-      <SetupProgress current="school" />
-      <div className="space-y-3 mb-6">
-        {["School information", "Academic session", "Classes", "School type"].map((label, i) => (
-          <div key={label} className="flex items-center gap-3">
-            <div className={`h-7 w-7 rounded-full flex items-center justify-center text-sm font-semibold shrink-0 ${i === 0 ? "bg-success/10 text-success" : "bg-muted text-muted-foreground"}`}>
-              {i === 0 ? <Check className="h-4 w-4" /> : i + 1}
-            </div>
-            <span className={`text-sm ${i === 0 ? "font-semibold" : "text-muted-foreground"}`}>{label}{i === 0 && " ✓"}</span>
-          </div>
-        ))}
-      </div>
-      <Button onClick={() => setStep(7)} className="w-full h-11">Continue <ArrowRight className="ml-2 h-4 w-4" /></Button>
-    </OnboardingShell>
-  );
-
-  if (step === 7) return <AcademicSessionStep onNext={handleAcademicSessionNext} onBack={() => setStep(6)} loading={submitting} error={error} notice={resumeNotice} />;
+  if (step === 7) return <AcademicSessionStep onNext={handleAcademicSessionNext} loading={submitting} error={error} notice={resumeNotice} />;
   if (step === 8) return <ClassesStep schoolType={school.school_type} onNext={handleClassesNext} onBack={() => setStep(7)} loading={submitting} error={error} notice={resumeNotice} />;
   if (step === 9) return <SchoolModeStep data={school} onChange={setSchool} onNext={handleSchoolModeNext} onBack={() => setStep(8)} loading={submitting} error={error} notice={resumeNotice} />;
   if (step === 10) return <CompleteStep schoolName={school.name} username={username} summary={summary} schoolMode={school.school_mode} motto={school.motto} onGoToDashboard={handleGoToDashboard} />;
