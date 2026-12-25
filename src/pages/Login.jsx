@@ -25,7 +25,8 @@ function MatIcon({ name, className = "", style = {} }) {
 
 export default function Login() {
   useStatusBarTint("#0A52D4");
-  const [email, setEmail] = useState("");
+  const searchParams = new URLSearchParams(window.location.search);
+  const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -34,7 +35,6 @@ export default function Login() {
 
   // The query string is attacker-controlled: only an in-app path is followed,
   // never a scheme (javascript:, https://…) or another origin.
-  const searchParams = new URLSearchParams(window.location.search);
   const returnTo = sanitizeReturnTo(
     searchParams.get("returnTo") || searchParams.get("from_url")
   );
