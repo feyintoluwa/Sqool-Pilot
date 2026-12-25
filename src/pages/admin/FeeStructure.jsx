@@ -733,6 +733,7 @@ export default function FeeStructure() {
                   <input
                     id="new-fee-amount"
                     type="number"
+inputMode="decimal"
                     min="1"
                     step="any"
                     placeholder="60000"
