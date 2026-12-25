@@ -10,7 +10,7 @@ import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame"
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
 
-export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApprovalSubmitted, teacher, clockInLat, clockInLng }) {
+export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApprovalSubmitted, teacher, clockInLat, clockInLng, clockInAccuracy }) {
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
@@ -270,6 +270,7 @@ export default function FaceCaptureModal({ open, onClose, onVerified, onAdminApp
           embedding: selfieEmbedding,
           clock_in_lat: clockInLat ?? null,
           clock_in_lng: clockInLng ?? null,
+          clock_in_accuracy: clockInAccuracy ?? null,
         });
         result = res.data;
       } catch (err) {
