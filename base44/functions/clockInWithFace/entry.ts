@@ -27,6 +27,8 @@ import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 
 const LAGOS_TZ = 'Africa/Lagos';
 const DEFAULT_RADIUS_METERS = 200;
+const MAX_ACCEPTABLE_ACCURACY_METERS = 100;
+const MAX_TOLERANCE_BUFFER_METERS = 25;
 
 const lagosNow = () => {
   const parts = new Intl.DateTimeFormat('en-CA', {
@@ -228,7 +230,7 @@ export default async function (req: Request): Promise<Response> {
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
 
-    const { teacher_id, challenge, capture_key, embedding, clock_in_lat, clock_in_lng } =
+    const { teacher_id, challenge, capture_key, embedding, clock_in_lat, clock_in_lng, clock_in_accuracy } =
       await req.json().catch(() => ({}));
     if (!teacher_id) return Response.json({ error: 'Missing teacher' }, { status: 400 });
 
@@ -328,8 +330,20 @@ export default async function (req: Request): Promise<Response> {
     if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
       return Response.json({ error: 'Your location is needed to clock in.', code: 'no_location' }, { status: 400 });
     }
+    const rawAcc = clock_in_accuracy != null ? Number(clock_in_accuracy) : NaN;
+    if (Number.isFinite(rawAcc) && rawAcc > MAX_ACCEPTABLE_ACCURACY_METERS) {
+      return Response.json(
+        {
+          error: 'GPS signal is too weak to verify your location. Move to an open area and try again.',
+          code: 'weak_gps',
+        },
+        { status: 400 },
+      );
+    }
+    const accuracyBuffer =
+      Number.isFinite(rawAcc) && rawAcc > 0 ? Math.min(rawAcc, MAX_TOLERANCE_BUFFER_METERS) : 0;
     const matchedFence = fences.find(
-      (f) => haversineMeters(f.latitude, f.longitude, lat, lng) <= f.radius_meters
+      (f) => haversineMeters(f.latitude, f.longitude, lat, lng) <= f.radius_meters + accuracyBuffer
     );
     if (!matchedFence) {
       return Response.json(
