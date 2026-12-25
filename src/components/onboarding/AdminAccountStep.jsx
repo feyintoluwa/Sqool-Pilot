@@ -3,9 +3,9 @@ import { Link } from "react-router-dom";
 import { Loader2 } from "@/lib/icons";
 import Icon from "@/components/ui/icon";
 import useStatusBarTint from "@/hooks/useStatusBarTint";
+import GoogleSignUpButton from "@/components/auth/GoogleSignUpButton";
 import { formatNigerianPhone } from "@/lib/phone";
 import { isValidEmail } from "@/lib/email";
-import { upperName } from "@/lib/nameCase";
 
 const FONT_HEADLINE = { fontFamily: '"Red Hat Text", var(--font-inter), sans-serif' };
 const FONT_BODY = { fontFamily: '"Instrument Sans", var(--font-inter), sans-serif' };
@@ -21,8 +21,7 @@ function composeFullName(first, last) {
 }
 
 function splitFullName(raw) {
-  const upper = upperName(raw);
-  const trimmed = upper.trim();
+  const trimmed = String(raw || "").trim();
   if (!trimmed) return { first_name: "", surname: "" };
   const parts = trimmed.split(/\s+/);
   if (parts.length === 1) return { first_name: parts[0], surname: "" };
@@ -60,12 +59,11 @@ export default function AdminAccountStep({
     if (incoming && !fullNameText) {
       setFullNameText(incoming);
     }
-  }, [data.first_name, data.surname]);
+  }, [data.first_name, data.surname, fullNameText]);
 
   const handleFullNameChange = (val) => {
-    const upper = upperName(val);
-    setFullNameText(upper);
-    const { first_name, surname } = splitFullName(upper);
+    setFullNameText(val);
+    const { first_name, surname } = splitFullName(val);
     onChange({ ...data, first_name, surname });
   };
 
@@ -85,8 +83,14 @@ export default function AdminAccountStep({
   };
 
   const localPhone = displayLocalPhone(data.phone);
+  const localDigits = localPhone.replace(/\D+/g, "");
+  const isValidPhone = localDigits.length === 10;
+  const incompletePhone = localDigits.length > 0 && localDigits.length < 10;
   const canContinue = Boolean(
-    data.first_name && data.surname && data.phone && isValidEmail(data.email)
+    data.first_name &&
+      data.surname &&
+      isValidPhone &&
+      isValidEmail(String(data.email || "").trim())
   );
   const needsSurname = Boolean(fullNameText.trim() && !data.surname);
 
@@ -160,6 +164,15 @@ export default function AdminAccountStep({
               </div>
             )}
 
+            {!isAuthed && (
+              <GoogleSignUpButton
+                returnTo="/school-register"
+                label="Continue with Google"
+                dividerLabel="Or continue with email"
+                surface="bg-white dark:bg-[#1D1F27]"
+              />
+            )}
+
             <form onSubmit={handleSubmit} className="flex flex-col gap-4" noValidate>
               {/* Full Name */}
               <div className="flex flex-col gap-1.5">
@@ -208,6 +221,11 @@ export default function AdminAccountStep({
                     className="flex-1 min-w-0 min-h-[42px] bg-transparent border-0 px-3 py-2 text-[13px] font-semibold tabular-nums text-[#191B23] dark:text-[#E1E2ED] placeholder:text-[#737686] focus:outline-none rounded-none"
                   />
                 </div>
+                {incompletePhone && (
+                  <p className="text-[12px] leading-[16px] text-[#78350F] dark:text-amber-300">
+                    Enter a valid 10-digit Nigerian number (e.g. 803 123 4567).
+                  </p>
+                )}
               </div>
 
               {/* Email Address */}
@@ -223,6 +241,12 @@ export default function AdminAccountStep({
                   disabled={isAuthed}
                   value={data.email || ""}
                   onChange={(e) => onChange({ ...data, email: e.target.value })}
+                  onBlur={() =>
+                    onChange({
+                      ...data,
+                      email: String(data.email || "").trim().toLowerCase(),
+                    })
+                  }
                   placeholder="e.g. principal@oakridge.edu"
                   className={INPUT_CLS}
                 />
@@ -267,7 +291,7 @@ export default function AdminAccountStep({
                 <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
                   Already have an account?{" "}
                   <Link
-                    to="/signin"
+                    to="/signin?returnTo=%2Fschool-register"
                     className="font-semibold text-[#0A52D4] dark:text-[#B4C5FF] hover:underline"
                   >
                     Sign in
