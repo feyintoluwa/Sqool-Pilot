@@ -64,7 +64,7 @@ export default function LandingNav() {
               <Download className="h-4 w-4" />
             </button>
             <div className="hidden items-center gap-2 lg:flex">
-              <AppButton {...authLinkProps("/login")} variant="ghost" className="px-3">
+              <AppButton {...authLinkProps("/signin")} variant="ghost" className="px-3">
                 Log in
               </AppButton>
               <AppButton {...authLinkProps("/create-account")} className="px-4">
@@ -111,7 +111,7 @@ export default function LandingNav() {
               <AppButton {...authLinkProps("/create-account")} onClick={() => setOpen(false)}>
                 Create an account
               </AppButton>
-              <AppButton {...authLinkProps("/login")} variant="outline" onClick={() => setOpen(false)}>
+              <AppButton {...authLinkProps("/signin")} variant="outline" onClick={() => setOpen(false)}>
                 Log in
               </AppButton>
             </div>
