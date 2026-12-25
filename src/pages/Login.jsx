@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
 import { base44 } from "@/api/base44Client";
 import { Loader2 } from "@/lib/icons";
@@ -25,6 +25,11 @@ function MatIcon({ name, className = "", style = {} }) {
 
 export default function Login() {
   useStatusBarTint("#0A52D4");
+  useEffect(() => {
+    const prev = document.title;
+    document.title = "Sign in | Sqool Pilot";
+    return () => { document.title = prev; };
+  }, []);
   const searchParams = new URLSearchParams(window.location.search);
   const [email, setEmail] = useState(() => searchParams.get("email") || "");
   const [password, setPassword] = useState("");
