@@ -1177,6 +1177,7 @@ export default function TeacherGrades() {
                                         <Input
                                           key={field}
                                           type="number"
+inputMode="decimal"
                                           min={0}
                                           max={maxVal}
                                           value={row[field] ?? ""}
@@ -1567,6 +1568,7 @@ export default function TeacherGrades() {
                               <Input
                                 key={field}
                                 type="number"
+inputMode="decimal"
                                 min={0}
                                 max={maxVal}
                                 value={e[field] ?? ""}
