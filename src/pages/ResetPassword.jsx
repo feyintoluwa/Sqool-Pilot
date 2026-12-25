@@ -78,7 +78,7 @@ export default function ResetPassword() {
               </span>
             </Link>
             <Link
-              to="/login"
+              to="/signin"
               className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-white/40 text-white bg-[#0A52D4] text-[11px] leading-[14px] tracking-[0.6px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100 shrink-0"
             >
               <MatIcon name="arrow_back" style={{ fontSize: "16px" }} />
@@ -125,7 +125,7 @@ export default function ResetPassword() {
                 </div>
 
                 <Link
-                  to="/login"
+                  to="/signin"
                   className="w-full inline-flex items-center justify-center gap-2 px-3 py-3 bg-[#0A52D4] text-white text-[14px] leading-[18px] font-semibold rounded-none hover:bg-[#003CA4] transition-colors duration-100"
                 >
                   <span>Sign in with new password</span>
@@ -241,7 +241,7 @@ export default function ResetPassword() {
                     Remember your password?
                   </span>
                   <Link
-                    to="/login"
+                    to="/signin"
                     className="text-[14px] leading-[18px] font-semibold text-[#0A52D4] hover:text-[#003CA4]"
                   >
                     Back to sign in
