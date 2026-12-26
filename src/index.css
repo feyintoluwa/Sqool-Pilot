@@ -626,3 +626,38 @@
     background-size: 72px 72px;
   }
 }
+
+@keyframes checkPop {
+  0% { transform: scale(0.84); opacity: 0; }
+  60% { transform: scale(1.06); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes drawCircle {
+  from { stroke-dashoffset: 100; }
+  to { stroke-dashoffset: 0; }
+}
+@keyframes drawCheck {
+  from { stroke-dashoffset: 36; }
+  to { stroke-dashoffset: 0; }
+}
+.animate-check-box {
+  animation: checkPop 300ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+.animate-check-circle {
+  stroke-dasharray: 100;
+  stroke-dashoffset: 100;
+  animation: drawCircle 260ms cubic-bezier(0.22, 1, 0.36, 1) 0ms forwards;
+}
+.animate-check-mark {
+  stroke-dasharray: 36;
+  stroke-dashoffset: 36;
+  animation: drawCheck 220ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .animate-check-box, .animate-check-circle, .animate-check-mark {
+    animation: none !important;
+    stroke-dashoffset: 0 !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
