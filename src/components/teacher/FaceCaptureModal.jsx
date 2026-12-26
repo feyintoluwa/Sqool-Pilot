@@ -23,6 +23,7 @@ import { uploadTeacherPhoto } from "@/lib/photoStorage";
 import { canvasPreviewUrl, canvasToBlob, drawVideoFrame } from "@/lib/faceFrame";
 import FaceCameraStage from "@/components/teacher/FaceCameraStage";
 import useFaceCameraReadiness from "@/hooks/useFaceCameraReadiness";
+import { getLagosNow } from "@/lib/teacherGeofence";
 
 function formatClockTime() {
   const now = new Date();
@@ -211,8 +212,9 @@ export default function FaceCaptureModal({
   // pending clock-in approval request to admins. Never used for a normal match.
   const submitForAdminApproval = async (existingPhotoKey = null) => {
     try {
-      const today = new Date().toISOString().split("T")[0];
-      const nowTime = new Date().toTimeString().slice(0, 8);
+      const lagos = getLagosNow();
+      const today = lagos.date;
+      const nowTime = lagos.time;
 
       // Check for an existing request before uploading, so a retry never
       // produces another leftover selfie in storage.
@@ -248,6 +250,7 @@ export default function FaceCaptureModal({
         requested_time: nowTime,
         clock_in_lat: clockInLat,
         clock_in_lng: clockInLng,
+        clock_in_accuracy: clockInAccuracy ?? null,
       });
 
       if (res.data?.status === "pending") {
