@@ -1,94 +1,22 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.71';
-
-const LAGOS_TZ = 'Africa/Lagos';
-const DEFAULT_RADIUS_METERS = 200;
-const MAX_ACCEPTABLE_ACCURACY_METERS = 100;
-const MAX_TOLERANCE_BUFFER_METERS = 25;
-
-const toList = (res: any): any[] => (Array.isArray(res) ? res : res?.items || []);
-
-const lagosNow = () => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: LAGOS_TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
-  return {
-    date: `${get('year')}-${get('month')}-${get('day')}`,
-    time: `${get('hour')}:${get('minute')}:${get('second')}`,
-  };
-};
-
-const haversineMeters = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-};
-
-const resolveLevel = async (base44: any, teacher: any) => {
-  if (teacher.level === 'primary' || teacher.level === 'secondary' || teacher.level === 'both') {
-    return teacher.level;
-  }
-  const [classesRes, schoolsRes] = await Promise.all([
-    base44.asServiceRole.entities.Class.filter({ school_id: teacher.school_id }).catch(() => []),
-    base44.asServiceRole.entities.School.filter({ id: teacher.school_id }).catch(() => []),
-  ]);
-  const classes = toList(classesRes);
-  const levels = new Set(
-    classes
-      .filter(
-        (c: any) =>
-          !c.is_archived &&
-          (c.teacher_id === teacher.id || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacher.id)))
-      )
-      .map((c: any) => c.level)
-      .filter((lv: any) => lv === 'primary' || lv === 'secondary')
-  );
-  if (levels.size > 1) return 'both';
-  if (levels.size === 1) return [...levels][0] as string;
-
-  const school = toList(schoolsRes)[0];
-  if (school?.school_type === 'nursery_primary') return 'primary';
-  if (school?.school_type === 'secondary') return 'secondary';
-  return null;
-};
-
-const resolveFences = (config: any, level: string | null) => {
-  if (!config) return [];
-  const list: Array<{ campus: string; latitude: number; longitude: number; radius_meters: number }> = [];
-  if ((level === 'primary' || level === 'both') && config.primary_latitude != null && config.primary_longitude != null) {
-    list.push({
-      campus: 'primary',
-      latitude: config.primary_latitude,
-      longitude: config.primary_longitude,
-      radius_meters: config.primary_radius_meters ?? DEFAULT_RADIUS_METERS,
-    });
-  }
-  if ((level === 'secondary' || level === 'both') && config.secondary_latitude != null && config.secondary_longitude != null) {
-    list.push({
-      campus: 'secondary',
-      latitude: config.secondary_latitude,
-      longitude: config.secondary_longitude,
-      radius_meters: config.secondary_radius_meters ?? DEFAULT_RADIUS_METERS,
-    });
-  }
-  return list;
-};
+import {
+  MAX_ACCEPTABLE_ACCURACY_METERS,
+  MAX_TOLERANCE_BUFFER_METERS,
+  MIN_CLOCK_OUT_MINUTES,
+  toList,
+  lagosNow,
+  minutesOf,
+  haversineMeters,
+  isTeacherBlocked,
+  getActiveAttendanceConfig,
+  resolveLevel,
+  resolveFences,
+} from '../../shared/attendanceHelpers.ts';
 
 /**
- * Server-side teacher clock-out with authoritative Africa/Lagos timestamp and
- * capped-tolerance geofence verification matching clockInWithFace.
+ * Server-side teacher clock-out with authoritative Africa/Lagos timestamp,
+ * minimum shift-duration guard, capped-tolerance geofence verification
+ * matching clockInWithFace, and full AuditLog trail.
  */
 export default async function (req: Request): Promise<Response> {
   try {
@@ -111,6 +39,11 @@ export default async function (req: Request): Promise<Response> {
       );
     }
 
+    const blockedReason = isTeacherBlocked(teacher);
+    if (blockedReason) {
+      return Response.json({ error: blockedReason, code: 'teacher_inactive' }, { status: 403 });
+    }
+
     const now = lagosNow();
     const recordQuery = attendance_id
       ? { id: attendance_id, teacher_id: teacher.id }
@@ -124,8 +57,21 @@ export default async function (req: Request): Promise<Response> {
       return Response.json({ error: 'You have already clocked out today.', code: 'already_clocked_out' }, { status: 409 });
     }
 
-    const configs = toList(await base44.asServiceRole.entities.AttendanceConfig.filter({ school_id: teacher.school_id }));
-    const config = configs.find((c: any) => c.setup_completed) || configs[0];
+    // Prevent instant clock-out immediately after clocking in
+    if (record.date === now.date && record.clock_in_time) {
+      const clockInMins = minutesOf(record.clock_in_time);
+      if (clockInMins !== null && now.minutes - clockInMins < MIN_CLOCK_OUT_MINUTES) {
+        return Response.json(
+          {
+            error: `You just clocked in. Please wait at least ${MIN_CLOCK_OUT_MINUTES} minutes before clocking out.`,
+            code: 'too_early_clock_out',
+          },
+          { status: 409 },
+        );
+      }
+    }
+
+    const config = await getActiveAttendanceConfig(base44, teacher.school_id);
     if (!config) {
       return Response.json({ error: 'Attendance is not set up by your school yet.', code: 'no_config' }, { status: 409 });
     }
@@ -167,12 +113,37 @@ export default async function (req: Request): Promise<Response> {
         { status: 403 },
       );
     }
+    const matchedDistance = haversineMeters(matchedFence.latitude, matchedFence.longitude, lat, lng);
 
     await base44.asServiceRole.entities.TeacherAttendance.update(record.id, {
       clock_out_time: now.time,
       clock_out_lat: lat,
       clock_out_lng: lng,
     });
+
+    const forwarded = req.headers.get('x-forwarded-for') || req.headers.get('cf-connecting-ip') || '';
+    await base44.asServiceRole.entities.AuditLog.create({
+      school_id: teacher.school_id,
+      actor_id: user.id,
+      actor_name: user.full_name || user.email,
+      actor_email: user.email,
+      action: 'TEACHER_CLOCK_OUT',
+      target_type: 'TeacherAttendance',
+      target_id: record.id,
+      target_name: teacher.full_name,
+      details: JSON.stringify({
+        date: record.date,
+        clock_out_time: now.time,
+        campus: matchedFence.campus,
+        declared_location: {
+          lat,
+          lng,
+          accuracy_meters: Number.isFinite(rawAcc) ? Math.round(rawAcc) : null,
+          distance_meters: Math.round(matchedDistance),
+        },
+        request_ip: forwarded.split(',')[0].trim(),
+      }),
+    }).catch((e: any) => console.warn(`Clock-out audit log failed: ${e.message}`));
 
     return Response.json({
       status: 'clocked_out',
