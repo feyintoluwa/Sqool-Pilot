@@ -55,14 +55,6 @@ export async function hasSchoolPermission(
   // School owner — proven by the server-recorded creator
   if (ownerId && ownerId === user.id) return true;
 
-  const appRole = user.app_role || user.data?.app_role || "";
-  const userSchoolId = user.school_id || user.data?.school_id || "";
-  if (appRole && appRole !== "admin") return false;
-  if (userSchoolId && userSchoolId !== schoolId) {
-    // Still allow if user explicitly holds an active SchoolAdmin grant for this school
-    // (handled below).
-  }
-
   const adminRows = toList(
     await svc.entities.SchoolAdmin.filter(
       { school_id: schoolId, status: "active" },
@@ -132,4 +124,9 @@ export async function canManageParents(base44: any, user: any, schoolId: string)
 /** True when this signed-in user may manage fees for the given school. */
 export async function canManageFees(base44: any, user: any, schoolId: string): Promise<boolean> {
   return hasSchoolPermission(base44, user, schoolId, "can_manage_fees");
+}
+
+/** True when this signed-in user may manage staff (including reviewing photos & clock-ins). */
+export async function canManageTeachers(base44: any, user: any, schoolId: string): Promise<boolean> {
+  return hasSchoolPermission(base44, user, schoolId, "can_manage_teachers");
 }
