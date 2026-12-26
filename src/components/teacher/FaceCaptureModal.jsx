@@ -1,4 +1,7 @@
 import { useRef, useState, useEffect } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { format } from "date-fns";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,6 +14,7 @@ import {
   Sun,
   MapPin,
   ScanFace,
+  LayoutDashboard,
 } from "@/lib/icons";
 import { base44 } from "@/api/base44Client";
 import { toast } from "sonner";
@@ -49,14 +53,18 @@ export default function FaceCaptureModal({
   const canvasRef = useRef(null);
   const streamRef = useRef(null);
   const wakeLockRef = useRef(null);
+  const qc = useQueryClient();
+  const navigate = useNavigate();
 
-  const [step, setStep] = useState("camera"); // camera | preview | verifying
+  const [step, setStep] = useState("camera"); // camera | preview | verifying | confirmed
   const [cameraStarted, setCameraStarted] = useState(false);
   const [capturedUrl, setCapturedUrl] = useState(null);
   const [error, setError] = useState(null);
   const [statusText, setStatusText] = useState("");
   const [clockText, setClockText] = useState(formatClockTime);
   const [ringLightOverride, setRingLightOverride] = useState(null); // null = auto, true/false = manual
+  const [confirmedResult, setConfirmedResult] = useState(null);
+  const [checkReplayKey, setCheckReplayKey] = useState(0);
 
   useEffect(() => {
     if (!open) {
@@ -67,6 +75,8 @@ export default function FaceCaptureModal({
       setError(null);
       setStatusText("");
       setRingLightOverride(null);
+      setConfirmedResult(null);
+      setCheckReplayKey(0);
       return;
     }
     setClockText(formatClockTime());
@@ -380,9 +390,17 @@ export default function FaceCaptureModal({
       }
 
       if (result?.status === "clocked_in") {
-        toast.success("Identity verified. Clocked in.");
         stopCamera();
-        onVerified?.(result);
+        setRingLightOverride(null);
+        qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
+        qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
+        setConfirmedResult({
+          raw: result,
+          time: result.clock_in_time || new Date().toTimeString().slice(0, 8),
+          attendanceStatus: result.attendance_status || "on_time",
+          matchPercent: typeof result.match_percent === "number" ? result.match_percent : null,
+        });
+        setStep("confirmed");
       } else {
         setError("Verification failed. Please try again.");
         setStep("preview");
@@ -396,14 +414,26 @@ export default function FaceCaptureModal({
 
   const handleClose = () => {
     stopCamera();
+    if (step === "confirmed") {
+      onVerified?.(confirmedResult?.raw);
+      return;
+    }
     onClose();
+  };
+
+  const handleReturnToDashboard = () => {
+    stopCamera();
+    onVerified?.(confirmedResult?.raw);
+    navigate("/teacher");
   };
 
   const shiftLabel = new Date().getHours() < 12 ? "Morning shift" : "Afternoon shift";
   const teacherName = teacher?.full_name || teacher?.name || "Staff member";
+  const teacherFirstName = teacherName.trim().split(/\s+/)[0] || teacherName;
+  const campusName = teacher?.campus_name || teacher?.campus || "";
   const teacherInitials = getTeacherInitials(teacherName);
   const teacherSubtitle =
-    [teacher?.campus_name || teacher?.campus, teacher?.department || teacher?.subject]
+    [campusName, teacher?.department || teacher?.subject]
       .filter(Boolean)
       .join(" · ") || "Staff verification";
 
@@ -450,6 +480,133 @@ export default function FaceCaptureModal({
     : "Lighting ready";
   const lightingGood = !cameraActive || readiness.lightingOk;
   const insideGeofence = clockInLat != null && clockInLng != null;
+
+  if (step === "confirmed" && confirmedResult) {
+    const isLate = confirmedResult.attendanceStatus === "late";
+    const statusChipCls = isLate
+      ? "bg-[#FEF3C7] text-[#78350F] dark:bg-[#78350F]/40 dark:text-[#FDE68A]"
+      : "bg-[#DCFCE7] text-[#14532D] dark:bg-[#14532D]/40 dark:text-[#86EFAC]";
+    const statusChipText = isLate ? "Clocked in · Late" : "Clocked in · On time";
+    const verificationText =
+      confirmedResult.matchPercent != null
+        ? `${confirmedResult.matchPercent}% face match`
+        : "Face verified";
+
+    return (
+      <Dialog open={open} onOpenChange={handleClose}>
+        <DialogContent
+          overlayClassName="transition-colors duration-200"
+          className="inset-0 left-0 top-0 translate-x-0 translate-y-0 w-screen max-w-none h-[100dvh] max-h-none border-0 p-0 gap-0 flex flex-col overflow-hidden rounded-none bg-[#F4F7FC] dark:bg-[#11131B] [&>button]:hidden"
+        >
+          {/* Top Royal Blue Header */}
+          <header className="w-full bg-[#0A52D4] text-white shrink-0 pt-[env(safe-area-inset-top)]">
+            <div className="w-full max-w-md mx-auto px-4 pt-4 pb-6 flex flex-col gap-6">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex flex-col min-w-0">
+                  <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-white/95">
+                    SQOOL PILOT
+                  </span>
+                  <span className="text-[14px] leading-[20px] text-white">Staff Attendance</span>
+                </div>
+                <span className="px-2 py-1 bg-[#DCFCE7] text-[#14532D] text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none shrink-0">
+                  Clocked in
+                </span>
+              </div>
+
+              <div className="flex flex-col gap-1">
+                <span className="text-[12px] leading-[16px] text-white/90">
+                  {format(new Date(), "EEEE, d MMM yyyy")}
+                </span>
+                <DialogTitle className="font-['Red_Hat_Text',sans-serif] text-[28px] leading-[34px] tracking-[-0.25px] font-bold text-white">
+                  Attendance recorded
+                </DialogTitle>
+                <DialogDescription className="sr-only">
+                  Your attendance has been recorded at {confirmedResult.time}.
+                </DialogDescription>
+              </div>
+            </div>
+          </header>
+
+          {/* Centered Low-Density Confirmation */}
+          <main className="flex-1 w-full max-w-md mx-auto px-4 py-6 flex flex-col items-center justify-center gap-4 overflow-y-auto">
+            <button
+              key={checkReplayKey}
+              type="button"
+              onClick={() => setCheckReplayKey((k) => k + 1)}
+              aria-label="Replay confirmation animation"
+              className="w-16 h-16 bg-[#DCFCE7] dark:bg-[#14532D]/40 border border-[#15803D] dark:border-[#4ADE80] text-[#15803D] dark:text-[#4ADE80] flex items-center justify-center rounded-none animate-check-box cursor-pointer focus:outline-none focus:ring-2 focus:ring-[#15803D]"
+            >
+              <svg className="w-9 h-9" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+                <circle
+                  className="animate-check-circle"
+                  cx="18"
+                  cy="18"
+                  r="14"
+                  stroke="currentColor"
+                  strokeWidth="2.5"
+                  strokeLinecap="square"
+                />
+                <path
+                  className="animate-check-mark"
+                  d="M11.5 18.5L16 23L25 13.5"
+                  stroke="currentColor"
+                  strokeWidth="2.75"
+                  strokeLinecap="square"
+                  strokeLinejoin="miter"
+                />
+              </svg>
+            </button>
+
+            <div className="flex flex-col items-center text-center gap-1.5">
+              <span
+                className={`px-2 py-0.5 text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase rounded-none ${statusChipCls}`}
+              >
+                {statusChipText}
+              </span>
+              <h2 className="font-['Red_Hat_Text',sans-serif] text-[16px] leading-[22px] font-semibold text-[#191B23] dark:text-[#E1E2ED] mt-1">
+                You&apos;re all set, {teacherFirstName}
+              </h2>
+              <p className="text-[14px] leading-[20px] text-[#434654] dark:text-[#C3C6D7] max-w-[280px]">
+                Your {shiftLabel.toLowerCase()} attendance{campusName ? ` at ${campusName}` : ""} is recorded.
+              </p>
+            </div>
+
+            {/* Compact 2-Row Summary */}
+            <div className="w-full border border-[#C3C6D7] dark:border-[#434654] bg-white dark:bg-[#1D1F27] divide-y divide-[#C3C6D7] dark:divide-[#434654] rounded-none">
+              <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  Time recorded
+                </span>
+                <span className="font-mono text-[13px] leading-[18px] font-semibold text-[#191B23] dark:text-[#E1E2ED] tabular-nums">
+                  {confirmedResult.time}
+                </span>
+              </div>
+              <div className="px-3 py-2.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] leading-[14px] tracking-[0.6px] font-semibold uppercase text-[#434654] dark:text-[#C3C6D7]">
+                  Verification
+                </span>
+                <span className="font-mono text-[13px] leading-[18px] font-semibold text-[#15803D] dark:text-[#86EFAC] tabular-nums">
+                  {verificationText}
+                </span>
+              </div>
+            </div>
+          </main>
+
+          {/* Bottom Action */}
+          <footer className="w-full max-w-md mx-auto px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 shrink-0">
+            <Button
+              type="button"
+              onClick={handleReturnToDashboard}
+              className="w-full h-12 rounded-none bg-[#0A52D4] hover:bg-[#003CA4] text-white font-semibold text-[14px] gap-2"
+            >
+              <LayoutDashboard className="h-[18px] w-[18px]" />
+              Return to Dashboard
+            </Button>
+          </footer>
+        </DialogContent>
+      </Dialog>
+    );
+  }
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
