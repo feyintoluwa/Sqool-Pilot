@@ -611,10 +611,19 @@ export default async function (req: Request): Promise<Response> {
       tag: `clock-in-${teacher.id}-${now.date}`,
     }).catch((e: any) => console.warn(`Clock-in admin alert failed: ${e.message}`));
 
+    const matchPercent =
+      rekognitionSimilarity !== null
+        ? Math.round(rekognitionSimilarity * 10) / 10
+        : confidence > 0
+          ? Math.round((confidence <= 1 ? confidence * 100 : confidence) * 10) / 10
+          : null;
+
     return Response.json({
       status: 'clocked_in',
       record_id: record.id,
       attendance_status: attendanceStatus,
+      clock_in_time: now.time,
+      match_percent: matchPercent,
     });
   } catch (error) {
     return Response.json({ error: error.message }, { status: 500 });
