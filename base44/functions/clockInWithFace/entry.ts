@@ -5,6 +5,19 @@ import { isR2Key, keyBelongsTo, headObject, presignObject, deleteObject } from '
 import { notifySchoolAdmins } from '../../shared/webPush.ts';
 import { logWorkspaceIntegration } from '../../shared/base44Usage.ts';
 import { isRekognitionConfigured, compareFacesWithRekognition } from '../../shared/awsRekognition.ts';
+import {
+  MAX_ACCEPTABLE_ACCURACY_METERS,
+  MAX_TOLERANCE_BUFFER_METERS,
+  lagosNow,
+  minutesOf,
+  haversineMeters,
+  isTeacherBlocked,
+  getActiveAttendanceConfig,
+  resolveLevel,
+  resolveFences,
+  resolveSchedule,
+  isExpectedSchoolDay,
+} from '../../shared/attendanceHelpers.ts';
 
 // Records a teacher's clock-in only after the server has verified the capture itself.
 //
@@ -25,48 +38,6 @@ import { isRekognitionConfigured, compareFacesWithRekognition } from '../../shar
 // Coordinates remain declared by the device — a browser's GPS reading cannot be
 // derived server-side — so the campus fence is a deterrent rather than proof, and the
 // address the request came from is kept in the audit trail for admins to review.
-
-const LAGOS_TZ = 'Africa/Lagos';
-const DEFAULT_RADIUS_METERS = 200;
-const MAX_ACCEPTABLE_ACCURACY_METERS = 100;
-const MAX_TOLERANCE_BUFFER_METERS = 25;
-
-const lagosNow = () => {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: LAGOS_TZ,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hour12: false,
-  }).formatToParts(new Date());
-  const get = (type: string) => parts.find((p) => p.type === type)?.value || '';
-  return {
-    date: `${get('year')}-${get('month')}-${get('day')}`,
-    time: `${get('hour')}:${get('minute')}:${get('second')}`,
-    minutes: Number(get('hour')) * 60 + Number(get('minute')),
-  };
-};
-
-const minutesOf = (hhmm?: string | null) => {
-  if (!hhmm) return null;
-  const [h, m] = String(hhmm).split(':').map(Number);
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return null;
-  return h * 60 + m;
-};
-
-const haversineMeters = (lat1: number, lon1: number, lat2: number, lon2: number) => {
-  const R = 6371000;
-  const toRad = (d: number) => (d * Math.PI) / 180;
-  const dLat = toRad(lat2 - lat1);
-  const dLon = toRad(lon2 - lon1);
-  const a =
-    Math.sin(dLat / 2) ** 2 +
-    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(a));
-};
 
 const sha256Hex = async (value: string) => {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -121,96 +92,6 @@ const CHALLENGE_ERRORS: Record<string, { error: string; code: string }> = {
   },
 };
 
-// Mirrors the client's campus fence resolution: supports "primary", "secondary",
-// "both" (cross-campus teachers may clock in at either configured campus), and
-// automatic single-campus fallback when a school only operates one level.
-const resolveFences = (config: any, level: string | null) => {
-  if (!config) return [];
-  const list: Array<{ campus: string; latitude: number; longitude: number; radius_meters: number }> = [];
-  if ((level === 'primary' || level === 'both') && config.primary_latitude != null && config.primary_longitude != null) {
-    list.push({
-      campus: 'primary',
-      latitude: config.primary_latitude,
-      longitude: config.primary_longitude,
-      radius_meters: config.primary_radius_meters ?? DEFAULT_RADIUS_METERS,
-    });
-  }
-  if ((level === 'secondary' || level === 'both') && config.secondary_latitude != null && config.secondary_longitude != null) {
-    list.push({
-      campus: 'secondary',
-      latitude: config.secondary_latitude,
-      longitude: config.secondary_longitude,
-      radius_meters: config.secondary_radius_meters ?? DEFAULT_RADIUS_METERS,
-    });
-  }
-  return list;
-};
-
-const resolveSchedule = (config: any, level: string | null) => {
-  if (!config) return { clock_in_start: '', clock_in_end: '', late_after: '' };
-  if (level === 'primary') {
-    return {
-      clock_in_start: config.primary_clock_in_start || config.clock_in_start || '',
-      clock_in_end: config.primary_clock_in_end || config.clock_in_end || '',
-      late_after: config.primary_late_after || config.late_after || '',
-    };
-  }
-  if (level === 'secondary') {
-    return {
-      clock_in_start: config.secondary_clock_in_start || config.clock_in_start || '',
-      clock_in_end: config.secondary_clock_in_end || config.clock_in_end || '',
-      late_after: config.secondary_late_after || config.late_after || '',
-    };
-  }
-  if (level === 'both') {
-    const pStart = config.primary_clock_in_start || config.clock_in_start || '';
-    const sStart = config.secondary_clock_in_start || config.clock_in_start || '';
-    const pEnd = config.primary_clock_in_end || config.clock_in_end || '';
-    const sEnd = config.secondary_clock_in_end || config.clock_in_end || '';
-    const pLate = config.primary_late_after || config.late_after || '';
-    const sLate = config.secondary_late_after || config.late_after || '';
-    return {
-      clock_in_start: !pStart ? sStart : !sStart ? pStart : pStart <= sStart ? pStart : sStart,
-      clock_in_end: !pEnd ? sEnd : !sEnd ? pEnd : pEnd >= sEnd ? pEnd : sEnd,
-      late_after: !pLate ? sLate : !sLate ? pLate : pLate >= sLate ? pLate : sLate,
-    };
-  }
-  return {
-    clock_in_start: config.clock_in_start || '',
-    clock_in_end: config.clock_in_end || '',
-    late_after: config.late_after || '',
-  };
-};
-
-const resolveLevel = async (base44: any, teacher: any) => {
-  if (teacher.level === 'primary' || teacher.level === 'secondary' || teacher.level === 'both') {
-    return teacher.level;
-  }
-  const [classesRes, schoolsRes] = await Promise.all([
-    base44.asServiceRole.entities.Class.filter({ school_id: teacher.school_id }).catch(() => []),
-    base44.asServiceRole.entities.School.filter({ id: teacher.school_id }).catch(() => []),
-  ]);
-  const classes = Array.isArray(classesRes) ? classesRes : classesRes?.items || [];
-  const levels = new Set(
-    classes
-      .filter(
-        (c: any) =>
-          !c.is_archived &&
-          (c.teacher_id === teacher.id || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(teacher.id)))
-      )
-      .map((c: any) => c.level)
-      .filter((lv: any) => lv === 'primary' || lv === 'secondary')
-  );
-  if (levels.size > 1) return 'both';
-  if (levels.size === 1) return [...levels][0] as string;
-
-  // Single-campus fallback so newly hired unassigned staff in a single-level school are never locked out
-  const school = (Array.isArray(schoolsRes) ? schoolsRes : schoolsRes?.items || [])[0];
-  if (school?.school_type === 'nursery_primary') return 'primary';
-  if (school?.school_type === 'secondary') return 'secondary';
-  return null;
-};
-
 const VISION_PROMPT = `You are a biometric verification service for a school staff attendance system.
 You will be shown two photographs:
   PHOTO A: the frame captured on the staff member's device at the moment of clock-in.
@@ -245,6 +126,11 @@ export default async function (req: Request): Promise<Response> {
         { error: 'You can only clock in for your own teacher account.', code: 'not_your_account' },
         { status: 403 },
       );
+    }
+
+    const blockedReason = isTeacherBlocked(teacher);
+    if (blockedReason) {
+      return Response.json({ error: blockedReason, code: 'teacher_inactive' }, { status: 403 });
     }
 
     if (teacher.photo_status !== 'approved' || !teacher.reference_photo_url) {
@@ -290,8 +176,15 @@ export default async function (req: Request): Promise<Response> {
 
     const now = lagosNow();
 
-    const configs = await base44.asServiceRole.entities.AttendanceConfig.filter({ school_id: teacher.school_id });
-    const config = configs?.[0];
+    const schoolOpen = await isExpectedSchoolDay(base44, teacher.school_id, now.date);
+    if (!schoolOpen) {
+      return Response.json(
+        { error: 'School is closed today. Clock-in is not required.', code: 'school_closed' },
+        { status: 403 },
+      );
+    }
+
+    const config = await getActiveAttendanceConfig(base44, teacher.school_id);
     if (!config) {
       return Response.json({ error: 'Attendance is not set up by your school yet.', code: 'no_config' }, { status: 409 });
     }
