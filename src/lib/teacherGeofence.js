@@ -18,6 +18,32 @@ export function getAvailableCampuses(schoolType) {
   }
 }
 
+/**
+ * Returns the current date, time (HH:MM:SS), and minutes-since-midnight in
+ * Africa/Lagos so client window checks always match server validation regardless
+ * of phone timezone or clock drift.
+ */
+export function getLagosNow() {
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(new Date());
+  const get = (type) => parts.find((p) => p.type === type)?.value || "";
+  const hour = Number(get("hour")) % 24;
+  const minute = Number(get("minute"));
+  return {
+    date: `${get("year")}-${get("month")}-${get("day")}`,
+    time: `${String(hour).padStart(2, "0")}:${String(minute).padStart(2, "0")}:${get("second")}`,
+    minutes: hour * 60 + minute,
+  };
+}
+
 function haversineMeters(lat1, lng1, lat2, lng2) {
   const R = 6371000;
   const toRad = (deg) => (deg * Math.PI) / 180;
