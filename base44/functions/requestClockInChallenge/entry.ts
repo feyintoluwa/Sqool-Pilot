@@ -1,4 +1,5 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { isTeacherBlocked } from '../../shared/attendanceHelpers.ts';
 
 // Issues the single-use challenge a face clock-in must carry.
 //
@@ -37,6 +38,11 @@ export default async function (req: Request): Promise<Response> {
         { error: 'You can only clock in for your own teacher account.', code: 'not_your_account' },
         { status: 403 },
       );
+    }
+
+    const blockedReason = isTeacherBlocked(teacher);
+    if (blockedReason) {
+      return Response.json({ error: blockedReason, code: 'teacher_inactive' }, { status: 403 });
     }
 
     if (teacher.photo_status !== 'approved' || !teacher.reference_photo_url) {
