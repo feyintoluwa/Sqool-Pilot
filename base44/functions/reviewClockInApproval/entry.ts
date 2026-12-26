@@ -1,21 +1,21 @@
 import { createClientFromRequest } from 'npm:@base44/sdk@0.8.52';
+import { canManageTeachers } from '../../shared/schoolAdminAccess.ts';
+import {
+  getActiveAttendanceConfig,
+  resolveLevel,
+  resolveSchedule,
+  minutesOf,
+} from '../../shared/attendanceHelpers.ts';
 
-// Admin-only: approves or rejects a pending clock-in approval request.
-// Approve creates a TeacherAttendance record with verification_method="admin_approved".
-// Reject leaves attendance unrecorded and notifies the teacher.
-// All notifications are in-app only — no email sends.
+// Admin or permitted sub-admin (can_manage_teachers): approves or rejects a
+// pending clock-in approval request. Uses shared schedule/level resolution so
+// cross-campus ("both") and single-campus fallback staff are scored accurately.
 
-export default async function(req: Request): Promise<Response> {
+export default async function (req: Request): Promise<Response> {
   try {
     const base44 = createClientFromRequest(req);
     const user = await base44.auth.me();
     if (!user) return Response.json({ error: 'Unauthorized' }, { status: 401 });
-
-    // Only school admins or platform admins can review
-    const isAdmin = user.app_role === 'admin' || user.role === 'admin';
-    if (!isAdmin) {
-      return Response.json({ error: 'Only admins can review clock-in approvals' }, { status: 403 });
-    }
 
     const { approval_id, action, admin_notes } = await req.json();
     if (!approval_id || !['approve', 'reject'].includes(action)) {
@@ -26,16 +26,15 @@ export default async function(req: Request): Promise<Response> {
     const approval = approvals[0];
     if (!approval) return Response.json({ error: 'Approval request not found' }, { status: 404 });
 
-    // School admin can only review approvals in their own school
-    if (user.role !== 'admin' && approval.school_id !== user.school_id) {
-      return Response.json({ error: 'Not authorized' }, { status: 403 });
+    const allowed = await canManageTeachers(base44, user, approval.school_id);
+    if (!allowed) {
+      return Response.json({ error: 'You do not have permission to review clock-in approvals.' }, { status: 403 });
     }
 
     if (approval.status !== 'pending') {
       return Response.json({ error: 'This request has already been reviewed' }, { status: 400 });
     }
 
-    // Fetch teacher + school in parallel
     const [teachers, schools] = await Promise.all([
       base44.asServiceRole.entities.Teacher.filter({ id: approval.teacher_id }),
       base44.asServiceRole.entities.School.filter({ id: approval.school_id }),
@@ -44,13 +43,11 @@ export default async function(req: Request): Promise<Response> {
     const schoolName = schools[0]?.name || 'your school';
 
     if (action === 'approve') {
-      // Prevent replay: check if attendance already exists for this teacher+date
       const existing = await base44.asServiceRole.entities.TeacherAttendance.filter({
         teacher_id: approval.teacher_id,
         date: approval.date,
       });
       if (existing[0]) {
-        // Mark approval as approved but don't create duplicate attendance
         await base44.asServiceRole.entities.ClockInApproval.update(approval.id, {
           status: 'approved',
           approver_id: user.id,
@@ -60,37 +57,14 @@ export default async function(req: Request): Promise<Response> {
         return Response.json({ status: 'approved', message: 'Teacher was already clocked in' });
       }
 
-      // Determine on_time vs late based on the teacher's level schedule
-      const [configs, teachers] = await Promise.all([
-        base44.asServiceRole.entities.AttendanceConfig.filter({ school_id: approval.school_id }),
-        base44.asServiceRole.entities.Teacher.filter({ id: approval.teacher_id }).catch(() => []),
-      ]);
-      const config = configs[0];
-      const teacherRec = teachers?.[0];
-      let teacherLevel = teacherRec?.level === 'primary' || teacherRec?.level === 'secondary' ? teacherRec.level : null;
-      if (!teacherLevel && approval.teacher_id) {
-        const classes = await base44.asServiceRole.entities.Class.filter({ school_id: approval.school_id }).catch(() => []);
-        const mine = (classes || []).find(
-          (c) => c.teacher_id === approval.teacher_id || (Array.isArray(c.teacher_ids) && c.teacher_ids.includes(approval.teacher_id))
-        );
-        teacherLevel = mine?.level || null;
-      }
-      const effectiveLateAfter =
-        teacherLevel === 'primary'
-          ? config?.primary_late_after || config?.late_after
-          : teacherLevel === 'secondary'
-            ? config?.secondary_late_after || config?.late_after
-            : config?.late_after;
-      let attendanceStatus = 'on_time';
-      if (effectiveLateAfter && approval.requested_time) {
-        const [lh, lm] = effectiveLateAfter.split(':').map(Number);
-        const [rh, rm] = approval.requested_time.split(':').map(Number);
-        const lateMinutes = lh * 60 + lm;
-        const reqMinutes = rh * 60 + rm;
-        if (reqMinutes > lateMinutes) attendanceStatus = 'late';
-      }
+      const config = await getActiveAttendanceConfig(base44, approval.school_id);
+      const teacherLevel = teacher ? await resolveLevel(base44, teacher) : approval.teacher_level || null;
+      const schedule = resolveSchedule(config, teacherLevel);
+      const lateMinutes = minutesOf(schedule.late_after);
+      const reqMinutes = minutesOf(approval.requested_time);
+      const attendanceStatus =
+        lateMinutes !== null && reqMinutes !== null && reqMinutes > lateMinutes ? 'late' : 'on_time';
 
-      // Create the attendance record with admin_approved marker
       await base44.asServiceRole.entities.TeacherAttendance.create({
         teacher_id: approval.teacher_id,
         teacher_name: approval.teacher_name,
@@ -103,7 +77,6 @@ export default async function(req: Request): Promise<Response> {
         verification_method: 'admin_approved',
       });
 
-      // Update the approval record
       await base44.asServiceRole.entities.ClockInApproval.update(approval.id, {
         status: 'approved',
         approver_id: user.id,
@@ -111,7 +84,6 @@ export default async function(req: Request): Promise<Response> {
         admin_notes: admin_notes || null,
       });
 
-      // Audit log
       await base44.asServiceRole.entities.AuditLog.create({
         school_id: approval.school_id,
         actor_id: user.id,
@@ -124,7 +96,6 @@ export default async function(req: Request): Promise<Response> {
         details: JSON.stringify({ approval_id: approval.id, date: approval.date, time: approval.requested_time }),
       });
 
-      // Notify the teacher
       if (teacher?.email) {
         await base44.asServiceRole.entities.Notification.create({
           school_id: approval.school_id,
@@ -141,7 +112,6 @@ export default async function(req: Request): Promise<Response> {
 
       return Response.json({ status: 'approved' });
     } else {
-      // Reject
       await base44.asServiceRole.entities.ClockInApproval.update(approval.id, {
         status: 'rejected',
         approver_id: user.id,
@@ -149,7 +119,6 @@ export default async function(req: Request): Promise<Response> {
         admin_notes: admin_notes || null,
       });
 
-      // Audit log
       await base44.asServiceRole.entities.AuditLog.create({
         school_id: approval.school_id,
         actor_id: user.id,
@@ -162,7 +131,6 @@ export default async function(req: Request): Promise<Response> {
         details: JSON.stringify({ approval_id: approval.id, date: approval.date }),
       });
 
-      // Notify the teacher
       if (teacher?.email) {
         await base44.asServiceRole.entities.Notification.create({
           school_id: approval.school_id,
