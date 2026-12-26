@@ -5,13 +5,12 @@ import { useSchoolContext } from "@/hooks/useSchoolContext";
 import { useSchoolCalendar } from "@/hooks/useSchoolCalendar";
 import { classifyDate } from "@/lib/schoolCalendar";
 import { useGeolocationWatch, metersToFeet } from "@/hooks/useGeolocationWatch";
-import { format } from "date-fns";
-import { MapPin, Loader2, ExternalLink, ScanFace } from "@/lib/icons";
+import { MapPin, Loader2, ExternalLink, ScanFace, Clock } from "@/lib/icons";
 import { AnimatePresence, motion } from "framer-motion";
 import { Link } from "react-router-dom";
 import FaceCaptureModal from "@/components/teacher/FaceCaptureModal";
 import SlideToConfirm from "@/components/teacher/SlideToConfirm";
-import { resolveFences, resolveSchedule } from "@/lib/teacherGeofence";
+import { resolveFences, resolveSchedule, getLagosNow } from "@/lib/teacherGeofence";
 import { loadFaceModels } from "@/lib/faceRecognition";
 import { toast } from "sonner";
 
@@ -19,10 +18,6 @@ function timeToMinutes(hhmm) {
   if (!hhmm) return null;
   const [h, m] = hhmm.split(":").map(Number);
   return h * 60 + m;
-}
-function nowMinutes() {
-  const now = new Date();
-  return now.getHours() * 60 + now.getMinutes();
 }
 const isInIframe = () => {
   try {
@@ -40,14 +35,15 @@ const isInIframe = () => {
 export default function SwipeToClockInBar() {
   const { school, teacher, teacherLevel, loading } = useSchoolContext();
   const qc = useQueryClient();
-  const today = format(new Date(), "yyyy-MM-dd");
-  const [currentMinutes, setCurrentMinutes] = useState(nowMinutes());
+  const [lagosNow, setLagosNow] = useState(getLagosNow);
+  const today = lagosNow.date;
+  const currentMinutes = lagosNow.minutes;
   const [showFaceModal, setShowFaceModal] = useState(false);
   const [resetTrigger, setResetTrigger] = useState(0);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const interval = setInterval(() => setCurrentMinutes(nowMinutes()), 30000);
+    const interval = setInterval(() => setLagosNow(getLagosNow()), 30000);
     return () => clearInterval(interval);
   }, []);
 
@@ -65,6 +61,15 @@ export default function SwipeToClockInBar() {
     enabled: !!teacher,
     refetchInterval: 30000,
   });
+
+  const { data: pendingApprovals = [] } = useQuery({
+    queryKey: ["clock-in-approval-pending", teacher?.id, today],
+    queryFn: () =>
+      base44.entities.ClockInApproval.filter({ teacher_id: teacher.id, date: today, status: "pending" }),
+    enabled: !!teacher,
+    refetchInterval: 30000,
+  });
+  const hasPendingApproval = (Array.isArray(pendingApprovals) ? pendingApprovals : pendingApprovals?.items || []).length > 0;
 
   const { calendarData } = useSchoolCalendar();
   const isTodayClosed = !classifyDate(today, calendarData).isExpectedSchoolDay;
@@ -86,11 +91,11 @@ export default function SwipeToClockInBar() {
   const faceReady = !!teacher?.reference_photo_url && teacher?.photo_status !== "pending_approval" && teacher?.photo_status !== "rejected";
   const shouldShow = !loading && !!teacher && !!config && !todayRecord && inWindow && !isTodayClosed;
 
-  // Start/stop GPS watch based on bar visibility
+  // Start/stop GPS watch based on bar visibility (skip when approval is already pending)
   useEffect(() => {
-    if (shouldShow) start();
+    if (shouldShow && !hasPendingApproval) start();
     else stop();
-  }, [shouldShow, start, stop]);
+  }, [shouldShow, hasPendingApproval, start, stop]);
 
   // Warm the face models while the teacher is still sliding, so verification
   // runs entirely locally without waiting on the one-time model download.
@@ -213,7 +218,17 @@ export default function SwipeToClockInBar() {
                 </span>
               </div>
 
-              {inIframe ? (
+              {hasPendingApproval ? (
+                <Link
+                  to="/teacher/my-attendance"
+                  className="block rounded-none bg-[#FEF3C7] dark:bg-[#78350F]/30 border border-[#F59E0B]/40 px-3 py-2.5 text-[12px] leading-[16px] text-[#78350F] dark:text-[#FDE68A] hover:bg-[#FDE68A]/40 transition-colors"
+                >
+                  <span className="flex items-center gap-1.5 font-semibold">
+                    <Clock className="h-3.5 w-3.5 shrink-0" /> Clock-in awaiting admin approval
+                  </span>
+                  <p className="mt-0.5 opacity-90">Tap to view your attendance status.</p>
+                </Link>
+              ) : inIframe ? (
                 <div className="rounded-none bg-[#FEF3C7] dark:bg-[#78350F]/30 border border-[#F59E0B]/40 px-3 py-2.5 text-[12px] leading-[16px] text-[#78350F] dark:text-[#FDE68A] flex items-center justify-between gap-2">
                   <span>Open in browser to use GPS.</span>
                   <a
@@ -245,7 +260,7 @@ export default function SwipeToClockInBar() {
                 />
               )}
 
-              {!inIframe && faceReady && (
+              {!inIframe && faceReady && !hasPendingApproval && (
                 <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-0.5">
                   <p className="text-[12px] leading-[16px] text-[#434654] dark:text-[#C3C6D7]">
                     {helperText}
@@ -278,6 +293,12 @@ export default function SwipeToClockInBar() {
           setBusy(false);
           qc.invalidateQueries({ queryKey: ["teacher-attendance-today"] });
           qc.invalidateQueries({ queryKey: ["teacher-attendance-history"] });
+        }}
+        onAdminApprovalSubmitted={() => {
+          setShowFaceModal(false);
+          setBusy(false);
+          setResetTrigger((t) => t + 1);
+          qc.invalidateQueries({ queryKey: ["clock-in-approval-pending"] });
         }}
       />
     </>
