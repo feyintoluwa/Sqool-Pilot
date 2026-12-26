@@ -83,18 +83,6 @@
               "data.school_id": "{{user.data.school_id}}"
             }
           ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "data.app_role": "teacher"
-              }
-            },
-            {
-              "data.teacher_id": "{{user.data.teacher_id}}"
-            }
-          ]
         }
       ]
     },
@@ -147,18 +135,6 @@
             },
             {
               "data.school_id": "{{user.data.school_id}}"
-            }
-          ]
-        },
-        {
-          "$and": [
-            {
-              "user_condition": {
-                "data.app_role": "teacher"
-              }
-            },
-            {
-              "data.teacher_id": "{{user.data.teacher_id}}"
             }
           ]
         }
